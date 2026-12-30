@@ -1,0 +1,3 @@
+.ident{position:absolute;inset:0;z-index:5;background:#000;overflow:hidden;cursor:pointer;container-type:size;transition:opacity .2s}.ident.leaving{opacity:0}
+.ident canvas{position:absolute;inset:0;margin:0;width:100%;height:100%;display:block}
+.ident p{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);margin:0;padding:.25em .6em;white-space:nowrap;background:#000c;color:#fff;font:max(15px,3.4cqh)/1.35 "Courier New",Courier,monospace}.ident p:empty{display:none}

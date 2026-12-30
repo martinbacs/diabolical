@@ -3,14 +3,15 @@
 import { createGL, Program } from '../../engine/renderer/gl';
 import { Sculptor } from './Sculptor';
 import { CARVINGS } from '../../game/carvings';
-import bossG from '../../engine/shaders/sculpt/boss.glsl'; import naveG from '../../engine/shaders/sculpt/nave.glsl';
+import { MARK } from '../../branding/marbac-games/mark';
+import bossG from '../../engine/shaders/sculpt/boss.glsl'; import naveG from '../../engine/shaders/sculpt/nave.glsl'; import markG from '../../branding/marbac-games/sculpt/mark.glsl';
 
 const log = (t: string) => { document.getElementById('log')!.textContent += t + '\n'; };
 // Rounds away noise nobody can see, which halves the files. Full scale stays full scale.
 const trim = (v: number, k: number) => Math.min(255, Math.round(v / k) * k);
 async function run(only?: string) {
-  const gl = createGL(document.createElement('canvas')), src: Record<string, string> = { boss: bossG, nave: naveG }, vao = gl.createVertexArray()!;
-  for (const [name, s] of Object.entries(CARVINGS)) {
+  const gl = createGL(document.createElement('canvas')), src: Record<string, string> = { boss: bossG, nave: naveG, mark: markG }, vao = gl.createVertexArray()!;
+  for (const [name, s] of [...Object.entries(CARVINGS), ...Object.entries(MARK).map(([n, s]) => [`marbac/${n}`, s] as const)]) {
     if (only && !only.split(',').includes(name)) continue;
     const t0 = performance.now(), sc = new Sculptor(gl, { [s.program]: new Program(gl, s.program, src[s.program]) }), t = sc.bake(s);
     while (!sc.work(1, vao)) { gl.finish(); await new Promise(r => setTimeout(r)); }

@@ -35,6 +35,17 @@ Pull requests are tested and built, but not published. This needs one setting, o
 
 `dist/` is plain static files with relative paths, so it also works from any other folder or host. All three places together are about 23 MB; a visit downloads about 12 MB for the first place and 5 to 6 MB for each further one.
 
+## The studio intro
+
+`/ident.html` plays the MARBAC GAMES intro on its own: 8.4 seconds, any key, click or gamepad button skips it. To play it from anywhere else:
+
+```ts
+import { playIdent } from './branding/marbac-games/ident';
+await playIdent(hostElement, { audio }).done; // audio: an AudioContext that a click has unlocked
+```
+
+It covers the host element, frees its graphics memory when it ends, and never blocks: if something fails to load, `done` still settles. `timeline.ts` holds every cue (picture and sound share them), `sound.ts` synthesises the soundtrack, and `sculpt/mark.glsl` holds the shapes. After changing a shape, carve it again with `/tools/bake/index.html?run=marbac/crown,marbac/jaw,marbac/name,marbac/games` on the dev server and restart it. `/tests/pages/ident.html?t=4.6` shows a single moment.
+
 ## Where things are
 
 | Folder | What belongs there |
@@ -44,6 +55,7 @@ Pull requests are tested and built, but not published. This needs one setting, o
 | `engine/shaders/passes` | One file per drawing step |
 | `engine/shaders/sculpt` | 3D shapes. Development only, never shipped |
 | `game` | Player, boss, places, encounter, start screen |
+| `branding/marbac-games` | The studio intro. Independent of this game, so other games can reuse it |
 | `assets/carvings` | Finished sculptures, made by `tools/bake` |
 | `tools/visual-laboratory` | The laboratory: `state.ts` (values, undo, mutate, text), `presets.ts`, `main.ts` (page) |
 | `tests` | Automatic tests, and test pages for the browser |

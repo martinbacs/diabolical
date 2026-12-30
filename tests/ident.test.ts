@@ -1,0 +1,12 @@
+import { existsSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { CAPTIONS, CUES, frame } from '../branding/marbac-games/timeline';
+import { MARK } from '../branding/marbac-games/mark';
+const order = Object.values(CUES), flat = (t: number, calm = false) => Object.values(frame(t, CUES, calm)).flat() as number[];
+it('keeps its cues in order and stays short', () => { expect([...order].sort((a, b) => a - b)).toEqual(order); expect(CUES.end).toBeLessThanOrEqual(8.5); });
+it('has a drawable picture at every moment', () => { for (let t = 0; t <= CUES.end; t += 1 / 60) expect(flat(t).every(Number.isFinite), `at ${t}`).toBe(true); });
+it('starts and ends in the dark, so the game can fade in', () => { expect(frame(0).lit).toBe(0); expect(frame(CUES.end).dim).toBe(0); });
+it('ends with a level name', () => { expect(Math.abs(frame(CUES.games + .1).games[3])).toBeGreaterThan(.05); expect(Math.abs(frame(CUES.fade).games[3])).toBeLessThan(.001); });
+it('does not shake for people who asked for less motion', () => { for (let t = 0; t <= CUES.end; t += 1 / 60) expect(frame(t, CUES, true).shake.map(Math.abs)).toEqual([0, 0]); });
+it('never shows two captions at once', () => { for (const [i, c] of CAPTIONS.entries()) { expect(CUES[c.to]).toBeGreaterThan(CUES[c.from]); if (i) expect(CUES[c.from]).toBeGreaterThanOrEqual(CUES[CAPTIONS[i - 1].to]); } });
+it('has a carving file for every sculpture', () => { for (const n of Object.keys(MARK)) expect(existsSync(`branding/marbac-games/carvings/${n}.webp`), n).toBe(true); });
