@@ -10,15 +10,16 @@ export function survives(level: Level, kind: Attack, x: number, plan: Plan) {
   return true;
 }
 const go = (d: number): Keys => d < 0 ? { left: true } : d > 0 ? { right: true } : {}, jumps: (number | null)[] = [null]; for (let t = 0; t < 3; t += .1) jumps.push(t);
-// Stand in the opening of the next ring that has not passed yet.
-const follow: Plan = (u, s, h) => { const a = s.attacks[0], r = a?.rings?.find(r => a.t < r.at + Math.hypot(r.x, 56) / 115 + .12); return r ? go(Math.abs(r.x - h.x) < 4 ? 0 : r.x - h.x) : {}; };
+// Stand in the opening of the next ring that has not passed yet. The attack ends as its last ring leaves, so its openings are remembered.
+let rings: { x: number; at: number }[] = [], from = 0;
+const follow: Plan = (_, s, h) => { const a = s.attacks[0]; if (a?.rings) { rings = a.rings; from = s.t - a.t; } const r = rings.find(r => s.t - from < r.at + Math.hypot(r.x, 56) / 115 + .12); return r ? go(Math.abs(r.x - h.x) < 4 ? 0 : r.x - h.x) : {}; };
 // Looks 1.2 seconds ahead, for attacks no fixed plan answers.
 function ahead(): Plan {
   let n = 0, pick: Keys = {}; const moves = [-1, 0, 1].flatMap(d => [{ ...go(d) }, { ...go(d), jump: true }]);
   return (_, s, h) => { if (n++ % 6) return pick; let top = -1; for (const a of moves) for (const b of moves) for (const c of moves) { const q = structuredClone(s), g = copy(h); let hit = false, i = 0; const t = target(g, () => { hit = true; }); for (; i < 75 && !hit; i++) { g.update(DT, i < 9 ? a : i < 24 ? b : i < 45 ? c : {}, 192, q.t); step(q, t, DT); } if (i > top) { top = i; pick = a; if (i === 75 && !hit) return pick; } } return pick; };
 }
 function* plans(): Generator<Plan> {
-  yield follow; for (const a of [-1, 1, 0]) for (const t of [.15, .3, .45, .6, .9, 1.3, 2, 9]) for (const b of [0, -a || 1]) for (const j of jumps) for (const j2 of [null, 1, 1.4]) { if (j === null && j2) continue; yield u => ({ ...go(u < t ? a : b), jump: j !== null && (u >= j && u < j + .3 || !!j2 && u >= j + j2 && u < j + j2 + .3) }); }
+  rings = []; yield follow; for (const a of [-1, 1, 0]) for (const t of [.15, .3, .45, .6, .9, 1.3, 2, 9]) for (const b of [0, -a || 1]) for (const j of jumps) for (const j2 of [null, 1, 1.4]) { if (j === null && j2) continue; yield u => ({ ...go(u < t ? a : b), jump: j !== null && (u >= j && u < j + .3 || !!j2 && u >= j + j2 && u < j + j2 + .3) }); }
   for (const p of [.5, .8, 1.2]) for (const a of [-1, 1]) yield u => go(Math.floor(u / p) % 2 ? -a : a); yield ahead();
 }
 export function fair(level: Level) {

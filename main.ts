@@ -21,7 +21,7 @@ $('pause').onclick = pause; $('cover-again').onclick = () => { cover.hidden = tr
 addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey) { if (cover.hidden) pause(); else if (!ended) $('cover-go').click(); } }); addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function each() {
-  audio.view(run.scene === 'saint' || run.scene === 'won' ? 0 : run.cam, 192); score();
+  audio.view(run.scene === 'saint' || run.scene === 'won' ? 0 : run.cam, 192); score(); if (run.fight) run.fight.pulse = song === 'boss' ? audio.beat() : null;
   for (const e of run.heard) {
     audio.play(e.kind, e.x); if (e.kind === 'phase') audio.phase(e.x); if (e.kind === 'bossRise') audio.phase(run.fight?.phase ?? 0); if (e.kind === 'checkpoint' && run.checkpoint === CHECKPOINTS.length - 1) void audio.prepare('boss');
     if (e.kind === 'checkpoint') say('The candle takes your name'); if (e.kind === 'phase') say(run.boss!.phase); if (e.kind === 'bossRise') say(run.boss!.name, 3.4); if (e.kind === 'clear') say('The road opens'); } run.heard.length = 0;

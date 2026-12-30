@@ -47,6 +47,8 @@ export class GameAudio {
   prepare(name: TrackName) { return this.engine?.load(file(name)); }
   /** Boss phase 0, 1 or 2. The music gets there at the next bar line. */
   phase(n: number) { this.engine?.section(n + 1); }
+  /** How far the music is into the beat being heard, 0 to 1. Null when none is playing. */
+  beat() { const e = this.engine, at = e?.ctx.state === 'running' ? e.where() : null; if (!e || !at) return null; const late = (e.ctx.outputLatency || 0) * TRACKS[at.id as TrackName].bpm / 60; return ((at.bar * 4 - late) % 1 + 1) % 1; }
   ambience(on: boolean) { void this.engine?.ambience(on ? file('ambience') : null, sheet.ambience); }
   pause(on: boolean) { this.paused = on; this.engine?.muffle(on); this.apply(); }
   set(v: Partial<Volumes>) { Object.assign(this.volumes, v); this.apply(); try { localStorage.setItem(KEY, JSON.stringify(this.volumes)); } catch { /* storage is optional */ } }
