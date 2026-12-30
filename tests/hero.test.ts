@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Hero, type Keys } from '../game/player/Hero'; import { HERO } from '../game/player/sheet';
+import { COST, Hero, SHOULDER, type Keys } from '../game/player/Hero'; import { HERO } from '../game/player/sheet';
 const play = (n: number, keys: (i: number) => Keys, h = new Hero()) => { for (let i = 0; i < n; i++) { h.update(1 / 60, keys(i), 192, i / 60); h.sprites(i / 60, 42).forEach(s => { if (!HERO.frames[s.frame]) throw new Error(`no frame ${s.frame}`); }); } return h; };
 const angle = (k: Keys, h = new Hero()) => { h.shots = []; play(1, () => k, h); const s = h.shots[0]; return Math.round(Math.atan2(s.vy, s.vx) * 180 / Math.PI); };
 it('fires in all eight directions', () => {
@@ -32,3 +32,23 @@ it('forgives a jump pressed just after an edge or just before landing', () => {
   const h = new Hero(); h.x = 0; h.y = 40; h.bounds = [0, 2000]; h.floor = x => x < 30 ? 40 : 0; while (h.grounded) play(1, () => ({ right: true }), h); play(3, () => ({ right: true }), h); play(1, () => ({ right: true, jump: true }), h); expect(h.vy).toBeGreaterThan(200);
   const g = new Hero(); play(20, () => ({ jump: true }), g); let early = false; for (let i = 0; i < 60 && !early; i++) { play(1, () => ({}), g); early = g.vy < 0 && g.y < 18; } play(8, () => ({ jump: true }), g); expect(g.vy).toBeGreaterThan(150);
 });
+it('crawls slowly both ways while down is held, and still lies low', () => {
+  const h = new Hero(); h.bounds = [-1e4, 1e4]; const x = h.x; play(60, () => ({ down: true, right: true, sprint: true, aim: [50, 0] }), h); expect(h.prone).toBe(true); expect(h.x - x).toBeGreaterThan(25); expect(h.x - x).toBeLessThan(40); expect(h.box[3]).toBe(6); play(60, () => ({ down: true, left: true, aim: [50, 0] }), h); expect(Math.abs(h.x - x)).toBeLessThan(6); expect(h.dir).toBe(1);
+  const keys = play(20, () => ({ down: true, right: true })); expect(keys.prone).toBe(false); const lay = play(20, i => ({ down: true, right: i > 5 })); expect(lay.prone).toBe(true);
+});
+it('cannot be hit in an air dash or early in a slide, and pays for both', () => {
+  const h = new Hero(); h.bounds = [-1e4, 1e4]; play(15, () => ({ jump: true }), h); const x = h.x; play(1, () => ({ jump: true, dash: true, right: true }), h); expect(h.stamina).toBeCloseTo(1 - COST); let n = 0; while (h.immune) { expect(h.hit(0)).toBe(false); play(1, () => ({}), h); n++; } expect(n).toBeGreaterThan(7); expect(n).toBeLessThan(12); expect(h.x - x).toBeGreaterThan(50); expect(h.x - x).toBeLessThan(70); expect(h.hit(0)).toBe(true);
+  const s = play(1, () => ({ dash: true })); expect(s.immune).toBe(true); play(14, () => ({}), s); expect(s.state).toBe('slide'); expect(s.immune).toBe(false); expect(s.hit(0)).toBe(true);
+});
+it('has breath for two dashes in a row, not three', () => { const h = new Hero(); h.bounds = [-1e4, 1e4]; let slides = 0, was = 'free', refused = false; for (let i = 0; i < 72; i++) { h.update(1 / 60, { dash: i % 4 === 0 }, 192, i / 60); if (h.state === 'slide' && was !== 'slide') slides++; was = h.state; refused ||= h.refused > 0; } expect(slides).toBe(2); // the third has to wait
+  expect(refused).toBe(true); });
+it('fires each weapon with its own button, and both twice as fast', () => {
+  const count = (k: Keys) => { const h = new Hero(); h.bounds = [-1e4, 1e4]; const seen = new Set<object>(); for (let i = 0; i < 120; i++) { h.update(1 / 60, k, 192, i / 60); h.shots.forEach(s => seen.add(s)); } return [seen.size, h.x + 96]; };
+  const [a, ax] = count({ strike: true, right: true }), [b, bx] = count({ strike2: true, right: true }), [c, cx] = count({ strike: true, strike2: true, right: true }); expect(b).toBe(a); expect(c).toBeGreaterThanOrEqual(a * 2 - 1); expect(c).toBeLessThanOrEqual(a * 2); expect(ax).toBeGreaterThan(180); expect(bx).toBeCloseTo(ax); expect(cx).toBe(0);
+  const h = new Hero(); h.weapons = [h.weapons[0], null]; play(30, () => ({ strike2: true }), h); expect(h.shots.length).toBe(0); play(30, () => ({ strike: true, strike2: true, right: true }), h); expect(h.twin).toBe(false); expect(h.vx).toBeGreaterThan(90);
+});
+it('goes straight up and down with both weapons, and can still dash away', () => {
+  const h = new Hero(); h.bounds = [-1e4, 1e4]; const both = { strike: true, strike2: true }; let top = 0; play(10, () => both, h); const x = h.x; for (let i = 0; i < 60; i++) { play(1, () => ({ ...both, right: true, jump: i < 30 }), h); top = Math.max(top, h.y); } expect(top).toBeGreaterThan(60); expect(h.x).toBe(x);
+  play(20, () => ({ right: true, jump: true }), h); play(12, () => ({ ...both, right: true }), h); expect(h.grounded).toBe(false); expect(h.vx).toBe(0); play(4, () => ({ ...both, left: true, dash: true }), h); expect(h.state).toBe('dash'); expect(h.vx).toBeLessThan(-300);
+});
+it('sends both shots through the point he aims at', () => { for (const aim of [[120, 0], [90, 80], [-100, 60], [10, 110]] as [number, number][]) for (const jump of [false, true]) { const h = new Hero(); h.shots = []; play(24, i => ({ jump: jump && i < 20, strike: i > 14, strike2: i > 14, aim: [aim[0], aim[1] - h.y] }), h); expect(h.shots.length).toBeGreaterThan(1); for (const s of h.shots) { if (!jump) { const dx = h.x + aim[0] - s.x, dy = SHOULDER + aim[1] - s.y; expect(Math.abs(dx * s.vy - dy * s.vx) / 330).toBeLessThan(.6); } } } });

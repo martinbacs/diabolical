@@ -7,7 +7,7 @@ import { Encounter } from '../../game/Encounter';
 import type { Keys } from '../../game/player/Hero';
 
 const STEP = 1 / 60;
-const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold' };
+const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold' };
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
 export interface World {
@@ -27,6 +27,7 @@ export class Stage {
   /** The graphics card gave up, or loading failed. The stage has stopped. */ onStop: (why: string) => void = () => {};
   // Where the pointer is on the page, and whether it was used more recently than the arrow or fire keys.
   private spot: [number, number] | null = null; private mouse = false;
+  /** Mouse buttons now down that began on the stage. */ private buttons = 0; private fired = false;
   /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
@@ -35,14 +36,17 @@ export class Stage {
     this.world.onHit = (x, y) => this.renderer.splash(x, y, 26, this.world.time);
     const o = { signal: this.off.signal };
     addEventListener('keydown', this.key, o); addEventListener('keyup', this.key, o);
-    addEventListener('blur', () => { this.keys = {}; }, o);
+    addEventListener('blur', () => { this.keys = {}; this.buttons = 0; }, o);
     canvas.addEventListener('pointermove', e => { this.spot = [e.clientX, e.clientY]; this.mouse = e.pointerType !== 'touch' || e.buttons > 0; }, o);
     canvas.addEventListener('pointerleave', () => { this.spot = null; }, o);
-    canvas.addEventListener('pointerdown', e => { if (e.button || e.shiftKey && this.shiftMoves) return; this.spot = [e.clientX, e.clientY]; this.mouse = true; this.keys.strike = true; }, o);
-    addEventListener('pointerup', () => { this.keys.strike = false; }, o);
+    // Left button is the first weapon, right button the second. While one is down, pressing the other only shows up as a move, so the buttons are read every time.
+    const buttons = (e: PointerEvent) => { const now = e.type === 'pointercancel' ? 0 : e.buttons, was = this.buttons; if (now === was || !was && (e.type !== 'pointerdown' || e.target !== canvas || e.shiftKey && this.shiftMoves)) return; this.buttons = now; for (const [bit, k] of [[1, 'strike'], [2, 'strike2']] as const) if ((now ^ was) & bit) { this.keys[k] = !!(now & bit); if (now & bit) this.taps[k] = true; } if (now) { this.spot = [e.clientX, e.clientY]; this.mouse = true; } };
+    for (const n of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) addEventListener(n, buttons, o);
+    // The browser's own menu would open over the game, also when the button is let go beside the picture.
+    addEventListener('contextmenu', e => { if (e.target === canvas || this.fired) e.preventDefault(); this.fired = false; }, o); canvas.addEventListener('pointerdown', () => { this.fired = true; }, o); addEventListener('pointerdown', e => { if (e.target !== canvas) this.fired = false; }, o);
   }
   /** Puts another world on the stage. The graphics card keeps what it has loaded. */
-  run(world: World) { this.world = world; this.keys = {}; this.taps = {}; world.onHit = (x, y) => this.renderer.splash(x, y, 26, world.time); }
+  run(world: World) { this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y) => this.renderer.splash(x, y, 26, world.time); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */
@@ -53,7 +57,7 @@ export class Stage {
     if (!k || e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
     // Leave keys alone while a control has the focus, but always let go of a held one.
     if (e.type === 'keydown' && (t?.closest?.('input:not([type=range]),select,textarea,dialog') || t?.closest?.('input,button,summary') && /^(Arrow|Space)/.test(e.code))) return;
-    this.keys[k] = e.type === 'keydown'; if (e.type === 'keydown') { if (!e.repeat) this.taps[k] = true; e.preventDefault(); if (/^(Arrow|KeyJ|KeyX)/.test(e.code)) this.mouse = false; }
+    this.keys[k] = e.type === 'keydown'; if (e.type === 'keydown') { if (!e.repeat) this.taps[k] = true; e.preventDefault(); if (/^(Arrow|KeyJ|KeyX|KeyB|KeyI)/.test(e.code)) this.mouse = false; }
   };
   private toWorld([x, y]: [number, number]): [number, number] {
     const r = this.canvas.getBoundingClientRect(), v = this.renderer.view;

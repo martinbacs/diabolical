@@ -5,8 +5,9 @@ export interface Pose {
   /** pelvis height and shift */ hip: [number, number]; pelYaw: number; pelLean: number;
   chestYaw: number; lean: number; headYaw: number; headTilt: number;
   /** ankles, relative to x=0 at floor level, and the angle of each sole */ footN: [number, number, number]; footF: [number, number, number];
-  aim: number; kick: number; open: number; beat: number; gun: boolean; bendN?: number; bendF?: number; handN?: V; handF?: V; spin?: number; drop?: number; chestX?: number; reach?: number; spine?: number; /** 0 alight, 1 burnt out */ out?: number;
+  aim: number; kick: number; open: number; beat: number; gun: boolean; bendN?: number; bendF?: number; handN?: V; handF?: V; spin?: number; drop?: number; chestX?: number; reach?: number; spine?: number; /** a rifle in each hand; which one has just kicked */ twin?: 'near' | 'far'; /** 0 alight, 1 burnt out */ out?: number;
 }
+/** Where the far rifle lies, seen from the near one: along the barrel, and above it. The game uses the same numbers. */ export const TWIN = [2.5, 6.4] as const;
 const D = PI / 180;
 const frame = (yaw: number, lean: number, spin = 0): V[] => { // rows: forward, up, far
   const a = lean + spin, c = cos(yaw), s = sin(yaw), r = (v: V): V => [v[0] * cos(a) - v[1] * sin(a), v[0] * sin(a) + v[1] * cos(a), v[2]];
@@ -33,17 +34,19 @@ export function solve(q: Pose) {
   });
   // The rifle turns about a point in front of the breastbone, so every angle keeps both hands on it.
   const ax = cos(q.aim), ay = sin(q.aim), gm: V[] = [[ax, ay, 0], [-ay, ax, 0], [0, 0, 1]], up = max(0, ay), dn = max(0, -ay);
-  const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * .4, -5.8], g = put(piv, gm, [(q.reach ?? 3.4) - q.kick - up * 1.2 - dn * 2.2, -1.4, 0]);
+  const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * .4, -5.8], still = put(piv, gm, [(q.reach ?? 3.4) - up * 1.2 - dn * 2.2, q.twin ? -3 : -1.4, 0]), g = put(still, gm, [q.twin === 'far' ? 0 : -q.kick, 0, 0]);
+  const far = put(still, gm, [TWIN[0] - (q.twin === 'far' ? q.kick : 0), TWIN[1], 11]);
   const sN = put(chest, cm, [-.4, 3.1, -6]), sF = put(chest, cm, [-.4, 3.1, 6]);
-  const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-.4, -1.3, -.2]), wF = q.handF ? put(chest, cm, q.handF) : put(g, gm, [9.4, -1.5, .2]);
+  const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-.4, -1.3, -.2]), wF = q.handF ? put(chest, cm, q.handF) : q.twin ? put(far, gm, [-.4, -1.3, .2]) : put(g, gm, [9.4, -1.5, .2]);
   const eN = joint(sN, wN, 7.6, 7.6, [-.75, -.75, -.35]), eF = joint(sF, wF, 8.4, 8.4, [.1, -1, .2]);
   all.push([3, g], [12, sN], [13, eN.mid], [14, eN.end], [15, sF], [16, eF.mid], [17, eF.end]);
   // Umbilical: from the heart cage, under the arm, into the chamber.
   const a = put(chest, cm, [-7.6, -2.4, -1.5]), b = put(g, gm, [-4.5, .2, -.9]), m: V = [(a[0] + b[0]) / 2 - 1.5, min(a[1], b[1]) - 6, -8.5];
   for (let i = 0; i < 7; i++) { const t = i / 6, u = 1 - t; all.push([18 + i, [0, 1, 2].map(k => u * u * a[k] + 2 * u * t * m[k] + t * t * b[k]) as V]); }
+  if (q.twin) all.push([18, far]);
   all.forEach(([i, v]) => set(i, turn(v)));
   const tm = (m: V[]) => spin ? m.map(([x, y, z]) => [x * cos(spin) - y * sin(spin), x * sin(spin) + y * cos(spin), z] as V) : m;
-  mat(0, tm(pm)); mat(3, tm(cm)); mat(6, tm(hm)); mat(9, tm(gm)); set(25, [q.beat, q.open, q.gun ? 1 : 0, q.out ?? 0]);
+  mat(0, tm(pm)); mat(3, tm(cm)); mat(6, tm(hm)); mat(9, tm(gm)); set(25, [q.beat, q.open, q.gun ? q.twin ? 2 : 1 : 0, q.out ?? 0]);
   const at = (o: V, l: V) => { const v = turn(put(o, gm, l)); return [v[0], v[1]] as [number, number]; };
   return { J, M, muzzle: at(g, [21, 1.9, 0]) };
 }

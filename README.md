@@ -23,6 +23,7 @@ Some development pages need `npm run dev`. Restart it after the hero's sheet cha
 
 - `/tests/pages/run.html` shows chosen moments of a run. `?from=2` starts at a checkpoint, `?saint&phase=1&only=bite` in the fight. In the console, `play(300)` lets the test player play 300 steps and `show()` draws.
 - `/tests/pages/controls.html` moves every control to both ends and measures whether the picture changes.
+- `/tools/hearts/index.html` draws the life icons again from `heart.glsl` and saves `assets/hearts.webp`.
 - `/tools/bake/index.html` carves the sculptures again. **This is very heavy on a graphics card.** Only use it after changing a file in `engine/shaders/sculpt` or a size in `game/carvings.ts`, then restart the dev server.
 
 ## Publish it
@@ -44,11 +45,12 @@ Pull requests are tested and built, but not published. This needs one setting, o
 | --- | --- | --- |
 | Walk | A / D | Left / Right |
 | Aim | Point, any direction | Up, Down and diagonals with Left / Right |
-| Fire | Click or hold | X or J |
+| Fire weapon one, weapon two | Left button, right button | X or J, B or I |
+| Fire both: he stands, or jumps straight up | Both buttons | Both keys |
 | Jump | Space, K or Z | Space, K or Z |
 | Sprint, while there is breath | Hold Shift | Hold Shift |
-| Slide; in the air, a dash | C or L | C or L |
-| Lie flat | S | Down |
+| Slide; in the air, a dash. Uses breath, nothing hurts him for a moment | C or L | C or L |
+| Lie flat; with left or right, crawl | S | Down |
 | Stand still and aim | | Q or V |
 | Pause, volumes | P | P |
 | Sound on or off | M | M |
@@ -60,9 +62,10 @@ Pull requests are tested and built, but not published. This needs one setting, o
 - `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there.
 - `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
 - `game/bosses/SaintFight.ts` holds the fight. Only the part that is attacking can be hurt, and it glows from within. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound.
+- The Saint's phases are written like music. A phase is a list of bars, a bar is a list of cues, and a cue says on which beat of the boss track a blow lands. Mouth, heart and hands are three parts that can play at once, and no part ever gets two things to do. A phase plays its bars in teaching order first and shuffled after that, without a pause between them in its last third. A new tempo in `game/audio/tracks.json` moves every blow with it, so run the tests again.
 - `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare.
 
-`npm test` checks two things that matter when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds, and a simple test player can finish the run on Normal.
+`npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
 
 ## The studio intros
 

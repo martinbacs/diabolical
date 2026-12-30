@@ -1,6 +1,6 @@
 // Every animation frame the hero has. Legs and torso are separate, so he can run, crouch or fall while aiming anywhere.
 import { REST, type Pose } from './poses';
-const D = Math.PI / 180, { sin, cos, PI } = Math, P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
+const D = Math.PI / 180, { sin, cos, abs, PI } = Math, P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
 /** ball: everything but the near arm and the rifle, which are the part called arm. */
 export type Part = 'legs' | 'torso' | 'all' | 'ball' | 'arm';
 export interface Clip { part: Part; poses: Pose[] }
@@ -29,11 +29,16 @@ export const CLIPS: Record<string, Clip> = {
   aim: torso({}, false), aimFire: torso({}, true),
   lean: torso({ lean: -15 * D, headTilt: 6 * D }, false), leanFire: torso({ lean: -15 * D, headTilt: 6 * D }, true),
   dive: torso({ lean: -30 * D, headTilt: 16 * D }, false), diveFire: torso({ lean: -30 * D, headTilt: 16 * D }, true),
+  // A rifle in each hand. They fire in turns, so every frame has one of them kicking.
+  twinNear: { part: 'torso', poses: AIMS.map(aim => P({ aim, twin: 'near', kick: 1.9, open: 1, beat: 1, lean: -9 * D })) },
+  twinFar: { part: 'torso', poses: AIMS.map(aim => P({ aim, twin: 'far', kick: 1.9, open: 1, beat: 1, lean: -9 * D })) },
   spin: { part: 'all', poses: Array.from({ length: 8 }, (_, i) => tuck(-i * 45 * D)) },
   // The same somersault while he shoots: the body turns, the arm with the rifle does not.
   ball: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => ({ ...tuck(-i * 45 * D), gun: false, handF: [7, -8, 4] as [number, number, number] })) },
   arm: { ...torso({}, false), part: 'arm' }, armFire: { ...torso({}, true), part: 'arm' },
   dash: { part: 'all', poses: [P({ hip: [-5, 19], pelLean: -58 * D, pelYaw: 26 * D, lean: -64 * D, chestYaw: 26 * D, headTilt: 34 * D, footN: [-21, 13.5, -78 * D], footF: [-13, 14, -60 * D], bendN: -60 * D, bendF: -20 * D, aim: 0, reach: 6, beat: 1 })] },
+  // Flat on his elbows, one knee drawn up after the other.
+  crawl: { part: 'all', poses: Array.from({ length: 8 }, (_, i) => { const f = i / 8 * 2 * PI, a = (1 + sin(f)) / 2, b = 1 - a, s = cos(f); return P({ hip: [-9, 6.4 + .5 * abs(s)], pelLean: -76 * D, pelYaw: (24 + 12 * s) * D, lean: -66 * D, chestYaw: (22 - 7 * s) * D, headTilt: 26 * D, footN: [-26.4 + 7 * a, 3.4 + 3.4 * a + .8 * Math.max(0, s), (-84 + 14 * a) * D], footF: [-26 + 7 * b, 3.6 + 3.4 * b + .8 * Math.max(0, -s), (-84 + 14 * b) * D], bendN: -90 * D + 60 * D * a, bendF: -90 * D + 60 * D * b, aim: 0, reach: 9 }); }) },
   prone: { part: 'all', poses: [false, true].map(f => P({ hip: [-9, 5.2], pelLean: -76 * D, pelYaw: 24 * D, lean: -66 * D, chestYaw: 22 * D, headTilt: 26 * D, footN: [-26.6, 3.4, -84 * D], footF: [-24.6, 4.2, -84 * D], bendN: -90 * D, bendF: -90 * D, aim: 0, reach: 9, ...(f ? { kick: 1.6, open: 1, beat: 1 } : {}) })) },
   slide: { part: 'all', poses: [P({ hip: [-3, 10.5], pelLean: 22 * D, lean: 20 * D, headTilt: -14 * D, footN: [12.2, 3.6, 14 * D], footF: [2.5, 2.9, 0], bendF: 60 * D, bendN: 70 * D, aim: 6 * D }), P({ hip: [-4, 7.4], pelLean: 34 * D, lean: 32 * D, headTilt: -24 * D, footN: [13, 3.2, 20 * D], footF: [3.5, 2.8, 0], bendF: 62 * D, bendN: 80 * D, aim: 8 * D })] },
   hurt: { part: 'all', poses: [P({ hip: [-1, 19.6], pelLean: 10 * D, lean: 24 * D, headTilt: 20 * D, footN: [-6, 2.75, 0], footF: [7.6, 5.4, 24 * D], aim: 34 * D, beat: 1.4, open: .6 }), P({ hip: [-1.4, 18.2], pelLean: -4 * D, lean: -16 * D, headTilt: -16 * D, footN: [-8.4, 2.75, 0], footF: [5.4, 2.75, 0], aim: -26 * D })] },
