@@ -1,4 +1,4 @@
-// The Unhallowed: a slender black-steel assassin, crowned with a broken halo of his own horns.
+// The Unhallowed: a slender assassin in black living armour, lit from inside through its gills and cracks.
 // His heart is a cell of cold light set in his spine, and the rifle fires his own pulse.
 import type { Sprite } from '../../engine/renderer/Sprites';
 import { HERO } from './sheet'; import type { Limbs, V } from './Limbs';
@@ -7,8 +7,8 @@ const { sin, cos, PI, hypot, min, max, abs, sign, round, floor } = Math;
 export interface Keys { left?: boolean; right?: boolean; up?: boolean; down?: boolean; jump?: boolean; strike?: boolean; hold?: boolean; dash?: boolean; aim?: [number, number] | null }
 /** Height above the feet that aiming is measured from. */ export const SHOULDER = 24;
 export interface Shot { x: number; y: number; vx: number; vy: number; t: number; dead?: boolean }
-/** World units per sculpture unit. He stands 40 tall to the top of the helm; the halo rises above that. */
-const SIZE = .98, STRIDE = 50, RUN = 105, JUMP = 286, FALL = 620, SHOT = 330, TORSO_HIP = 20.6;
+/** World units per sculpture unit. He stands 40 tall. */
+const SIZE = 1.05, STRIDE = 50, RUN = 105, JUMP = 286, FALL = 620, SHOT = 330, TORSO_HIP = 20.6;
 type State = 'free' | 'slide' | 'hurt' | 'dead';
 const clip = (name: string, i: number) => { const [at, n] = HERO.clips[name]; return at + max(0, min(n - 1, floor(i))); };
 export class Hero {
@@ -18,13 +18,12 @@ export class Hero {
   state: State = 'free'; /** seconds in this state */ since = 0; /** seconds left without being hurt */ safe = 0; prone = false;
   /** aim in steps of 22.5 degrees, -4 straight down to 4 straight up: wanted (a mouse lands between steps), and shown */ aim = 0; private shown = 0;
   private stride = 0; private air = 0; private open = false; private landed = 1; private held: Keys = {}; private want = 0; private mark: [number, number] | null = null;
-  private tails = Array.from({ length: 2 }, () => Array.from({ length: 12 }, () => [-96, 32, -96, 32]));
-  /** The part that can be hit: centre and half size. Horns, cloth and gun never count. */
+  /** The part that can be hit: centre and half size. Shoulders, blades and gun never count. */
   get box(): [number, number, number, number] { const low = this.prone || this.state === 'slide'; return low ? [this.x, this.y + 6, 5, 6] : !this.grounded && !this.open ? [this.x, this.y + 19, 5, 7] : [this.x, this.y + 14, 5, 11]; }
   /** A blow from the given side. Returns false while he cannot be hurt. */
   hit(from: number): boolean { if (this.safe > 0 || this.state === 'dead') return false; this.go('hurt'); this.safe = 1.6; this.vx = (sign(this.x - from) || -this.dir) * 90; this.vy = 120; this.grounded = false; this.open = true; this.prone = false; return true; }
   die() { if (this.state !== 'dead') { this.go('dead'); this.vx = -this.dir * 60; this.prone = false; this.open = true; } }
-  /** Back on his feet, for a moment beyond harm. */ rise(x = this.x, y = this.y) { this.go('free'); this.safe = 2; this.tails.forEach(c => c.forEach(p => { p[0] += x - this.x; p[2] += x - this.x; p[1] += y - this.y; p[3] += y - this.y; })); this.x = x; this.y = y; this.vx = this.vy = 0; }
+  /** Back on his feet, for a moment beyond harm. */ rise(x = this.x, y = this.y) { this.go('free'); this.safe = 2; this.x = x; this.y = y; this.vx = this.vy = 0; }
   private go(s: State) { this.state = s; this.since = 0; }
   update(dt: number, k: Keys, half: number, t: number) {
     const was = this.held, w = (k.right ? 1 : 0) - (k.left ? 1 : 0), v = (k.up ? 1 : 0) - (k.down ? 1 : 0), ground = this.grounded, free = this.state === 'free', tap = (n: keyof Keys) => !!k[n] && !was[n];
@@ -48,7 +47,6 @@ export class Hero {
     this.stride += this.vx * this.dir * dt / STRIDE;
     this.fire = max(0, this.fire - dt * 7); if (k.strike && free && this.fire < .1) this.shoot();
     this.shots = this.shots.filter(s => (s.t += dt, s.x += s.vx * dt, s.y += s.vy * dt, !s.dead && abs(s.x - this.x) < half * 2 + 40 && s.y > this.floor(s.x, s.y) - 4 && abs(s.y - this.y) < 230));
-    this.cloth(dt, t);
   }
   private shoot() {
     this.fire = 1; const f = HERO.frames[clip(this.prone ? 'prone' : this.torso(false), this.prone ? 0 : round(this.aim) + 4)], [hx, hy] = this.prone ? [0, 0] : this.waist(), a = this.aim * PI / 8, mx = (hx + f[8]) * SIZE * this.dir, my = (hy + f[9]) * SIZE; let ux = cos(a) * this.dir, uy = sin(a);
@@ -74,20 +72,14 @@ export class Hero {
     if (!this.grounded && !this.open && this.air > .07 && this.vy > -250) return [one(clip('spin', this.air * 22 % 8), 0, 4)];
     const [x, y] = this.waist(); return [one(this.legs(t)), one(clip(this.torso(this.fire > .45), round(this.shown) + 4), x, y)];
   }
-  // Two torn lengths of ash-grey cloth trail from his collar. They remember where he has been.
-  private cloth(dt: number, t: number) {
-    const low = this.prone || this.state === 'slide' || this.state === 'dead' && this.since > .6, deck = max(-1e4, this.floor(this.x, this.y + .5)), spin = !this.grounded && !this.open, bx = this.x - this.dir * (this.prone ? -2 : low ? 4 : this.running ? -2 : 2), by = this.y + (this.prone ? 13 : low ? 22 : spin ? 25 : 35.5);
-    this.tails.forEach((c, j) => { c[0][0] = bx - this.dir * j * .5; c[0][1] = by - j * .4; const L = 3.1 - j * .5;
-      for (let i = 1; i < c.length; i++) { const p = c[i], q = c[i - 1], ox = p[0], oy = p[1], wave = t * 2.6 - i * .75 + j * 2.1; p[0] += (p[0] - p[2]) * .9 + (-this.dir * (46 + 16 * j) + sin(wave) * 58 + sin(t * .9 + j) * 34) * dt * dt * 4; p[1] += (p[1] - p[3]) * .9 + (-120 + cos(wave * 1.13) * 60) * dt * dt * 4; p[2] = ox; p[3] = oy; const dx = p[0] - q[0], dy = p[1] - q[1], d = hypot(dx, dy) || 1; p[0] = q[0] + dx / d * L; p[1] = max(deck + .8, q[1] + dy / d * L); } });
-  }
-  /** Scarf, shots and muzzle fire, shifted sideways by ox. Also says where the light in his visor and rifle is. */
+  /** Shots and muzzle fire, shifted sideways by ox. Also says where the light in his visor and rifle is. */
   build(r: Limbs, G: number, ox = 0) {
-    r.n = 0; const d = this.dir; if (!this.blink) this.tails.forEach((c, j) => { for (let i = 1; i < c.length; i++) { const w = (n: number) => (.5 + .5 * sin(min(1, n / 5) * PI / 2)) * (1 - (n / 11) ** 2 * .8) - j * .1; r.part([ox + c[i - 1][0], G + c[i - 1][1], 30 - j], w(i - 1), [ox + c[i][0], G + c[i][1], 30 - j], w(i), 4); } });
+    r.n = 0; const d = this.dir;
     const a = this.aim * PI / 8, f = HERO.frames[clip(this.prone ? 'prone' : this.torso(false), this.prone ? 0 : round(this.aim) + 4)], [hx, hy] = this.prone ? [0, 0] : this.waist(), m: V = [ox + this.x + (hx + f[8]) * SIZE * d, G + this.y + (hy + f[9]) * SIZE, 60], ux = cos(a) * d, uy = sin(a);
     if (this.fire > .35 && this.state === 'free') { const k = this.fire; r.part([m[0] - ux * 3, m[1] - uy * 3, 62], 2.6 * k, [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62], .3, 6, 0, 1); for (const s of [1, -1]) r.part([m[0] - ux * 2, m[1] - uy * 2, 61], 1.3 * k, [m[0] + (ux * 3 - uy * 6 * s) * k, m[1] + (uy * 3 + ux * 6 * s) * k, 61], .2, 6, 0, 1); }
     // Each shot is one heartbeat: a hard core with two strands wound around it.
     for (const s of this.shots) { const L = hypot(s.vx, s.vy), x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; r.part([X, Y, 52], 2, [X - x * 15, Y - y * 15, 50], .2, 6, 0, 1); for (let i = 0; i < 2; i++) { const q = s.t * 26 + i * PI, u = sin(q) * 3.2, v = sin(q - 1.2) * 3.2; r.part([X - x * 2 - y * u, Y - y * 2 + x * u, 51], .8, [X - x * 9 - y * v, Y - y * 9 + x * v, 51], .2, 6, 0, .8); } }
-    const low = this.prone || this.state !== 'free' && this.state !== 'hurt'; return { slit: [ox + this.x + d * 3, G + this.y + (low ? 18 : 37), 60] as V, muzzle: m };
+    const low = this.prone || this.state !== 'free' && this.state !== 'hurt'; return { slit: [ox + this.x + d * 3, G + this.y + (low ? 18 : 36), 60] as V, muzzle: m };
   }
 }
 /** Two quick beats, then a rest. */

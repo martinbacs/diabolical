@@ -24,8 +24,8 @@ export function solve(q: Pose) {
   const J = new Float32Array(32 * 4), M = new Float32Array(12 * 4), set = (i: number, v: number[]) => J.set(v, i * 4), mat = (i: number, m: V[]) => m.forEach((r, k) => M.set(r, (i + k) * 4));
   const spin = q.spin ?? 0, hip: V = [q.hip[0], q.hip[1], 0], c0: V = [q.hip[0], q.hip[1], 0];
   const turn = (v: V): V => { const x = v[0] - c0[0], y = v[1] - (c0[1] + 5); return spin ? [c0[0] + x * cos(spin) - y * sin(spin), c0[1] + 5 + x * sin(spin) + y * cos(spin), v[2]] : v; };
-  const pm = frame(q.pelYaw, q.pelLean), cm = frame(q.chestYaw, q.lean), sp = q.spine ?? 11.4, chest: V = [hip[0] - sin(q.lean) * sp + (q.chestX ?? 0), hip[1] + cos(q.lean) * sp, 0];
-  const neck = put(chest, cm, [.4, 6.2, 0]), aimLook = q.gun ? q.aim * .42 : 0, hm = frame(q.headYaw, q.headTilt + aimLook + q.lean * .3), head = put(neck, hm, [.9, 3.7, 0]);
+  const pm = frame(q.pelYaw, q.pelLean), cm = frame(q.chestYaw, q.lean), sp = q.spine ?? 8, chest: V = [hip[0] - sin(q.lean) * sp + (q.chestX ?? 0), hip[1] + cos(q.lean) * sp, 0];
+  const neck = put(chest, cm, [.4, 5.2, 0]), aimLook = q.gun ? q.aim * .42 : 0, hm = frame(q.headYaw, q.headTilt + aimLook + q.lean * .3), head = put(neck, hm, [.9, 3.3, 0]);
   const all: [number, V][] = [[0, hip], [1, chest], [2, head]];
   ([[4, -1, q.footN, q.bendN], [8, 1, q.footF, q.bendF]] as const).forEach(([i, s, f, b]) => {
     const h = put(hip, pm, [0, -.7, s * 2.5]), dip = min(-2.75, ...[[7.9, -2.6], [-4.3, -2.4], [3, -2.75]].map(([u, v]) => u * sin(f[2]) + v * cos(f[2]))), a: V = [f[0], max(f[1], -dip), s * 2.8], bend: V = [cos(b ?? 0), sin(b ?? 0), s * .12], k = joint(h, a, 9.3, 9.3, bend);
@@ -33,8 +33,8 @@ export function solve(q: Pose) {
   });
   // The rifle turns about a point in front of the breastbone, so every angle keeps both hands on it.
   const ax = cos(q.aim), ay = sin(q.aim), gm: V[] = [[ax, ay, 0], [-ay, ax, 0], [0, 0, 1]], up = max(0, ay), dn = max(0, -ay);
-  const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * .4, -5.4], g = put(piv, gm, [(q.reach ?? 3.4) - q.kick - up * 1.2 - dn * 2.2, -1.4, 0]);
-  const sN = put(chest, cm, [-.4, 3.6, -5.2]), sF = put(chest, cm, [-.4, 3.6, 5.2]);
+  const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * .4, -5.8], g = put(piv, gm, [(q.reach ?? 3.4) - q.kick - up * 1.2 - dn * 2.2, -1.4, 0]);
+  const sN = put(chest, cm, [-.4, 3.1, -6]), sF = put(chest, cm, [-.4, 3.1, 6]);
   const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-.4, -1.3, -.2]), wF = q.handF ? put(chest, cm, q.handF) : put(g, gm, [9.4, -1.5, .2]);
   const eN = joint(sN, wN, 7.6, 7.6, [-.75, -.75, -.35]), eF = joint(sF, wF, 8.4, 8.4, [.1, -1, .2]);
   all.push([3, g], [12, sN], [13, eN.mid], [14, eN.end], [15, sF], [16, eF.mid], [17, eF.end]);
