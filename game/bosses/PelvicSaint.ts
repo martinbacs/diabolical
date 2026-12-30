@@ -9,8 +9,8 @@ export const SAINT: Record<string, Sculpture> = {
 };
 export interface Pose { piece: string; x: number; y: number; angle: number; scale: number; mirror: number; z: number; flail: number }
 const { sin, cos, atan2, hypot, min, max } = Math, smooth = (x: number) => { x = max(0, min(1, x)); return x * x * (3 - 2 * x); };
-/** What a fight asks of the body. hands: palm positions, from the Saint's centre and the floor. jaw 0..1. bite: the skull leaves the body and shuts over the floor. sunk 0..1: still below the floor. */
-export interface Doing { hands?: Record<number, { x: number; y: number; front: number }>; jaw?: number; bite?: { x: number; rise: number; shut: number }; sunk?: number }
+/** What a fight asks of the body. hands: palm positions, from the Saint's centre and the floor. jaw 0..1. bite: the skull leaves the body, hangs over x, comes down on it (down) and cracks its jaws (open). sunk 0..1: still below the floor. */
+export interface Doing { hands?: Record<number, { x: number; y: number; front: number }>; jaw?: number; bite?: { x: number; rise: number; down: number; open: number }; sunk?: number }
 export function poseSaint(t: number, X: number, G: number, S: number, look: [number, number], hurt: number, act: Doing = {}) {
   const br = sin(t * .9), sway = sin(t * .37) * 5 + sin(t * .83) * 1.6, bx = X + sway * .4, by = G + 80 + br * 1.8 - (act.sunk ?? 0) * 230, out: Pose[] = [], sinew: [number, number, number, number][] = [];
   const add = (piece: string, x: number, y: number, angle: number, z: number, mirror = 1, scale = S, flail = 0) => out.push({ piece, x, y, angle, z, mirror, scale, flail });
@@ -22,11 +22,11 @@ export function poseSaint(t: number, X: number, G: number, S: number, look: [num
     if (act.hands) { const m = act.hands[s], tx = X + m.x, ty = G + m.y + 24 - (act.sunk ?? 0) * 230, reach = hypot(tx - sx, ty - sy), k = 1 + .22 * m.front, far = max(0, reach - (L1 + L2) * k + 2), qx = sx + (tx - sx) / reach * far, qy = sy + (ty - sy) / reach * far; if (far > 4) sinew.push([sx, sy, qx, qy]);
       // An arm that reaches too far tears loose at the shoulder and hangs on by its sinews.
       const a1 = L1 * k, a2 = L2 * k, D = min(hypot(tx - qx, ty - qy), a1 + a2 - .5), a = Math.acos(max(-1, min(1, (a1 * a1 + D * D - a2 * a2) / (2 * a1 * D)))), u = atan2(ty - qy, tx - qx) + a * s, ex = qx + cos(u) * a1, ey = qy + sin(u) * a1;
-      add('upper', qx, qy, u + Math.PI / 2, 8 + 14 * m.front, -s, S * k); add('fore', ex, ey, atan2(ty - ey, tx - ex) + Math.PI / 2, 30 + 12 * m.front, -s, S * k); continue; }
+      add('upper', qx, qy, u + Math.PI / 2, 8 + 14 * m.front, -s, S * k); add('fore', ex, ey, atan2(ty - ey, tx - ex) + Math.PI / 2, 30 + 12 * m.front - 28 * (act.bite?.rise ?? 0), -s, S * k); continue; }
     const dx = wx - sx, dy = wy - sy, D = min(hypot(dx, dy), L1 + L2 - .5), a = Math.acos(max(-1, min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D)))), base = atan2(dy, dx), u = base + a * s, ex = sx + cos(u) * L1, ey = sy + sin(u) * L1, f = atan2(wy - ey, wx - ex);
     add('upper', sx, sy, u + Math.PI / 2, 8, -s); add('fore', ex, ey, f + Math.PI / 2, 30 + lift * 5, -s);
   }
-  if (act.bite) { const { x, rise, shut } = act.bite, z = 1 + 1.35 * rise + .25 * shut, K = sk * z, px = hx + (X + x - hx) * rise, py = hy + (G + 138 - 34 * shut - hy) * rise, gape = 30 * z * (1 - shut) + 4; add('jaw', px, py - .42 * K - gape, 0, 4 + 14 * rise, 1, K); add('skull', px, py, sin(t * 9) * .02 * (1 - shut), 12 + 14 * rise, 1, K); }
+  if (act.bite) { const { x, rise, down, open } = act.bite, z = 1 + .9 * rise, K = sk * z, px = hx + (X + x - hx) * rise, py = hy + (G + 168 - 104 * down - hy) * rise, gape = (3 + 13 * (act.jaw ?? 0)) * z * (1 - down); add('jaw', px, py - .42 * K - gape, 0, 4 + 14 * rise, 1, K); add('skull', px, py + 20 * open, sin(t * 9) * .03 * (1 - down) + sin(t * 31) * .012 * open, 12 + 14 * rise, 1, K); }
   else { add('jaw', hx + sin(tilt) * (.42 * sk + jawOpen), hy - cos(tilt) * (.42 * sk + jawOpen), tilt * 1.25, 24, 1, sk); add('skull', hx, hy, tilt, 34, 1, sk); }
   const eye = (s: number): [number, number] => [hx + cos(tilt) * s * .37 * sk + sin(tilt) * .27 * sk, hy + sin(tilt) * s * .37 * sk - cos(tilt) * .27 * sk];
   return { pose: out, sinew, core: [bx, by - .42 * S] as [number, number], eyes: [eye(-1), eye(1)], mouth: [hx + sin(tilt) * .8 * sk, hy - cos(tilt) * (.8 * sk + jawOpen * .5)] as [number, number], jawOpen: jawOpen / 24, beat: Math.pow(max(0, sin(t * 2.4)), 6) + .6 * Math.pow(max(0, sin(t * 2.4 - .7)), 8) };

@@ -1,10 +1,10 @@
 // Plays one attack of the Saint with the real hero, from standing still, to prove it can be dodged and that it is not harmless.
 import { expect, it } from 'vitest';
 import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, WARN, type Attack, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
-const DT = 1 / 60, REACT = .3, STARTS = Array.from({ length: 21 }, (_, i) => -170 + i * 17);
+const DT = 1 / 60, REACT = .3; export const STARTS = Array.from({ length: 21 }, (_, i) => -170 + i * 17);
 type Plan = (u: number, s: Fight, h: Hero) => Keys;
 const hero = (x: number) => { const h = new Hero(); h.x = x; h.bounds = [-176, 176]; return h; };
-function survives(level: Level, kind: Attack, x: number, plan: Plan) {
+export function survives(level: Level, kind: Attack, x: number, plan: Plan) {
   const s = begin(level, 0, kind), h = hero(x); let hit = false, began = -1; const t = target(h, () => { hit = true; }); s.wait = 0;
   for (let i = 0; i < 60 * 14; i++) { const u = began < 0 ? -1 : (i - began) * DT - REACT; h.update(DT, u >= 0 ? plan(u, s, h) : {}, 192, s.t); step(s, t, DT); s.wait = 99; if (hit) return false; if (began < 0 && s.attacks.length) began = i; if (began >= 0 && !s.attacks.length && !s.bolts.length && !s.coals.length && !s.fires.length && !s.waves.length) return true; }
   return true;

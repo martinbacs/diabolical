@@ -1,6 +1,6 @@
 // The Pelvic Saint, as rules only: no drawing, no clock, no randomness. Ported from the attack test (boss-fights/play/fight.js),
 // with the hero's own movement in place of the test's stand-in. x -192..192, y is height above the floor.
-import { LEVELS, clamp, touches, type Event, type Level, type Target } from '../combat';
+import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat';
 export const MOUTH: [number, number] = [0, 116], HEART: [number, number] = [0, 67], REST: Record<number, [number, number]> = { [-1]: [-112, 58], 1: [112, 58] };
 export type Attack = 'spit' | 'alms' | 'hand' | 'sweep' | 'litany' | 'bite';
 /** Seconds of warning at Normal. */ export const WARN: Record<Attack, number> = { spit: .75, alms: .6, hand: .85, sweep: .9, litany: .85, bite: 1.25 };
@@ -11,15 +11,18 @@ export const PHASES: { name: string; hp: number; order: Attack[] }[] = [
 ];
 const PAIRED: Partial<Record<Attack, Attack>> = { hand: 'spit', alms: 'spit' }, HALF = 5;
 /** Seconds between rings. The test had 1.2; the hero here needs a moment to turn. */ const RING = 1.3;
+/** The skull that comes down: how far to each side its teeth crush, when its jaws let the first fire out, the time between fires, and how long it hangs still before it drops. */ export const SKULL = { half: 34, first: .45, gap: 1.05, still: .45 };
+/** When the skull lets go of the floor, counted from the slam. */ export const lift = (a: Act) => SKULL.first + (a.rolls - 1) * SKULL.gap + .95;
+/** How far the fallen skull's jaws are open, 0..1: they part before each fire and close after it. */ export const jaws = (a: Act) => { let k = 0; for (let i = 0; i < a.rolls; i++) { const v = a.t - a.warn - SKULL.first - i * SKULL.gap; k = Math.max(k, Math.min(ease((v + .3) / .3), 1 - ease((v - .25) / .3))); } return k; };
 interface Open { angle: number; wide: number; x: number }
-export interface Act { kind: Attack; t: number; warn: number; n: number; done: boolean; x: number; y: number; side: number; gap: number; hit?: boolean; again?: boolean; short?: boolean; open?: Open; rings?: { x: number; at: number }[] }
-export interface Fight { t: number; level: Level; only: Attack | null; phase: number; hp: number; step: number; wait: number; turn: number; won: boolean; change: number; hits: number; bolts: { x: number; y: number; vx: number; vy: number; r: number; ring?: boolean; dead?: boolean }[]; coals: { x: number; t: number; fly: number; dead?: boolean }[]; fires: { x: number; t: number }[]; waves: { x: number; d: number; t: number }[]; attacks: Act[]; events: Event[]; hands: Record<number, { x: number; y: number }> }
+export interface Act { kind: Attack; t: number; warn: number; n: number; rolls: number; done: boolean; x: number; y: number; side: number; gap: number; hit?: boolean; again?: boolean; short?: boolean; open?: Open; rings?: { x: number; at: number }[] }
+export interface Fight { t: number; level: Level; only: Attack | null; phase: number; hp: number; step: number; wait: number; turn: number; won: boolean; change: number; hits: number; bolts: { x: number; y: number; vx: number; vy: number; r: number; ring?: boolean; dead?: boolean }[]; coals: { x: number; t: number; fly: number; dead?: boolean }[]; fires: { x: number; t: number }[]; waves: { x: number; d: number; t: number; fire?: boolean }[]; attacks: Act[]; events: Event[]; hands: Record<number, { x: number; y: number }> }
 export const begin = (level: Level = 'normal', phase = 0, only: Attack | null = null): Fight => ({ t: 0, level, only, phase, hp: PHASES[phase].hp, step: 0, wait: only ? .8 : 1.6, turn: 1, won: false, change: 0, hits: 0, bolts: [], coals: [], fires: [], waves: [], attacks: [], events: [], hands: { [-1]: { x: REST[-1][0], y: REST[-1][1] }, 1: { x: REST[1][0], y: REST[1][1] } } });
 const say = (s: Fight, kind: string, x = 0, y = 0) => { s.events.push({ kind, x, y }); };
 const home = (h: { x: number; y: number }, side: number) => { h.x += (REST[side][0] - h.x) * .08; h.y += (REST[side][1] - h.y) * .08; };
 function strike(s: Fight, kind: Attack, h: Target, extra: Partial<Act> = {}) {
-  const a: Act = { kind, t: 0, warn: WARN[kind] * LEVELS[s.level].warn, n: 0, done: false, x: h.x, y: h.y + 12, side: h.x < 0 ? -1 : 1, gap: 0, ...extra };
-  if (kind === 'bite') { s.turn = Math.abs(h.x) > 45 ? -Math.sign(h.x) : -s.turn; a.gap = clamp(h.x + s.turn * 55, -140, 140); } s.attacks.push(a); say(s, 'warn' + kind[0].toUpperCase() + kind.slice(1), a.x); return a;
+  const a: Act = { kind, t: 0, warn: WARN[kind] * LEVELS[s.level].warn, n: 0, rolls: LEVELS[s.level].rolls, done: false, x: h.x, y: h.y + 12, side: h.x < 0 ? -1 : 1, gap: 0, ...extra };
+  if (kind === 'bite') a.gap = clamp(h.x, -100, 100); s.attacks.push(a); say(s, 'warn' + kind[0].toUpperCase() + kind.slice(1), a.x); return a;
 }
 /** Where a ring's opening points: a floor position the hero can reach, never the spot they already stand on. */
 function opening(s: Fight, from: number): Open {
@@ -59,8 +62,12 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     }
     a.done = a.t > a.warn + (L.rings - 1) * RING + 1.9;
   },
-  // The skull leaves the body and closes over the whole floor. The only safe place is inside it.
-  bite(s, a, _L, h) { const u = a.t - a.warn; if (u >= 0 && u < .18 && Math.abs(h.x - a.gap) > 19) h.blow(a.gap); if (u >= 0 && !a.hit) { a.hit = true; say(s, 'bite', a.gap); } a.done = u > 1.7; },
+  // The skull leaves the body, hangs over the hero and drifts after them, slower than they run. It stops, its jaw drops open, then it comes down: be out from under it.
+  // Its jaws crack open on the floor and fire rolls out to both sides: jump it. The skull lies there until the last fire is out, and can be shot.
+  bite(s, a, _L, h, dt) {
+    const u = a.t - a.warn; if (u < -SKULL.still) a.gap += clamp(clamp(h.x, -100, 100) - a.gap, -65 * dt, 65 * dt); if (u >= 0 && u < .12 && Math.abs(h.x - a.gap) < SKULL.half + HALF) h.blow(a.gap); if (u >= 0 && !a.hit) { a.hit = true; say(s, 'bite', a.gap); }
+    if (a.n < a.rolls && u >= SKULL.first + a.n * SKULL.gap) { a.n++; say(s, 'vent', a.gap); for (const d of [-1, 1]) s.waves.push({ x: a.gap + d * 38, d, t: 0, fire: true }); } a.done = u > lift(a) + .35;
+  },
 };
 /** The places that can be hurt right now: always the part that is attacking. */
 export function targets(s: Fight): [number, number, number][] {
@@ -68,7 +75,7 @@ export function targets(s: Fight): [number, number, number][] {
   for (const a of s.attacks) {
     if (a.kind === 'spit') out.push([...MOUTH, 17]); if (a.kind === 'alms' || a.kind === 'litany') out.push([...HEART, 22]);
     if (a.kind === 'hand') out.push([s.hands[a.side].x, s.hands[a.side].y + 8, 20]); if (a.kind === 'sweep') for (const d of [-1, 1]) out.push([s.hands[d].x, s.hands[d].y + 8, 18]);
-    if (a.kind === 'bite' && a.t > a.warn + .15) out.push([a.gap, 72, 24]);
+    if (a.kind === 'bite' && a.t > a.warn + .1) out.push([a.gap, 66, 34]);
   } return out;
 }
 /** One step. The hero has already moved. */
@@ -76,15 +83,15 @@ export function step(s: Fight, h: Target, dt: number) {
   s.events = []; if (s.won) return; s.t += dt; const L = LEVELS[s.level];
   if (s.change > 0) { s.change -= dt; for (const d of [-1, 1]) home(s.hands[d], d); }
   else {
-    // A fixed order, so it can be learned.
-    if (!s.attacks.length && (s.wait -= dt) <= 0) { const o = PHASES[s.phase].order, k = s.only ?? o[s.step++ % o.length], pair = PAIRED[k]; strike(s, k, h); s.wait = L.rest; if (s.level === 'nightmare' && !s.only && pair) strike(s, pair, h, { short: true, warn: WARN[k] * L.warn + .55 }); }
+    // A fixed order, so it can be learned. The first skull is slow and breathes once on every level, so it teaches itself.
+    if (!s.attacks.length && (s.wait -= dt) <= 0) { const o = PHASES[s.phase].order, k = s.only ?? o[s.step++ % o.length], pair = PAIRED[k]; strike(s, k, h, k === 'bite' && s.step === 1 && !s.only ? { warn: 1.5, rolls: 1 } : {}); s.wait = L.rest; if (s.level === 'nightmare' && !s.only && pair) strike(s, pair, h, { short: true, warn: WARN[k] * L.warn + .55 }); }
     for (const a of [...s.attacks]) { a.t += dt; RUN[a.kind](s, a, L, h, dt); } s.attacks = s.attacks.filter(a => !a.done);
     if (!s.attacks.some(a => a.kind === 'hand' || a.kind === 'sweep')) for (const d of [-1, 1]) home(s.hands[d], d);
   }
   for (const b of s.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x); } else if (b.y < 1) { b.dead = true; if (!b.ring) say(s, 'spark', b.x, 1); } } s.bolts = s.bolts.filter(b => !b.dead && Math.abs(b.x) < 210 && b.y < 190);
   for (const c of s.coals) { c.t += dt; if (c.t >= c.fly) { c.dead = true; if (Math.abs(h.x - c.x) < 13 + HALF && h.y < 24) h.blow(c.x); s.fires.push({ x: c.x, t: 0 }); say(s, 'coalLand', c.x); } } s.coals = s.coals.filter(c => !c.dead);
   for (const f of s.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 8 + HALF && h.y < 7) h.blow(f.x); } s.fires = s.fires.filter(f => f.t < .9);
-  for (const w of s.waves) { w.t += dt; w.x += w.d * 130 * dt; if (Math.abs(h.x - w.x) < 5 + HALF && h.y < 10) h.blow(w.x); } s.waves = s.waves.filter(w => Math.abs(w.x) < 190);
+  for (const w of s.waves) { w.t += dt; w.x += w.d * 130 * dt; if (Math.abs(h.x - w.x) < (w.fire ? 8 : 5) + HALF && h.y < (w.fire ? 14 : 10)) h.blow(w.x); } s.waves = s.waves.filter(w => Math.abs(w.x) < 190);
   const open = targets(s); for (const b of h.shots) if (!b.dead) for (const [x, y, r] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; s.hits++; say(s, 'hit', b.x, b.y); if (!s.only) s.hp--; break; }
   if (s.hp <= 0) { s.attacks = []; s.bolts = []; s.coals = []; s.fires = []; s.waves = []; if (s.phase === PHASES.length - 1) { s.won = true; say(s, 'bossDie', 0, 80); } else { say(s, 'break', 0, 80); s.phase++; s.hp = PHASES[s.phase].hp; s.step = 0; s.change = 2; s.wait = .5; } }
 }
