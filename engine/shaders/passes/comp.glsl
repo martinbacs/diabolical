@@ -3,7 +3,7 @@
 in vec2 uv;out vec4 o;
 uniform sampler2D uW0,uW1,uW2,uS0,uS1,uS2,uH0,uH1,uH2,uL0,uL1,uL2,uF0,uF1,uF2;
 uniform vec4 uView,uLP[8],uLC[8],uFBox;uniform vec3 uHazeIn,uHazeOut,uFire,uVeinA,uVeinB,uAmbC,uSmokeC;uniform vec2 uCam,uWin,uRes;
-uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRelief,uCel,uGrid,uGround,uSky,uHurt,uRim,uFrame,uBeat,uCalm;
+uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRelief,uCel,uGrid,uGround,uSky,uHurt,uRim,uHeroLight,uFrame,uBeat,uCalm;
 vec3 film(float x){return .5+.5*cos(6.283*(x+vec3(0.,.33,.67)));}
 vec2 swirl(vec2 p,float t){for(int i=0;i<3;i++){float f=float(i)+1.;p+=vec2(sin(p.y*1.3/f+t*.7+f*1.7),cos(p.x*1.1/f-t*.6+f*2.3))*.55/f;}return p;}
 vec3 trip(float x){return mix(uVeinA,uVeinB,.5+.5*sin(x*6.283))+.35*film(x*.5+uT*.03)*length(uVeinA);}
@@ -23,6 +23,9 @@ vec3 shade(vec4 g0,vec4 g1,vec4 g2,vec2 p,float live,float k0){
  c+=trip(g2.w*2.+uT*.05)*band*gate*uFlow*k0*.5*(.25+.75*pow(.5+.5*sin(p.y*.09+p.x*.03+uT*1.6),3.));
  float em=g2.x;c+=em*(k0<.5?vec3(.09,.8,1.):uFire)*(live>.5?(.75+.35*sin(uT*2.2+g2.w*30.)+uBeat*.9):1.1)*mix(.55,2.6,smoothstep(.5,1.,em));c+=(uHurt*.35)*live*.5*uFire*(1.-n.z);
  return c;}
+// A cold key that follows the player everywhere, so armour stays steel and bone stays bone in any place.
+vec3 heroLight(vec4 g0,vec4 g1,vec4 g2){vec3 n=vec3(g0.xy,sqrt(max(.03,1.-dot(g0.xy,g0.xy)))),al=g1.rgb*g1.rgb,L=normalize(vec3(-.38,.74,.56));float d=max(0.,dot(n,L)),s=pow(max(0.,dot(n,normalize(L+vec3(0,0,1)))),34.)*g1.a;d=mix(d,floor(d*4.+.5)/4.,uCel);
+ return (1.-step(.25,g2.x))*(al*(vec3(.92,1.,1.08)*d*1.02+vec3(.07,.08,.14))+vec3(.8,.92,1.)*s*.42)*(.3+.7*g2.y)*uHeroLight;}
 void main(){
  vec2 p=uView.xy+(uv*2.-1.)*uView.zw;vec4 l2=texture(uL2,uv);vec3 sky=skyc(p),c=sky;
  ivec2 I=ivec2(gl_FragCoord.xy);vec4 w0=texelFetch(uW0,I,0);
@@ -33,9 +36,9 @@ void main(){
  vec4 s0=texelFetch(uS0,I,0);float cov=0.;if(s0.a>.5&&!front){vec4 g2=texelFetch(uS2,I,0);vec3 k=shade(s0,texelFetch(uS1,I,0),g2,p,1.,1.);k=mix(k,sky,clamp(uHaze*.07*(1.-g2.x),0.,.4));// the fighting space stays quiet, so the hero and the shots stand out
   float q=uCalm*smoothstep(uGround+88.,uGround+4.,p.y);k=mix(k,mix(vec3(lum(k)),k,.6)*.5+sky*.1,q*(1.-.8*g2.x));c=k;cov=1.;}
  float s2=fbm(swirl(vec2(p.x*.021+uT*.07,p.y*.05+3.),-uT*.11)*1.4);if(!front)c=mix(c,lit*.85,clamp(smoothstep(.4,.9,s2)*smoothstep(uGround+48.,uGround-4.,p.y)*uSmoke*.75,0.,.8));
- vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);
+ vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);c=c*.8+heroLight(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0));
   // a hard rim keeps the player readable against anything
-  float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.05,.34,.38)*(.4+.6*smoothstep(-.3,.6,h0.y));cov=1.;}
+  float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.05,.2,.24)*(1.-min(1.,lum(c)*2.5))*(.4+.6*smoothstep(-.3,.6,h0.y));cov=1.;}
  c+=l2.rgb*uScat*.32*(1.-.72*cov);c+=uHazeIn*l2.a*uShafts*(1.-.7*cov);
  // foreground growth, nearly black, catching only edges of light
  vec2 g=vec2(uGrid*uRes.x/uRes.y,uGrid);vec2 fp=uView.xy+(((floor(uv*g)+.5)/g)*2.-1.)*uView.zw;fp.x+=sin(fp.y*.03+uT*.4)*1.6;vec2 fu=vec2((fp.x-uView.x)/uView.z*.5+.5+uCam.x*.0011*sign(uv.x-.5)*0.,(fp.y-uView.y)/uView.w*.5+.5);fu=(fu-vec2(.5,.45))*vec2(.66,.74)+vec2(.5,.45);fu.x+=uCam.x*.0007;

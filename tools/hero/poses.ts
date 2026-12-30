@@ -1,0 +1,49 @@
+// The hero's skeleton: turns a short pose description into the joints and frames that hero.glsl reads.
+const { sin, cos, PI, hypot, min, max, sqrt } = Math;
+export type V = [number, number, number];
+export interface Pose {
+  /** pelvis height and shift */ hip: [number, number]; pelYaw: number; pelLean: number;
+  chestYaw: number; lean: number; headYaw: number; headTilt: number;
+  /** ankles, relative to x=0 at floor level, and the angle of each sole */ footN: [number, number, number]; footF: [number, number, number];
+  aim: number; kick: number; open: number; beat: number; gun: boolean; bendN?: number; bendF?: number; handN?: V; handF?: V; spin?: number; drop?: number; chestX?: number; reach?: number; spine?: number; /** 0 alight, 1 burnt out */ out?: number;
+}
+const D = PI / 180;
+const frame = (yaw: number, lean: number, spin = 0): V[] => { // rows: forward, up, far
+  const a = lean + spin, c = cos(yaw), s = sin(yaw), r = (v: V): V => [v[0] * cos(a) - v[1] * sin(a), v[0] * sin(a) + v[1] * cos(a), v[2]];
+  return [r([c, 0, -s]), r([0, 1, 0]), r([s, 0, c])];
+};
+const put = (o: V, m: V[], v: V): V => [0, 1, 2].map(i => o[i] + m[0][i] * v[0] + m[1][i] * v[1] + m[2][i] * v[2]) as V;
+// Two bones between a and b. bend is the direction the joint pushes towards.
+function joint(a: V, b: V, l1: number, l2: number, bend: V): { mid: V; end: V } {
+  const d = b.map((v, i) => v - a[i]) as V, L0 = hypot(...d) || .01, L = min(L0, (l1 + l2) * .995), u = d.map(v => v / L0) as V, end = a.map((v, i) => v + u[i] * L) as V;
+  const k = bend[0] * u[0] + bend[1] * u[1] + bend[2] * u[2], n = bend.map((v, i) => v - u[i] * k) as V, nl = hypot(...n) || 1, x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = sqrt(max(0, l1 * l1 - x * x));
+  return { mid: a.map((v, i) => v + u[i] * x + n[i] / nl * h) as V, end };
+}
+export const REST: Pose = { hip: [0, 20.6], pelYaw: 32 * D, pelLean: 0, chestYaw: 34 * D, lean: -4 * D, headYaw: 16 * D, headTilt: 0, footN: [-5.2, 2.75, 0], footF: [5.4, 2.75, 0], aim: 0, kick: 0, open: 0, beat: 0, gun: true };
+export function solve(q: Pose) {
+  const J = new Float32Array(32 * 4), M = new Float32Array(12 * 4), set = (i: number, v: number[]) => J.set(v, i * 4), mat = (i: number, m: V[]) => m.forEach((r, k) => M.set(r, (i + k) * 4));
+  const spin = q.spin ?? 0, hip: V = [q.hip[0], q.hip[1], 0], c0: V = [q.hip[0], q.hip[1], 0];
+  const turn = (v: V): V => { const x = v[0] - c0[0], y = v[1] - (c0[1] + 5); return spin ? [c0[0] + x * cos(spin) - y * sin(spin), c0[1] + 5 + x * sin(spin) + y * cos(spin), v[2]] : v; };
+  const pm = frame(q.pelYaw, q.pelLean), cm = frame(q.chestYaw, q.lean), sp = q.spine ?? 11.4, chest: V = [hip[0] - sin(q.lean) * sp + (q.chestX ?? 0), hip[1] + cos(q.lean) * sp, 0];
+  const neck = put(chest, cm, [.4, 6.2, 0]), aimLook = q.gun ? q.aim * .42 : 0, hm = frame(q.headYaw, q.headTilt + aimLook + q.lean * .3), head = put(neck, hm, [.9, 3.7, 0]);
+  const all: [number, V][] = [[0, hip], [1, chest], [2, head]];
+  ([[4, -1, q.footN, q.bendN], [8, 1, q.footF, q.bendF]] as const).forEach(([i, s, f, b]) => {
+    const h = put(hip, pm, [0, -.9, s * 3.5]), dip = min(-2.75, ...[[7.9, -2.6], [-4.3, -2.4], [3, -2.75]].map(([u, v]) => u * sin(f[2]) + v * cos(f[2]))), a: V = [f[0], max(f[1], -dip), s * 3.6], bend: V = [cos(b ?? 0), sin(b ?? 0), s * .12], k = joint(h, a, 9.3, 9.3, bend);
+    all.push([i, h], [i + 1, k.mid], [i + 2, k.end]); const g = f[2] + spin; set(i + 3, [cos(g), sin(g), 0]);
+  });
+  // The rifle turns about a point in front of the breastbone, so every angle keeps both hands on it.
+  const ax = cos(q.aim), ay = sin(q.aim), gm: V[] = [[ax, ay, 0], [-ay, ax, 0], [0, 0, 1]], up = max(0, ay), dn = max(0, -ay);
+  const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - .6 + up * 2 - dn * .4, -7.6], g = put(piv, gm, [(q.reach ?? 3.4) - q.kick - up * 1.2 - dn * 2.2, -1.4, 0]);
+  const sN = put(chest, cm, [-.6, 3.7, -7.2]), sF = put(chest, cm, [-.6, 3.7, 7.2]);
+  const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-.4, -1.3, -.2]), wF = q.handF ? put(chest, cm, q.handF) : put(g, gm, [9.4, -1.5, .2]);
+  const eN = joint(sN, wN, 7.6, 7.6, [-.75, -.75, -.35]), eF = joint(sF, wF, 8.4, 8.4, [.1, -1, .2]);
+  all.push([3, g], [12, sN], [13, eN.mid], [14, eN.end], [15, sF], [16, eF.mid], [17, eF.end]);
+  // Umbilical: from the heart cage, under the arm, into the chamber.
+  const a = put(chest, cm, [-7.6, -2.4, -1.5]), b = put(g, gm, [-4.5, .2, -.9]), m: V = [(a[0] + b[0]) / 2 - 1.5, min(a[1], b[1]) - 6, -8.5];
+  for (let i = 0; i < 7; i++) { const t = i / 6, u = 1 - t; all.push([18 + i, [0, 1, 2].map(k => u * u * a[k] + 2 * u * t * m[k] + t * t * b[k]) as V]); }
+  all.forEach(([i, v]) => set(i, turn(v)));
+  const tm = (m: V[]) => spin ? m.map(([x, y, z]) => [x * cos(spin) - y * sin(spin), x * sin(spin) + y * cos(spin), z] as V) : m;
+  mat(0, tm(pm)); mat(3, tm(cm)); mat(6, tm(hm)); mat(9, tm(gm)); set(25, [q.beat, q.open, q.gun ? 1 : 0, q.out ?? 0]);
+  const at = (o: V, l: V) => { const v = turn(put(o, gm, l)); return [v[0], v[1]] as [number, number]; };
+  return { J, M, muzzle: at(g, [21, 1.9, 0]) };
+}
