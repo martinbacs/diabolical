@@ -40,9 +40,9 @@ draw();
 const BOARD: [string, [SoundName, string][]][] = [
   ['Hero', [['shot', 'Shot'], ['jump', 'Jump'], ['land', 'Land'], ['step', 'Step'], ['hurt', 'Hurt'], ['death', 'Death'], ['respawn', 'Return'], ['pickup', 'Pickup']]],
   ['What shots hit', [['hit', 'Flesh'], ['bone', 'Bone'], ['blocked', 'Blocked']]],
-  ['Zone enemies', [['enemyWake', 'Wakes'], ['scrabble', 'Scrabbles'], ['enemyOpen', 'Opens'], ['enemyShot', 'Shoots'], ['enemyDive', 'Dives'], ['enemyDie', 'Dies'], ['cocoon', 'Cocoon tears']]],
+  ['Zone enemies', [['enemyWake', 'Wakes'], ['scrabble', 'Scrabbles'], ['enemyOpen', 'Opens'], ['enemyShot', 'Shoots'], ['enemyDive', 'Dives'], ['enemyDie', 'Dies'], ['warn', 'Ambush stirs'], ['cocoon', 'Cocoon tears']]],
   ['The place', [['vent', 'Fire vent'], ['checkpoint', 'Checkpoint'], ['gate', 'Bone gate']]],
-  ['The Pelvic Saint', [['warn', 'Warning'], ['spit', 'Spit'], ['spark', 'Spark'], ['coal', 'Coal thrown'], ['coalLand', 'Coal lands'], ['slam', 'Hand slams'], ['ring', 'Ring of fire'], ['bite', 'Bite'], ['break', 'Phase ends'], ['bossDie', 'Dies']]],
+  ['The Pelvic Saint', [['warnSpit', 'About to spit'], ['spit', 'Spit'], ['spark', 'Spark'], ['warnAlms', 'About to throw coals'], ['coal', 'Coal thrown'], ['coalLand', 'Coal lands'], ['warnHand', 'Hand about to fall'], ['slam', 'Hand slams'], ['warnSweep', 'About to sweep'], ['warnLitany', 'Litany begins'], ['ring', 'Ring of fire'], ['warnBite', 'About to bite'], ['bite', 'Bite'], ['break', 'Phase ends'], ['bossDie', 'Dies']]],
   ['Menus and endings', [['select', 'Select'], ['confirm', 'Confirm'], ['won', 'Won'], ['lost', 'Lost']]],
 ];
 const lit = new Map<string, HTMLButtonElement>(); function sound(n: SoundName, x = 0) { if (audio.play(n, x)) { const b = lit.get(n)!; b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 140); } }
@@ -52,7 +52,7 @@ const bed = button('Air of the nave', () => { void audio.unlock(); const on = be
 // A made-up fight, so the balance can be judged: steady fire in bursts, movement, and attacks that depend on the track.
 let fight = 0, beat = 0; const SCRIPT: Record<TrackName, [number, SoundName, number][]> = {
   zone: [[4, 'enemyWake', 150], [22, 'jump', -40], [28, 'land', -10], [34, 'enemyDie', 120], [40, 'enemyOpen', 170], [47, 'enemyShot', 170], [49, 'enemyShot', 170], [51, 'enemyShot', 170], [58, 'enemyDie', 160], [66, 'enemyDive', -160], [72, 'jump', 0], [78, 'land', 20], [84, 'vent', 60], [92, 'cocoon', 100], [104, 'enemyDie', 90], [112, 'hurt', 0], [124, 'checkpoint', 0]],
-  boss: [[2, 'warn', 0], [9, 'spit', 0], [11, 'spit', 0], [13, 'spit', 0], [18, 'jump', -30], [24, 'land', -10], [28, 'warn', 0], [36, 'slam', -60], [44, 'coal', 0], [49, 'coal', 0], [54, 'coalLand', -40], [59, 'coalLand', 10], [66, 'warn', 0], [74, 'ring', 0], [82, 'jump', 60], [88, 'land', 80], [94, 'hurt', 70], [104, 'warn', 0], [114, 'bite', 0], [126, 'break', 0]],
+  boss: [[2, 'warnSpit', 0], [9, 'spit', 0], [11, 'spit', 0], [13, 'spit', 0], [18, 'jump', -30], [24, 'land', -10], [28, 'warnHand', 0], [36, 'slam', -60], [44, 'coal', 0], [49, 'coal', 0], [54, 'coalLand', -40], [59, 'coalLand', 10], [66, 'warnLitany', 0], [74, 'ring', 0], [82, 'jump', 60], [88, 'land', 80], [94, 'hurt', 70], [104, 'warnBite', 0], [114, 'bite', 0], [126, 'break', 0]],
 };
 $('fight').onclick = () => { void audio.unlock(); const on = !fight; $('fight').setAttribute('aria-pressed', String(on)); $('fight').textContent = on ? 'Stop the fight' : 'Add the sounds of a fight'; clearInterval(fight); fight = 0; beat = 0; if (on) fight = window.setInterval(() => { const k = beat % 132; if (k % 30 < 22) { if (k % 2 === 0) sound('shot', -60); if (k % 4 === 1) sound(k % 3 ? 'hit' : 'bone', 70); } else if (k % 3 === 0) sound('step', -60); for (const [t, n, x] of SCRIPT[current ?? 'zone']) if (t === k) sound(n, x); beat++; }, 83); };
 
