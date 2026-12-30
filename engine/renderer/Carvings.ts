@@ -5,7 +5,7 @@ export interface Sculpture { program: string; piece: number; box: [number, numbe
 
 // Files download together but are decoded one after another: several large pictures at once can exhaust memory.
 let turn: Promise<unknown> = Promise.resolve();
-async function picture(url: string | undefined): Promise<ImageBitmap> {
+export async function picture(url: string | undefined): Promise<ImageBitmap> {
   if (!url) throw new Error('A sculpture has not been carved yet. Open tools/bake/ on the dev server.');
   const r = await fetch(url).catch(() => null); if (!r?.ok) throw new Error('A sculpture file did not load. Check the connection and start again.');
   const blob = await r.blob(), decode = () => createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
