@@ -112,7 +112,7 @@ Creatures and architecture are 3D shapes carved once, in development, into norma
 
 ## Sound
 
-All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. Both tracks share one set of instruments (`kit.ts`) and one tune, which the boss track plays faster and torn apart.
+All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. The music is a stand-in for now: one simple, tight beat in `beat.ts`, which `zone.ts` plays bare and `boss.ts` plays a tad faster, with one more piece for each phase. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`) and keep the section names: the game asks for `intro`, `zone` and `phase1` to `phase3`.
 
 ```
 npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg

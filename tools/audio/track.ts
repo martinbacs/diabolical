@@ -3,7 +3,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { availableParallelism } from 'node:os';
 import type { Stereo } from './dsp.ts';
 import { Song, type Track } from './song.ts';
-const load = async (name: string): Promise<Track> => (await import(`./${name}.ts`)).default;
+const load = async (name: string): Promise<Track> => { const [file, key] = name.split('#'), m = await import(`./${file}.ts`); return key ? m[key] : m.default; };
 
 export async function render(name: string, only?: string[]): Promise<Stereo> {
   const track = await load(name), song = new Song(track); song.mine = () => false; track.score(song);
