@@ -39,9 +39,9 @@ Pull requests are tested and built, but not published. This needs one setting, o
 
 `/ident.html` plays all four MARBAC GAMES intros on their own. They last 7 to 10 seconds, and any key, click or gamepad button skips them.
 
-- **AI SLOP** (`branding/marbac-games/slop`) is the default and fits any game: the name fades in with taste, until a hand intervenes.
+- **Supper** (`branding/marbac-games/supper`) is the default and fits any game. One shot: the name in loose spaghetti on an empty plate, then the camera moves up to the same man eating it. It borrows the man and the fork from Spaghetti.
+- **AI SLOP** (`branding/marbac-games/slop`) is stored for later use: the name fades in with taste, until a hand intervenes.
 - **Spaghetti** (`branding/marbac-games/spaghetti`) is stored for later use: more serious, then a handful of spaghetti and a man who was clearly generated. The man is invented and should stay that way: no real person's likeness.
-- **Supper** (`branding/marbac-games/supper`) is one short shot: the name in loose spaghetti on an empty plate, then the camera moves up to the same man eating it. It borrows the man and the fork from Spaghetti.
 - **The Roar** (`branding/marbac-games/roar`) is stored for later use, for dark games.
 
 A stored intro is only loaded by pages that import it.
@@ -52,7 +52,7 @@ await playIdent(hostElement, { audio }).done; // audio: an AudioContext that a c
 // A stored one: import { ROAR } from './branding/marbac-games/roar' and pass { audio, show: ROAR }
 ```
 
-It covers the host element, frees its graphics memory when it ends, and never blocks: if something fails to load, `done` still settles. In each folder `timeline.ts` holds the cues that picture and sound share, `sound.ts` synthesises the soundtrack, and `sculpt/` holds the shapes. After changing a shape, carve it again with for example `/tools/bake/index.html?run=slop/slop,slop/thumb` on the dev server and restart it. `/tests/pages/ident.html?t=3.2` shows a single moment, and `&show=roar` or `&show=spaghetti` or `&show=supper` picks a stored one.
+It covers the host element, frees its graphics memory when it ends, and never blocks: if something fails to load, `done` still settles. In each folder `timeline.ts` holds the cues that picture and sound share, `sound.ts` synthesises the soundtrack, and `sculpt/` holds the shapes. After changing a shape, carve it again with for example `/tools/bake/index.html?run=supper/platter` on the dev server and restart it. `/tests/pages/ident.html?t=3.2` shows a single moment, and `&show=roar` or `&show=spaghetti` or `&show=slop` picks a stored one.
 
 ## Where things are
 

@@ -1,14 +1,14 @@
 // Plays a MARBAC GAMES studio intro. It needs a host element and nothing from any particular game.
 import type { Picture, Show } from './show';
-import { SLOP } from './slop';
+import { SUPPER } from './supper';
 import './ident.css';
 const WAIT = 12000;
-export interface IdentOptions { /** Which intro. AI SLOP, if left out. */ show?: Show; /** A context that a click has already unlocked. Without one the intro is silent. */ audio?: AudioContext; /** Where the sound goes. The speakers, if left out. */ out?: AudioNode; calm?: boolean; captions?: boolean }
+export interface IdentOptions { /** Which intro. Supper, if left out. */ show?: Show; /** A context that a click has already unlocked. Without one the intro is silent. */ audio?: AudioContext; /** Where the sound goes. The speakers, if left out. */ out?: AudioNode; calm?: boolean; captions?: boolean }
 export interface Ident { /** Settles when the intro is over, skipped, or could not be shown. It never rejects: an intro must not stand between a player and the game. */ done: Promise<void>; skip(): void }
 
 /** Plays the intro on top of `host`. Any key, click or gamepad button skips it. */
 export function playIdent(host: HTMLElement, o: IdentOptions = {}): Ident {
-  const show = o.show ?? SLOP, calm = o.calm ?? matchMedia('(prefers-reduced-motion: reduce)').matches, box = document.createElement('div'), canvas = document.createElement('canvas'), words = document.createElement('p'), off = new AbortController();
+  const show = o.show ?? SUPPER, calm = o.calm ?? matchMedia('(prefers-reduced-motion: reduce)').matches, box = document.createElement('div'), canvas = document.createElement('canvas'), words = document.createElement('p'), off = new AbortController();
   box.className = 'ident'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'MARBAC GAMES'); words.setAttribute('role', 'status'); box.append(canvas, words); host.append(box);
   let finish!: () => void; const done = new Promise<void>(r => { finish = r; }), begun = performance.now(), held = new Set<string>();
   let pic: Picture | null = null, raf = 0, over = false, start = -1, hush = () => {}, leaving = 0;
