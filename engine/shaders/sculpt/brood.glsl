@@ -51,9 +51,8 @@ vec2 lobe(vec3 p){ // half of a lung that grows out of the road, with half the w
  // two deep clefts between its lobes, and a wet skin of branching vessels
  {float a=c.y-.10+.32*c.x+.03*sin(c.x*17.),b=c.y+.24-.22*c.x+.03*sin(c.x*13.+2.);d+=.07*exp(-a*a*420.)+.055*exp(-b*b*420.);}d-=.035*fbm3(c*vec3(5.,6.,5.));
  vec2 r=vec2(d,MEMB);{float v=9.;for(int i=0;i<5;i++){float f=float(i),y=.34-.17*f;vec3 a=vec3(-.52,.12,-.42),b=vec3(.22+.1*sin(f*2.),y,-.50+.12*abs(y)),e=vec3(.50,y*1.25-.04,-.22);v=smin(v,cone(c,a,b,.05,.026),.03);v=smin(v,cone(c,b,e,.026,.008),.03);}r=SU(r,vec2(v,SINEW),.035);}
- // the windpipe, ringed, and a crown of teeth around its mouth
- r=SU(r,vec2(hose(p,vec3(0,-.3,-.12),vec3(0,.98,-.14),.17,.15,8.,.2),CABLE),.05);r=SU(r,vec2(length(vec2(length((p-vec3(0,1.,-.14)).xz)-.16,p.y-1.))-.055,BONE),.03);r=SU(r,vec2(hose(p,vec3(.05,.72,-.12),vec3(.42,.62,-.36),.11,.05,5.,.2),CABLE),.05);
- for(int i=0;i<4;i++){float f=float(i),a=-1.4+f*.75;vec3 q=vec3(sin(a)*.17,1.02,-.14-cos(a)*.17);r=U(r,vec2(cone(p,q,q+vec3(sin(a)*.10,.17+.05*sin(f*3.),-cos(a)*.04),.035,.004),TOOTH));}
+ // the windpipe, ringed, with a soft lip: nothing sharp where he lands
+ r=SU(r,vec2(hose(p,vec3(0,-.3,-.12),vec3(0,.98,-.14),.17,.15,8.,.2),CABLE),.05);r=SU(r,vec2(length(vec2(length((p-vec3(0,1.,-.14)).xz)-.16,p.y-1.))-.075,SINEW),.05);r=SU(r,vec2(hose(p,vec3(.05,.72,-.12),vec3(.42,.62,-.36),.11,.05,5.,.2),CABLE),.05);
  // fingers of the road hold it down
  for(int i=0;i<3;i++){float f=float(i);vec3 a=vec3(.34+.36*f,-.12,-.42+.05*f),b=vec3(.46+.40*f,.18+.03*f,-.60+.16*f),e=vec3(.34+.34*f,.46-.06*f,-.56+.12*f);r=SU(r,vec2(smin(cone(p,a,b,.085,.06),cone(p,b,e,.06,.008),.03),BONE),.03);}
  if(r.x<.08)r.x+=(fbm3(p*10.)-.5)*.03;return r;
