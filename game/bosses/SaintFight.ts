@@ -19,7 +19,7 @@ const say = (s: Fight, kind: string, x = 0, y = 0) => { s.events.push({ kind, x,
 const home = (h: { x: number; y: number }, side: number) => { h.x += (REST[side][0] - h.x) * .08; h.y += (REST[side][1] - h.y) * .08; };
 function strike(s: Fight, kind: Attack, h: Target, extra: Partial<Act> = {}) {
   const a: Act = { kind, t: 0, warn: WARN[kind] * LEVELS[s.level].warn, n: 0, done: false, x: h.x, y: h.y + 12, side: h.x < 0 ? -1 : 1, gap: 0, ...extra };
-  if (kind === 'bite') { s.turn = Math.abs(h.x) > 45 ? -Math.sign(h.x) : -s.turn; a.gap = clamp(h.x + s.turn * 55, -140, 140); } s.attacks.push(a); say(s, 'warn', a.x); say(s, 'warn' + kind[0].toUpperCase() + kind.slice(1), a.x); return a;
+  if (kind === 'bite') { s.turn = Math.abs(h.x) > 45 ? -Math.sign(h.x) : -s.turn; a.gap = clamp(h.x + s.turn * 55, -140, 140); } s.attacks.push(a); say(s, 'warn' + kind[0].toUpperCase() + kind.slice(1), a.x); return a;
 }
 /** Where a ring's opening points: a floor position the hero can reach, never the spot they already stand on. */
 function opening(s: Fight, from: number): Open {
