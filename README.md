@@ -61,9 +61,10 @@ Pull requests are tested and built, but not published. This needs one setting, o
 - `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there.
 - `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
 - `game/bosses/SaintFight.ts` holds the fight. Only the part that is attacking can be hurt, and it glows from within. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound.
+- The Saint's phases are written like music. A phase is a list of bars, a bar is a list of cues, and a cue says on which beat of the boss track a blow lands. Mouth, heart and hands are three parts that can play at once, and no part ever gets two things to do. A phase plays its bars in teaching order first and shuffled after that, without a pause between them in its last third. A new tempo in `game/audio/tracks.json` moves every blow with it, so run the tests again.
 - `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare.
 
-`npm test` checks two things that matter when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds, and a simple test player can finish the run on Normal.
+`npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
 
 ## The studio intros
 
