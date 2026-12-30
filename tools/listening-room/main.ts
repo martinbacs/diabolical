@@ -38,11 +38,11 @@ function draw() {
 draw();
 
 const BOARD: [string, [SoundName, string][]][] = [
-  ['Hero', [['shot', 'Shot'], ['jump', 'Jump'], ['land', 'Land'], ['step', 'Step'], ['hurt', 'Hurt'], ['death', 'Death'], ['respawn', 'Return'], ['pickup', 'Pickup']]],
+  ['Hero', [['shot', 'Shot'], ['jump', 'Jump'], ['land', 'Land'], ['dash', 'Dash'], ['winded', 'Out of breath'], ['step', 'Step'], ['hurt', 'Hurt'], ['death', 'Death'], ['respawn', 'Return'], ['pickup', 'Pickup']]],
   ['What shots hit', [['hit', 'Flesh'], ['bone', 'Bone'], ['blocked', 'Blocked']]],
   ['Zone enemies', [['enemyWake', 'Wakes'], ['scrabble', 'Scrabbles'], ['enemyOpen', 'Opens'], ['enemyShot', 'Shoots'], ['enemyDive', 'Dives'], ['enemyDie', 'Dies'], ['warn', 'Ambush stirs'], ['cocoon', 'Cocoon tears']]],
   ['The place', [['vent', 'Fire vent'], ['checkpoint', 'Checkpoint'], ['gate', 'Bone gate']]],
-  ['The Pelvic Saint', [['warnSpit', 'About to spit'], ['spit', 'Spit'], ['spark', 'Spark'], ['warnAlms', 'About to throw coals'], ['coal', 'Coal thrown'], ['coalLand', 'Coal lands'], ['warnHand', 'Hand about to fall'], ['slam', 'Hand slams'], ['warnSweep', 'About to sweep'], ['warnLitany', 'Litany begins'], ['ring', 'Ring of fire'], ['warnBite', 'About to bite'], ['bite', 'Bite'], ['break', 'Phase ends'], ['bossDie', 'Dies']]],
+  ['The Pelvic Saint', [['warnSpit', 'About to spit'], ['spit', 'Spit'], ['spark', 'Spark'], ['warnAlms', 'About to throw coals'], ['coal', 'Coal thrown'], ['coalLand', 'Coal lands'], ['warnHand', 'Hand about to fall'], ['slam', 'Hand slams'], ['warnSweep', 'About to sweep'], ['warnLitany', 'Litany begins'], ['ring', 'Ring of fire'], ['warnBite', 'About to bite'], ['bite', 'Bite'], ['skullFire', 'Skull breathes fire'], ['break', 'Phase ends'], ['bossDie', 'Dies']]],
   ['Menus and endings', [['select', 'Select'], ['confirm', 'Confirm'], ['won', 'Won'], ['lost', 'Lost']]],
 ];
 const lit = new Map<string, HTMLButtonElement>(); function sound(n: SoundName, x = 0) { if (audio.play(n, x)) { const b = lit.get(n)!; b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 140); } }
