@@ -1,0 +1,54 @@
+// Everything DIABOLICAL can be heard doing, by name. The simulation only emits { kind, x }; the page passes it here.
+import { AudioEngine, type Bus, type Effect } from '../../engine/audio/AudioEngine';
+import sheet from './tracks.json';
+const files = import.meta.glob<string>('../../assets/audio/**/*.{mp3,wav}', { eager: true, query: '?url', import: 'default' });
+const file = (name: string) => { const k = Object.keys(files).find(f => f.endsWith(`/audio/${name}.mp3`)); if (!k) throw new Error(`No audio file for ${name}`); return files[k]; };
+
+/** Rules for each sound. The balance between them is already in the files (tools/audio/sounds.ts). */
+export const EFFECTS = {
+  shot: { voices: 5, gap: 0.05 }, jump: { voices: 2 }, land: { voices: 2 }, step: { voices: 3, gap: 0.09 }, hurt: { voices: 1, duck: 0.5 }, death: { voices: 1, duck: 0.65 }, respawn: { voices: 1 }, pickup: { voices: 2 },
+  hit: { voices: 4, gap: 0.045 }, bone: { voices: 4, gap: 0.045 }, blocked: { voices: 3, gap: 0.06 },
+  enemyWake: { voices: 3, gap: 0.08 }, scrabble: { voices: 2, gap: 0.2 }, enemyDive: { voices: 3 }, enemyOpen: { voices: 3 }, enemyShot: { voices: 4 }, enemyDie: { voices: 4 }, cocoon: { voices: 2 }, vent: { voices: 3, gap: 0.06 }, checkpoint: { voices: 1 }, gate: { voices: 1, duck: 0.4 },
+  warn: { voices: 2, gap: 0.12 }, spit: { voices: 4 }, spark: { voices: 4 }, coal: { voices: 4 }, coalLand: { voices: 4 }, slam: { voices: 2, duck: 0.4 }, ring: { voices: 2, duck: 0.25 }, bite: { voices: 1, duck: 0.5 }, break: { voices: 1, duck: 0.6 }, bossDie: { voices: 1, duck: 0.8 },
+  select: { voices: 2, centre: true }, confirm: { voices: 1, centre: true }, won: { voices: 1, centre: true, bus: 'music' }, lost: { voices: 1, centre: true, bus: 'music' },
+} satisfies Record<string, Omit<Effect, 'urls'>>;
+export type SoundName = keyof typeof EFFECTS;
+export type TrackName = keyof typeof sheet.tracks;
+export const TRACKS = sheet.tracks;
+export const takes = (name: string) => Object.keys(files).filter(f => new RegExp(`/sfx/${name}\\d+\\.\\w+$`).test(f)).sort().map(f => files[f]);
+
+/** Loudness of each bus before the player's own settings. */
+const DESK: Record<Bus, number> = { music: 0.56, effects: 1, ambience: 0.4 };
+const KEY = 'diabolical-sound';
+export interface Volumes { master: number; music: number; effects: number; mute: boolean }
+
+export class GameAudio {
+  engine: AudioEngine | null = null; volumes: Volumes = { master: 0.9, music: 1, effects: 1, mute: false };
+  private song: TrackName | null = null; private ready: Promise<void> | null = null; private paused = false;
+  constructor() { try { Object.assign(this.volumes, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* storage is optional */ } }
+
+  /** Call inside the Start click. Sound begins as files arrive, so the game need not wait for the promise. Safe to call again. */
+  unlock(): Promise<void> {
+    if (this.ready) { void this.engine?.resume(); return this.ready; }
+    let e: AudioEngine; try { e = this.engine = new AudioEngine(); } catch (err) { console.warn('No sound on this device', err); return this.ready = Promise.resolve(); }
+    e.leadIn = sheet.leadIn - sheet.tick; void e.resume(); this.apply();
+    document.addEventListener('visibilitychange', () => { void (document.hidden ? e.sleep() : e.resume()); });
+    if (this.song) void this.start(this.song, 0);
+    return this.ready = Promise.all((Object.keys(EFFECTS) as SoundName[]).map(n => e.define(n, { ...EFFECTS[n], urls: takes(n) }))).then(() => {});
+  }
+  /** Once per drawn frame: the middle of the picture and half its width, in world units. */
+  view(x: number, half: number) { if (this.engine) { this.engine.view.x = x; this.engine.view.half = half; } }
+  /** Unknown names are ignored, so the simulation may emit events that make no sound. */
+  play(kind: string, x?: number, level = 1) { return this.engine?.play(kind, x, level) ?? false; }
+  /** The zone track, the boss track, or silence. */
+  music(name: TrackName | null, fade = 0.6) { this.song = name; if (name) void this.start(name, fade); else void this.engine?.music(null, null, fade); }
+  private start(name: TrackName, fade: number) { return this.engine?.music(name, { url: file(name), ...TRACKS[name] }, fade); }
+  /** Fetches a track early so it can start at once. */
+  prepare(name: TrackName) { return this.engine?.load(file(name)); }
+  /** Boss phase 0, 1 or 2. The music gets there at the next bar line. */
+  phase(n: number) { this.engine?.section(n + 1); }
+  ambience(on: boolean) { void this.engine?.ambience(on ? file('ambience') : null, sheet.ambience); }
+  pause(on: boolean) { this.paused = on; this.engine?.muffle(on); this.apply(); }
+  set(v: Partial<Volumes>) { Object.assign(this.volumes, v); this.apply(); try { localStorage.setItem(KEY, JSON.stringify(this.volumes)); } catch { /* storage is optional */ } }
+  private apply() { const e = this.engine, v = this.volumes; if (!e) return; e.volume('master', v.mute ? 0 : v.master ** 2); e.volume('music', DESK.music * v.music ** 2 * (this.paused ? 0.6 : 1)); e.volume('ambience', DESK.ambience * v.music ** 2); e.volume('effects', DESK.effects * v.effects ** 2); }
+}

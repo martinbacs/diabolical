@@ -21,4 +21,4 @@ const carvings = (): Plugin => ({
   },
 });
 // A relative base lets one build run from any folder, including a GitHub Pages project path.
-export default defineConfig({ base: './', build: { rollupOptions: { input: ['index.html', 'lab.html'] } }, plugins: [glsl(), carvings()], server: { port: 8200, watch: { ignored: ['**/assets/carvings/**'] } } });
+export default defineConfig({ base: './', build: { rollupOptions: { input: ['index.html', 'lab.html', 'sound.html'] } }, plugins: [glsl(), carvings()], server: { port: 8200, watch: { ignored: ['**/assets/carvings/**'] } } });
