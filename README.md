@@ -47,8 +47,8 @@ Pull requests are tested and built, but not published. This needs one setting, o
 | Fire | Click or hold | X or J |
 | Jump | Space, K or Z | Space, K or Z |
 | Sprint, while there is breath | Hold Shift | Hold Shift |
-| Slide; in the air, a dash | C or L | C or L |
-| Lie flat | S | Down |
+| Slide; in the air, a dash. Uses breath, nothing hurts him for a moment | C or L | C or L |
+| Lie flat; with left or right, crawl | S | Down |
 | Stand still and aim | | Q or V |
 | Pause, volumes | P | P |
 | Sound on or off | M | M |

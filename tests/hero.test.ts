@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Hero, type Keys } from '../game/player/Hero'; import { HERO } from '../game/player/sheet';
+import { COST, Hero, type Keys } from '../game/player/Hero'; import { HERO } from '../game/player/sheet';
 const play = (n: number, keys: (i: number) => Keys, h = new Hero()) => { for (let i = 0; i < n; i++) { h.update(1 / 60, keys(i), 192, i / 60); h.sprites(i / 60, 42).forEach(s => { if (!HERO.frames[s.frame]) throw new Error(`no frame ${s.frame}`); }); } return h; };
 const angle = (k: Keys, h = new Hero()) => { h.shots = []; play(1, () => k, h); const s = h.shots[0]; return Math.round(Math.atan2(s.vy, s.vx) * 180 / Math.PI); };
 it('fires in all eight directions', () => {
@@ -32,3 +32,13 @@ it('forgives a jump pressed just after an edge or just before landing', () => {
   const h = new Hero(); h.x = 0; h.y = 40; h.bounds = [0, 2000]; h.floor = x => x < 30 ? 40 : 0; while (h.grounded) play(1, () => ({ right: true }), h); play(3, () => ({ right: true }), h); play(1, () => ({ right: true, jump: true }), h); expect(h.vy).toBeGreaterThan(200);
   const g = new Hero(); play(20, () => ({ jump: true }), g); let early = false; for (let i = 0; i < 60 && !early; i++) { play(1, () => ({}), g); early = g.vy < 0 && g.y < 18; } play(8, () => ({ jump: true }), g); expect(g.vy).toBeGreaterThan(150);
 });
+it('crawls slowly both ways while down is held, and still lies low', () => {
+  const h = new Hero(); h.bounds = [-1e4, 1e4]; const x = h.x; play(60, () => ({ down: true, right: true, sprint: true, aim: [50, 0] }), h); expect(h.prone).toBe(true); expect(h.x - x).toBeGreaterThan(25); expect(h.x - x).toBeLessThan(40); expect(h.box[3]).toBe(6); play(60, () => ({ down: true, left: true, aim: [50, 0] }), h); expect(Math.abs(h.x - x)).toBeLessThan(6); expect(h.dir).toBe(1);
+  const keys = play(20, () => ({ down: true, right: true })); expect(keys.prone).toBe(false); const lay = play(20, i => ({ down: true, right: i > 5 })); expect(lay.prone).toBe(true);
+});
+it('cannot be hit in an air dash or early in a slide, and pays for both', () => {
+  const h = new Hero(); h.bounds = [-1e4, 1e4]; play(15, () => ({ jump: true }), h); const x = h.x; play(1, () => ({ jump: true, dash: true, right: true }), h); expect(h.stamina).toBeCloseTo(1 - COST); let n = 0; while (h.immune) { expect(h.hit(0)).toBe(false); play(1, () => ({}), h); n++; } expect(n).toBeGreaterThan(7); expect(n).toBeLessThan(12); expect(h.x - x).toBeGreaterThan(50); expect(h.x - x).toBeLessThan(70); expect(h.hit(0)).toBe(true);
+  const s = play(1, () => ({ dash: true })); expect(s.immune).toBe(true); play(14, () => ({}), s); expect(s.state).toBe('slide'); expect(s.immune).toBe(false); expect(s.hit(0)).toBe(true);
+});
+it('has breath for two dashes in a row, not three', () => { const h = new Hero(); h.bounds = [-1e4, 1e4]; let slides = 0, was = 'free', refused = false; for (let i = 0; i < 72; i++) { h.update(1 / 60, { dash: i % 4 === 0 }, 192, i / 60); if (h.state === 'slide' && was !== 'slide') slides++; was = h.state; refused ||= h.refused > 0; } expect(slides).toBe(2); // the third has to wait
+  expect(refused).toBe(true); });
