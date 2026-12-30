@@ -1,0 +1,70 @@
+// Small WebGL 2 helpers. No game knowledge lives here.
+export type GL = WebGL2RenderingContext;
+export type Uniforms = Record<string, WebGLTexture | Float32Array | number[] | number | null | undefined>;
+
+export function createGL(canvas: HTMLCanvasElement): GL {
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+  if (!gl) throw new Error('This browser has no WebGL 2, which the renderer needs.');
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))
+    throw new Error('This graphics card cannot draw to floating-point textures, which the renderer needs.');
+  return gl;
+}
+
+export const QUAD_VS = `out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
+
+export class Program {
+  private p: WebGLProgram; private v: WebGLShader; private f: WebGLShader;
+  private info: { key: string; loc: WebGLUniformLocation | null; type: number }[] | null = null;
+  constructor(private gl: GL, private name: string, fs: string, vs = QUAD_VS) {
+    const make = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, HEAD + src); gl.compileShader(s); return s; };
+    this.p = gl.createProgram()!; this.v = make(gl.VERTEX_SHADER, vs); this.f = make(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(this.p, this.v); gl.attachShader(this.p, this.f); gl.linkProgram(this.p);
+  }
+  /** False while the browser is still compiling in the background. Asking never makes the page wait. */
+  ready(ext: { COMPLETION_STATUS_KHR: number } | null) { return !!this.info || !ext || !!this.gl.getProgramParameter(this.p, ext.COMPLETION_STATUS_KHR); }
+  /** Finishes the link now, so the cost lands in loading and not in the first frame. */
+  warm() { if (!this.info) this.finish(); }
+  // Checked on first use, so the browser can compile every program in parallel.
+  private finish() {
+    const { gl, p } = this;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost())
+      throw new Error(`${this.name}: ${gl.getShaderInfoLog(this.v) || ''} ${gl.getShaderInfoLog(this.f) || ''} ${gl.getProgramInfoLog(p) || ''}`);
+    this.info = Array.from({ length: gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number }, (_, i) => {
+      const a = gl.getActiveUniform(p, i)!; return { key: a.name.replace('[0]', ''), loc: gl.getUniformLocation(p, a.name), type: a.type };
+    });
+  }
+  use(values: Uniforms) {
+    const { gl } = this; if (!this.info) this.finish(); gl.useProgram(this.p); let unit = 0;
+    for (const { key, loc, type } of this.info!) {
+      const x = values[key] as any;
+      if (type === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x ?? null); gl.uniform1i(loc, unit++); }
+      else if (x === undefined) throw new Error(`${this.name}: missing uniform ${key}`);
+      else if (type === gl.FLOAT) typeof x === 'number' ? gl.uniform1f(loc, x) : gl.uniform1fv(loc, x);
+      else if (type === gl.INT) gl.uniform1i(loc, x);
+      else if (type === gl.FLOAT_VEC2) gl.uniform2fv(loc, x); else if (type === gl.FLOAT_VEC3) gl.uniform3fv(loc, x); else if (type === gl.FLOAT_VEC4) gl.uniform4fv(loc, x);
+    }
+  }
+}
+
+// A render target that reallocates only when its size changes.
+export class Target {
+  w = 0; h = 0; tex: WebGLTexture[] = []; private fb: WebGLFramebuffer; private rb: WebGLRenderbuffer | null = null;
+  constructor(private gl: GL, private formats: number[], private depth = false) { this.fb = gl.createFramebuffer()!; }
+  size(w: number, h: number): this {
+    w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); if (w === this.w && h === this.h) return this;
+    const { gl } = this; this.dispose(false); this.w = w; this.h = h; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    this.tex = this.formats.map((f, i) => {
+      const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h);
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); return t;
+    });
+    if (this.depth) { this.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb); }
+    gl.drawBuffers(this.formats.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); this.clear(); return this;
+  }
+  bind(): this { this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.fb); this.gl.viewport(0, 0, this.w, this.h); return this; }
+  clear(): this { const { gl } = this; this.bind(); this.formats.forEach((_, i) => gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0])); if (this.depth) gl.clearBufferfv(gl.DEPTH, 0, [1]); return this; }
+  dispose(all = true) { this.tex.forEach(t => this.gl.deleteTexture(t)); this.tex = []; if (this.rb) this.gl.deleteRenderbuffer(this.rb); this.rb = null; if (all) this.gl.deleteFramebuffer(this.fb); }
+  get res(): [number, number] { return [this.w, this.h]; }
+}
