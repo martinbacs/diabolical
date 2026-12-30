@@ -88,33 +88,30 @@ vec2 man(vec3 p,int v){
  r=U(r,vec2(smax(abs(length((p-vec3(0,0,.16)).xz)-.47)-.03,abs(p.y+1.0+.35*(p.z+.3))-.13,.04),SHIRT));r=U(r,vec2(smin(ell(p-vec3(0,-1.22,-.36),vec3(.13,.11,.09)),cone(p,vec3(0,-1.3,-.36),vec3(0,-2.4,-.52),.07,.17),.04),TIE));
  return vec2(r.x*.8,r.y);
 }
-// ---- the whole name on one platter (used by the Supper intro). odd swaps the M and the E of GAMES.
-#define N(ax,ay,bx,by) w=min(w,seg(p,vec2(ax,ay),vec2(bx,by)))
-float letter(vec2 p,int c){float w=1e3; // skeletons, one unit high, centred
- if(c==0){N(-.3,-.46,-.27,.46);N(-.27,.46,0.,-.12);N(0.,-.12,.27,.46);N(.27,.46,.3,-.46);}
- else if(c==1){N(-.3,-.46,0.,.48);N(0.,.48,.3,-.46);N(-.19,-.14,.19,-.14);}
- else if(c==2){N(-.22,-.46,-.22,.46);N(-.22,.46,.03,.46);N(-.22,.0,.03,.0);w=min(w,arc(p,vec2(.03,.23),vec2(.24,.23),-PI/2.,PI));N(.02,.0,.29,-.46);}
- else if(c==3){N(-.22,-.46,-.22,.46);N(-.22,.46,.0,.46);N(-.22,.03,.02,.03);N(-.22,-.46,.02,-.46);w=min(w,min(arc(p,vec2(.0,.245),vec2(.22,.215),-PI/2.,PI),arc(p,vec2(.02,-.215),vec2(.27,.245),-PI/2.,PI)));}
- else if(c==4||c==5){w=arc(p,vec2(.03,0.),vec2(.31,.46),.85,2.*PI-1.7);if(c==5){N(.25,-.34,.27,-.03);N(.27,-.03,.06,-.03);}}
- else if(c==6){N(-.22,-.46,-.22,.46);N(-.22,.46,.25,.46);N(-.22,.01,.17,.01);N(-.22,-.46,.27,-.46);}
- else if(c==7){w=min(arc(p,vec2(0.,.225),vec2(.24,.235),.5,PI*1.5-.5),arc(p,vec2(0.,-.235),vec2(.26,.225),-PI+.5,PI*1.5-.5));}
- else if(c==8){N(0.,-.46,0.,.46);}
- else if(c==9){N(-.2,.46,-.2,-.46);N(-.2,-.46,.27,-.46);}
- else if(c==10){w=arc(p,vec2(0.),vec2(.3,.46),0.,2.*PI);}
- else if(c==11){N(-.22,-.46,-.22,.46);N(-.22,.46,.03,.46);N(-.22,-.04,.03,-.04);w=min(w,arc(p,vec2(.03,.21),vec2(.25,.25),-PI/2.,PI));}
+// ---- the whole name laid out in loose spaghetti on an empty plate (used by the Supper intro)
+// One pen stroke is a handful of separate strands lying side by side, crossing over each other, none of them the same length.
+float laid(float s,float v,float z,float len,float seed){float d=1e3;if(abs(v)>.36||s<-.36||s>len+.36)return length(vec3(max(abs(v)-.2,0.),max(max(-s,s-len)-.2,0.),max(abs(z)-.1,0.)));
+ for(int k=0;k<7;k++){float f=float(k),a=h11(seed*7.3+f*3.1),b=h11(seed*3.7+f*5.9+1.);float e=clamp(s,-.03-.13*a*a,len+.03+.13*b*b),o=(f-3.)*.029;
+  float w=o+.045*sin(e*(3.2+3.*a)+b*6.3)+.016*sin(e*11.+a*20.),h=.03-.075*b-.04*sin(e*(4.+3.*b)+a*6.3+f);d=min(d,length(vec3(s-e,v-w,z-h))-.033-.004*a);}
+ return d;}
+// The strokes of M A R B C G E S, one unit high and centred: a line from xy to zw, or, where BOW has a length, an arc (centre, radii).
+const vec4 PEN[28]=vec4[28](vec4(-0.300,-0.460,-0.270,0.460),vec4(-0.270,0.460,0.000,-0.120),vec4(0.000,-0.120,0.270,0.460),vec4(0.270,0.460,0.300,-0.460),vec4(-0.300,-0.460,0.000,0.480),vec4(0.000,0.480,0.300,-0.460),vec4(-0.190,-0.140,0.190,-0.140),vec4(-0.220,-0.460,-0.220,0.460),vec4(-0.220,0.460,0.030,0.460),vec4(-0.220,0.000,0.030,0.000),vec4(0.030,0.230,0.240,0.230),vec4(0.020,0.000,0.290,-0.460),vec4(-0.220,-0.460,-0.220,0.460),vec4(-0.220,0.460,0.000,0.460),vec4(-0.220,0.030,0.020,0.030),vec4(-0.220,-0.460,0.020,-0.460),vec4(0.000,0.245,0.220,0.215),vec4(0.020,-0.215,0.270,0.245),vec4(0.030,0.000,0.310,0.460),vec4(0.030,0.000,0.310,0.460),vec4(0.260,-0.300,0.260,-0.130),vec4(0.250,-0.110,0.090,-0.110),vec4(-0.220,-0.460,-0.220,0.460),vec4(-0.220,0.460,0.250,0.460),vec4(-0.220,0.010,0.170,0.010),vec4(-0.220,-0.460,0.270,-0.460),vec4(0.000,0.225,0.240,0.235),vec4(0.000,-0.235,0.260,0.225));
+const vec2 BOW[28]=vec2[28](vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(-1.571,3.142),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(-1.571,3.142),vec2(-1.571,3.142),vec2(0.850,4.583),vec2(1.050,4.750),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.000,0.000),vec2(0.500,4.212),vec2(-2.642,4.212));
+const ivec2 NAME[11]=ivec2[11](ivec2(0,4),ivec2(4,3),ivec2(7,5),ivec2(12,6),ivec2(4,3),ivec2(18,1),ivec2(19,3),ivec2(4,3),ivec2(0,4),ivec2(22,4),ivec2(26,2)); // first stroke, how many
+float letter(vec3 p,int k){float w=1e3;ivec2 g=NAME[k];
+ for(int i=0;i<6;i++){if(i>=g.y)break;vec4 a=PEN[g.x+i];vec2 b=BOW[g.x+i];float s,v,l,m=1.;
+  if(b.y>0.){vec2 q=(p.xy-a.xy)/a.zw;float R=(a.z+a.w)*.5,e=length(q),t=mod(atan(q.y,q.x)-b.x+(2.*PI-b.y)*.5,2.*PI)-(2.*PI-b.y)*.5;s=t*R;l=b.y*R;v=(e-1.)*mix(min(a.z,a.w),length(p.xy-a.xy)/max(e,.001),.8);m=.85;}
+  else{vec2 e=a.zw-a.xy,q=p.xy-a.xy;l=length(e);e/=l;s=dot(q,e);v=e.x*q.y-e.y*q.x;}
+  w=min(w,laid(s,v,p.z,l,float(k*13+i))*m);}
  return w;}
-float row(vec2 p,int r,bool odd){float n=r==1?7.:r==0?6.:5.,cw=r==1?.8:.86,best=1e3,i0=floor(p.x/cw+n*.5);
- for(int j=-1;j<2;j++){float i=i0+float(j);if(i<0.||i>=n)continue;int k=int(i);int c=r==0?(k==0?0:k==1?1:k==2?2:k==3?3:k==4?1:4):r==1?(k==0?1:k==1?8:k==2?-1:k==3?7:k==4?9:k==5?10:11):(k==0?5:k==1?1:k==2?(odd?6:0):k==3?(odd?0:6):7);
-  if(c<0)continue;vec2 q=vec2(p.x-(i+.5-n*.5)*cw,p.y);q=rot((h11(i*3.1+float(r)*7.)-.5)*.13)*q;best=min(best,letter(q,c));}
+// Letters too far away to matter are left out altogether, which keeps the soft shadows on the plate clean.
+float words(vec3 p){float best=1e3;for(int r=0;r<2;r++){vec3 a=p-vec3(0,r==0?.66:-.66,0);if(abs(a.y)>1.1)continue;float n=r==0?6.:5.,x=a.x/.92+n*.5,i0=floor(x),side=fract(x)>.5?1.:-1.;
+ for(int j=0;j<2;j++){float i=i0+side*float(j);if(i<0.||i>=n)continue;int k=int(i)+r*6;vec3 q=vec3(a.x-(i+.5-n*.5)*.92,a.yz);q.xy=rot((h11(float(k)*3.1)-.5)*.13)*q.xy;best=min(best,letter(q,k));}}
  return best;}
-vec2 platter(vec3 p,bool odd){
- float R=length(p.xy/vec2(4.35,2.72)),e=(R-1.)*2.72;vec2 r=vec2(max(e,abs(p.z-.42+.3*smoothstep(-.75,0.,e))-.05)*.7,PLATE);
- float b=ell(p-vec3(0,0,.42),vec3(3.75,2.25,.42));if(b<.3){float h=strands(p.xy,3.5),rim=smoothstep(.5,.8,length(p.xy/vec2(3.75,2.25)));h*=mix(.42,1.,rim);r=U(r,vec2(b-.1*h,h>mix(.36,.42,rim)?NOODLE:GOO));}else r=U(r,vec2(b-.12,NOODLE));
- for(int i=0;i<7;i++){float f=float(i),a=f*.9+.35;vec2 c=vec2(cos(a)*3.5,sin(a)*1.98);float m=length(p-vec3(c,.14))-(.24+.07*h11(f+3.));if(m<.15)m+=(fbm3(p*9.)-.5)*.1;r=U(r,vec2(m,MEAT));}
- for(int i=0;i<3;i++){float f=float(i);vec3 q=p-vec3(-2.95+f*.2,1.05+.13*sin(f*3.),-.02);q.xy=rot(f*1.1-.5)*q.xy;r=U(r,vec2(ell(q,vec3(.24,.12,.03+.02*abs(sin(q.x*9.)))),LEAF));}
- vec2 q=p.xy+.02*vec2(sin(p.y*6.+p.x*2.),sin(p.x*5.));float w=min(row((q-vec2(0,1.27))/1.02,0,odd)*1.02,min(row(q/1.1,1,odd)*1.1,row((q-vec2(0,-1.27))/1.02,2,odd)*1.02));
- float tr=abs(w-.062),z=p.z+.16+.03*sin(p.x*8.+w*30.)+.025*sin(p.y*9.);r=U(r,vec2(max(w-.09,abs(p.z-.05)-.18),GOO));r=U(r,vec2(length(vec2(tr,z))-.066,WORD));
- return vec2(r.x*.6,r.y);
+vec2 platter(vec3 p){
+ float e=(length(p.xy/vec2(4.35,2.72))-1.)*2.72;vec2 r=vec2(max(e,abs(p.z-.19+.2*smoothstep(-.45,-.06,e))-.05)*.7,PLATE);
+ float w=words(p/1.15)*1.15;
+ return U(r,vec2(w*.8,WORD));
 }
 // ---- the hand
 float finger(vec3 p,vec3 a,vec3 b,vec3 c,float r){return smin(smin(cone(p,a,b,r*1.05,r*.95),cone(p,b,c,r*.95,r*.8),.04),length(p-b)-r*1.06,.05);}
@@ -136,7 +133,7 @@ vec2 fork(vec3 p){
  r=arm(p,r);float k=cone(p,vec3(-.05,.3,-.14),vec3(.02,1.25,-.2),.05,.045);k=smin(k,ell(p-vec3(.02,1.36,-.2),vec3(.2,.14,.05)),.08);for(int i=0;i<5;i++){float x=-.15+.085*float(i);k=min(k,cone(p,vec3(.02+x,1.42,-.2),vec3(.02+x*1.15+.03*sin(float(i)*4.),1.95,-.26),.026,.016));}r=U(r,vec2(k,METAL));
  float b=ell(p-vec3(.04,1.72,-.2),vec3(.34,.26,.28));if(b<.25)r=U(r,pasta(p,b,vec2(p.x*.4+.6,p.y*1.9+.35*p.x),4.4));else r=U(r,vec2(b-.1,NOODLE));return vec2(r.x*.75,r.y);
 }
-vec2 map(vec3 p){return uPiece<2?metal(p,uPiece):uPiece==2?slop(p):uPiece==3?slap(p):uPiece==4?fork(p):uPiece==5?metal(p,2):uPiece==6?plate(p):uPiece>10?platter(p,uPiece==12):man(p,uPiece-7);}
+vec2 map(vec3 p){return uPiece<2?metal(p,uPiece):uPiece==2?slop(p):uPiece==3?slap(p):uPiece==4?fork(p):uPiece==5?metal(p,2):uPiece==6?plate(p):uPiece>10?platter(p):man(p,uPiece-7);}
 void skin(vec3 p,vec3 n,float m,float ao,float cav,out vec3 a,out float g,out float e){
  float f=fbm3(p*6.),f2=fbm3(p*19.);e=0.;g=.9;
  if(m<1.5){a=vec3(.9);g=1.;}

@@ -1,7 +1,7 @@
 #include "../../spaghetti/shaders/light.glsl"
 // One tall picture: a plate on a table, and above it a man, the way a computer once imagined him. The camera moves over it.
 in vec2 uv;out vec4 o;
-uniform sampler2D uA0,uA1,uA2,uB0,uB1,uB2,uF0,uF1,uF2,uP0,uP1,uP2,uQ0,uQ1,uQ2;uniform vec4 uManB,uFB,uPB,uMan,uFork,uPlate;uniform vec2 uView,uMouth;uniform float uT,uTime,uMix,uSlurp,uCamera,uZoom,uLight,uSwap,uReach,uOdd;
+uniform sampler2D uA0,uA1,uA2,uB0,uB1,uB2,uF0,uF1,uF2,uP0,uP1,uP2;uniform vec4 uManB,uFB,uPB,uMan,uFork,uPlate;uniform vec2 uView,uMouth;uniform float uT,uTime,uMix,uSlurp,uCamera,uZoom,uLight,uReach,uOdd;
 const float EDGE=-80.; // where the table begins
 vec2 flow(vec2 l,float s){return vec2(vn(l*s+vec2(uT*1.3,3.)),vn(l*s+vec2(8.,-uT*1.2)))-.5;}
 vec2 ease(vec2 l,float s){return vec2(vn(l*s+vec2(uTime*.9,3.)),vn(l*s+vec2(8.,-uTime*.8)))-.5;}
@@ -21,12 +21,12 @@ void main(){
   float weave=.93+.07*sin(p.x*2.6)*sin(p.y*2.6),fold=.85+.3*vn(p*vec2(.011,.02)+4.);c=mix(vec3(.4,.018,.016),vec3(.62,.52,.42),(g.x+g.y)*.5)*weave*fold;
   vec2 d=(p-uPlate.xy)*vec2(.62,1.);c*=.035+.5*exp(-dot(d-vec2(-30,40),d-vec2(-30,40))*.00009);
   float sh=length((p-uPlate.xy-vec2(9,-9))/vec2(4.35,2.72)/uPlate.z);c*=mix(.25,1.,smoothstep(.93,1.16,sh));}
- // the plate. While two letters trade places the picture cannot decide which is where.
- vec2 l=local(p,uPlate),lw=l+ease(l*1.4,1.6)*(.02+.05*uOdd+.14*uSwap*(1.-uSwap));bool wrong=vn(l*5.+uTime*.6)*.8+.1<uSwap;
- if(wrong?take(uQ0,uQ1,uQ2,uPB,lw,n,m,x):take(uP0,uP1,uP2,uPB,lw,n,m,x)){c=warm(n,m,x,0.,.7);float id=floor(x.x*16.+1.5);c*=id==3.?1.4:id==1.?.42:.62;c*=.6+.55*exp(-dot(l-vec2(-1.,.8),l-vec2(-1.,.8))*.09);}
+ // the plate.
+ vec2 l=local(p,uPlate),lw=l+ease(l*1.4,1.6)*(.006+.05*uOdd);
+ if(take(uP0,uP1,uP2,uPB,lw,n,m,x)){c=warm(n,m,x,0.,.7);float id=floor(x.x*16.+1.5);c*=id==13.?vec3(.04,.05,.07):vec3(.8,.77,.68);if(id==13.)c+=vec3(.5,.42,.32)*.07*pow(max(0.,dot(normal(n,0.),normalize(vec3(-.3,.45,.85)))),24.);c*=.6+.55*exp(-dot(l-vec2(-1.,.8),l-vec2(-1.,.8))*.09);}
  if(p.y<=EDGE)c*=mix(vec3(1.32,1.06,.82),vec3(1),uOdd);
  // strands from the plate to his mouth. Two of them have other plans.
- if(uReach>0.)for(int i=0;i<12;i++){float f=float(i),r=h11(f*3.+2.);vec2 A=uMouth+vec2((f-6.)*1.5,2.*sin(f*2.)),B=vec2(uPlate.x-62.+f*11.,uPlate.y+88.+5.*sin(f*3.));if(i==11){A=uMan.xy+uMan.z*vec2(.72,.34);B=uFork.xy+vec2(0,60.);}if(i==4)A=uMan.xy+uMan.z*vec2(-.42,.02);
+ if(uReach>0.)for(int i=0;i<12;i++){float f=float(i),r=h11(f*3.+2.);vec2 A=uMouth+vec2((f-6.)*1.5,2.*sin(f*2.)),B=vec2(uPlate.x+45.5*(floor(f*.5)-2.5)+(i%2==0?-5.:5.),uPlate.y+48.+5.*sin(f*3.));if(i==11){A=uMan.xy+uMan.z*vec2(.72,.34);B=uFork.xy+vec2(0,60.);}if(i==4)A=uMan.xy+uMan.z*vec2(-.42,.02);
   float t=(p.y-B.y)/(A.y-B.y);if(t<0.||t>uReach*(1.15-.15*r))continue;float X=mix(B.x,A.x,t*t*(3.-2.*t))+(9.*sin(t*7.+f*1.9+uT*(uSlurp>.5?16.:2.5))+4.*sin(t*15.-uT*5.+f))*t*(1.-t)*(uSlurp>.5?1.5:2.4);if(i%3==0&&uSlurp<.5&&t<.55+.1*r&&i!=11&&uReach>=1.)continue;if(i==11&&uOdd<1.)continue;c=strand(c,vec2(p.x-X,p.y+uT*90.*uSlurp),1.8+.6*r);}
  l=local(p,uFork);l+=flow(l,2.6)*.13;if(take(uF0,uF1,uF2,uFB,l,n,m,x))c=warm(n,m,x,uFork.w,1.);
  // steam
