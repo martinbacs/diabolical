@@ -1,8 +1,9 @@
 // Draws a studio intro at any moment, and renders its soundtrack to samples. For checking and for recording a video.
-// ?show=roar picks the older one, ?t=3.2 the moment.
+// ?show=roar or ?show=spaghetti picks a stored one, ?t=3.2 the moment.
 import { SLOP } from '../../branding/marbac-games/slop';
 import { ROAR } from '../../branding/marbac-games/roar';
-const q = new URLSearchParams(location.search), show = q.get('show') === 'roar' ? ROAR : SLOP, pic = show.open(document.querySelector('canvas')!), words = document.querySelector('p')!, w = window as any;
+import { SPAGHETTI } from '../../branding/marbac-games/spaghetti';
+const q = new URLSearchParams(location.search), show = { roar: ROAR, spaghetti: SPAGHETTI }[q.get('show') ?? ''] ?? SLOP, pic = show.open(document.querySelector('canvas')!), words = document.querySelector('p')!, w = window as any;
 while (!pic.prepare()) await new Promise(r => setTimeout(r, 10));
 w.at = (t: number, calm = false) => { pic.draw(t, calm); words.textContent = show.captions.find(c => t >= c.from && t < c.to)?.text ?? ''; };
 w.end = show.end;
