@@ -1,10 +1,10 @@
 // A small sequencer and mixing desk. Tracks write notes into stems; each stem is set to a measured loudness, so the
 // balance between instruments is a list of numbers and not a guess.
-import { SR, add, bell, db, duck, each, echo, glue, limit, loudness, put, random, reverb, scale, stereo, svf, voice, warm, type Mono, type Patch, type Stereo } from './dsp.ts';
+import { SR, add, bell, db, duck, each, echo, glue, limit, loudness, put, random, reverb, scale, stereo, svf, torn, voice, warm, type Mono, type Patch, type Stereo } from './dsp.ts';
 
 export interface Section { name: string; from: number; to: number }
-export interface Channel { lufs: number; echo?: number; hall?: number; duck?: number; hp?: number; lp?: number; width?: number; fx?: (b: Stereo) => Stereo }
-export interface Track { name: string; bpm: number; bars: number; swing: number; target: number; sections: Section[]; score(s: Song): void; desk(s: Song): Record<string, Channel> }
+export interface Channel { lufs: number; echo?: number; hall?: number; duck?: number; /** Send to the crusher, in dB. */ grit?: number; hp?: number; lp?: number; width?: number; fx?: (b: Stereo) => Stereo }
+export interface Track { name: string; bpm: number; bars: number; swing: number; target: number; sections: Section[]; /** Loudness from a bar onwards, in dB: rooms to breathe in and walls to run into. */ lift?: [number, number][]; /** Holes: bar, first step, last step. Only echoes sound in them. */ stops?: [number, number, number][]; score(s: Song): void; desk(s: Song): Record<string, Channel> }
 /** Silence before bar 0. A single tick inside it lets the game find the exact start in any browser. */
 export const LEAD_IN = 0.25, TICK = 0.05;
 
@@ -35,13 +35,17 @@ export class Song {
   }
   /** Sums finished stems, adds the shared echo and hall, and masters the result. Needs the score to have been played, for the kick times. */
   mix(stems: [string, Stereo][]) {
-    const N = this.seconds, { target, sections } = this.track, desk = this.track.desk(this), bus = stereo(N), hall = stereo(N), delay = stereo(N);
-    for (const [name, b] of stems) { const c = desk[name]; add(bus, b); if (c.echo) add(delay, b, db(c.echo)); if (c.hall) add(hall, b, db(c.hall)); }
+    const N = this.seconds, { target, sections } = this.track, desk = this.track.desk(this), bus = stereo(N), hall = stereo(N), delay = stereo(N), grit = stereo(N);
+    for (const [name, b] of stems) { const c = desk[name]; add(bus, b); if (c.echo) add(delay, b, db(c.echo)); if (c.hall) add(hall, b, db(c.hall)); if (c.grit !== undefined) add(grit, b, db(c.grit)); }
+    // The crusher: everything sent here is flattened and torn together, then tucked under the clean sound.
+    const crushed = each(glue(grit, -30, 6, 0.004, 0.09), x => svf(svf(torn(x, 9), 'hp', 130), 'lp', 7500)); add(bus, crushed, db(-21.5 - loudness(crushed)));
+    for (const [bar, a, z] of this.track.stops ?? []) { const i0 = Math.round(this.at(bar, a) * SR), i1 = Math.round(this.at(bar, z) * SR); for (const c of bus) for (let i = i0; i < i1; i++) c[i] *= Math.max(0, 1 - (i - i0) / 500); }
     const e = echo(delay, 45 / this.bpm, 0.42); add(hall, e, 0.35); duck(e, this.kicks, 0.35, 0.09); add(bus, e);
     const h = each(reverb(hall, 2.3, 3600, 1.15, 0.025), x => svf(x, 'hp', 260)); duck(h, this.kicks, 0.4, 0.1); add(bus, h, 0.55);
     let m = bus; for (let i = 0; i < m[0].length; i++) { const s = (m[0][i] - m[1][i]) / 2; m[0][i] -= s; m[1][i] = s; }
     m[1] = svf(m[1], 'hp', 130); for (let i = 0; i < m[0].length; i++) { const a = m[0][i], s = m[1][i] * 1.35; m[0][i] = a + s; m[1][i] = a - s; }
     m = each(m, x => { const y = bell(bell(bell(svf(x, 'hp', 30), 44, -3.5, 0.9), 320, -1.5, 0.7), 3200, 1.5, 0.6), air = svf(x, 'hp', 5200, 0.6); for (let i = 0; i < y.length; i++) y[i] += air[i] * 0.42; return y; }); scale(m, db(-17 - loudness(m)));
+    (this.track.lift ?? []).forEach(([bar, v], k, all) => { const from = Math.round(this.at(bar) * SR), to = k + 1 < all.length ? Math.round(this.at(all[k + 1][0]) * SR) : m[0].length; for (const c of m) for (let i = from; i < to; i++) c[i] *= db(v); });
     m = glue(m, -16, 2, 0.025, 0.16); m = each(m, x => svf(warm(x, 1.15, 0.05), 'lp', 16500));
     // Tape breath under everything.
     const r = random(4242); for (const c of m) { let l = 0; for (let i = 0; i < c.length; i++) { l += (r() * 2 - 1 - l) * 0.35; c[i] += l * 0.0011; } }

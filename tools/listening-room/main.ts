@@ -5,7 +5,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''
 const button = (text: string, run: () => void, cls = '') => { const b = make('button', text, cls); b.type = 'button'; b.onclick = run; return b; };
 
 const ABOUT: Record<TrackName, string> = { zone: 'First zone', boss: 'First boss' };
-const PLACES: Record<TrackName, [number, string][]> = { zone: [[0, 'Intro'], [12, 'Tune'], [28, 'Break'], [36, 'Full'], [44, 'Second tune'], [60, 'Groove']], boss: [[0, 'Intro'], [4, 'Phase 1'], [36, 'Phase 2'], [68, 'Phase 3']] };
+const PLACES: Record<TrackName, [number, string][]> = { zone: [[0, 'Intro'], [12, 'Tune'], [28, 'Break'], [36, 'Full'], [44, 'Second tune'], [60, 'Groove']], boss: [[0, 'Intro'], [4, 'Phase 1'], [28, 'Phase 2'], [52, 'Phase 3']] };
 let current: TrackName | null = null; const rows = {} as Record<TrackName, { go: HTMLButtonElement; canvas: HTMLCanvasElement; shape: number[]; bars: number }>;
 
 async function play(name: TrackName, bar = 0) {

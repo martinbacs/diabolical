@@ -8,7 +8,7 @@ const load = async (name: string): Promise<Track> => (await import(`./${name}.ts
 export async function render(name: string, only?: string[]): Promise<Stereo> {
   const track = await load(name), song = new Song(track); song.mine = () => false; track.score(song);
   // The slowest stems first, so they are spread out.
-  const slow = ['pad', 'drone', 'arp', 'bass', 'lead', 'high', 'stab', 'under', 'sub'], names = Object.keys(track.desk(song)).filter(n => !only || only.includes(n)).sort((a, b) => (slow.indexOf(a) + 99) % 99 - (slow.indexOf(b) + 99) % 99);
+  const slow = ['growl', 'chug', 'pad', 'drone', 'arp', 'bass', 'lead', 'high', 'stab', 'under', 'sub'], names = Object.keys(track.desk(song)).filter(n => !only || only.includes(n)).sort((a, b) => (slow.indexOf(a) + 99) % 99 - (slow.indexOf(b) + 99) % 99);
   const done: [string, Stereo][] = [];
   await Promise.all(Array.from({ length: Math.min(availableParallelism(), 4) }, () => new Promise<void>((ok, no) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { name } }), next = () => { const n = names.shift(); if (n) w.postMessage(n); else { void w.terminate(); ok(); } };

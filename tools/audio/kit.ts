@@ -1,5 +1,5 @@
 // The one set of instruments every DIABOLICAL track is played on, so they all sound like one machine room.
-import { SR, crush, layer, mono, random, reverb, svf, warm, type Mono, type Patch, type Stereo } from './dsp.ts';
+import { SR, bell, crush, layer, mono, random, reverb, svf, torn, warm, type Mono, type Patch, type Stereo } from './dsp.ts';
 const { PI, sin, exp, pow, min, max } = Math, TAU = PI * 2;
 
 // ---- Drums
@@ -39,6 +39,13 @@ export function ride(seed = 13): Mono { const b = mono(0.5), r = random(seed); f
 /** Air drawn in, ending exactly at the end of the sound. */
 export function inhale(seconds: number, from = 400, to = 7000, seed = 17): Mono { const b = mono(seconds), r = random(seed), n = b.length; for (let i = 0; i < n; i++) b[i] = (r() * 2 - 1) * pow(i / n, 2.6) * min(1, (n - i) / 200); return svf(b, 'bp', t => from * pow(to / from, t / seconds), 0.9); }
 
+/** Hardcore kick: driven until the tail itself is a note. */
+export const HEAVY = { low: 47, top: 380, fall: 0.02, decay: 0.3, drive: 6.5, click: 1.1 };
+/** A hard clip and a speaker cabinet, for the chugs. */
+export const cabinet = (b: Stereo): Stereo => b.map(x => svf(svf(bell(bell(torn(x, 6), 850, 3, 0.9), 2600, 4, 0.9), 'lp', 5600), 'hp', 105)) as Stereo;
+/** A mouth that opens and shuts in time, `beats` to a turn. */
+export const mouth = (bpm: number, beats: number) => (b: Stereo): Stereo => b.map((x, c) => { const t = torn(x, 3.5), open = (s: number) => pow(0.5 - 0.5 * Math.cos(TAU * (s - 0.25) * bpm / 60 / beats + c * 0.5), 1.4), a = svf(t, 'bp', s => 260 + 700 * open(s), 2.4), e = svf(t, 'bp', s => 900 + 1900 * open(s), 3); for (let i = 0; i < a.length; i++) a[i] = a[i] * 1.2 + e[i] + t[i] * 0.25; return a; }) as Stereo;
+
 /** The snare's cut-off hall: big for a moment, then gone. */
 export function gated(b: Stereo, hits: number[], open = 0.2): Stereo {
   const w = reverb(b, 1.6, 6500, 0.8, 0.004), g = new Float32Array(b[0].length), n = Math.floor(open * SR), f = Math.floor(0.035 * SR);
@@ -53,6 +60,10 @@ export const PATCH = {
   bass: { osc: [saw(-5, 0.8), pulse(0.38, 6, 0.6), { wave: 'sine', level: 0.55 }], cutoff: 190, open: 2.7, res: 0.42, drive: 2, track: 0.35, amp: { a: 0.002, d: 0.32, s: 0.55, r: 0.07 }, filter: { a: 0.001, d: 0.2, s: 0.12, r: 0.08 } },
   /** Boss bass: the same voice with its teeth out. */
   fang: { osc: [saw(-8, 0.9), saw(9, 0.7), pulse(0.3, 0, 0.6), { wave: 'sine', level: 0.5 }], cutoff: 260, open: 3.3, res: 0.5, drive: 3.4, track: 0.3, amp: { a: 0.001, d: 0.2, s: 0.5, r: 0.035 }, filter: { a: 0.001, d: 0.12, s: 0.14, r: 0.04 } },
+  /** Two saws grinding against each other. The mix sweeps a mouth across it. */
+  growl: { osc: [saw(-19, 0.8), saw(17, 0.8), pulse(0.22, 0, 0.6, 12)], cutoff: 700, open: 2.2, res: 0.3, drive: 4, track: 0.4, amp: { a: 0.002, d: 0.3, s: 0.7, r: 0.04 }, filter: { a: 0.002, d: 0.18, s: 0.35, r: 0.05 } },
+  /** Power chord, choked with the palm. Torn apart by the mix. */
+  chug: { osc: [saw(-7, 0.8), saw(8, 0.8), saw(0, 0.75, 7.02), saw(4, 0.5, 12)], cutoff: 900, open: 2.4, res: 0.12, drive: 3, track: 0.3, amp: { a: 0.001, d: 0.16, s: 0.25, r: 0.03 }, filter: { a: 0.001, d: 0.09, s: 0.2, r: 0.03 } },
   /** The voice that carries the tunes in every track. */
   lead: { osc: [pulse(0.34, -4, 0.8, 0, 0.1), saw(5, 0.7), pulse(0.5, 0, 0.35, -12)], cutoff: 900, open: 1.9, res: 0.24, drive: 1.6, track: 0.5, vibrato: 0.13, amp: { a: 0.006, d: 0.5, s: 0.62, r: 0.16 }, filter: { a: 0.004, d: 0.4, s: 0.4, r: 0.2 } },
   /** The same tune screamed. */
