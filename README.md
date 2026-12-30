@@ -23,7 +23,7 @@ Some development pages need `npm run dev`. Restart it after the hero's sheet cha
 
 - `/tests/pages/run.html` shows chosen moments of a run. `?from=2` starts at a checkpoint, `?saint&phase=1&only=bite` in the fight. In the console, `play(300)` lets the test player play 300 steps and `show()` draws.
 - `/tests/pages/controls.html` moves every control to both ends and measures whether the picture changes.
-- `/tools/hearts/index.html` draws the life icons again from `heart.glsl` and saves `assets/carvings/hearts.webp`.
+- `/tools/hearts/index.html` draws the life icons again from `heart.glsl` and saves `assets/hearts.webp`.
 - `/tools/bake/index.html` carves the sculptures again. **This is very heavy on a graphics card.** Only use it after changing a file in `engine/shaders/sculpt` or a size in `game/carvings.ts`, then restart the dev server.
 
 ## Publish it
