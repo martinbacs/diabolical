@@ -1,4 +1,4 @@
-#include "../../../engine/shaders/sculpt/kit.glsl"
+#include "../../../../engine/shaders/sculpt/kit.glsl"
 // The MARBAC mark: a skull whose brow and two spines spell an M, its jaw, and the carved name.
 uniform int uPiece;
 float rough(vec3 p,float d){return d<.12?d+(fbm3(p*8.)-.5)*.06+.03*(abs(fbm3(p*vec3(5.,3.,5.)+4.)-.5)-.1):d;}
@@ -62,5 +62,5 @@ vec2 name(vec3 p,bool big){
  return vec2(b*.8,BONE);
 }
 vec2 map(vec3 p){return uPiece==0?crown(p):uPiece==1?jaw(p):name(p,uPiece==2);}
-#include "../../../engine/shaders/sculpt/skin.glsl"
-#include "../../../engine/shaders/sculpt/bake.glsl"
+#include "../../../../engine/shaders/sculpt/skin.glsl"
+#include "../../../../engine/shaders/sculpt/bake.glsl"

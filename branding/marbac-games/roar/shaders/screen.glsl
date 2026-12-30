@@ -1,4 +1,4 @@
-#include "../../../engine/shaders/common/noise.glsl"
+#include "../../../../engine/shaders/common/noise.glsl"
 // Low-resolution picture to full screen: crisp pixels, glow, and a lens that suffers from the impact.
 in vec2 uv;out vec4 o;uniform sampler2D uP,uB;uniform vec2 uRes,uLow,uShake;uniform float uT,uCA;
 vec3 px(vec2 u){vec2 t=u*uLow,f=fract(t),w=max(fwidth(t),1e-4);return texture(uP,(floor(t)+.5+clamp((f-.5)/w+.0,-.5,.5)*0.+clamp((f-1.)/w+.5,0.,.5)+clamp(f/w-.5,-.5,0.))/uLow).rgb;}

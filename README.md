@@ -63,16 +63,20 @@ Pull requests are tested and built, but not published. This needs one setting, o
 
 `npm test` checks two things that matter when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds, and a simple test player can finish the run on Normal.
 
-## The studio intro
+## The studio intros
 
-`/ident.html` plays the MARBAC GAMES intro on its own: 8.4 seconds, any key, click or gamepad button skips it. To play it from anywhere else:
+`/ident.html` plays both MARBAC GAMES intros on their own. Each is about 8 seconds, and any key, click or gamepad button skips it.
+
+- **AI SLOP** (`branding/marbac-games/slop`) is the default and fits any game: the name fades in with taste, until a hand intervenes.
+- **The Roar** (`branding/marbac-games/roar`) is the older, darker one, kept for later use. It is only loaded by pages that import it.
 
 ```ts
 import { playIdent } from './branding/marbac-games/ident';
 await playIdent(hostElement, { audio }).done; // audio: an AudioContext that a click has unlocked
+// The other one: import { ROAR } from './branding/marbac-games/roar' and pass { audio, show: ROAR }
 ```
 
-It covers the host element, frees its graphics memory when it ends, and never blocks: if something fails to load, `done` still settles. `timeline.ts` holds every cue (picture and sound share them), `sound.ts` synthesises the soundtrack, and `sculpt/mark.glsl` holds the shapes. After changing a shape, carve it again with `/tools/bake/index.html?run=marbac/crown,marbac/jaw,marbac/name,marbac/games` on the dev server and restart it. `/tests/pages/ident.html?t=4.6` shows a single moment.
+It covers the host element, frees its graphics memory when it ends, and never blocks: if something fails to load, `done` still settles. In each folder `timeline.ts` holds the cues that picture and sound share, `sound.ts` synthesises the soundtrack, and `sculpt/` holds the shapes. After changing a shape, carve it again with for example `/tools/bake/index.html?run=slop/slop,slop/thumb` on the dev server and restart it. `/tests/pages/ident.html?t=3.2` shows a single moment, and `&show=roar` picks the older one.
 
 ## Where things are
 
@@ -83,7 +87,7 @@ It covers the host element, frees its graphics memory when it ends, and never bl
 | `engine/shaders/passes` | One file per drawing step |
 | `engine/shaders/sculpt` | 3D shapes. Development only, never shipped |
 | `game` | The run, player, enemies, bosses, zone, places, start screen |
-| `branding/marbac-games` | The studio intro. Independent of this game, so other games can reuse it |
+| `branding/marbac-games` | The studio intros. Independent of this game, so other games can reuse them |
 | `assets/carvings` | Finished sculptures, made by `tools/bake` |
 | `tools/visual-laboratory` | The laboratory: `state.ts` (values, undo, mutate, text), `presets.ts`, `main.ts` (page) |
 | `engine/audio` | The sound system: buses, voices, places, music that changes on a bar line |

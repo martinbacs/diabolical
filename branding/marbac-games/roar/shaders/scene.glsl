@@ -1,4 +1,4 @@
-#include "../../../engine/shaders/common/noise.glsl"
+#include "../../../../engine/shaders/common/noise.glsl"
 // The whole intro in one pass at a low resolution: backlight, throat, jaw, head, name, dust.
 // World units: the screen is 270 high, origin in the middle.
 in vec2 uv;out vec4 o;
