@@ -28,7 +28,7 @@ export class Stage {
   private spot: [number, number] | null = null; private mouse = false;
   private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
 
-  constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, readonly world: World = new Encounter()) {
+  constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
     this.renderer = new Renderer(canvas, CARVINGS, FILES, ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame'], HERO);
     this.world.onHit = (x, y) => this.renderer.splash(x, y, 26, this.world.time);
@@ -40,6 +40,8 @@ export class Stage {
     canvas.addEventListener('pointerdown', e => { if (e.button || e.shiftKey) return; this.spot = [e.clientX, e.clientY]; this.mouse = true; this.keys.strike = true; }, o);
     addEventListener('pointerup', () => { this.keys.strike = false; }, o);
   }
+  /** Puts another world on the stage. The graphics card keeps what it has loaded. */
+  run(world: World) { this.world = world; this.keys = {}; world.onHit = (x, y) => this.renderer.splash(x, y, 26, world.time); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */

@@ -20,6 +20,7 @@ export class Run implements World {
     this.yard = { foes: [], bolts: [], events: this.events, level, floor: (x, y) => Zone.floorAt(x, y, this.time), next: () => this.born++ };
     this.restart(from.checkpoint ?? 0); if (from.saint) this.enter(from.phase ?? 0);
   }
+  /** The Saint has gone under and the last of it has settled. */ get finished() { return this.scene === 'won' && this.wait > 4.5; }
   get max() { return LEVELS[this.level].lives; }
   get boss() { const f = this.fight; return f && { name: 'The Pelvic Saint', phase: f.won ? 'Emptied' : Saint.PHASES[f.phase].name, share: f.won ? 0 : f.hp / Saint.PHASES[f.phase].hp, index: f.phase }; }
   get foes(): readonly Foe[] { return this.yard.foes; } get bolts(): readonly Bolt[] { return this.yard.bolts; } get dying() { return this.hero.state === 'dead'; } get locked() { return !!this.ambush; }
