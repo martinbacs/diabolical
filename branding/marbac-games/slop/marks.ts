@@ -3,5 +3,6 @@ import type { Sculpture } from '../../../engine/renderer/Carvings';
 const one = (piece: number, box: Sculpture['box'], lines: number): Sculpture => ({ program: 'slop', piece, box, range: [-2, 2], zScale: 34, lines });
 export const SLOP_MARKS: Record<string, Sculpture> = {
   marbac: one(0, [0, 0, 3.8, .9], 330), games: one(1, [0, 0, 3.2, .9], 330),
-  slop: one(2, [0, -.1, 2.95, 2.15], 760), slap: one(3, [0, -.45, 1.75, 2.5], 860), thumb: one(4, [0, -.5, 1.25, 2.3], 620),
+  aislop: one(5, [0, 0, 4.4, .9], 330), slop: one(2, [0, -.1, 2.95, 2.1], 800), slap: one(3, [0, -.45, 1.75, 2.5], 860), fork: one(4, [0, -.15, 1.1, 2.3], 560), plate: one(6, [0, -.1, 2.6, .95], 300),
+  ...Object.fromEntries([0, 1, 2, 3].map(i => [`man${'abcd'[i]}`, one(7 + i, [0, -.35, 1.9, 1.95], 640)])),
 };
