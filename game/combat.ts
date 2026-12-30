@@ -1,0 +1,15 @@
+// What the zone and the boss share: difficulty, things in flight, events for sound and splashes.
+export type Level = 'normal' | 'hard' | 'nightmare';
+export interface Event { kind: string; x: number; y: number }
+/** What the rules need to know about the hero. blow returns true when it landed. */
+export interface Target { x: number; y: number; vx: number; box: [number, number, number, number]; shots: { x: number; y: number; dead?: boolean }[]; blow(from: number): boolean }
+/** Everything difficulty changes. warn scales warnings; the rest changes what an attack does. */
+export const LEVELS = {
+  normal: { name: 'Normal', warn: 1, rest: .9, lives: 3, spit: 3, restream: false, alms: 3, almsGap: .45, wave: false, slams: 1, rings: 1, sweep: 1 },
+  hard: { name: 'Hard', warn: .87, rest: .55, lives: 2, spit: 5, restream: true, alms: 5, almsGap: .38, wave: true, slams: 2, rings: 2, sweep: .92 },
+  nightmare: { name: 'Nightmare', warn: .76, rest: .3, lives: 1, spit: 7, restream: true, alms: 7, almsGap: .33, wave: true, slams: 2, rings: 3, sweep: .85 },
+};
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const ease = (k: number) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+/** Does a circle touch the hero's body? */
+export function touches(h: Target, x: number, y: number, r: number) { const [cx, cy, w, t] = h.box; return Math.hypot(x - clamp(x, cx - w, cx + w), y - clamp(y, cy - t, cy + t)) < r; }

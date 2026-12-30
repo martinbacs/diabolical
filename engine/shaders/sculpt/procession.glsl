@@ -4,7 +4,7 @@
 uniform int uPiece;
 float spine(vec3 p,float s){float id=round(p.y/s);vec3 v=vec3(abs(p.x),p.y-id*s,p.z)/s;float d=ell(v,vec3(.62,.36,.55));d=smin(d,cone(v,vec3(.3,0,0),vec3(1.25,.25,.1),.22,.06),.2);d=smin(d,cone(v,vec3(0,0,-.3),vec3(0,-.4,-1.25),.2,.05),.2);d=smin(d,length(v.xz)-.3,.15);return d*s*.85;}
 // A bowed colossus: horned skull, open ribs, arms that became roots. h: its own number, 0..1.
-vec2 figure(vec3 p,float h){
+vec2 figure(vec3 p,float h,float w){
  float lean=(h-.5)*.5;p.x-=lean*smoothstep(1.,5.,p.y);float s=.86+.3*h;p/=s;float sx=p.x<0.?-1.:1.;vec3 q=vec3(abs(p.x),p.yz);
  vec2 r=vec2(muscle(p,vec3(0,1.7,.2),vec3(0,-.6,.3),.42,.5,1.05,20.),SINEW);
  {float yy=p.y-2.55;float a=atan(-p.z,q.x),R=.86-.16*yy*yy,yr=yy+.3*(a+.4),n=clamp(round(yr/.25),-3.,3.),ry=yr-n*.25;float rib=length(vec2(length(vec2(q.x*.95,p.z*1.2))-R*(1.-.035*n*n*.6),ry))-.055*(1.2-.3*a);rib=smax(rib,a-1.2-.1*sin(n*2.+sx+h*9.),.05);r=SU(r,vec2(rib*.7,BONE),.07);}
@@ -16,7 +16,7 @@ vec2 figure(vec3 p,float h){
  {float k=step(.5,fract(h*7.));vec3 e=mix(vec3(1.5,1.9,-.1),vec3(1.62,1.75,0),k),w=mix(vec3(.2,2.35,-.95),vec3(1.25,.35,-.25),k);float arm=smin(muscle(q,vec3(1.22,3.05,0),e,.2,.23,.12,10.),muscle(q,e,w,.13,.16,.07,10.),.06);r=SU(r,vec2(arm,SINEW),.06);
   for(int i=0;i<4;i++){float f=float(i);vec3 d=mix(vec3(-.04-.03*f,.5-.06*f,-.03),vec3((f-1.4)*.2,-.62,-.1),k);r=SU(r,vec2(cone(q,w+vec3(0,0,-.04*f),w+d,.055,.015),BONE),.04);}}
  // the bowed head, crowned with its own hip bone
- {vec3 c=p-vec3(0,4.15,-.22);c.yz=rot(-.28)*c.yz;c.xy=rot(lean*.7)*c.xy;vec3 u=vec3(abs(c.x),c.yz);float d=ell(u,vec3(.42,.54,.46));d=smin(d,ell(u-vec3(0,-.42,-.12),vec3(.25,.34,.3)),.12);d=smax(d,-ell(u-vec3(.17,-.06,-.42),vec3(.115,.13,.2)),.05);d=smax(d,-ell(u-vec3(0,-.28,-.46),vec3(.05,.1,.14)),.03);
+ {vec3 c=p-vec3(0,4.15,-.22);c.yz=rot(-.28)*c.yz;c.xy=rot(lean*.7)*c.xy;if(w>.5&&w<1.5)c.y=-c.y-.25;if(w>1.5)c.xy=rot(.32*sx)*(c.xy-vec2(sx*.34,0));vec3 u=vec3(abs(c.x),c.yz);float d=ell(u,vec3(.42,.54,.46));d=smin(d,ell(u-vec3(0,-.42,-.12),vec3(.25,.34,.3)),.12);d=smax(d,-ell(u-vec3(.17,-.06,-.42),vec3(.115,.13,.2)),.05);d=smax(d,-ell(u-vec3(0,-.28,-.46),vec3(.05,.1,.14)),.03);
   d=smin(d,smin(cone(u,vec3(.3,.28,0),vec3(.82,.62,.0),.15,.1),cone(u,vec3(.82,.62,0),vec3(.72+.3*h,1.35+.3*h,-.1),.1,.008),.06),.08);for(int i=0;i<3;i++){float f=float(i);d=smin(d,cone(u,vec3(.08+.12*f,.45-.05*f,-.05),vec3(.1+.2*f,.95-.12*f,.0),.05,.005),.04);}
   r=SU(r,vec2(d,BONE),.04);float n=clamp(round(u.x/.075),0.,3.);r=U(r,vec2(cone(u,vec3(n*.075,-.58,-.36),vec3(n*.075,-.86-.08*h11(n+h*9.),-.38),.03,.004),TOOTH));}
  for(int i=0;i<5;i++){float f=float(i);vec3 a=vec3(.2+.1*f,.9-.1*f,-.1),b=vec3(.7+.24*f,.1,-.2-.1*sin(f*2.+sx)),c=vec3(1.05+.38*f,-.7,-.2);r=SU(r,vec2(smin(hose(q,a,b,.15,.12,13.,.13),hose(q,b,c,.12,.07,13.,.13),.06),mod(f,2.)<.5?CABLE:SINEW),.06);}
@@ -25,11 +25,11 @@ vec2 figure(vec3 p,float h){
 const float CELL=5.;
 vec2 choir(vec3 p){
  vec2 r=vec2(p.y+.28+.12*fbm(p.xz*2.)-.2*smoothstep(.2,1.6,p.z),STONE);float b=floor(p.x/CELL);
- for(int i=0;i<2;i++){float id=b+float(i)+(fract(p.x/CELL)<.5?-1.:0.)+0.;id=b+(i==0?0.:(fract(p.x/CELL)<.5?-1.:1.));float w=mod(id,3.),h=h11(w*13.7+2.);vec3 c=p-vec3((id+.5)*CELL,0,.5*h);r=SU(r,figure(c,h),.1);
+ for(int i=0;i<2;i++){float id=b+float(i)+(fract(p.x/CELL)<.5?-1.:0.)+0.;id=b+(i==0?0.:(fract(p.x/CELL)<.5?-1.:1.));float w=mod(id,3.),h=h11(w*13.7+2.);vec3 c=p-vec3((id+.5)*CELL,0,.5*h);r=SU(r,figure(c,h,w),.1);
   // a broken spire of pipes behind each pair
   vec3 k=c-vec3(CELL*.5,0,2.1);float top=3.2+2.6*h11(w*3.+5.);float a=atan(k.z,k.x),n=round(a/.785),aa=a-n*.785,rr=length(k.xz);vec2 e=vec2(rr*cos(aa)-.42,rr*sin(aa));float d=length(e)-.17*(1.-.14*abs(sin(k.y*(11.+n))));d=max(d,k.y-top+.6*h11(n+w*9.));r=SU(r,vec2(d*.65,CABLE),.1);
   // cables from horn to horn
-  for(int j=0;j<3;j++){float f=float(j),x=clamp(k.x,-CELL*.5,CELL*.5),y=4.9+.35*f-(1.-pow(x/(CELL*.5),2.))*(.9+.5*h11(w+f*3.));r=U(r,vec2((length(vec2(p.y-y,p.z-.6-.4*f))-.035-.01*abs(sin(p.x*20.)))*.6,CABLE));}}
+  for(int j=0;j<3;j++){float f=float(j),x=clamp(k.x,-CELL*.5,CELL*.5),y=4.9+.35*f-(1.-pow(x/(CELL*.5),2.))*(.9+.5*h11(w+f*3.));r=U(r,vec2((length(vec2(p.y-y,p.z-.6-.4*f))-.035-.01*abs(sin(p.x*20.)))*.6+max(0.,abs(k.x)-CELL*.5)*.7,CABLE));}}
  if(r.x<.12)r.x+=(fbm3(p*5.)-.5)*.06;return r;
 }
 const float COL=6.;
