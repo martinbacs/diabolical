@@ -42,7 +42,10 @@ Pull requests are tested and built, but not published. This needs one setting, o
 | Walk | A / D | Left / Right |
 | Aim | Point, any direction | Up, Down and diagonals with Left / Right |
 | Fire | Click or hold | X or J |
-| Jump | Space or K | Space or K |
+| Jump | Space, K or Z | Space, K or Z |
+| Slide | C or L | C or L |
+| Lie flat | S | Down |
+| Stand still and aim | | Shift |
 | Full screen | F, Esc leaves | F, Esc leaves |
 
 ## Where things are

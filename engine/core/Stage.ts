@@ -1,12 +1,13 @@
 // Runs the world on a canvas: fixed 60 Hz simulation, free-running drawing, keys, pointer, and automatic quality.
 import { Renderer, type Frame } from '../renderer/Renderer';
 import type { Look } from '../renderer/settings';
+import { HERO } from '../../game/player/sheet';
 import { CARVINGS, FILES } from '../../game/carvings';
 import { Encounter } from '../../game/Encounter';
-import type { Keys } from '../../game/player/Penitent';
+import type { Keys } from '../../game/player/Hero';
 
 const STEP = 1 / 60;
-const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyJ: 'strike', KeyX: 'strike' };
+const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'hold', ShiftRight: 'hold' };
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
 export interface World {
@@ -28,7 +29,7 @@ export class Stage {
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, readonly world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
-    this.renderer = new Renderer(canvas, CARVINGS, FILES, ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame']);
+    this.renderer = new Renderer(canvas, CARVINGS, FILES, ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame'], HERO);
     this.world.onHit = (x, y) => this.renderer.splash(x, y, 26, this.world.time);
     const o = { signal: this.off.signal };
     addEventListener('keydown', this.key, o); addEventListener('keyup', this.key, o);
