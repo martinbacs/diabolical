@@ -14,19 +14,19 @@ export const PART: Record<Attack, 'mouth' | 'heart' | 'hands'> = { spit: 'mouth'
 const cue = (at: number, kind: Attack, more: Partial<Cue> = {}): Cue => ({ at, kind, ...more });
 export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
   // The parts take turns, and only the last bars let two of them speak at once.
-  { name: 'The Blessing', hp: 65, bars: [
+  { name: 'The Blessing', hp: 125, bars: [
     { name: 'Grace', beats: 8, cues: [cue(3, 'spit'), cue(5, 'hand'), cue(7, 'spit')] },
     { name: 'Ashes', beats: 8, cues: [cue(3, 'alms'), cue(7, 'hand')] },
     { name: 'Applause', beats: 8, cues: [cue(3, 'hand'), cue(5, 'hand'), cue(7, 'hand')] },
     { name: 'First Mass', beats: 8, cues: [cue(3, 'alms'), cue(5, 'spit'), cue(7, 'hand')] } ] },
   // Two at once. One hand keeps time like a bell, and something else asks him to move meanwhile.
-  { name: 'The Open Rib', hp: 100, bars: [
+  { name: 'The Open Rib', hp: 190, bars: [
     { name: 'Bell and Ash', beats: 8, cues: [cue(3, 'toll', { side: 1, times: 2, every: 4 }), cue(4, 'alms')] },
     { name: 'The Tongue Answers', beats: 8, cues: [cue(3, 'toll', { side: -1, times: 2, every: 4 }), cue(5, 'spit'), cue(9, 'spit')] },
     { name: 'Open Rib', beats: 8, cues: [cue(3, 'litany'), cue(6, 'spit'), cue(8, 'hand')] },
     { name: 'Embrace', beats: 8, cues: [cue(3, 'sweep'), cue(5, 'alms')] } ] },
   // All three.
-  { name: 'Communion', hp: 125, bars: [
+  { name: 'Communion', hp: 240, bars: [
     { name: 'Communion', beats: 12, cues: [cue(3, 'bite'), cue(6, 'toll', { side: 1, times: 2, every: 4 }), cue(8, 'alms')] },
     { name: 'Three Voices', beats: 12, cues: [cue(3, 'toll', { side: -1, times: 3, every: 4 }), cue(4, 'alms'), cue(6, 'spit'), cue(10, 'spit')] },
     { name: 'Absolution', beats: 12, cues: [cue(3, 'litany'), cue(6, 'spit'), cue(8, 'toll', { side: 1, times: 1 }), cue(10, 'spit')] },
