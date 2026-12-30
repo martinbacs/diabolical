@@ -1,0 +1,29 @@
+// Plays one attack of the Saint with the real hero, from standing still, to prove it can be dodged and that it is not harmless.
+import { expect, it } from 'vitest';
+import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, WARN, type Attack, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
+const DT = 1 / 60, REACT = .3; export const STARTS = Array.from({ length: 21 }, (_, i) => -170 + i * 17);
+type Plan = (u: number, s: Fight, h: Hero) => Keys;
+const hero = (x: number) => { const h = new Hero(); h.x = x; h.bounds = [-176, 176]; return h; };
+export function survives(level: Level, kind: Attack, x: number, plan: Plan) {
+  const s = begin(level, 0, kind), h = hero(x); let hit = false, began = -1; const t = target(h, () => { hit = true; }); s.wait = 0;
+  for (let i = 0; i < 60 * 14; i++) { const u = began < 0 ? -1 : (i - began) * DT - REACT; h.update(DT, u >= 0 ? plan(u, s, h) : {}, 192, s.t); step(s, t, DT); s.wait = 99; if (hit) return false; if (began < 0 && s.attacks.length) began = i; if (began >= 0 && !s.attacks.length && !s.bolts.length && !s.coals.length && !s.fires.length && !s.waves.length) return true; }
+  return true;
+}
+const go = (d: number): Keys => d < 0 ? { left: true } : d > 0 ? { right: true } : {}, jumps: (number | null)[] = [null]; for (let t = 0; t < 3; t += .1) jumps.push(t);
+// Stand in the opening of the next ring that has not passed yet.
+const follow: Plan = (u, s, h) => { const a = s.attacks[0], r = a?.rings?.find(r => a.t < r.at + Math.hypot(r.x, 56) / 115 + .12); return r ? go(Math.abs(r.x - h.x) < 4 ? 0 : r.x - h.x) : {}; };
+// Looks 1.2 seconds ahead, for attacks no fixed plan answers.
+function ahead(): Plan {
+  let n = 0, pick: Keys = {}; const moves = [-1, 0, 1].flatMap(d => [{ ...go(d) }, { ...go(d), jump: true }]);
+  return (_, s, h) => { if (n++ % 6) return pick; let top = -1; for (const a of moves) for (const b of moves) for (const c of moves) { const q = structuredClone(s), g = copy(h); let hit = false, i = 0; const t = target(g, () => { hit = true; }); for (; i < 75 && !hit; i++) { g.update(DT, i < 9 ? a : i < 24 ? b : i < 45 ? c : {}, 192, q.t); step(q, t, DT); } if (i > top) { top = i; pick = a; if (i === 75 && !hit) return pick; } } return pick; };
+}
+function* plans(): Generator<Plan> {
+  yield follow; for (const a of [-1, 1, 0]) for (const t of [.15, .3, .45, .6, .9, 1.3, 2, 9]) for (const b of [0, -a || 1]) for (const j of jumps) for (const j2 of [null, 1, 1.4]) { if (j === null && j2) continue; yield u => ({ ...go(u < t ? a : b), jump: j !== null && (u >= j && u < j + .3 || !!j2 && u >= j + j2 && u < j + j2 + .3) }); }
+  for (const p of [.5, .8, 1.2]) for (const a of [-1, 1]) yield u => go(Math.floor(u / p) % 2 ? -a : a); yield ahead();
+}
+export function fair(level: Level) {
+  for (const kind of Object.keys(WARN) as Attack[]) {
+    it(`${level} ${kind}: can be dodged from every spot after ${REACT} s`, () => { const bad = STARTS.filter(x => { for (const p of plans()) if (survives(level, kind, x, p)) return false; return true; }); expect(bad).toEqual([]); }, 120000);
+    it(`${level} ${kind}: hits a player who stands still`, () => { expect(STARTS.filter(x => survives(level, kind, x, () => ({})))).toEqual([]); });
+  }
+}

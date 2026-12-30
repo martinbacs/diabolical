@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diabolical: first living scene</title><meta name="claude:search" content="A playable look test for the dark action game Diabolical. After pressing Start, an armoured, horned machine runs, somersaults and fires at a colossal bone demon in three cathedrals, with a lamp that follows the pointer. Black, bone, blood red and ultraviolet pixel art.">
+<link rel="stylesheet" href="./game/ui/gate.css"><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#050307;overflow:hidden}body{display:flex;flex-direction:column}#view{flex:1;min-height:0;position:relative;container-type:size}canvas{position:absolute;inset:0;margin:auto;width:min(100cqw,177.78cqh);height:min(100cqh,56.25cqw);display:block;touch-action:none;cursor:crosshair}
+nav{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;padding:6px 16px;font:15px/1.5 Georgia,"Times New Roman",serif;color:#a4968c}
+nav button,nav a{all:unset;cursor:pointer;padding:8px 0;border-bottom:1px solid transparent}nav button:hover,nav a:hover{color:#efe2cf}nav [aria-pressed=true]{color:#efe2cf;border-color:#c22534}nav :focus-visible{outline:2px solid #59e6ff;outline-offset:3px}nav a{color:#ff8f86}nav span{margin-left:auto}
+</style></head><body><main id="view"><canvas aria-label="A small pilgrim facing a colossal demon in a cathedral of bone"></canvas></main>
+<nav><button data-p="ossuary">The Ossuary Nave</button><button data-p="ultraviolet">The Drowned Spires</button><button data-p="womb">The Red Gestation</button><a href="./index.html">Play the game</a><a href="./lab.html">Visual Laboratory</a><button id="fullscreen" title="F">Full screen</button><span>Mouse aims and fires, A/D walk, Space jumps, C slides or dashes in the air, Shift sprints, S lies flat. Keys only: arrows aim, X fires, Q stands still</span></nav>
+<script type="module" src="./scene.ts"></script></body></html>

@@ -1,5 +1,6 @@
 // The laboratory page: builds its controls from the engine's settings list and drives a live Stage.
 import type { Stage } from '../../engine/core/Stage';
+import { fullscreen } from '../../game/ui/fullscreen';
 import { gate } from '../../game/ui/gate';
 import { LAYERS, type Layer } from '../../engine/renderer/Renderer';
 import { DEFAULTS, SETTINGS, TABS, type Look, type Setting } from '../../engine/renderer/settings';
@@ -76,7 +77,8 @@ $('forget').onclick = () => { const k = preset.value.slice(2); ask({ title: `Del
 listLooks(); openTab('scene');
 {
   let stage: Stage | null = null; const view = $('view'), layer = $<HTMLSelectElement>('layer');
-  gate(view, state.look, s => { stage = s; (window as any).stage = s; s.renderer.layer = layer.value as Layer; });
+  fullscreen(view, $<HTMLButtonElement>('fullscreen'));
+  gate(view, state.look, s => { stage = s; s.shiftMoves = true; (window as any).stage = s; s.renderer.layer = layer.value as Layer; });
   const compare = (on: boolean) => { if (stage) stage.look = on ? { ...state.look, ...PLAIN } : state.look; $('compare').classList.toggle('on', on); $('tag').hidden = !on; };
   const cb = $('compare'); cb.onpointerdown = e => { cb.setPointerCapture(e.pointerId); compare(true); }; cb.onpointerup = cb.onpointercancel = () => compare(false); cb.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); compare(true); } }; cb.onkeyup = cb.onblur = () => compare(false);
   const mutate = () => state.mutate(+$<HTMLInputElement>('wild').value), bare = (on: boolean) => { document.body.classList.toggle('bare', on); $('show').hidden = !on; };
@@ -86,9 +88,9 @@ listLooks(); openTab('scene');
   addEventListener('keydown', e => {
     if (dlg.open || (e.target as HTMLElement).closest?.('input:not([type=range]):not([type=checkbox]),select,textarea')) return; const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? state.redo() : state.undo(); } else if (k === 'y') { e.preventDefault(); state.redo(); } return; }
-    if (e.altKey || e.repeat) return; if (k === 'c') compare(true); else if (k === 'm') mutate(); else if (k === 'h') bare(!document.body.classList.contains('bare'));
+    if (e.altKey || e.repeat) return; if (k === 'b') compare(true); else if (k === 'm') mutate(); else if (k === 'h') bare(!document.body.classList.contains('bare'));
   });
-  addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') compare(false); });
+  addEventListener('keyup', e => { if (e.key.toLowerCase() === 'b') compare(false); });
   view.addEventListener('wheel', e => { e.preventDefault(); state.set('zoom', state.look.zoom * Math.exp(-e.deltaY * .0012)); }, { passive: false });
   view.addEventListener('pointermove', e => { if (!e.shiftKey || !e.buttons) return; const z = state.look.zoom, k = z > 1 ? 2 / (z - 1) : 0, r = view.querySelector('canvas')!.getBoundingClientRect(); state.set('panX', state.look.panX - e.movementX / r.width * k); state.set('panY', state.look.panY + e.movementY / r.height * k); });
   layer.append(...Object.entries(LAYERS).map(([value, textContent]) => el('option', { value, textContent }))); layer.onchange = () => { if (stage) stage.renderer.layer = layer.value as Layer; layer.blur(); };

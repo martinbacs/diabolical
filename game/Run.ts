@@ -1,0 +1,121 @@
+// One playable run: the Procession, its enemies, the gate, and the Pelvic Saint. Fixed steps; drawing only reads it.
+import type { Frame, Light, Piece } from '../engine/renderer/Renderer';
+import type { Look } from '../engine/renderer/settings'; import type { World } from '../engine/core/Stage';
+import { colours } from './Encounter'; import { THEMES, lin } from './levels/themes'; import { Limbs } from './player/Limbs'; import { Hero, SHOULDER, type Keys } from './player/Hero'; import { Marks } from './Marks';
+import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
+import * as Zone from './zone/level'; import { hatch, heart, live, type Bolt, type Foe, type Yard } from './enemies/Brood'; import { arm, drawFoe, putter } from './enemies/draw'; import { BROOD } from './enemies/carvings';
+import * as Saint from './bosses/SaintFight'; import { poseSaint, type Doing } from './bosses/PelvicSaint';
+type Slam = { x: number; at: number; t: number; hx: number; hy: number; hit: boolean };
+export class Run implements World {
+  time = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number) => void = () => {}; readonly ground = 42; readonly places = ['choir', 'columns', 'slab', 'gate', ...Object.keys(BROOD), 'ossuary'];
+  hero = new Hero(); scene: 'road' | 'gate' | 'saint' | 'won' = 'road'; health: number; checkpoint = 0; deaths = 0; seconds = 0; cam = 192; fight: Saint.Fight | null = null; /** Since the last frame drew: for sound. */ heard: Event[] = [];
+  /** No shaking or flashing. */ still = false;
+  private events: Event[] = []; private yard: Yard; private coming = [...Zone.SPAWNS]; private ambush: { at: number; wave: number; pause: number } | null = null; private fought = 0; private rain = 0; private coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = []; private fires: { x: number; t: number }[] = []; private slam: Slam | null = null; private slams = 0;
+  private born = 0; private safe = Zone.START; private fall = 0; private dark = 1; private wait = 0; private jolt = 0; private rise = 0; private hurt = 0; private was = { shots: 0, ground: true, stride: 0, dash: false, winded: false };
+  private limbs = new Limbs(); private foeLimbs = new Limbs(); private marks = new Marks(400); private segs = new Float32Array(16);
+  private target: Target;
+  constructor(readonly level: Level = 'normal', from: { checkpoint?: number; saint?: boolean; phase?: number } = {}) {
+    this.health = LEVELS[level].lives; const h = this.hero, run = this;
+    this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: x => run.blow(x) };
+    this.yard = { foes: [], bolts: [], events: this.events, level, floor: (x, y) => Zone.floorAt(x, y, this.time), next: () => this.born++ };
+    this.restart(from.checkpoint ?? 0); if (from.saint) this.enter(from.phase ?? 0);
+  }
+  /** The Saint has gone under and the last of it has settled. */ get finished() { return this.scene === 'won' && this.wait > 4.5; }
+  get max() { return LEVELS[this.level].lives; }
+  get boss() { const f = this.fight; return f && { name: 'The Pelvic Saint', phase: f.won ? 'Emptied' : Saint.PHASES[f.phase].name, share: f.won ? 0 : f.hp / Saint.PHASES[f.phase].hp, index: f.phase }; }
+  get foes(): readonly Foe[] { return this.yard.foes; } get bolts(): readonly Bolt[] { return this.yard.bolts; } get dying() { return this.hero.state === 'dead'; } get locked() { return !!this.ambush; }
+  aim([x, y]: [number, number]): [number, number] { const at = this.scene === 'road' || this.scene === 'gate' ? this.cam : 0; return [x + at - this.hero.x, y - this.ground - this.hero.y - SHOULDER]; }
+  private say(kind: string, x: number, y = 0) { this.events.push({ kind, x, y }); }
+  private blow(from: number) { if (this.scene === 'gate' || this.scene === 'won' || this.fight?.won || !this.hero.hit(from)) return false; this.lose(); return true; }
+  private lose() { this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', this.hero.x, this.hero.y + 16); if (this.health <= 0) { this.hero.die(); this.wait = 0; this.deaths++; this.say('death', this.hero.x, this.hero.y + 16); } }
+  private restart(checkpoint: number) {
+    const x = Zone.CHECKPOINTS[checkpoint], y = this.yard, h = this.hero; this.checkpoint = checkpoint; this.scene = 'road'; this.fight = null; this.health = this.max; this.ambush = null; this.fought = Zone.AMBUSHES.filter(a => a.x < x).length; this.slam = null; this.slams = Zone.HANDS.filter(a => a < x).length; this.coals = []; this.fires = []; y.foes = []; y.bolts = [];
+    this.coming = Zone.SPAWNS.filter(s => s.x > x + 60); h.floor = (a, b) => Zone.floorAt(a, b, this.time); h.shots = []; h.rise(x, 0); h.grounded = true; h.dir = 1; this.safe = x; this.cam = clamp(x + 60, 192, Zone.END - 192); this.dark = 1;
+  }
+  private enter(phase: number) { const h = this.hero; this.scene = 'saint'; this.fight = Saint.begin(this.level, phase); this.fight.wait = 3.2; this.health = this.max; this.rise = 0; h.floor = () => 0; h.shots = []; h.rise(-150, 0); h.grounded = true; h.dir = 1; this.dark = 1; this.say('bossRise', 0); }
+
+  step(dt: number, keys: Keys, half: number) {
+    this.events.length = 0; this.time += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, T = this.target, road = this.scene === 'road' || this.scene === 'gate';
+    const held = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : 0; h.bounds = road ? held ? [held - 178, held + 178] : [12, Zone.END - 80] : [-176, 176];
+    h.update(dt, this.scene === 'gate' ? { right: true } : keys, half, this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 7 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
+    if (road) this.walk(dt, T); else this.stand(dt, T);
+    const w = this.was; if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && Math.abs(h.vx) > 40) { w.stride += Math.abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded;
+    for (const e of this.events) this.react(e); this.heard.push(...this.events); if (this.heard.length > 200) this.heard.splice(0, 100);
+    if (this.dying && (this.wait += dt) > 1.7) { this.dark = 1; this.say('respawn', h.x); this.heard.push({ kind: 'respawn', x: h.x, y: 0 }); if (this.fight) this.enter(this.fight.phase); else this.restart(this.checkpoint); }
+  }
+  // Blood, dust and shaking.
+  private react(e: Event) {
+    const G = this.ground, k = e.kind; if (k === 'hit' || k === 'spark' || k === 'coalLand' || k === 'land-') this.onHit(e.x, G + e.y + 2); if (k === 'enemyDie' || k === 'cocoon' || k === 'hurt') { this.onHit(e.x, G + e.y); this.onHit(e.x, G + e.y); } if (k === 'hit') this.hurt = Math.max(this.hurt, this.fight ? .3 : 0);
+    if (k === 'slam') { this.jolt = 5; this.onHit(e.x - 12, G + 3); this.onHit(e.x + 12, G + 3); } if (k === 'bite') { this.jolt = 7; this.onHit(e.x - 45, G + 3); this.onHit(e.x + 45, G + 3); } if (k === 'break' || k === 'bossDie') { this.jolt = 9; for (let i = 0; i < 8; i++) this.onHit(Math.sin(i * 2.4) * 40, G + 60 + Math.cos(i * 3.1) * 40); } if (k === 'enemyDie') this.jolt = Math.max(this.jolt, 1.2);
+  }
+  private walk(dt: number, T: Target) {
+    const h = this.hero, y = this.yard, L = LEVELS[this.level], see = this.cam + 214; const spawn = (s: Zone.Spawn) => y.foes.push(hatch(this.born++, s, h.x));
+    // The camera leads a little, and stands still in an ambush.
+    const goal = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : h.x + h.dir * 26; this.cam += (clamp(goal, 192, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
+    this.coming = this.coming.filter(s => { if (s.x > see) return true; spawn(s); return false; });
+    const next = Zone.AMBUSHES[this.fought]; if (!this.ambush && next && h.x > next.x - 70 && !this.dying) { this.ambush = { at: this.fought, wave: 0, pause: .7 }; this.say('warn', next.x); }
+    if (this.ambush) { const a = this.ambush; if (!y.foes.some(f => f.x > this.cam - 260 && f.x < this.cam + 260) && (a.pause -= dt) <= 0) { const wave = next.waves[a.wave++]; a.pause = .8; if (wave) wave.forEach(spawn); else { this.ambush = null; this.fought++; this.say('clear', h.x); } } }
+    Zone.CHECKPOINTS.forEach((x, i) => { if (i > this.checkpoint && h.x > x && h.grounded && !this.dying) { this.checkpoint = i; this.health = this.max; this.say('checkpoint', x); } });
+    for (const f of [...y.foes]) if (!f.gone) live(f, T, y, dt); y.foes = y.foes.filter(f => !f.gone && f.x > this.cam - 420);
+    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(T, b.x, b.y, b.r)) { b.dead = true; T.blow(b.x); } else if (b.y < 1 && Zone.floorAt(b.x, 1, this.time) === 0) { b.dead = true; this.say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - this.cam) < 230 && b.y > -50 && b.y < 210);
+    // Coals from the choir. They lead the hero slightly, so standing still and running blindly are both wrong.
+    if (Zone.RAINS.some(r => h.x > r.from && h.x < r.to) && !this.dying) { if ((this.rain -= dt) <= 0) { this.rain = .85 * (.4 + .6 * L.warn); const x = h.x + h.vx * .35; if (Zone.floorAt(x, 1, this.time) === 0) { this.coals.push({ x, y: 0, t: 0, fly: 1.25 * Math.max(.85, L.warn), from: [this.cam + (this.born % 2 ? 80 : -60), 78] }); this.born++; this.say('coal', x); } } }
+    for (const c of this.coals) { c.t += dt; if (c.t >= c.fly) { if (Math.abs(h.x - c.x) < 18 && h.y < 24) T.blow(c.x); this.fires.push({ x: c.x, t: 0 }); this.say('coalLand', c.x); } } this.coals = this.coals.filter(c => c.t < c.fly);
+    for (const f of this.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 13 && h.y < 7) T.blow(f.x); } this.fires = this.fires.filter(f => f.t < .9);
+    for (const x of Zone.VENTS) { const c = this.vent(x); if (c >= 1.6 && c - dt < 1.6 && Math.abs(x - this.cam) < 230) this.say('vent', x); if (c > 1.65 && c < 2.35 && Math.abs(h.x - x) < 13 && h.y < 46) T.blow(x); }
+    // The Saint's own hand.
+    if (!this.slam && this.slams < Zone.HANDS.length && h.x > Zone.HANDS[this.slams] && !this.dying) { this.slams++; this.slam = { x: h.x, at: .95 * L.warn, t: 0, hx: h.x + 60, hy: 190, hit: false }; this.say('warnHand', h.x); }
+    const s = this.slam; if (s) { s.t += dt; const u = s.t - s.at; if (u < -.27) s.x = h.x + h.vx * .12; if (u < 0) { s.hx += (s.x - s.hx) * .2; s.hy += (104 - s.hy) * .14; } else if (u < .2) { s.hx = s.x; s.hy = Math.max(8, s.hy - 104 / .12 * dt); if (Math.abs(h.x - s.hx) < 25 && h.y < s.hy + 14) T.blow(s.hx); if (s.hy === 8 && !s.hit) { s.hit = true; this.say('slam', s.hx); } } else if (u > 1) s.hy += (230 - s.hy) * .07; if (u > 1.9) this.slam = null; }
+    if (h.grounded && Zone.floorAt(h.x, 0, this.time) === 0) this.safe = h.x;
+    if (h.y < -75 && !this.dying) { h.safe = 0; this.lose(); if (this.health > 0) { const [a, b] = Zone.SEGMENTS.find(([a, b]) => this.safe > a && this.safe < b)!; h.rise(clamp(this.safe, a + 22, b - 22), 30); h.grounded = false; } }
+    if (this.scene === 'road' && h.x > Zone.GATE - 10 && !this.dying) { this.scene = 'gate'; this.wait = 0; this.say('gate', Zone.GATE); }
+    if (this.scene === 'gate') { this.dark = Math.min(1, (this.wait += dt) / .9 + dt * 1.4); if (this.wait > 1.5) this.enter(0); }
+  }
+  private vent = (x: number) => (this.time + x * .37) % 2.7;
+  private stand(dt: number, T: Target) {
+    const f = this.fight!; this.cam = 0; this.rise = Math.min(1, this.rise + dt / 2.4); if (this.dying) { f.attacks = f.attacks.filter(a => a.kind !== 'bite'); return; } const phase = f.phase;
+    Saint.step(f, T, dt); this.events.push(...f.events); if (f.phase !== phase) this.say('phase', f.phase); if (f.won) { if (this.scene !== 'won') this.wait = 0; this.scene = 'won'; this.wait += dt; }
+  }
+
+  frame(look: Look, _half: number): Frame {
+    const road = this.scene === 'road' || this.scene === 'gate', name = road ? 'procession' : 'ossuary', T = THEMES[name], C = colours(name), G = this.ground, t = this.time, at = Math.floor(t * look.animFps) / look.animFps, h = this.hero, ox = road ? -this.cam : 0, pieces: Piece[] = [], put = putter(pieces), m = this.marks, F = this.foeLimbs, l: Light[] = [], c = lin; m.clear(); F.n = 0;
+    const g = h.build(this.limbs, G, ox), flick = .85 + .15 * Math.sin(t * 9) * Math.sin(t * 5.3); let beat = 0, segs = 0;
+    const cy = '#59e6ff', shot = h.shots[h.shots.length - 1]; l.push({ at: [g.slit[0] + h.dir * 9, g.slit[1], 66], range: 62, color: c(cy), k: .7 + h.fire * 1.5, air: .16 }); if (shot) l.push({ at: [shot.x + ox, G + shot.y, 58], range: 80, color: c(cy), k: 1.7, air: .38 });
+    if (road) {
+      const drift = 40 * Math.sin(this.cam * .0016); C.win[0] = 30 - drift; l.push({ at: [C.win[0], C.win[1] + 20, -420], range: 640, color: c('#ff4a6c'), k: 5, air: .0001 }, { at: [-190, 235, 85], range: 430, color: c(T.key), k: 3.4, air: .0001 }, { at: [225, 70, -10], range: 340, color: c(T.fill), k: 2.8, air: .05 });
+      for (const [a, b] of Zone.SEGMENTS) if (b > this.cam - 240 && a < this.cam + 240) this.segs.set([a + ox, b + ox], segs++ * 2);
+      Zone.SLABS.forEach((s, i) => { const x = s.x + ox, y = G + Zone.slabY(i, t); if (Math.abs(x) > 260) return; put('slab', x, y, Math.sin(at * .8 + i) * .008, 20, i % 2 ? 1 : -1, 33.5); for (const e of [-1, 1]) for (const q of [0, 1]) F.part([x + e * (30 + q * 9), 232, 2 + q * 8], 1.4 - q * .3, [x + e * (37 - q * 3), y + 4, 6 + q * 8], 1.1, q ? 4 : 1, 14); });
+      if (Zone.GATE + ox < 330) put('gate', Zone.GATE + ox, G - 1, 0, -18, 1, 36);
+      // Vent fire lights the stone around it.
+      for (const x of Zone.VENTS) { const k = this.vent(x), h = ease((k - 1.6) / .12) * (1 - ease((k - 2.2) / .2)); if (h > 0 && Math.abs(x + ox) < 230) l.push({ at: [x + ox, G + 10 + 18 * h, 62], range: 40 + 120 * h, color: c(T.fire), k: 2.9 * h * flick, air: .1 + .3 * h }); }
+      const near = [...this.yard.foes].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x)); for (const f of this.yard.foes) drawFoe(f, ox, G, at, this.level, put, F);
+      // An enemy flares before it strikes.
+      for (const f of near) { const o = heart(f); if (o && l.length < 7 && Math.abs(f.x + ox) < 220) l.push({ at: [o[0] + ox + f.dir * 8, G + o[1] + 4, 62], range: 74, color: c('#ff7a4a'), k: 1.7 * flick + f.pain * 2 + (f.mode === 'coil' || f.mode === 'lock' || f.mode === 'open' || f.mode === 'tear' ? 2.4 * ease(f.t / .3) : 0), air: .22 }); }
+      for (const b of this.yard.bolts) m.bolt(b.x + ox, G + b.y, b.vx, b.vy, 4.5);
+      for (const k of this.coals) { const u = k.t / k.fly, e = u * u; m.coal(k.from[0] + (k.x - k.from[0]) * e + ox, G + k.from[1] * (1 - e) + Math.sin(u * Math.PI) * 74, 13, 1 - u, k.x); }
+      for (const x of Zone.VENTS) if (Math.abs(x + ox) < 230) { const k = this.vent(x), X = x + ox, hot = k < 1.6 ? .12 + .9 * ease((k - .9) / .7) : k < 2.4 ? 1 : .5; F.part([X - 9, G + 1, 40], 2.2, [X + 9, G + 1, 40], 2.2, 4, 0, hot * 1.3); for (const q of [-15, -10, -5, 5, 10, 15]) F.part([X + q * .9, G - 2, 46], 2.3, [X + q * 1.12, G + 4 + Math.abs(q) * .45, 46], .5, 3, 2); if (k >= 1.6 && k < 2.4) m.fire(x + ox, G - 2, 11, 58 * ease((k - 1.6) / .12) * (1 - ease((k - 2.2) / .2)), x); }
+      // Checkpoints: a candle grown from a finger. Unlit until he passes.
+      Zone.CHECKPOINTS.forEach((x, i) => { if (!i || Math.abs(x + ox) > 230) return; const X = x + ox, lit = i <= this.checkpoint; F.part([X, G - 1, 20], 3.4, [X + 1, G + 9, 20], 2.1, 3, 3); F.part([X + 1, G + 9, 20], 2.2, [X - .5, G + 18, 20], 1.5, 3, 2); if (lit) { const w = Math.sin(at * 7 + i) * .9; F.part([X - .5, G + 19, 22], 1.7, [X - .5 + w, G + 25, 22], .3, 6, 0, 1.6); if (l.length < 7) l.push({ at: [X, G + 28, 60], range: 90, color: c(cy), k: 2.2 * flick, air: .5 }); } });
+      const s = this.slam; if (s) { const X = s.hx + ox, Y = G + s.hy + 22, S = 27; arm(put, X + 46, Y + 74, X, Y, S, 1, 36, ['upper', 'fore']); for (const q of [0, 1, 2]) F.part([X + 78 + q * 8, 236, 20 + q], 3.4 - q * .6, [X + 46 + q * 3, Y + 74, 30 + q], 2.6, q === 1 ? 1 : 4, 9); }
+    } else {
+      const f = this.fight!, find = (k: Saint.Attack) => f.attacks.find(a => a.kind === k), bite = find('bite'), spit = find('spit'), alms = find('alms'), lit = find('litany'), sweep = find('sweep'), done = f.won ? Math.min(1, this.wait / 4) : 0, sunk = Math.max(1 - ease(this.rise), ease(done * 1.2));
+      const hands: Doing['hands'] = {}; for (const d of [-1, 1]) { const a = sweep ?? f.attacks.find(a => a.kind === 'hand' && a.side === d); hands[d] = { ...f.hands[d], front: a ? ease(a.t / .4) : 0 }; if (!a) { hands[d].x += Math.sin(at * .7 + d) * 5; hands[d].y += Math.sin(at * .9 + d * 2) * 5 - 14; } }
+      const act: Doing = { hands, sunk, jaw: f.change > 0 || f.won ? .85 + .15 * Math.sin(t * 40) : spit ? ease(spit.t / .4) : bite ? ease((bite.t - bite.warn + Saint.SKULL.still) / .12) : .12 + .12 * Math.sin(at * .55) }; if (bite) { const u = bite.t - bite.warn, back = ease((u - Saint.lift(bite)) / .35), jaws = Saint.jaws(bite); act.bite = { x: bite.gap, rise: ease(bite.t / bite.warn / .6) * (1 - back), down: ease((u + .1) / .1) * (1 - back), open: jaws * (1 - back) }; }
+      const p = poseSaint(at, 0, G, 31, [h.x, G + h.y + 24], this.hurt, act); beat = p.beat; pieces.push(...p.pose); for (const [a, b, x, y] of p.sinew) for (const q of [-1, 0, 1]) F.part([a + q * 5, b + q * 4, 10], 3, [x + q * 3, y, 14], 2, q ? 4 : 1, 8);
+      C.win[0] = 0; const swell = (a?: Saint.Act) => a ? ease(a.t / a.warn) : 0, hot = Math.max(swell(alms), swell(lit)); const reach = f.attacks.find(a => a.kind === 'hand'), palm = (d: number, k: number): Light => ({ at: [f.hands[d].x, G + f.hands[d].y + 16, 62], range: 105, color: c(T.fire), k: k * 3.6 * flick, air: .55 }), moved = swell(reach ?? sweep);
+      const core: Light = { at: [p.core[0], p.core[1], 44], range: 150, color: c(T.fire), k: (1.05 * flick + beat * .8 + this.hurt * .3 + hot * 1.4) * (1 - .8 * swell(bite)), air: .5 }, maw: Light = { at: [p.mouth[0], p.mouth[1] + 4, 40], range: 85, color: c(T.fire), k: .5 + p.jawOpen * 1.1 + swell(spit) * 2.6, air: .4 };
+      l.push(sweep && moved > .15 ? palm(-1, moved) : core, bite ? { at: [bite.gap, G + (bite.t < bite.warn ? 96 : 40), 62], range: 130, color: c(T.fire), k: (1.1 * swell(bite) + 2 * ease((bite.t - bite.warn + Saint.SKULL.still) / .15) * (bite.t < bite.warn + .1 ? 1 : 0) + 2.6 * Saint.jaws(bite)) * flick + this.hurt, air: .5 } : sweep && moved > .15 ? palm(1, moved) : reach && !spit && moved > .15 ? palm(reach.side, moved) : maw, { at: [0, C.win[1] + 40, -330], range: 640, color: c(T.key), k: 7, air: .0001 }, { at: [-190, 235, 85], range: 420, color: c(T.key), k: 3.1, air: .0001 }, { at: [215, 60, -10], range: 330, color: c(T.fill), k: 3.2, air: .06 });
+      // No marks on the floor. The Saint's light leaves its heart for whatever is about to strike, and that is also what can be hurt.
+      for (const a of f.attacks) {
+        // The next ring gathers around the heart before it flies, and the hole in it is already there.
+        if (a.kind === 'litany' && a.open && a.rings!.length > a.n) { const since = a.n ? a.rings![a.n - 1].at : 0, u = ease((a.t - since) / (a.rings![a.n].at - since)); for (let i = 0; i < 40; i++) { const g = i / 40 * Math.PI * 2 - Math.PI, off = Math.abs((g - a.open.angle + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (off > a.open.wide) m.coal(Saint.HEART[0] + Math.cos(g) * (12 + 14 * u), G + Saint.HEART[1] + Math.sin(g) * (12 + 14 * u), 1 + 2.2 * u, 0); } }
+      }
+      for (const o of f.coals) { const k = o.t / o.fly, e = k * k; m.coal(o.x * k, G + Saint.HEART[1] * (1 - e) + 95 * 2.2 * k * (1 - k) + 6 * k, 13, 1 - k, o.x); }
+      for (const b of f.bolts) b.ring ? m.coal(b.x, G + b.y, 4, 0) : m.bolt(b.x, G + b.y, b.vx, b.vy, 5); for (const q of f.fires) m.fire(q.x, G - 2, 11, 30 * (1 - q.t / .9), q.x); for (const w of f.waves) if (w.fire) for (let i = 0; i < 3; i++) m.fire(w.x - w.d * i * 8, G - 2, 10 - i, (38 - i * 9) * Math.min(1, w.t / .1 + .3), i * 3 + w.d); else for (let i = 0; i < 3; i++) m.fire(w.x - w.d * i * 5, G - 2, 7, 26 - i * 6, i * 3 + w.d);
+    }
+    for (const f of this.fires) m.fire(f.x + ox, G - 2, 11, 30 * (1 - f.t / .9), f.x);
+    let big = 0, danger = -1; for (let i = 0; i < m.n; i++) if (m.data[i * 8] < 2 && m.data[i * 8 + 3] > big) { big = m.data[i * 8 + 3]; danger = i; } if (danger >= 0 && l.length < 8) l.push({ at: [m.data[danger * 8 + 1], m.data[danger * 8 + 2], 62], range: 70 + big * 6, color: c(T.fire), k: 1.6, air: .35 });
+    const busy = !!this.fight?.attacks.some(a => a.kind === 'hand' || a.kind === 'sweep' || a.kind === 'bite'), j = this.still ? 0 : this.jolt;
+    return { marks: m, time: t, cam: 0, ground: G, pieces, limbs: this.limbs, foes: F, sprites: h.sprites(t, G, ox), lights: l, colours: C, hurt: Math.min(1, this.hurt), beat, focus: [h.x + ox, G + h.y + 24], fade: Math.min(1, Math.max(ease(this.dark), this.dying ? ease((this.wait - 1.2) / .5) : 0)), calm: road ? 0 : busy ? .2 : .6, room: road ? 'choir' : 'ossuary', open: road ? 1 : .35, shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * .6], ...(road ? { road: { x: this.cam, far: 'choir', near: 'columns', segs: this.segs, n: segs } } : {}) };
+  }
+}

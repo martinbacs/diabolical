@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diabolical: listening room</title><meta name="claude:search" content="The music and sound effects of the dark action game Diabolical, to play and judge by ear. One tight, dark beat for the zone and a harder version for the boss, with their waveforms, phase buttons for the boss music, a button that plays the sounds of a fight over the music, and every sound effect on its own button. Black, bone and blood red.">
+<link rel="stylesheet" href="./tools/listening-room/room.css"></head><body>
+<header><h1>Listening room</h1><div class="desk"><label for="music">Music <input id="music" type="range" min="0" max="1" step="0.01"></label><label for="effects">Effects <input id="effects" type="range" min="0" max="1" step="0.01"></label></div></header>
+<main><div id="tracks"></div>
+<section class="fight"><button id="fight" type="button" aria-pressed="false">Add the sounds of a fight</button><p>Shots, jumps, hits and attacks on top of whatever is playing. This is the quickest way to hear whether the balance is right.</p></section>
+<div id="board"></div></main><p id="note" role="status"></p>
+<script type="module" src="./tools/listening-room/main.ts"></script></body></html>

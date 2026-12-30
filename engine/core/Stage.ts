@@ -1,35 +1,48 @@
 // Runs the world on a canvas: fixed 60 Hz simulation, free-running drawing, keys, pointer, and automatic quality.
-import { Renderer } from '../renderer/Renderer';
+import { Renderer, type Frame } from '../renderer/Renderer';
 import type { Look } from '../renderer/settings';
+import { HERO } from '../../game/player/sheet';
 import { CARVINGS, FILES } from '../../game/carvings';
 import { Encounter } from '../../game/Encounter';
-import type { Keys } from '../../game/player/Penitent';
+import type { Keys } from '../../game/player/Hero';
 
 const STEP = 1 / 60;
-const BINDS: Record<string, keyof Keys> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyJ: 'strike', KeyX: 'strike' };
+const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold' };
 
+/** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
+export interface World {
+  time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number) => void;
+  step(dt: number, keys: Keys, half: number): void; frame(look: Look, half: number): Frame;
+  /** Every place this world visits. Without it, the one the look names. */ places?: string[];
+  /** Direction from the hero to a point on the stage, for the mouse. */ aim(point: [number, number]): [number, number];
+}
 export class Stage {
-  renderer: Renderer; world = new Encounter(); keys: Keys = {}; paused = false;
+  renderer: Renderer; keys: Keys = {}; paused = false;
   /** Runs just before each frame is drawn. */ beforeDraw: () => void = () => {};
   /** Smoothed milliseconds between drawn frames. */ ms = 16.7;
   /** Share of the chosen detail resolution in use. Starts low, climbs while the machine is comfortable, and drops for good when it is not. */ quality = .5;
   autoQuality = true;
+  /** Shift and drag moves the picture (the Laboratory), so it doesn't fire. */ shiftMoves = false;
   /** Called with 0..1 while a place is being sculpted, then once with 1. */ onProgress: (p: number) => void = () => {};
   /** The graphics card gave up, or loading failed. The stage has stopped. */ onStop: (why: string) => void = () => {};
-  private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
+  // Where the pointer is on the page, and whether it was used more recently than the arrow or fire keys.
+  private spot: [number, number] | null = null; private mouse = false;
+  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
 
-  constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false) {
+  constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
-    this.renderer = new Renderer(canvas, CARVINGS, FILES, ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame']);
+    this.renderer = new Renderer(canvas, CARVINGS, FILES, ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame'], HERO);
     this.world.onHit = (x, y) => this.renderer.splash(x, y, 26, this.world.time);
     const o = { signal: this.off.signal };
     addEventListener('keydown', this.key, o); addEventListener('keyup', this.key, o);
     addEventListener('blur', () => { this.keys = {}; }, o);
-    canvas.addEventListener('pointermove', e => { this.world.pointer = this.toWorld(e); }, o);
-    canvas.addEventListener('pointerleave', () => { this.world.pointer = null; }, o);
-    canvas.addEventListener('pointerdown', e => { if (e.button || e.shiftKey) return; this.keys.strike = true; }, o);
+    canvas.addEventListener('pointermove', e => { this.spot = [e.clientX, e.clientY]; this.mouse = e.pointerType !== 'touch' || e.buttons > 0; }, o);
+    canvas.addEventListener('pointerleave', () => { this.spot = null; }, o);
+    canvas.addEventListener('pointerdown', e => { if (e.button || e.shiftKey && this.shiftMoves) return; this.spot = [e.clientX, e.clientY]; this.mouse = true; this.keys.strike = true; }, o);
     addEventListener('pointerup', () => { this.keys.strike = false; }, o);
   }
+  /** Puts another world on the stage. The graphics card keeps what it has loaded. */
+  run(world: World) { this.world = world; this.keys = {}; this.taps = {}; world.onHit = (x, y) => this.renderer.splash(x, y, 26, world.time); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */
@@ -37,14 +50,14 @@ export class Stage {
 
   private key = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null, k = BINDS[e.code];
-    if (!k || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!k || e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
     // Leave keys alone while a control has the focus, but always let go of a held one.
     if (e.type === 'keydown' && (t?.closest?.('input:not([type=range]),select,textarea,dialog') || t?.closest?.('input,button,summary') && /^(Arrow|Space)/.test(e.code))) return;
-    this.keys[k] = e.type === 'keydown'; if (e.type === 'keydown') e.preventDefault();
+    this.keys[k] = e.type === 'keydown'; if (e.type === 'keydown') { if (!e.repeat) this.taps[k] = true; e.preventDefault(); if (/^(Arrow|KeyJ|KeyX)/.test(e.code)) this.mouse = false; }
   };
-  private toWorld(e: PointerEvent): [number, number] {
+  private toWorld([x, y]: [number, number]): [number, number] {
     const r = this.canvas.getBoundingClientRect(), v = this.renderer.view;
-    return [v[0] + ((e.clientX - r.left) / r.width * 2 - 1) * v[2], v[1] - ((e.clientY - r.top) / r.height * 2 - 1) * v[3]];
+    return [v[0] + ((x - r.left) / r.width * 2 - 1) * v[2], v[1] - ((y - r.top) / r.height * 2 - 1) * v[3]];
   }
   private tick = (now: number) => {
     const { renderer: r, look } = this;
@@ -54,11 +67,12 @@ export class Stage {
     // Never draw more pixels than a 1080p screen has, however large or dense the display is.
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
-    let done: number; try { done = r.prepare(look.theme); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
+    let done: number; try { done = r.prepare(this.world.places ?? look.theme); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
     if (done < 1) { this.shown = done; this.onProgress(done); this.settle = 0; return; }
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     this.ms += (Math.min(gap, 200) - this.ms) * .05; this.adapt(Math.min(gap, 200));
-    if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, this.keys, r.base[2]); this.debt -= STEP; } }
+    const w0 = this.world, at = w0.pointer = this.spot && this.toWorld(this.spot); this.keys.aim = at && this.mouse ? w0.aim(at) : null;
+    if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
     this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality);
   };
   /** Allows the full chosen resolution again and climbs towards it. */

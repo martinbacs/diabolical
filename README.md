@@ -2,7 +2,7 @@
 
 A 2D action game for the browser by MARBAC GAMES. 16-bit soul, 32-bit detail, modern GPU rendering. It runs on its own WebGL 2 renderer, written in TypeScript and GLSL, with no runtime libraries.
 
-**Now:** one living scene in three places, and the Visual Laboratory for tuning how it looks. There is no combat yet: the Saint reacts to hits, and its shots are only rehearsals.
+**Now:** one playable run on three difficulties: the Procession, a short road with three kinds of enemies, an ambush and three checkpoints, and at its end the fight with the Pelvic Saint. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
 
 ## Run it
 
@@ -12,15 +12,16 @@ Needs Node 22 or newer and a browser with WebGL 2.
 git clone https://github.com/martinbacs/diabolical.git
 cd diabolical
 npm install
-npm run dev        # http://localhost:8200/ is the scene, /lab.html is the Visual Laboratory
-npm test           # controls, looks, undo, simulation, publishing rules
+npm run dev        # http://localhost:8200/ is the game, /scene.html the older scene, /lab.html the Visual Laboratory, /sound.html the listening room
+npm test           # controls, looks, undo, simulation, sound, publishing rules, fairness of the fight, a full run
 npm run typecheck
 npm run build      # writes dist/
 npm run preview    # serves dist/
 ```
 
-Two development pages need `npm run dev`:
+Some development pages need `npm run dev`. Restart it after the hero's sheet changes, or his frames are cut wrongly:
 
+- `/tests/pages/run.html` shows chosen moments of a run. `?from=2` starts at a checkpoint, `?saint&phase=1&only=bite` in the fight. In the console, `play(300)` lets the test player play 300 steps and `show()` draws.
 - `/tests/pages/controls.html` moves every control to both ends and measures whether the picture changes.
 - `/tools/bake/index.html` carves the sculptures again. **This is very heavy on a graphics card.** Only use it after changing a file in `engine/shaders/sculpt` or a size in `game/carvings.ts`, then restart the dev server.
 
@@ -28,12 +29,40 @@ Two development pages need `npm run dev`:
 
 Every change to `main` is tested, built and published to GitHub Pages by `.github/workflows/pages.yml`:
 
-- The scene: https://martinbacs.github.io/diabolical/
+- The game: https://martinbacs.github.io/diabolical/
+- The scene: https://martinbacs.github.io/diabolical/scene.html
 - The Visual Laboratory: https://martinbacs.github.io/diabolical/lab.html
+- The listening room: https://martinbacs.github.io/diabolical/sound.html
 
 Pull requests are tested and built, but not published. This needs one setting, once: in the repository's Settings, Pages, set Source to **GitHub Actions**. A failed first publish can be started again from the Actions tab.
 
-`dist/` is plain static files with relative paths, so it also works from any other folder or host. All three places together are about 23 MB; a visit downloads about 12 MB for the first place and 5 to 6 MB for each further one.
+`dist/` is plain static files with relative paths, so it also works from any other folder or host. The whole build is about 45 MB, and a visit only downloads the places it shows.
+
+## Controls
+
+| | Mouse and keys | Keys only |
+| --- | --- | --- |
+| Walk | A / D | Left / Right |
+| Aim | Point, any direction | Up, Down and diagonals with Left / Right |
+| Fire | Click or hold | X or J |
+| Jump | Space, K or Z | Space, K or Z |
+| Sprint, while there is breath | Hold Shift | Hold Shift |
+| Slide; in the air, a dash | C or L | C or L |
+| Lie flat | S | Down |
+| Stand still and aim | | Q or V |
+| Pause, volumes | P | P |
+| Sound on or off | M | M |
+| Full screen | F, Esc leaves | F, Esc leaves |
+
+## The run
+
+- `game/Run.ts` is the whole run: road, gate, fight, end. It holds no graphics, sound or clock. What happened in a step is listed in `run.heard` as `{ kind, x }`, for the page to show and play.
+- `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there.
+- `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
+- `game/bosses/SaintFight.ts` holds the fight. Only the part that is attacking can be hurt, and it glows from within. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound.
+- `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare.
+
+`npm test` checks two things that matter when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds, and a simple test player can finish the run on Normal.
 
 ## The studio intros
 
@@ -62,10 +91,15 @@ It covers the host element, frees its graphics memory when it ends, and never bl
 | `engine/renderer` | The renderer, its list of settings, loading of sculptures |
 | `engine/shaders/passes` | One file per drawing step |
 | `engine/shaders/sculpt` | 3D shapes. Development only, never shipped |
-| `game` | Player, boss, places, encounter, start screen |
+| `game` | The run, player, enemies, bosses, zone, places, start screen |
 | `branding/marbac-games` | The studio intros. Independent of this game, so other games can reuse them |
 | `assets/carvings` | Finished sculptures, made by `tools/bake` |
 | `tools/visual-laboratory` | The laboratory: `state.ts` (values, undo, mutate, text), `presets.ts`, `main.ts` (page) |
+| `engine/audio` | The sound system: buses, voices, places, music that changes on a bar line |
+| `game/audio` | Which sounds and tracks exist, and their rules. `tracks.json` is written by the render |
+| `assets/audio` | Finished music and sounds, made by `tools/audio` |
+| `tools/audio` | The synthesiser, the scores and the sound recipes. Development only, never shipped |
+| `tools/listening-room` | The page `/sound.html`: every track and sound on a button |
 | `tests` | Automatic tests, and test pages for the browser |
 
 ## How a frame is made
@@ -78,12 +112,39 @@ Creatures and architecture are 3D shapes carved once, in development, into norma
 2. Read it in `engine/renderer/Renderer.ts` as `s.yourKey` and pass it to a shader. A missing uniform fails loudly.
 3. Run `npm test`, which fails if nothing reads the control, and the control page, which shows whether it does anything.
 
+## Sound
+
+All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. The music is a stand-in for now: one simple, tight beat in `beat.ts`, which `zone.ts` plays bare and `boss.ts` plays a tad faster, with one more piece for each phase. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`) and keep the section names: the game asks for `intro`, `zone` and `phase1` to `phase3`.
+
+```
+npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
+npm run audio -- zone      # only what you name: zone, boss, ambience, sounds, or one sound such as shot
+```
+
+`/sound.html` is the listening room. Its fight button plays shots, hits and attacks over the music, to judge the balance.
+
+In the game:
+
+```ts
+const audio = new GameAudio();   // silent until unlock
+void audio.unlock();             // inside the Start click; no need to wait for it
+audio.view(cameraX, halfWidth);  // every drawn frame
+audio.play('shot', x);           // the names are in game/audio/GameAudio.ts
+audio.music('zone');             // or 'boss', or null for silence
+audio.phase(1);                  // boss phase 0, 1 or 2, reached at the next bar line
+```
+
+- The simulation emits events as plain `{ kind, x }` and never touches sound.
+- Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
+- Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
+- Decoders add different slivers of silence to an mp3, which would break loops. Each track hides one tick before the music, and the player finds it.
+
 ## Decisions worth knowing
 
 - **Nothing touches the graphics card before Start.** An early version carved the sculptures while loading, and the app it was opened in crashed. The cause is not proven, but that work now happens in development only.
 - Quality starts at half, climbs while drawing is comfortable, and after a drop does not climb again until someone presses Full detail. One frame is drawn at a time, never queued.
 - The simulation never reads the renderer, the clock or `Math.random`, so the same input always gives the same result. Multiplayer will need that.
-- Shots and warnings go through `game/Marks.ts`, one list drawn in one call. `game/preview.ts` rehearses them without hurting anyone; pick one under Scene, Attack preview.
+- Shots, fire and the laboratory's rehearsal marks go through `game/Marks.ts`, one list drawn in one call. `game/preview.ts` rehearses them without hurting anyone; pick one under Scene, Attack preview.
 - Cyan belongs to the hero. Hot colours belong to what can hurt you.
 
 ## Measured so far

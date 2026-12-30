@@ -1,0 +1,19 @@
+# The hero
+
+A sculpture in GLSL (`engine/shaders/sculpt/hero.glsl`) is posed by a small skeleton (`poses.ts`), carved once per animation frame (`clips.ts`), shrunk to sprite texels and packed into `assets/hero/hero.webp` with a frame list in `hero.json`. The game only loads those two files. It never compiles the sculpture.
+
+- **Carve again** after changing the shape or a pose: run `npm run dev`, then open `/tools/hero/bake.html` and press the button (about 15 seconds without a graphics card).
+- **Look at poses:** `/tools/hero/sheet.html?clips=run,spin&scale=3`. Add `&whole` to draw legs-only or torso-only clips as a full body.
+- **Play the scripted run** used for stills and video: `/tools/hero/film.html?t=3`. The page exposes `seek(seconds)`.
+
+## The sheet
+
+Three pictures side by side: normal and depth, colour, then gloss, glow and hollows. Blue 0 in the first picture means empty. The first row is the lowest row of each frame. A frame is `[u, v, width, height, left, bottom, hipX, hipY, muzzleX, muzzleY]`: texels first, then sculpture units.
+
+Legs and torso are separate frames that sort by depth, so he can run, land or fall while aiming at any of nine angles. The torso follows the hip point of the current leg frame. Somersault, prone, slide, dash, hurt and death are whole-body frames. While he shoots in a somersault, `ball` (his body without the near arm) keeps turning and `arm` (that arm with the rifle) is laid over it at the angle he aims.
+
+## In the game
+
+`game/player/Hero.ts` is the player. `box` is the part that can be hit; shoulders, blades and gun never count. `hit(fromX)`, `die()` and `rise()` are ready for the fights to call. Nothing in it uses the clock or random numbers, so the same input always gives the same result.
+
+How he moves is set by the constants at the top of that file and by `move()`. `stamina` (0 to 1), `winded`, `sprinting` and `state === 'dash'` are there for the screen and the sound. All of his state is plain data, so tests can copy him and look ahead.

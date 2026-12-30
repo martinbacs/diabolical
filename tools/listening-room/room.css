@@ -1,0 +1,15 @@
+:root{color-scheme:dark;--bg:#070408;--bone:#efe2cf;--dim:#a4968c;--blood:#c22534;--deep:#2a0a12;--cold:#59e6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--bone);font:17px/1.5 Georgia,"Times New Roman",serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;justify-content:space-between;padding:20px clamp(16px,4vw,48px)}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;font-weight:400;margin:0}h2{font-size:26px;line-height:1.1;font-weight:400;margin:0}h3{font-size:17px;font-weight:400;color:var(--dim);margin:0 0 10px}p{margin:0;color:var(--dim)}
+.desk{display:flex;flex-wrap:wrap;gap:4px 24px}.desk label{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--dim)}input[type=range]{accent-color:var(--blood);width:130px;height:30px}
+button{font:inherit;color:inherit;background:none;border:1px solid #56404a;border-radius:0;min-height:44px;padding:8px 16px;cursor:pointer}button:hover{border-color:var(--bone)}button[aria-pressed=true]{background:var(--blood);border-color:var(--blood);color:#fff}:focus-visible{outline:2px solid var(--cold);outline-offset:3px}
+.track{padding:20px clamp(16px,4vw,48px) 24px;background:var(--deep)}.track+.track{background:#4a0d18}
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}.top .go{min-width:92px;background:var(--bone);border-color:var(--bone);color:#140609}.top p{color:#d9c6b8}.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+canvas{display:block;width:100%;height:clamp(110px,20vh,190px);margin-top:14px;cursor:pointer}
+.marks{position:relative;height:26px;font-size:15px;color:#d9c6b8}.marks span{position:absolute;white-space:nowrap}
+.fight{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:26px clamp(16px,4vw,48px)}.fight p{max-width:60ch;flex:1 1 280px}
+#board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 40px;padding:6px clamp(16px,4vw,48px) 60px}#board div div{display:flex;flex-wrap:wrap;gap:8px}
+#board button.lit{border-color:var(--cold);color:var(--cold)}#note{position:fixed;left:0;right:0;bottom:0;padding:10px 16px;background:var(--blood);color:#fff}#note:empty{display:none}
+@media(max-width:600px){.marks{font-size:13px}.desk label{min-width:100%}.marks span:nth-child(3){display:none}.jumps{margin-left:0}}
