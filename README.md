@@ -58,7 +58,7 @@ Pull requests are tested and built, but not published. This needs one setting, o
 - `game/Run.ts` is the whole run: road, gate, fight, end. It holds no graphics, sound or clock. What happened in a step is listed in `run.heard` as `{ kind, x }`, for the page to show and play.
 - `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there.
 - `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
-- `game/bosses/SaintFight.ts` holds the fight. Only the part with gold brackets can be hurt.
+- `game/bosses/SaintFight.ts` holds the fight. Only the part that is attacking can be hurt, and it glows from within. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound.
 - `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare.
 
 `npm test` checks two things that matter when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds, and a simple test player can finish the run on Normal.
@@ -139,7 +139,7 @@ audio.phase(1);                  // boss phase 0, 1 or 2, reached at the next ba
 - **Nothing touches the graphics card before Start.** An early version carved the sculptures while loading, and the app it was opened in crashed. The cause is not proven, but that work now happens in development only.
 - Quality starts at half, climbs while drawing is comfortable, and after a drop does not climb again until someone presses Full detail. One frame is drawn at a time, never queued.
 - The simulation never reads the renderer, the clock or `Math.random`, so the same input always gives the same result. Multiplayer will need that.
-- Shots and warnings go through `game/Marks.ts`, one list drawn in one call. `game/preview.ts` rehearses them without hurting anyone; pick one under Scene, Attack preview.
+- Shots, fire and the laboratory's rehearsal marks go through `game/Marks.ts`, one list drawn in one call. `game/preview.ts` rehearses them without hurting anyone; pick one under Scene, Attack preview.
 - Cyan belongs to the hero. Hot colours belong to what can hurt you.
 
 ## Measured so far
