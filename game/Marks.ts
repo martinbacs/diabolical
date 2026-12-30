@@ -11,5 +11,6 @@ export class Marks {
   /** A stream. heat 0 is only a thin aiming line, 1 is burning. */ beam(x0: number, y0: number, x1: number, y1: number, r: number, heat: number) { this.add(3, x0, y0, r, x1, y1, heat); }
   /** A place that will be safe, in the hero's cyan. */ safe(x: number, floor: number, halfWidth: number, k: number) { this.add(2, x, floor, halfWidth, k, 1); }
   /** Gold brackets around the part that can be hurt now. */ weak(x: number, y: number, r: number) { this.add(5, x, y, r); }
+  /** A place where fire has burst through the stone. It stays when the fire is gone; heat is how much it glows, height how high it burns now. */ vent(x: number, floor: number, halfWidth: number, heat: number, height: number, seed = x) { const s = seed * .137; this.add(6, x, floor, halfWidth, heat, 0, 0, s); if (height > .5) this.add(4, x, floor, halfWidth, height, 1, 0, s); this.add(6, x, floor, halfWidth, heat, 1, 0, s); }
   /** Flames standing on the floor. */ fire(x: number, floor: number, halfWidth: number, height: number, seed = x) { this.add(4, x, floor, halfWidth, height, 0, 0, seed * .137); }
 }
