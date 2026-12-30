@@ -10,6 +10,7 @@ export const PHASES: { name: string; hp: number; order: Attack[] }[] = [
   { name: 'Communion', hp: 80, order: ['bite', 'spit', 'sweep', 'bite', 'alms', 'litany'] },
 ];
 const PAIRED: Partial<Record<Attack, Attack>> = { hand: 'spit', alms: 'spit' }, HALF = 5;
+/** Seconds between rings. The test had 1.2; the hero here needs a moment to turn. */ const RING = 1.3;
 interface Open { angle: number; wide: number; x: number }
 export interface Act { kind: Attack; t: number; warn: number; n: number; done: boolean; x: number; y: number; side: number; gap: number; hit?: boolean; again?: boolean; short?: boolean; open?: Open; rings?: { x: number; at: number }[] }
 export interface Fight { t: number; level: Level; only: Attack | null; phase: number; hp: number; step: number; wait: number; turn: number; won: boolean; change: number; hits: number; bolts: { x: number; y: number; vx: number; vy: number; r: number; ring?: boolean; dead?: boolean }[]; coals: { x: number; t: number; fly: number; dead?: boolean }[]; fires: { x: number; t: number }[]; waves: { x: number; d: number; t: number }[]; attacks: Act[]; events: Event[]; hands: Record<number, { x: number; y: number }> }
@@ -52,11 +53,11 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
   // A ring in every direction with one opening, marked on the floor in the hero's own light.
   litany(s, a, L, h) {
     if (!a.open) { a.open = opening(s, h.x); a.rings = [{ x: a.open.x, at: a.warn }]; } const o = a.open;
-    if (a.t >= a.warn + a.n * 1.2 && a.n < L.rings) {
+    if (a.t >= a.warn + a.n * RING && a.n < L.rings) {
       a.n++; say(s, 'ring', ...HEART); for (let i = 0; i < 72; i++) { const g = i / 72 * Math.PI * 2 - Math.PI, off = Math.abs((g - o.angle + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (off > o.wide) s.bolts.push({ x: HEART[0], y: HEART[1], vx: Math.cos(g) * 115, vy: Math.sin(g) * 115, r: 3, ring: true }); }
-      if (a.n < L.rings) { a.open = opening(s, o.x); a.rings!.push({ x: a.open.x, at: a.warn + a.n * 1.2 }); }
+      if (a.n < L.rings) { a.open = opening(s, o.x); a.rings!.push({ x: a.open.x, at: a.warn + a.n * RING }); }
     }
-    a.done = a.t > a.warn + (L.rings - 1) * 1.2 + 1.9;
+    a.done = a.t > a.warn + (L.rings - 1) * RING + 1.9;
   },
   // The skull leaves the body and closes over the whole floor. The only safe place is inside it.
   bite(s, a, _L, h) { const u = a.t - a.warn; if (u >= 0 && u < .18 && Math.abs(h.x - a.gap) > 19) h.blow(a.gap); if (u >= 0 && !a.hit) { a.hit = true; say(s, 'bite', a.gap); } a.done = u > 1.7; },
