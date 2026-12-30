@@ -1,0 +1,12 @@
+// Each place is the same living architecture under a different curse: its shape, its light and its colour law.
+export interface Theme { name: string; ruin: number; flesh: number; hazeIn: string; hazeOut: string; amb: string; smoke: string; fire: string; veins: [string, string]; sky: number; win: [number, number]; key: string; fill: string; rim: string; dust: string[]; palette: string[]; vignette: string }
+export const THEMES: Record<string, Theme> = {
+  ossuary: { name: 'The Ossuary Nave', ruin: 0, flesh: 0, hazeIn: '#7fb9b4', hazeOut: '#04070c', amb: '#3f5a70', smoke: '#3f4a55', fire: '#ff2408', veins: ['#ff1f3d', '#7a1cff'], sky: 0, win: [0, 126], key: '#8fd0d6', fill: '#5a1cff', rim: '#ff2a10', dust: ['#7a8a90', '#9ab0b0', '#ff5a1a', '#ff8a3a'], vignette: '#12060a',
+    palette: ['#020305', '#07090f', '#0d131b', '#17222c', '#243640', '#3a5660', '#5b8486', '#93bdb6', '#d3e6d8', '#1a0406', '#38080a', '#650d0c', '#9e1510', '#e02a12', '#ff6a2a', '#ffc27a', '#231a18', '#463630', '#75604f', '#b09a7a', '#e8d9b4', '#12062a', '#2b0f5c', '#5a1cb0'] },
+  ultraviolet: { name: 'The Drowned Spires', ruin: 1, flesh: 0, hazeIn: '#ff4fb4', hazeOut: '#0b0630', amb: '#3a34a8', smoke: '#5a1a78', fire: '#ff1f5a', veins: ['#18e0ff', '#ff2fd0'], sky: 1, win: [-6, 138], key: '#6a5cff', fill: '#ff2f9a', rim: '#ff3f7a', dust: ['#7a5cff', '#ff7ad8', '#ff3f7a', '#5ae0ff'], vignette: '#08021c',
+    palette: ['#03010c', '#08041e', '#100838', '#1c0f5a', '#2f1c8c', '#4a36cc', '#7a6aff', '#b8b0ff', '#2a0634', '#560a58', '#8c127c', '#d0249c', '#ff4fb4', '#ff9ad0', '#ffe0f0', '#3a0414', '#7a0a26', '#c8163a', '#ff4a58', '#18e0ff', '#1a1424', '#3c3048', '#75688a', '#c0b4c8'] },
+  womb: { name: 'The Red Gestation', ruin: 0, flesh: 1, hazeIn: '#a85a78', hazeOut: '#0c0208', amb: '#5a2440', smoke: '#5a2038', fire: '#ff9a2a', veins: ['#ff5a1a', '#c01cff'], sky: 0, win: [0, 126], key: '#d08aa8', fill: '#8a10ff', rim: '#ff5a1a', dust: ['#a05a6a', '#d08a8a', '#ffb04a', '#ff6a2a'], vignette: '#14020a',
+    palette: ['#050103', '#10030a', '#220612', '#3c0a1c', '#5e1026', '#8a1a30', '#b83440', '#e0685e', '#ffae90', '#1a0822', '#381042', '#641c68', '#a04a86', '#d08aa8', '#f0c8c8', '#2a1008', '#6a2a0c', '#b85a14', '#ff9a2a', '#ffdc8a', '#1c1614', '#4a3a34', '#8a7060', '#d8c4a0'] },
+};
+export const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+export const lin = (h: string) => rgb(h).map(c => c * c * (c * .305 + .695));

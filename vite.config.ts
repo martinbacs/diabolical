@@ -1,0 +1,24 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+
+// Lets .glsl files share code with  #include "file.glsl"
+function glsl(): Plugin {
+  const load = (file: string, seen: Set<string>, watch: (f: string) => void): string => {
+    if (seen.has(file)) return '';
+    seen.add(file); watch(file);
+    return readFileSync(file, 'utf8').replace(/^#include "(.+)"$/gm, (_, f) => load(resolve(dirname(file), f), seen, watch));
+  };
+  return { name: 'glsl-include', enforce: 'pre', load(id) { if (id.endsWith('.glsl')) return `export default ${JSON.stringify(load(id, new Set(), f => this.addWatchFile(f)))}`; } };
+}
+// Lets the carving page (tools/bake) save its images while the dev server runs.
+const carvings = (): Plugin => ({
+  name: 'save-carvings', apply: 'serve', configureServer(server) {
+    server.middlewares.use('/__carving', (req, res) => {
+      const name = /^\/([a-z]+)$/.exec(req.url ?? '')?.[1], own = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host; if (!name || !own || req.method !== 'POST') { res.statusCode = 400; res.end('Bad carving'); return; }
+      const parts: Buffer[] = []; req.on('data', d => parts.push(d)); req.on('end', () => { writeFileSync(resolve('assets/carvings', `${name}.webp`), Buffer.concat(parts)); res.end('ok'); });
+    });
+  },
+});
+// A relative base lets one build run from any folder, including a GitHub Pages project path.
+export default defineConfig({ base: './', build: { rollupOptions: { input: ['index.html', 'lab.html'] } }, plugins: [glsl(), carvings()], server: { port: 8200, watch: { ignored: ['**/assets/carvings/**'] } } });
