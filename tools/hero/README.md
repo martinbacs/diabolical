@@ -17,3 +17,5 @@ Legs and torso are separate frames that sort by depth, so he can run, land or fa
 `game/player/Hero.ts` is the player. `box` is the part that can be hit; shoulders, blades and gun never count. `hit(fromX)`, `die()` and `rise()` are ready for the fights to call. Nothing in it uses the clock or random numbers, so the same input always gives the same result.
 
 How he moves is set by the constants at the top of that file and by `move()`. `stamina` (0 to 1), `winded`, `sprinting` and `state === 'dash'` are there for the screen and the sound. All of his state is plain data, so tests can copy him and look ahead.
+
+`weapons` holds what is in each hand; the second may be `null`. `strike` fires the first and `strike2` the second. While `twin` is true he fires both, in turns, and cannot walk or drift. The `twinNear` and `twinFar` frames show both rifles with one of them kicking.

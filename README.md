@@ -45,7 +45,8 @@ Pull requests are tested and built, but not published. This needs one setting, o
 | --- | --- | --- |
 | Walk | A / D | Left / Right |
 | Aim | Point, any direction | Up, Down and diagonals with Left / Right |
-| Fire | Click or hold | X or J |
+| Fire weapon one, weapon two | Left button, right button | X or J, B or I |
+| Fire both: he stands, or jumps straight up | Both buttons | Both keys |
 | Jump | Space, K or Z | Space, K or Z |
 | Sprint, while there is breath | Hold Shift | Hold Shift |
 | Slide; in the air, a dash. Uses breath, nothing hurts him for a moment | C or L | C or L |

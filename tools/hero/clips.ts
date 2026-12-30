@@ -29,6 +29,9 @@ export const CLIPS: Record<string, Clip> = {
   aim: torso({}, false), aimFire: torso({}, true),
   lean: torso({ lean: -15 * D, headTilt: 6 * D }, false), leanFire: torso({ lean: -15 * D, headTilt: 6 * D }, true),
   dive: torso({ lean: -30 * D, headTilt: 16 * D }, false), diveFire: torso({ lean: -30 * D, headTilt: 16 * D }, true),
+  // A rifle in each hand. They fire in turns, so every frame has one of them kicking.
+  twinNear: { part: 'torso', poses: AIMS.map(aim => P({ aim, twin: 'near', kick: 1.9, open: 1, beat: 1, lean: -9 * D })) },
+  twinFar: { part: 'torso', poses: AIMS.map(aim => P({ aim, twin: 'far', kick: 1.9, open: 1, beat: 1, lean: -9 * D })) },
   spin: { part: 'all', poses: Array.from({ length: 8 }, (_, i) => tuck(-i * 45 * D)) },
   // The same somersault while he shoots: the body turns, the arm with the rifle does not.
   ball: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => ({ ...tuck(-i * 45 * D), gun: false, handF: [7, -8, 4] as [number, number, number] })) },

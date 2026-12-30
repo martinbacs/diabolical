@@ -54,7 +54,7 @@ vec2 head(vec3 p){vec3 q=loc(p,2,6);if(length(q)>9.)return vec2(length(q)-7.,1);
  // hooked eye-slits that run down into the cheeks
  float e=max(abs(q.y-.55-.42*az+.1*(q.x-2.))-.42,-(q.x-.2)),k=max(max(abs(az-1.15+.28*(q.y+.6))-.27,abs(q.y+.7)-1.15),-(q.x-.8));e=min(e,k);h=max(h,-max(e,-(h+.85)));r=V(r,h*.85,q,0.);
  return U(r,vec2(min(ell(q-vec3(.75,.5,0),vec3(2.3,1.25,2.05)),ell(q-vec3(1.45,-.9,0),vec3(1.7,1.5,1.35))),GLOW));}
-vec2 gun(vec3 p){vec3 q=loc(p,3,9);float bd=rbox(q-vec3(6,1,0),vec3(18,4.5,3),1.);if(bd>2.5)return vec2(bd,5);float open=J[25].y;
+vec2 gun(vec3 p,int o){vec3 q=loc(p,o,9);float bd=rbox(q-vec3(6,1,0),vec3(18,4.5,3),1.);if(bd>2.5)return vec2(bd,5);float open=J[25].y;
  // grown, not built: a long husk that narrows to a throat of light
  float b=smin(ell(q-vec3(1.2,1.4,0),vec3(7.2,1.95,1.35)),cone(q,vec3(3.,1.8,0),vec3(14.6,1.9,0),1.4,.95),.8);b=min(b,rbox(q-vec3(-.4,-.9,0),vec3(.65,1.5,.6),.3));b=smin(b,cone(q,vec3(-3.,1.2,0),vec3(-9.2,.5,0),1.15,.75),.6);b=smin(b,cone(q,vec3(5.,.4,0),vec3(11.4,.2,0),.8,.55),.5);b=min(b,cone(q,vec3(-1.5,3.1,0),vec3(5.,3.3,0),.35,.2));
  vec2 r=vec2(b*.9,GUN);
@@ -66,7 +66,7 @@ vec2 map(vec3 p){vec2 r=vec2(1e3,0);PD=1e3;
  if(uLegs>0.){r=U(r,leg(p,4,-1.));r=U(r,leg(p,8,1.));r=U(r,pelvis(p));}
  // uTorso: 1 everything above the hips, 2 without the near arm, 3 only the near arm and the rifle
  if(uTorso>0.&&uTorso<2.5){r=U(r,torso(p));r=U(r,arm(p,15,1.,.86));r=U(r,head(p));}
- if(uTorso==1.||uTorso>2.5){r=U(r,arm(p,12,-1.,1.));if(J[25].z>0.)r=U(r,gun(p));}
+ if(uTorso==1.||uTorso>2.5){r=U(r,arm(p,12,-1.,1.));if(J[25].z>0.)r=U(r,gun(p,3));if(J[25].z>1.)r=U(r,gun(p,18));}
  return r;}
 vec3 nrm(vec3 p,float e){vec2 k=vec2(1,-1);return normalize(k.xyy*map(p+k.xyy*e).x+k.yyx*map(p+k.yyx*e).x+k.yxy*map(p+k.yxy*e).x+k.xxx*map(p+k.xxx*e).x);}
 // Black steel: each plane gets one flat tone, light on top, dark below, so a plate reads as a single shape.
