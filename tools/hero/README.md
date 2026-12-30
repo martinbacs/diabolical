@@ -14,4 +14,4 @@ Legs and torso are separate frames that sort by depth, so he can run, land or fa
 
 ## In the game
 
-`game/player/Hero.ts` is the player. `box` is the part that can be hit; horns, cloth and gun never count. `hit(fromX)`, `die()` and `rise()` are ready for the fights to call. Nothing in it uses the clock or random numbers, so the same input always gives the same result.
+`game/player/Hero.ts` is the player. `box` is the part that can be hit; shoulders, blades and gun never count. `hit(fromX)`, `die()` and `rise()` are ready for the fights to call. Nothing in it uses the clock or random numbers, so the same input always gives the same result.

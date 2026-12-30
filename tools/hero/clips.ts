@@ -12,8 +12,8 @@ const run = Array.from({ length: 12 }, (_, i) => { const f = i / 12, n = step(f)
 /** Nine angles from straight down to straight up. */
 export const AIMS = Array.from({ length: 9 }, (_, i) => (i - 4) * 22.5 * D);
 const torso = (o: Partial<Pose>, fire: boolean): Clip => ({ part: 'torso', poses: AIMS.map(aim => P({ aim, ...o, ...(fire ? { kick: 1.9, open: 1, beat: 1, lean: (o.lean ?? REST.lean) + 3 * D } : {}) })) });
-// Knees to his chest, rifle held close, the halo leading like a saw blade.
-const tuck = (spin: number): Pose => P({ hip: [0, 16], pelLean: 34 * D, lean: -44 * D, spine: 9.4, headTilt: -26 * D, footN: [3.4, 7.8, -30 * D], footF: [5.4, 9.4, -30 * D], bendN: 40 * D, bendF: 40 * D, aim: -62 * D, reach: -.6, spin });
+// Knees to his chest, rifle held close.
+const tuck = (spin: number): Pose => P({ hip: [0, 16], pelLean: 34 * D, lean: -44 * D, spine: 7.2, headTilt: -26 * D, footN: [3.4, 7.8, -30 * D], footF: [5.4, 9.4, -30 * D], bendN: 40 * D, bendF: 40 * D, aim: -62 * D, reach: -.6, spin });
 const kneel: Partial<Pose> = { hip: [-1, 10.6], pelLean: 4 * D, footN: [-7.6, 3.3, -48 * D], footF: [7.4, 2.75, 0], bendN: -20 * D, bendF: 60 * D };
 export const CLIPS: Record<string, Clip> = {
   stand: { part: 'legs', poses: [0, .25, .55, .25].map(d => P({ hip: [0, 20.6 - d] })) },
