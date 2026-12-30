@@ -59,7 +59,7 @@ vec2 slab(vec3 p){ // a row of vertebrae you can stand on; top at y=0
 vec2 gate(vec3 p){ // the way in: a pelvis the size of a church, opened. Floor at y=0
  float sx=p.x<0.?-1.:1.;vec3 q=vec3(abs(p.x),p.yz);vec2 r=vec2(9.,BONE);
  // wall of flesh and pipe with a tall opening
- float hole=length(vec2(q.x,max(0.,p.y-1.05)*.8))-.92;float wall=max(max(p.z-.6,-p.z-.05-.1*sin(p.y*3.)),-(hole));wall=max(wall,q.x-3.);{float n=round(p.y/.2+1.4*q.x);wall-=.05*abs(sin((p.y/.2+1.4*q.x)*PI));}r=U(r,vec2(wall*.6,SINEW));
+ float hole=length(vec2(q.x,max(0.,p.y-1.05)*.8))-.92;float wall=max(max(p.z-.6,-p.z-.05-.1*sin(p.y*3.)),-(hole));{float n=round(p.y/.2+1.4*q.x);wall=max(wall,q.x-2.3-.5*h11(n*1.7+sx*5.));wall-=.05*abs(sin((p.y/.2+1.4*q.x)*PI));}r=U(r,vec2(wall*.6,SINEW));
  for(int i=0;i<5;i++){float f=float(i);vec3 a=vec3(1.05+.32*f,-.3,-.1-.05*f),b=vec3(1.25+.34*f+.1*sin(f*3.+sx),2.2+.2*f,-.25),c=vec3(.5+.42*f,4.7+.3*f,-.1);float w=.2-.015*f;r=SU(r,vec2(smin(hose(q,a,b,w,w*.9,15.,.15),hose(q,b,c,w*.9,w*.6,17.,.15),.1),mod(f,2.)<.5?CABLE:SINEW),.08);}
  // hip bones as gate leaves, spread like wings
  {vec3 w=q-vec3(1.25,3.25,-.35);w.xy=rot(.5)*w.xy;w.xz=rot(-.4)*w.xz;float g=ell(w,vec3(.72,1.15,.3));g=smax(g,-ell(w-vec3(-.05,.1,-.3),vec3(.6,.95,.3)),.07);g=smax(g,-(length(w-vec3(-.12,-.62,-.05))-.2),.05);r=SU(r,vec2(g,BONE),.1);}
