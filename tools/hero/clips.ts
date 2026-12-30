@@ -1,14 +1,17 @@
 // Every animation frame the hero has. Legs and torso are separate, so he can run, crouch or fall while aiming anywhere.
 import { REST, type Pose } from './poses';
 const D = Math.PI / 180, { sin, cos, PI } = Math, P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
-export type Part = 'legs' | 'torso' | 'all';
+/** ball: everything but the near arm and the rifle, which are the part called arm. */
+export type Part = 'legs' | 'torso' | 'all' | 'ball' | 'arm';
 export interface Clip { part: Part; poses: Pose[] }
 /** One foot through a stride. f runs 0..1; the foot is on the ground for the first 38%. */
-function step(f: number): { foot: [number, number, number]; bend: number } {
-  const S = .38; if (f < S) { const k = f / S; return { foot: [9.6 - 19.4 * k, 2.75 + Math.max(0, k - .72) * 7, (k < .15 ? 14 * (1 - k / .15) : -Math.max(0, k - .6) * 95) * D], bend: 0 }; }
-  const k = (f - S) / (1 - S), e = k * k * (3 - 2 * k); return { foot: [-9.8 + 19.4 * e, 4.6 + 8.6 * sin(PI * Math.min(1, k * 1.12)) * (1 - .45 * k), (-40 * (1 - k) - 22 * sin(PI * k) + 14 * k) * D], bend: 12 * D };
+function step(f: number, reach = 1, lift = 1): { foot: [number, number, number]; bend: number } {
+  const S = .38; if (f < S) { const k = f / S; return { foot: [(9.6 - 19.4 * k) * reach, 2.75 + Math.max(0, k - .72) * 7, (k < .15 ? 14 * (1 - k / .15) : -Math.max(0, k - .6) * 95) * D], bend: 0 }; }
+  const k = (f - S) / (1 - S), e = k * k * (3 - 2 * k); return { foot: [(-9.8 + 19.4 * e) * reach, 4.6 + 8.6 * lift * sin(PI * Math.min(1, k * 1.12)) * (1 - .45 * k), (-40 * (1 - k) - 22 * sin(PI * k) + 14 * k) * D], bend: 12 * D };
 }
 const run = Array.from({ length: 12 }, (_, i) => { const f = i / 12, n = step(f), o = step((f + .5) % 1); return P({ hip: [0, 19.3 + 1.1 * sin((f * 2 - .12) * 2 * PI)], pelLean: -8 * D, pelYaw: (26 + 12 * cos(f * 2 * PI)) * D, footN: n.foot, footF: o.foot, bendN: n.bend, bendF: o.bend }); });
+// Flat out: longer steps, higher heels, hips low and thrown forward.
+const sprint = Array.from({ length: 12 }, (_, i) => { const f = i / 12, n = step(f, 1.26, 1.3), o = step((f + .5) % 1, 1.26, 1.3); return P({ hip: [1, 18.2 + 1.5 * sin((f * 2 - .12) * 2 * PI)], pelLean: -20 * D, pelYaw: (26 + 18 * cos(f * 2 * PI)) * D, footN: n.foot, footF: o.foot, bendN: n.bend, bendF: o.bend }); });
 /** Nine angles from straight down to straight up. */
 export const AIMS = Array.from({ length: 9 }, (_, i) => (i - 4) * 22.5 * D);
 const torso = (o: Partial<Pose>, fire: boolean): Clip => ({ part: 'torso', poses: AIMS.map(aim => P({ aim, ...o, ...(fire ? { kick: 1.9, open: 1, beat: 1, lean: (o.lean ?? REST.lean) + 3 * D } : {}) })) });
@@ -18,13 +21,19 @@ const kneel: Partial<Pose> = { hip: [-1, 10.6], pelLean: 4 * D, footN: [-7.6, 3.
 export const CLIPS: Record<string, Clip> = {
   stand: { part: 'legs', poses: [0, .25, .55, .25].map(d => P({ hip: [0, 20.6 - d] })) },
   run: { part: 'legs', poses: run },
+  sprint: { part: 'legs', poses: sprint },
   crouch: { part: 'legs', poses: [P(kneel)] },
   rise: { part: 'legs', poses: [P({ hip: [0, 20.6], pelLean: -6 * D, footN: [-6.4, 3.4, -52 * D], footF: [4.8, 9.6, -16 * D] })] },
   fall: { part: 'legs', poses: [P({ hip: [0, 20.6], footN: [-5, 5.2, -30 * D], footF: [5.8, 6.6, -12 * D] }), P({ hip: [0, 20.6], footN: [-6.4, 4.2, -34 * D], footF: [6.6, 5, -16 * D] })] },
   land: { part: 'legs', poses: [P({ hip: [0, 15.6], footN: [-7, 2.75, 0], footF: [7.4, 2.75, 0] })] },
   aim: torso({}, false), aimFire: torso({}, true),
   lean: torso({ lean: -15 * D, headTilt: 6 * D }, false), leanFire: torso({ lean: -15 * D, headTilt: 6 * D }, true),
+  dive: torso({ lean: -30 * D, headTilt: 16 * D }, false), diveFire: torso({ lean: -30 * D, headTilt: 16 * D }, true),
   spin: { part: 'all', poses: Array.from({ length: 8 }, (_, i) => tuck(-i * 45 * D)) },
+  // The same somersault while he shoots: the body turns, the arm with the rifle does not.
+  ball: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => ({ ...tuck(-i * 45 * D), gun: false, handF: [7, -8, 4] as [number, number, number] })) },
+  arm: { ...torso({}, false), part: 'arm' }, armFire: { ...torso({}, true), part: 'arm' },
+  dash: { part: 'all', poses: [P({ hip: [-5, 19], pelLean: -58 * D, pelYaw: 26 * D, lean: -64 * D, chestYaw: 26 * D, headTilt: 34 * D, footN: [-21, 13.5, -78 * D], footF: [-13, 14, -60 * D], bendN: -60 * D, bendF: -20 * D, aim: 0, reach: 6, beat: 1 })] },
   prone: { part: 'all', poses: [false, true].map(f => P({ hip: [-9, 5.2], pelLean: -76 * D, pelYaw: 24 * D, lean: -66 * D, chestYaw: 22 * D, headTilt: 26 * D, footN: [-26.6, 3.4, -84 * D], footF: [-24.6, 4.2, -84 * D], bendN: -90 * D, bendF: -90 * D, aim: 0, reach: 9, ...(f ? { kick: 1.6, open: 1, beat: 1 } : {}) })) },
   slide: { part: 'all', poses: [P({ hip: [-3, 10.5], pelLean: 22 * D, lean: 20 * D, headTilt: -14 * D, footN: [12.2, 3.6, 14 * D], footF: [2.5, 2.9, 0], bendF: 60 * D, bendN: 70 * D, aim: 6 * D }), P({ hip: [-4, 7.4], pelLean: 34 * D, lean: 32 * D, headTilt: -24 * D, footN: [13, 3.2, 20 * D], footF: [3.5, 2.8, 0], bendF: 62 * D, bendN: 80 * D, aim: 8 * D })] },
   hurt: { part: 'all', poses: [P({ hip: [-1, 19.6], pelLean: 10 * D, lean: 24 * D, headTilt: 20 * D, footN: [-6, 2.75, 0], footF: [7.6, 5.4, 24 * D], aim: 34 * D, beat: 1.4, open: .6 }), P({ hip: [-1.4, 18.2], pelLean: -4 * D, lean: -16 * D, headTilt: -16 * D, footN: [-8.4, 2.75, 0], footF: [5.4, 2.75, 0], aim: -26 * D })] },

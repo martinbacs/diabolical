@@ -66,7 +66,7 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
   // Its jaws crack open on the floor and fire rolls out to both sides: jump it. The skull lies there until the last fire is out, and can be shot.
   bite(s, a, _L, h, dt) {
     const u = a.t - a.warn; if (u < -SKULL.still) a.gap += clamp(clamp(h.x, -100, 100) - a.gap, -65 * dt, 65 * dt); if (u >= 0 && u < .12 && Math.abs(h.x - a.gap) < SKULL.half + HALF) h.blow(a.gap); if (u >= 0 && !a.hit) { a.hit = true; say(s, 'bite', a.gap); }
-    if (a.n < a.rolls && u >= SKULL.first + a.n * SKULL.gap) { a.n++; say(s, 'vent', a.gap); for (const d of [-1, 1]) s.waves.push({ x: a.gap + d * 38, d, t: 0, fire: true }); } a.done = u > lift(a) + .35;
+    if (a.n < a.rolls && u >= SKULL.first + a.n * SKULL.gap) { a.n++; say(s, 'skullFire', a.gap); for (const d of [-1, 1]) s.waves.push({ x: a.gap + d * 38, d, t: 0, fire: true }); } a.done = u > lift(a) + .35;
   },
 };
 /** The places that can be hurt right now: always the part that is attacking. */

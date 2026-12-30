@@ -1,6 +1,6 @@
 // Development only: carves every frame, trims it, packs all of them into one lossless picture and writes the frame list.
 import { carve, TEXEL, type Cut } from './carve'; import { CLIPS } from './clips';
-export const BOX: Record<string, [number, number, number, number]> = { legs: [-25, -4, 24, 30], torso: [-22, 0, 34, 62], all: [-34, -10, 34, 56] };
+export const BOX: Record<string, [number, number, number, number]> = { legs: [-25, -4, 24, 30], torso: [-22, 0, 34, 62], all: [-34, -10, 34, 56], ball: [-24, -4, 24, 46], arm: [-24, 0, 34, 62] };
 const WIDTH = 1024, say = (t: string) => { document.getElementById('log')!.textContent += t + '\n'; };
 const trim = (v: number, k: number) => Math.max(0, Math.min(255, Math.round(v * 255 / k) * k));
 async function run() {

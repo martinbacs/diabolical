@@ -16,7 +16,7 @@ export function bot(r: Run, i: number): Keys {
     const near = r.foes.map(f => ({ f, o: heart(f) })).filter(q => q.o && Math.abs(q.o[0] - h.x) < 190).sort((a, b) => Math.abs(a.f.x - h.x) - Math.abs(b.f.x - h.x))[0], pit = h.grounded && floorAt(h.x + 16, h.y + 1, r.time) === -Infinity;
     const threat = r.foes.some(f => f.kind !== 'moth' && f.kind !== 'cocoon' && Math.abs(f.x - h.x) < 34 && Math.abs(f.y - h.y) < 25) || r.bolts.some(b => Math.abs(b.x - h.x) < 45 && Math.abs(b.y - h.y - 12) < 30);
     if (near?.o) { k.aim = [near.o[0] - h.x, near.o[1] - h.y - 24]; k.strike = near.o[3]; } const blocked = near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 70 && Math.abs(near.f.y - h.y) < 30;
-    if (r.locked) { if (h.x < 1640) k.right = true; else if (h.x > 1760) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; } else if (!blocked || !h.grounded) k.right = true; k.jump = (pit || threat) && i % 8 < 5;
+    if (r.locked) { if (h.x < 1640) k.right = true; else if (h.x > 1760) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; } else if (!blocked || !h.grounded) k.right = true; k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0;
   } else if (r.fight) {
     const f = r.fight, o = targets(f)[0] ?? [...MOUTH, 1]; if (i % 6 === 0) held = look(r); Object.assign(k, held); k.aim = [o[0] - h.x, o[1] - h.y - 24]; k.strike = true;
   } return k;

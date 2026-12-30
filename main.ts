@@ -29,6 +29,7 @@ function each() {
     shown = k; const life = $('life'); while (life.children.length < run.max) life.append(document.createElement('i')); while (life.children.length > run.max) life.lastChild!.remove(); [...life.children].forEach((c, i) => c.classList.toggle('gone', i >= run.health)); life.setAttribute('aria-label', `${Math.max(0, run.health)} of ${run.max} hits left`);
     $('boss').hidden = !b; if (b) { $('boss-name').textContent = `${b.name}: ${b.phase}`; ($('boss-bar').firstElementChild as HTMLElement).style.width = `${b.share * 100}%`; }
   }
+  const { stamina, winded } = run.hero, breath = $('breath'); (breath.firstElementChild as HTMLElement).style.transform = `scaleX(${stamina})`; breath.classList.toggle('full', stamina >= 1); breath.classList.toggle('winded', winded);
   if (run.finished && !ended) { ended = true; audio.play('won'); const d = run.deaths; open('The Saint is empty', `${LEVELS[run.level].name}, ${time(run.seconds)}, ${d === 0 ? 'without dying' : d === 1 ? 'one death' : `${d} deaths`}.`, 'Play again', () => stage!.run(fresh())); }
 }
 fullscreen(view, $('fullscreen'));

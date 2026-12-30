@@ -7,7 +7,7 @@ import { Encounter } from '../../game/Encounter';
 import type { Keys } from '../../game/player/Hero';
 
 const STEP = 1 / 60;
-const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'hold', ShiftRight: 'hold' };
+const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold' };
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
 export interface World {
@@ -22,11 +22,12 @@ export class Stage {
   /** Smoothed milliseconds between drawn frames. */ ms = 16.7;
   /** Share of the chosen detail resolution in use. Starts low, climbs while the machine is comfortable, and drops for good when it is not. */ quality = .5;
   autoQuality = true;
+  /** Shift and drag moves the picture (the Laboratory), so it doesn't fire. */ shiftMoves = false;
   /** Called with 0..1 while a place is being sculpted, then once with 1. */ onProgress: (p: number) => void = () => {};
   /** The graphics card gave up, or loading failed. The stage has stopped. */ onStop: (why: string) => void = () => {};
   // Where the pointer is on the page, and whether it was used more recently than the arrow or fire keys.
   private spot: [number, number] | null = null; private mouse = false;
-  private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
+  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
@@ -37,11 +38,11 @@ export class Stage {
     addEventListener('blur', () => { this.keys = {}; }, o);
     canvas.addEventListener('pointermove', e => { this.spot = [e.clientX, e.clientY]; this.mouse = e.pointerType !== 'touch' || e.buttons > 0; }, o);
     canvas.addEventListener('pointerleave', () => { this.spot = null; }, o);
-    canvas.addEventListener('pointerdown', e => { if (e.button || e.shiftKey) return; this.spot = [e.clientX, e.clientY]; this.mouse = true; this.keys.strike = true; }, o);
+    canvas.addEventListener('pointerdown', e => { if (e.button || e.shiftKey && this.shiftMoves) return; this.spot = [e.clientX, e.clientY]; this.mouse = true; this.keys.strike = true; }, o);
     addEventListener('pointerup', () => { this.keys.strike = false; }, o);
   }
   /** Puts another world on the stage. The graphics card keeps what it has loaded. */
-  run(world: World) { this.world = world; this.keys = {}; world.onHit = (x, y) => this.renderer.splash(x, y, 26, world.time); }
+  run(world: World) { this.world = world; this.keys = {}; this.taps = {}; world.onHit = (x, y) => this.renderer.splash(x, y, 26, world.time); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */
@@ -49,10 +50,10 @@ export class Stage {
 
   private key = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null, k = BINDS[e.code];
-    if (!k || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!k || e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
     // Leave keys alone while a control has the focus, but always let go of a held one.
     if (e.type === 'keydown' && (t?.closest?.('input:not([type=range]),select,textarea,dialog') || t?.closest?.('input,button,summary') && /^(Arrow|Space)/.test(e.code))) return;
-    this.keys[k] = e.type === 'keydown'; if (e.type === 'keydown') { e.preventDefault(); if (/^(Arrow|KeyJ|KeyX)/.test(e.code)) this.mouse = false; }
+    this.keys[k] = e.type === 'keydown'; if (e.type === 'keydown') { if (!e.repeat) this.taps[k] = true; e.preventDefault(); if (/^(Arrow|KeyJ|KeyX)/.test(e.code)) this.mouse = false; }
   };
   private toWorld([x, y]: [number, number]): [number, number] {
     const r = this.canvas.getBoundingClientRect(), v = this.renderer.view;
@@ -71,7 +72,7 @@ export class Stage {
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     this.ms += (Math.min(gap, 200) - this.ms) * .05; this.adapt(Math.min(gap, 200));
     const w0 = this.world, at = w0.pointer = this.spot && this.toWorld(this.spot); this.keys.aim = at && this.mouse ? w0.aim(at) : null;
-    if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, this.keys, r.base[2]); this.debt -= STEP; } }
+    if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
     this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality);
   };
   /** Allows the full chosen resolution again and climbs towards it. */

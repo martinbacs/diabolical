@@ -11,7 +11,7 @@ export class Run implements World {
   hero = new Hero(); scene: 'road' | 'gate' | 'saint' | 'won' = 'road'; health: number; checkpoint = 0; deaths = 0; seconds = 0; cam = 192; fight: Saint.Fight | null = null; /** Since the last frame drew: for sound. */ heard: Event[] = [];
   /** No shaking or flashing. */ still = false;
   private events: Event[] = []; private yard: Yard; private coming = [...Zone.SPAWNS]; private ambush: { at: number; wave: number; pause: number } | null = null; private fought = 0; private rain = 0; private coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = []; private fires: { x: number; t: number }[] = []; private slam: Slam | null = null; private slams = 0;
-  private born = 0; private safe = Zone.START; private fall = 0; private dark = 1; private wait = 0; private jolt = 0; private rise = 0; private hurt = 0; private was = { shots: 0, ground: true, stride: 0 };
+  private born = 0; private safe = Zone.START; private fall = 0; private dark = 1; private wait = 0; private jolt = 0; private rise = 0; private hurt = 0; private was = { shots: 0, ground: true, stride: 0, dash: false, winded: false };
   private limbs = new Limbs(); private foeLimbs = new Limbs(); private marks = new Marks(400); private segs = new Float32Array(16);
   private target: Target;
   constructor(readonly level: Level = 'normal', from: { checkpoint?: number; saint?: boolean; phase?: number } = {}) {
@@ -39,7 +39,7 @@ export class Run implements World {
     const held = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : 0; h.bounds = road ? held ? [held - 178, held + 178] : [12, Zone.END - 80] : [-176, 176];
     h.update(dt, this.scene === 'gate' ? { right: true } : keys, half, this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 7 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
     if (road) this.walk(dt, T); else this.stand(dt, T);
-    const w = this.was; if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && Math.abs(h.vx) > 40) { w.stride += Math.abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } w.ground = h.grounded;
+    const w = this.was; if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && Math.abs(h.vx) > 40) { w.stride += Math.abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded;
     for (const e of this.events) this.react(e); this.heard.push(...this.events); if (this.heard.length > 200) this.heard.splice(0, 100);
     if (this.dying && (this.wait += dt) > 1.7) { this.dark = 1; this.say('respawn', h.x); this.heard.push({ kind: 'respawn', x: h.x, y: 0 }); if (this.fight) this.enter(this.fight.phase); else this.restart(this.checkpoint); }
   }

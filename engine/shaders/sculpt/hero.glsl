@@ -64,7 +64,9 @@ vec2 gun(vec3 p){vec3 q=loc(p,3,9);float bd=rbox(q-vec3(6,1,0),vec3(18,4.5,3),1.
  return U(r,vec2(length(q-vec3(16.6,1.9,0))-.95-open*.7,GLOW));}
 vec2 map(vec3 p){vec2 r=vec2(1e3,0);PD=1e3;
  if(uLegs>0.){r=U(r,leg(p,4,-1.));r=U(r,leg(p,8,1.));r=U(r,pelvis(p));}
- if(uTorso>0.){r=U(r,torso(p));r=U(r,arm(p,12,-1.,1.));r=U(r,arm(p,15,1.,.86));r=U(r,head(p));if(J[25].z>0.)r=U(r,gun(p));}
+ // uTorso: 1 everything above the hips, 2 without the near arm, 3 only the near arm and the rifle
+ if(uTorso>0.&&uTorso<2.5){r=U(r,torso(p));r=U(r,arm(p,15,1.,.86));r=U(r,head(p));}
+ if(uTorso==1.||uTorso>2.5){r=U(r,arm(p,12,-1.,1.));if(J[25].z>0.)r=U(r,gun(p));}
  return r;}
 vec3 nrm(vec3 p,float e){vec2 k=vec2(1,-1);return normalize(k.xyy*map(p+k.xyy*e).x+k.yyx*map(p+k.yyx*e).x+k.yxy*map(p+k.yxy*e).x+k.xxx*map(p+k.xxx*e).x);}
 // Black steel: each plane gets one flat tone, light on top, dark below, so a plate reads as a single shape.

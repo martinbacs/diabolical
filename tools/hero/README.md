@@ -10,8 +10,10 @@ A sculpture in GLSL (`engine/shaders/sculpt/hero.glsl`) is posed by a small skel
 
 Three pictures side by side: normal and depth, colour, then gloss, glow and hollows. Blue 0 in the first picture means empty. The first row is the lowest row of each frame. A frame is `[u, v, width, height, left, bottom, hipX, hipY, muzzleX, muzzleY]`: texels first, then sculpture units.
 
-Legs and torso are separate frames that sort by depth, so he can run, land or fall while aiming at any of nine angles. The torso follows the hip point of the current leg frame. Somersault, prone, slide, hurt and death are whole-body frames.
+Legs and torso are separate frames that sort by depth, so he can run, land or fall while aiming at any of nine angles. The torso follows the hip point of the current leg frame. Somersault, prone, slide, dash, hurt and death are whole-body frames. While he shoots in a somersault, `ball` (his body without the near arm) keeps turning and `arm` (that arm with the rifle) is laid over it at the angle he aims.
 
 ## In the game
 
 `game/player/Hero.ts` is the player. `box` is the part that can be hit; shoulders, blades and gun never count. `hit(fromX)`, `die()` and `rise()` are ready for the fights to call. Nothing in it uses the clock or random numbers, so the same input always gives the same result.
+
+How he moves is set by the constants at the top of that file and by `move()`. `stamina` (0 to 1), `winded`, `sprinting` and `state === 'dash'` are there for the screen and the sound. All of his state is plain data, so tests can copy him and look ahead.
