@@ -62,13 +62,13 @@ export const env = (e: Env, t: number, held: number): number => {
   return t < held ? on(t) : on(held) * exp(-(t - held) / (e.r * 0.25));
 };
 export interface Osc { wave: 'saw' | 'pulse' | 'tri' | 'sine'; semi?: number; cents?: number; level?: number; width?: number; pwm?: number; sync?: number }
-export interface Patch { osc: Osc[]; noise?: number; cutoff: number; track?: number; open?: number; res?: number; drive?: number; amp: Env; filter?: Env; vibrato?: number; drift?: number; fm?: { ratio: number; index: number; decay: number } }
+export interface Patch { osc: Osc[]; /** Every note starts at the same point of the wave, so each one hits equally hard. */ lock?: boolean; noise?: number; cutoff: number; track?: number; open?: number; res?: number; drive?: number; amp: Env; filter?: Env; vibrato?: number; drift?: number; fm?: { ratio: number; index: number; decay: number } }
 const blep = (p: number, d: number) => { if (p < d) { const t = p / d; return t + t - t * t - 1; } if (p > 1 - d) { const t = (p - 1) / d; return t * t + t + t + 1; } return 0; };
 
 /** One note of a subtractive synthesiser: drifting oscillators, saturating ladder filter, two envelopes. */
 export function voice(p: Patch, note: number, held: number, o: { vel?: number; cut?: number; from?: number; glide?: number; seed?: number; bend?: (t: number) => number } = {}): Mono {
   const out = mono(held + p.amp.r), r = random((o.seed ?? 1) * 7919 + note * 31), lad = new Ladder(), vel = o.vel ?? 1, F = p.filter ?? p.amp, dr = p.drive ?? 1;
-  const ph = p.osc.map(() => r()), sp = p.osc.map(() => 0), base = p.osc.map(q => (q.semi ?? 0) + (q.cents ?? 0) / 100), wob = p.osc.map(() => [r() * TAU, 0.2 + r() * 0.5, r() * TAU, 2 + r() * 3]);
+  const ph = p.osc.map(() => p.lock ? (r(), 0) : r()), sp = p.osc.map(() => 0), base = p.osc.map(q => (q.semi ?? 0) + (q.cents ?? 0) / 100), wob = p.osc.map(() => [r() * TAU, 0.2 + r() * 0.5, r() * TAU, 2 + r() * 3]);
   let inc = p.osc.map(() => 0), mod = 0, step = 0, level = 0, next = env(p.amp, 0, held);
   for (let i = 0; i < out.length; i++) {
     const t = i / SR;

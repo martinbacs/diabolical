@@ -46,6 +46,8 @@ export const cabinet = (b: Stereo): Stereo => b.map(x => svf(svf(bell(bell(torn(
 /** A mouth that opens and shuts in time, `beats` to a turn. */
 export const mouth = (bpm: number, beats: number) => (b: Stereo): Stereo => b.map((x, c) => { const t = torn(x, 3.5), open = (s: number) => pow(0.5 - 0.5 * Math.cos(TAU * (s - 0.25) * bpm / 60 / beats + c * 0.5), 1.4), a = svf(t, 'bp', s => 260 + 700 * open(s), 2.4), e = svf(t, 'bp', s => 900 + 1900 * open(s), 3); for (let i = 0; i < a.length; i++) a[i] = a[i] * 1.2 + e[i] + t[i] * 0.25; return a; }) as Stereo;
 
+/** Through an old sampler. */
+export const crushed = (b: Mono) => crush(b, 10, 24000);
 /** The snare's cut-off hall: big for a moment, then gone. */
 export function gated(b: Stereo, hits: number[], open = 0.2): Stereo {
   const w = reverb(b, 1.6, 6500, 0.8, 0.004), g = new Float32Array(b[0].length), n = Math.floor(open * SR), f = Math.floor(0.035 * SR);
