@@ -38,7 +38,7 @@ void main(){
  float s2=fbm(swirl(vec2(p.x*.021+uT*.07,p.y*.05+3.),-uT*.11)*1.4);if(!front)c=mix(c,lit*.85,clamp(smoothstep(.4,.9,s2)*smoothstep(uGround+48.,uGround-4.,p.y)*uSmoke*.75,0.,.8));
  vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);c=c*.8+heroLight(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0));
   // a hard rim keeps the player readable against anything
-  float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.05,.2,.24)*(1.-min(1.,lum(c)*2.5))*(.4+.6*smoothstep(-.3,.6,h0.y));cov=1.;}
+  float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.3,.46,.56)*(1.-min(1.,lum(c)*2.))*(.25+.75*smoothstep(-.2,.5,h0.y));cov=1.;}
  c+=l2.rgb*uScat*.32*(1.-.72*cov);c+=uHazeIn*l2.a*uShafts*(1.-.7*cov);
  // foreground growth, nearly black, catching only edges of light
  vec2 g=vec2(uGrid*uRes.x/uRes.y,uGrid);vec2 fp=uView.xy+(((floor(uv*g)+.5)/g)*2.-1.)*uView.zw;fp.x+=sin(fp.y*.03+uT*.4)*1.6;vec2 fu=vec2((fp.x-uView.x)/uView.z*.5+.5+uCam.x*.0011*sign(uv.x-.5)*0.,(fp.y-uView.y)/uView.w*.5+.5);fu=(fu-vec2(.5,.45))*(vec2(.66,.74)-uOpen*vec2(.12,.2))+vec2(.5,.45);fu.x+=uCam.x*.0007;
