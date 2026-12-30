@@ -41,7 +41,7 @@ const BOARD: [string, [SoundName, string][]][] = [
   ['Hero', [['shot', 'Shot'], ['jump', 'Jump'], ['land', 'Land'], ['dash', 'Dash'], ['winded', 'Out of breath'], ['step', 'Step'], ['hurt', 'Hurt'], ['death', 'Death'], ['respawn', 'Return'], ['pickup', 'Pickup']]],
   ['What shots hit', [['hit', 'Flesh'], ['bone', 'Bone'], ['blocked', 'Blocked']]],
   ['Zone enemies', [['enemyWake', 'Wakes'], ['scrabble', 'Scrabbles'], ['enemyOpen', 'Opens'], ['enemyShot', 'Shoots'], ['enemyDive', 'Dives'], ['enemyDie', 'Dies'], ['warn', 'Ambush stirs'], ['cocoon', 'Cocoon tears']]],
-  ['The place', [['vent', 'Fire vent'], ['checkpoint', 'Checkpoint'], ['gate', 'Bone gate']]],
+  ['The place', [['vent', 'Fire vent'], ['lung', 'Lung bounces'], ['lungThrow', 'Lung throws'], ['lungHurt', 'Lung is shot'], ['lungCough', 'Lung coughs ash'], ['lungCrushed', 'Lung is crushed'], ['checkpoint', 'Checkpoint'], ['gate', 'Bone gate']]],
   ['The Pelvic Saint', [['warnSpit', 'About to spit'], ['spit', 'Spit'], ['spark', 'Spark'], ['warnAlms', 'About to throw coals'], ['coal', 'Coal thrown'], ['coalLand', 'Coal lands'], ['warnHand', 'Hand about to fall'], ['slam', 'Hand slams'], ['warnSweep', 'About to sweep'], ['warnLitany', 'Litany begins'], ['ring', 'Ring of fire'], ['warnBite', 'About to bite'], ['bite', 'Bite'], ['skullFire', 'Skull breathes fire'], ['break', 'Phase ends'], ['bossDie', 'Dies']]],
   ['Menus and endings', [['select', 'Select'], ['confirm', 'Confirm'], ['won', 'Won'], ['lost', 'Lost']]],
 ];
