@@ -18,7 +18,7 @@ export const TRACKS = sheet.tracks;
 export const takes = (name: string) => Object.keys(files).filter(f => new RegExp(`/sfx/${name}\\d+\\.\\w+$`).test(f)).sort().map(f => files[f]);
 
 /** Loudness of each bus before the player's own settings. */
-const DESK: Record<Bus, number> = { music: 0.56, effects: 1, ambience: 0.4 };
+const DESK: Record<Bus, number> = { music: 0.49, effects: 1, ambience: 0.4 };
 const KEY = 'diabolical-sound';
 export interface Volumes { master: number; music: number; effects: number; mute: boolean }
 

@@ -1,6 +1,6 @@
 // "Low Procession": the first zone. 104 beats a minute, F minor. Hypnotic, warm, a little sad.
 import { bell as eqBell, chorus, db, each, warm } from './dsp.ts';
-import { PATCH, anvil, bone, clap, crash, gated, hat, inhale, kick, snare, tom } from './kit.ts';
+import { PATCH, anvil, bone, clap, HEAVY, cabinet, crash, gated, hat, inhale, kick, mouth, snare, tom } from './kit.ts';
 import type { Section, Song, Track } from './song.ts';
 const NAME = 'Low Procession', BPM = 104, BARS = 68;
 const SECTIONS: Section[] = [{ name: 'intro', from: 0, to: 4 }, { name: 'zone', from: 4, to: 68 }];
@@ -12,7 +12,7 @@ export const LAMENT: [number, number, number][][] = [[[0, 77, 8], [8, 75, 4], [1
 /** Major chords want a major third, and D flat and G flat a sixth, where the minor ones take a minor third and a seventh. */
 export const fit = (v: number, root: number) => root === 25 || root === 30 ? (v === 10 ? 9 : v === 3 ? 4 : v === 1 ? 2 : v) : root === 24 && v === 3 ? 4 : v;
 function score(s: Song) {
-  const K = kick({ low: 53 }), S = snare(), C = clap(), H = [hat(0.022, 131, 1), hat(0.026, 134, 2), hat(0.019, 128, 3)], O = hat(0.14, 129, 4), T = [tom(150), tom(112), tom(84, 0.26)], B = [bone(1, 1), bone(0.84, 2), bone(1.19, 3)], A = anvil(0.8), X = crash();
+  const K = kick({ ...HEAVY, low: 50, drive: 5 }), S = snare({ tone: 172, decay: 0.16, noise: 1.2, drive: 4.5 }), C = clap(), H = [hat(0.022, 131, 1), hat(0.026, 134, 2), hat(0.019, 128, 3)], O = hat(0.14, 129, 4), T = [tom(150), tom(112), tom(84, 0.26)], B = [bone(1, 1), bone(0.84, 2), bone(1.19, 3)], A = anvil(0.8), X = crash();
   // Which root each bar stands on. F is 29.
   const F = 29, Db = 25, Bb = 34, Gb = 30, Cc = 24, HOOK = [F, F, Db, Cc], SAD = [Bb, F, Gb, Cc], PEDAL = [F, F, F, Gb], SLOW = [F, F, Db, Db, Bb, Bb, Cc, Cc];
   const root = (b: number) => b < 12 ? PEDAL[b % 4] : b < 20 ? HOOK[b % 4] : b < 28 ? SLOW[(b - 20) % 8] : b < 36 ? HOOK[b % 4] : b < 44 ? HOOK[b % 4] : b < 52 ? SAD[b % 4] : b < 60 ? HOOK[b % 4] : PEDAL[b % 4];
@@ -23,11 +23,11 @@ function score(s: Song) {
     // Bass: octaves that lean over the bar line. The filter opens and closes over eight bars.
     const cut = (b < 4 ? 0.45 + b * 0.14 : b >= 28 && b < 36 ? 0.4 + (b - 28) * 0.1 : full ? 1.25 : 0.95) * (1 + 0.28 * Math.sin((b % 8) / 8 * Math.PI * 2));
     const line = b >= 28 && b < 32 ? '0-------0-----7-' : full ? ['0-00-0c-0-00-ac-', '0-00-0c-0-0c-0ac'][b % 2] : ['0-00-0c-0-00-ac-', '0-00-0c-0-00-7-a', '0-00-0c-0-00-ac-', '0-00-0c-0-0c-731'][i];
-    for (let k = 0; k < 16; k++) if (line[k] !== '-') { let n = 1; while (k + n < 16 && line[k + n] === '-' && n < 2) n++; const v = fit(parseInt(line[k], 13), r); s.play('bass', PATCH.bass, b, k, r + 12 + (v === 12 ? 12 : v), n * 0.86, { vel: k % 8 === 0 ? 1 : v === 12 ? 0.95 : 0.68, cut }); if (k % 8 === 0) s.play('sub', PATCH.bass, b, k, r + (r < 29 ? 12 : 0), 3.4, { cut: 0.5, vel: 0.5 }); }
+    for (let k = 0; k < 16; k++) if (line[k] !== '-') { let n = 1; while (k + n < 16 && line[k + n] === '-' && n < 2) n++; const v = fit(parseInt(line[k], 13), r); s.play('bass', PATCH.bass, b, k, r + 12 + (v === 12 ? 12 : v), n * 0.86, { vel: k % 8 === 0 ? 1 : v === 12 ? 0.95 : 0.68, cut }); if (b >= 12 && !(b >= 28 && b < 36)) s.play('growl', PATCH.growl, b, k, r + 12 + (v === 12 ? 12 : v), n * 0.8, { wide: true, vel: k % 8 === 0 ? 1 : 0.7, cut }); if (k % 8 === 0) s.play('sub', PATCH.bass, b, k, r + (r < 29 ? 12 : 0), 3.4, { cut: 0.5, vel: 0.5 }); }
     // Drums
     if (drums(b)) {
-      const kickLine = full || b >= 20 && b < 28 ? (b % 2 ? 'x---x---x---x-x-' : 'x---x---x-o-x---') : (b % 2 ? 'x-----x-x-x-----' : 'x-----x-x-----o-');
-      s.beat('kick', K, b, last ? 'x-----x-x-------' : kickLine); s.beat('snare', S, b, last ? '----x-------x-oo' : i === 3 ? '----x--.----x--.' : '----x-------x---');
+      const kickLine = full || b >= 20 && b < 28 ? (b % 2 ? 'x--xx---x-x-x-xx' : 'x--xx---x-x-x---') : (b % 2 ? 'x-----x-x-x-----' : 'x-----x-x-----o-');
+      s.beat('kick', K, b, last ? 'x-----x-x-------' : kickLine); s.beat('snare', S, b, last ? '----x---x-xxxxxx' : i === 3 ? '----x--.----x--.' : '----x-------x---');
       if (b >= 12) s.beat('clap', C, b, '----x-------x---', 1, 0.12);
       if (last) { s.hit('tom', T[0], b, 10, 0.9, -0.4); s.hit('tom', T[1], b, 13, 0.9, 0.1); s.hit('tom', T[2], b, 14, 1, 0.45); }
     } else if (b >= 30) { s.beat('kick', K, b, 'x-------x-------', 0.8); if (b === 33) for (let k = 0; k < 16; k += 2) s.hit('tom', T[k >> 2 & 1], b, k, 0.35 + k * 0.04, k / 16 - 0.5); }
@@ -38,6 +38,8 @@ function score(s: Song) {
     if ([11, 19, 35, 43, 51, 59].includes(b)) s.hit('crash', inhale(240 / BPM), b, 0, 0.9, 0.2);
     // Pulse: a five-note figure over four beats, so it never lands the same way twice.
     if (b >= 6 && !(b >= 60 && b < 64)) { const c = CHORD[r], fig = [0, 2, 1, 3, 2], up = full && b % 8 > 3 ? 12 : 0, open = b < 12 ? 0.5 + (b - 6) * 0.05 : b >= 28 && b < 36 ? 0.7 + (b - 28) * 0.14 : 0.95; for (let k = 0; k < 16; k++) if (full || k % 4 !== 3) s.play('arp', PATCH.arp, b, k, c[fig[(b * 16 + k) % 5] % c.length] + up, 0.8, { vel: k % 4 === 0 ? 0.95 : 0.6, cut: open, pan: k % 2 ? 0.45 : -0.45 }); }
+    // Chugs: short torn power chords that lock to the kick and leave the snare alone.
+    if (full || b >= 16 && b < 20 || b >= 34 && b < 36) { const p = b % 2 ? 'x-ox--ox-xo---xx' : 'x-ox--o-x-ox--o-'; for (let k = 0; k < 16; k++) if (p[k] !== '-') s.play('chug', PATCH.chug, b, k, r + (r < 29 ? 24 : 12), k === 0 ? 1.7 : 0.62, { wide: true, vel: p[k] === 'x' ? 1 : 0.65 }); }
     // Chords
     if (b >= 20 && b < 36 || b >= 44 && b < 60) for (const n of CHORD[r]) s.play('pad', PATCH.pad, b, 0, n + (n < 55 ? 12 : 0), 15, { wide: true, cut: b >= 28 && b < 36 ? 0.75 : 1 });
     if (full && b < 44 || b >= 52 && b < 60) for (const k of [6, 14]) for (const n of CHORD[r].slice(0, 3)) s.play('stab', PATCH.stab, b, k, n, 1.2, { vel: 0.7, cut: 0.8, pan: k === 6 ? -0.3 : 0.3 });
@@ -52,12 +54,14 @@ function score(s: Song) {
 }
 const dry = (hz: number, g: number) => (x: Float32Array) => eqBell(x, hz, g);
 const desk: Track['desk'] = s => ({
-    kick: { lufs: -19, fx: b => each(b, dry(3200, 3)) }, sub: { lufs: -28.5, duck: 0.75, lp: 130 },
-    bass: { lufs: -19.5, duck: 0.6, hp: 48, fx: b => each(b, x => warm(x, db(9), 0.18)) },
-    snare: { lufs: -22, hall: -17, fx: b => { const g = gated(b, s.hits.get('snare')!); for (let c = 0; c < 2; c++) for (let i = 0; i < b[c].length; i++) b[c][i] += g[c][i] * 0.55; return b; } }, clap: { lufs: -28, hall: -9 },
-    hat: { lufs: -32 }, open: { lufs: -32.5 }, tom: { lufs: -26, hall: -10 }, bone: { lufs: -33, echo: -7, hall: -9 }, metal: { lufs: -34, hall: -4, echo: -8, hp: 300 }, crash: { lufs: -31, hall: -8 },
+    kick: { lufs: -17, grit: -5, fx: b => each(b, x => dry(3200, 3)(dry(72, 4)(x))) }, sub: { lufs: -26, duck: 0.75, lp: 130 },
+    bass: { lufs: -19.5, duck: 0.72, grit: -12, hp: 48, fx: b => each(b, x => dry(190, -2.5)(warm(x, db(9), 0.18))) },
+    snare: { lufs: -20, grit: -3, hall: -17, fx: b => { const g = gated(b, s.hits.get('snare')!); for (let c = 0; c < 2; c++) for (let i = 0; i < b[c].length; i++) b[c][i] += g[c][i] * 0.55; return b; } }, clap: { lufs: -28, hall: -9 },
+    hat: { lufs: -31, grit: -8 }, open: { lufs: -32.5 }, tom: { lufs: -23, grit: -4, hall: -10 }, bone: { lufs: -31, grit: -6, echo: -7, hall: -9 }, metal: { lufs: -34, hall: -4, echo: -8, hp: 300 }, crash: { lufs: -31, hall: -8 },
     arp: { lufs: -27.5, duck: 0.35, echo: -6, hall: -12, hp: 170 }, pad: { lufs: -26.5, duck: 0.45, hall: -7, hp: 180, fx: b => chorus(b, 0.003, 0.45, 0.6) }, stab: { lufs: -29, duck: 0.3, echo: -9, hall: -8, hp: 160 },
-    lead: { lufs: -21.5, duck: 0.15, echo: -10, hall: -11, hp: 200, fx: b => chorus(each(b, x => warm(x, 1.8)), 0.0016, 0.7, 0.4) }, high: { lufs: -30, echo: -7, hall: -7, hp: 400, fx: b => chorus(b, 0.003, 0.6, 0.6) },
+    growl: { lufs: -24, duck: 0.6, hp: 180, fx: mouth(BPM, 3) }, chug: { lufs: -23, duck: 0.45, hall: -18, fx: cabinet },
+    lead: { lufs: -21, grit: -14, duck: 0.15, echo: -10, hall: -11, hp: 200, fx: b => chorus(each(b, x => warm(x, 1.8)), 0.0016, 0.7, 0.4) }, high: { lufs: -30, echo: -7, hall: -7, hp: 400, fx: b => chorus(b, 0.003, 0.6, 0.6) },
     bell: { lufs: -27, echo: -5, hall: -3 }, drone: { lufs: -31, duck: 0.3, hp: 60 },
 });
-export default { name: NAME, bpm: BPM, bars: BARS, swing: 0.1, target: -14, sections: SECTIONS, score, desk } satisfies Track;
+export default { name: NAME, bpm: BPM, bars: BARS, swing: 0.1, target: -12.5, sections: SECTIONS,
+  lift: [[0, 0], [4, -0.5], [12, 0], [28, -1], [34, -0.5], [36, 1.5], [60, -1]], stops: [[11, 14, 16], [19, 14, 16], [35, 12, 16], [43, 15, 16], [51, 13, 16]], score, desk } satisfies Track;
