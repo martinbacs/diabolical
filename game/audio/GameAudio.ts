@@ -9,7 +9,7 @@ export const EFFECTS = {
   shot: { voices: 5, gap: 0.05 }, jump: { voices: 2 }, land: { voices: 2 }, step: { voices: 3, gap: 0.09 }, hurt: { voices: 1, duck: 0.5 }, death: { voices: 1, duck: 0.65 }, respawn: { voices: 1 }, pickup: { voices: 2 },
   hit: { voices: 4, gap: 0.045 }, bone: { voices: 4, gap: 0.045 }, blocked: { voices: 3, gap: 0.06 },
   enemyWake: { voices: 3, gap: 0.08 }, scrabble: { voices: 2, gap: 0.2 }, enemyDive: { voices: 3 }, enemyOpen: { voices: 3 }, enemyShot: { voices: 4 }, enemyDie: { voices: 4 }, cocoon: { voices: 2 }, vent: { voices: 3, gap: 0.06 }, checkpoint: { voices: 1 }, gate: { voices: 1, duck: 0.4 },
-  warn: { voices: 2, gap: 0.12 }, spit: { voices: 4 }, spark: { voices: 4 }, coal: { voices: 4 }, coalLand: { voices: 4 }, slam: { voices: 2, duck: 0.4 }, ring: { voices: 2, duck: 0.25 }, bite: { voices: 1, duck: 0.5 }, break: { voices: 1, duck: 0.6 }, bossDie: { voices: 1, duck: 0.8 },
+  warn: { voices: 2, gap: 0.12 }, warnSpit: { voices: 2, gap: 0.12 }, warnAlms: { voices: 2, gap: 0.12 }, warnHand: { voices: 2, gap: 0.12 }, warnSweep: { voices: 1 }, warnLitany: { voices: 1 }, warnBite: { voices: 1, duck: 0.35 }, spit: { voices: 4 }, spark: { voices: 4 }, coal: { voices: 4 }, coalLand: { voices: 4 }, slam: { voices: 2, duck: 0.4 }, ring: { voices: 2, duck: 0.25 }, bite: { voices: 1, duck: 0.5 }, break: { voices: 1, duck: 0.6 }, bossDie: { voices: 1, duck: 0.8 },
   select: { voices: 2, centre: true }, confirm: { voices: 1, centre: true }, won: { voices: 1, centre: true, bus: 'music' }, lost: { voices: 1, centre: true, bus: 'music' },
 } satisfies Record<string, Omit<Effect, 'urls'>>;
 export type SoundName = keyof typeof EFFECTS;
