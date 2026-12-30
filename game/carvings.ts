@@ -7,6 +7,7 @@ export const CARVINGS: Record<string, Sculpture> = {
   ...SAINT, ...BROOD, ...ROAD,
   ledge: { program: 'nave', piece: 1, box: [0, -1.2, 4.35, 1.5], range: [-2, 2], zScale: 34, lines: 420 },
   frame: { program: 'nave', piece: 2, box: [0, 0, 5.6, 3.15], range: [-2, 2], zScale: 34, lines: 540 },
+  /** The giant's skin. Repeats every 8 units both ways. */ hide: { program: 'hide', piece: 0, box: [4, 4, 4, 4], range: [-1.4, 1.4], zScale: 34, lines: 768 },
   ossuary: nave(0, 0), ultraviolet: nave(1, 0), womb: nave(0, 1),
 };
 /** Where the finished files are. The bundler rewrites these paths, so the game runs from any folder. */
