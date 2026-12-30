@@ -20,3 +20,70 @@ function strike(s: Fight, kind: Attack, h: Target, extra: Partial<Act> = {}) {
   const a: Act = { kind, t: 0, warn: WARN[kind] * LEVELS[s.level].warn, n: 0, done: false, x: h.x, y: h.y + 12, side: h.x < 0 ? -1 : 1, gap: 0, ...extra };
   if (kind === 'bite') { s.turn = Math.abs(h.x) > 45 ? -Math.sign(h.x) : -s.turn; a.gap = clamp(h.x + s.turn * 55, -140, 140); } s.attacks.push(a); say(s, 'warn', a.x); return a;
 }
+/** Where a ring's opening points: a floor position the hero can reach, never the spot they already stand on. */
+function opening(s: Fight, from: number): Open {
+  const at = (x: number) => Math.atan2(11 - HEART[1], x - HEART[0]), here = at(from); s.turn = Math.abs(from) > 60 ? -Math.sign(from) : -s.turn; let x = from, wide = 0;
+  for (let i = 0; i < 40; i++) { x = clamp(x + s.turn * 3, -170, 170); wide = 21 / Math.hypot(x - HEART[0], 11 - HEART[1]); if (Math.abs(at(x) - here) > wide + .16) break; } return { x, angle: at(x), wide };
+}
+type Rules = typeof LEVELS.normal;
+const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) => void> = {
+  // Aimed. A thread of ember follows you, then stops: that is the moment to move.
+  spit(s, a, L, h) {
+    const lock = a.warn - .22, count = a.short ? 3 : L.spit; if (a.t < lock || L.restream && a.n > 0 && a.n < count) { a.x = h.x; a.y = h.y + 12; }
+    if (a.t >= a.warn + a.n * .15 && a.n < count) { const dx = a.x - MOUTH[0], dy = a.y - MOUTH[1], d = Math.hypot(dx, dy); a.n++; s.bolts.push({ x: MOUTH[0], y: MOUTH[1], vx: dx / d * 210, vy: dy / d * 210, r: 4 }); say(s, 'spit', ...MOUTH); }
+    a.done = a.t > a.warn + count * .15 + .7;
+  },
+  // Out of the background, toward the screen. Harmless in the air; each one lands on its own mark.
+  alms(s, a, L, h) { if (a.t >= a.warn + a.n * L.almsGap && a.n < L.alms) { a.n++; s.coals.push({ x: h.x, t: 0, fly: .95 * Math.max(.85, L.warn) }); say(s, 'coal', ...HEART); } a.done = a.t > a.warn + L.alms * L.almsGap + 1.2; },
+  // From above. The hand hunts, stops, falls. Then it is stuck in the floor and can be hurt.
+  hand(s, a, L, h, dt) {
+    const lock = a.warn - .27, m = s.hands[a.side], fall = .12, stay = 1, u = a.t - a.warn; if (a.t < lock) a.x = clamp(h.x, -165, 165);
+    if (u < 0) { m.x += (a.x - m.x) * .2; m.y += (98 + Math.max(0, a.t - lock) * 40 - m.y) * .16; }
+    else if (u < fall + .08) { m.x = a.x; m.y = Math.max(8, m.y - 98 / fall * dt); if (Math.abs(h.x - m.x) < 20 + HALF && h.y < m.y + 14) h.blow(m.x); if (m.y === 8 && !a.hit) { a.hit = true; say(s, 'slam', m.x, 0); if (L.wave) for (const d of [-1, 1]) s.waves.push({ x: m.x + d * 18, d, t: 0 }); } }
+    else if (u > fall + stay) { home(m, a.side); if (L.slams > 1 && !a.again && !a.short) { a.again = true; strike(s, 'hand', h, { again: true, side: -a.side }); } }
+    a.done = u > fall + stay + .5;
+  },
+  // From both walls at once, meeting where you stood. Jump as they close.
+  sweep(s, a, L, h) {
+    const u = (a.t - a.warn) / L.sweep, lock = a.warn - .2; if (a.t < lock) a.x = clamp(h.x, -80, 80);
+    for (const d of [-1, 1]) { const m = s.hands[d]; if (u < 0) { m.x += (d * 178 - m.x) * .14; m.y += (10 - m.y) * .12; } else if (u < 1) { m.x = d * 178 + (a.x + d * 14 - d * 178) * u; m.y = 10; if (Math.abs(h.x - m.x) < 17 + HALF && h.y < 24) h.blow(m.x); } else home(m, d); }
+    if (u >= 1 && !a.hit) { a.hit = true; say(s, 'slam', a.x, 8); } a.done = u > 1 && a.t > a.warn + L.sweep + .6;
+  },
+  // A ring in every direction with one opening, marked on the floor in the hero's own light.
+  litany(s, a, L, h) {
+    if (!a.open) { a.open = opening(s, h.x); a.rings = [{ x: a.open.x, at: a.warn }]; } const o = a.open;
+    if (a.t >= a.warn + a.n * 1.2 && a.n < L.rings) {
+      a.n++; say(s, 'ring', ...HEART); for (let i = 0; i < 72; i++) { const g = i / 72 * Math.PI * 2 - Math.PI, off = Math.abs((g - o.angle + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (off > o.wide) s.bolts.push({ x: HEART[0], y: HEART[1], vx: Math.cos(g) * 115, vy: Math.sin(g) * 115, r: 3, ring: true }); }
+      if (a.n < L.rings) { a.open = opening(s, o.x); a.rings!.push({ x: a.open.x, at: a.warn + a.n * 1.2 }); }
+    }
+    a.done = a.t > a.warn + (L.rings - 1) * 1.2 + 1.9;
+  },
+  // The skull leaves the body and closes over the whole floor. The only safe place is inside it.
+  bite(s, a, _L, h) { const u = a.t - a.warn; if (u >= 0 && u < .18 && Math.abs(h.x - a.gap) > 19) h.blow(a.gap); if (u >= 0 && !a.hit) { a.hit = true; say(s, 'bite', a.gap); } a.done = u > 1.7; },
+};
+/** The places that can be hurt right now: always the part that is attacking. */
+export function targets(s: Fight): [number, number, number][] {
+  const out: [number, number, number][] = []; if (s.change > 0 || s.won) return out;
+  for (const a of s.attacks) {
+    if (a.kind === 'spit') out.push([...MOUTH, 17]); if (a.kind === 'alms' || a.kind === 'litany') out.push([...HEART, 22]);
+    if (a.kind === 'hand') out.push([s.hands[a.side].x, s.hands[a.side].y + 8, 20]); if (a.kind === 'sweep') for (const d of [-1, 1]) out.push([s.hands[d].x, s.hands[d].y + 8, 18]);
+    if (a.kind === 'bite' && a.t > a.warn + .15) out.push([a.gap, 72, 24]);
+  } return out;
+}
+/** One step. The hero has already moved. */
+export function step(s: Fight, h: Target, dt: number) {
+  s.events = []; if (s.won) return; s.t += dt; const L = LEVELS[s.level];
+  if (s.change > 0) { s.change -= dt; for (const d of [-1, 1]) home(s.hands[d], d); }
+  else {
+    // A fixed order, so it can be learned.
+    if (!s.attacks.length && (s.wait -= dt) <= 0) { const o = PHASES[s.phase].order, k = s.only ?? o[s.step++ % o.length], pair = PAIRED[k]; strike(s, k, h); s.wait = L.rest; if (s.level === 'nightmare' && !s.only && pair) strike(s, pair, h, { short: true, warn: WARN[k] * L.warn + .55 }); }
+    for (const a of [...s.attacks]) { a.t += dt; RUN[a.kind](s, a, L, h, dt); } s.attacks = s.attacks.filter(a => !a.done);
+    if (!s.attacks.some(a => a.kind === 'hand' || a.kind === 'sweep')) for (const d of [-1, 1]) home(s.hands[d], d);
+  }
+  for (const b of s.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x); } else if (b.y < 1) { b.dead = true; if (!b.ring) say(s, 'spark', b.x, 1); } } s.bolts = s.bolts.filter(b => !b.dead && Math.abs(b.x) < 210 && b.y < 190);
+  for (const c of s.coals) { c.t += dt; if (c.t >= c.fly) { c.dead = true; if (Math.abs(h.x - c.x) < 13 + HALF && h.y < 24) h.blow(c.x); s.fires.push({ x: c.x, t: 0 }); say(s, 'coalLand', c.x); } } s.coals = s.coals.filter(c => !c.dead);
+  for (const f of s.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 8 + HALF && h.y < 7) h.blow(f.x); } s.fires = s.fires.filter(f => f.t < .9);
+  for (const w of s.waves) { w.t += dt; w.x += w.d * 130 * dt; if (Math.abs(h.x - w.x) < 5 + HALF && h.y < 10) h.blow(w.x); } s.waves = s.waves.filter(w => Math.abs(w.x) < 190);
+  const open = targets(s); for (const b of h.shots) if (!b.dead) for (const [x, y, r] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; s.hits++; say(s, 'hit', b.x, b.y); if (!s.only) s.hp--; break; }
+  if (s.hp <= 0) { s.attacks = []; s.bolts = []; s.coals = []; s.fires = []; s.waves = []; if (s.phase === PHASES.length - 1) { s.won = true; say(s, 'bossDie', 0, 80); } else { say(s, 'break', 0, 80); s.phase++; s.hp = PHASES[s.phase].hp; s.step = 0; s.change = 2; s.wait = .5; } }
+}

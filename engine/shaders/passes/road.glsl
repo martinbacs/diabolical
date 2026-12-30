@@ -19,5 +19,5 @@ void main(){
  // Beyond an edge there is only the dark.
  o=vec2(floor(uX*.52/px+.5)*px,-26.);if(layer(uMA,uMB,uMC,uMBox,br(S,.7)+o,br(P,.7)+o,40.,-95.))return;
  o=vec2(floor(uX*.19/px+.5)*px,-50.);if(layer(uFA,uFB,uFC,uFBox,br(S,1.)+o,br(P,1.)+o,29.,-300.))return;
- if(S.y<40.){o0=vec4(0,.2,-260.-4.*(40.-S.y),1);o1=vec4(.05,.03,.06,.2);o2=vec4(0,.25,0,.5);}
+ if(S.y<40.){o0=vec4(0,.2,-60.,1);o1=vec4(.03,.02,.04,.1);o2=vec4(0,.1,0,.5);}
 }

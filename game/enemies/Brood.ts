@@ -8,8 +8,8 @@ export const MOUTH = 33, TALL = 172;
 export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
 /** Where a foe can be hurt, and whether it is open now. */
 export function heart(f: Foe): [number, number, number, boolean] | null {
-  if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 26, 14, true];
-  return [f.x, f.y + 26, 14, f.mode !== 'shut'];
+  if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 21, 14, true];
+  return [f.x, f.y + 28, 15, f.mode !== 'shut'];
 }
 export interface Yard { foes: Foe[]; bolts: Bolt[]; events: Event[]; level: Level; floor: (x: number, y: number) => number; /** ids of the newly born */ next: () => number }
 export function live(f: Foe, h: Target, w: Yard, dt: number) {

@@ -2,8 +2,8 @@
 // Everything meets here: architecture, creature, player, light, smoke and the things crawling under the surface.
 in vec2 uv;out vec4 o;
 uniform sampler2D uW0,uW1,uW2,uS0,uS1,uS2,uH0,uH1,uH2,uL0,uL1,uL2,uF0,uF1,uF2;
-uniform vec4 uView,uLP[8],uLC[8],uFBox;uniform vec3 uHazeIn,uHazeOut,uFire,uVeinA,uVeinB,uAmbC,uSmokeC;uniform vec2 uCam,uWin,uRes;
-uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRelief,uCel,uGrid,uGround,uSky,uHurt,uRim,uHeroLight,uFrame,uBeat,uCalm;
+uniform vec4 uView,uLP[8],uLC[8],uFBox;uniform vec3 uHazeIn,uHazeOut,uFire,uVeinA,uVeinB,uAmbC,uSmokeC;uniform vec2 uCam,uAlong,uWin,uRes;
+uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRelief,uCel,uGrid,uGround,uSky,uHurt,uRim,uHeroLight,uFrame,uBeat,uCalm,uOpen;
 vec3 film(float x){return .5+.5*cos(6.283*(x+vec3(0.,.33,.67)));}
 vec2 swirl(vec2 p,float t){for(int i=0;i<3;i++){float f=float(i)+1.;p+=vec2(sin(p.y*1.3/f+t*.7+f*1.7),cos(p.x*1.1/f-t*.6+f*2.3))*.55/f;}return p;}
 vec3 trip(float x){return mix(uVeinA,uVeinB,.5+.5*sin(x*6.283))+.35*film(x*.5+uT*.03)*length(uVeinA);}
@@ -31,9 +31,9 @@ void main(){
  ivec2 I=ivec2(gl_FragCoord.xy);vec4 w0=texelFetch(uW0,I,0);
  if(w0.a>.5){vec4 g2=texelFetch(uW2,I,0);c=shade(w0,texelFetch(uW1,I,0),g2,p,0.,1.);float dep=max(0.,-w0.z);float h=1.-exp(-dep*uHaze*.0026);h*=.55+.45*smoothstep(250.,20.,p.y);c=mix(c,sky*(.55+.45*g2.y),clamp(h,0.,.97));}
  // smoke behind the creature
- vec2 sq=swirl(vec2((p.x+uCam.x*.4)*.016-uT*.045,p.y*.034),uT*.13);float sm=fbm(sq*1.5),low=smoothstep(uGround+95.,uGround-8.,p.y);vec3 lit=uSmokeC*(.3+.5*l2.a)+l2.rgb*.55;
+ vec2 sq=swirl(vec2((p.x+uAlong.x*.4)*.016-uT*.045,p.y*.034),uT*.13);float sm=fbm(sq*1.5),low=smoothstep(uGround+95.,uGround-8.,p.y);vec3 lit=uSmokeC*(.3+.5*l2.a)+l2.rgb*.55;
  bool front=w0.z>10.&&w0.a>.5;if(!front)c=mix(c,lit,clamp(smoothstep(.32,.85,sm)*low*uSmoke*.8,0.,.9));
- vec4 s0=texelFetch(uS0,I,0);float cov=0.;if(s0.a>.5&&!front){vec4 g2=texelFetch(uS2,I,0);vec3 k=shade(s0,texelFetch(uS1,I,0),g2,p,1.,1.);k=mix(k,sky,clamp(uHaze*.07*(1.-g2.x),0.,.4));// the fighting space stays quiet, so the hero and the shots stand out
+ vec4 s0=texelFetch(uS0,I,0);float cov=0.;if(s0.a>.5&&!front){vec4 g2=texelFetch(uS2,I,0);vec3 k=shade(s0,texelFetch(uS1,I,0),g2,p,1.,1.);k=mix(k,sky,clamp(uHaze*.07*(1.-g2.x),0.,.4));k=mix(k,sky,(1.-exp(min(0.,s0.z+100.)*uHaze*.006))*(1.-.6*g2.x));// the fighting space stays quiet, so the hero and the shots stand out
   float q=uCalm*smoothstep(uGround+88.,uGround+4.,p.y);k=mix(k,mix(vec3(lum(k)),k,.6)*.5+sky*.1,q*(1.-.8*g2.x));c=k;cov=1.;}
  float s2=fbm(swirl(vec2(p.x*.021+uT*.07,p.y*.05+3.),-uT*.11)*1.4);if(!front)c=mix(c,lit*.85,clamp(smoothstep(.4,.9,s2)*smoothstep(uGround+48.,uGround-4.,p.y)*uSmoke*.75,0.,.8));
  vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);c=c*.8+heroLight(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0));
@@ -41,7 +41,7 @@ void main(){
   float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.05,.2,.24)*(1.-min(1.,lum(c)*2.5))*(.4+.6*smoothstep(-.3,.6,h0.y));cov=1.;}
  c+=l2.rgb*uScat*.32*(1.-.72*cov);c+=uHazeIn*l2.a*uShafts*(1.-.7*cov);
  // foreground growth, nearly black, catching only edges of light
- vec2 g=vec2(uGrid*uRes.x/uRes.y,uGrid);vec2 fp=uView.xy+(((floor(uv*g)+.5)/g)*2.-1.)*uView.zw;fp.x+=sin(fp.y*.03+uT*.4)*1.6;vec2 fu=vec2((fp.x-uView.x)/uView.z*.5+.5+uCam.x*.0011*sign(uv.x-.5)*0.,(fp.y-uView.y)/uView.w*.5+.5);fu=(fu-vec2(.5,.45))*vec2(.66,.74)+vec2(.5,.45);fu.x+=uCam.x*.0007;
+ vec2 g=vec2(uGrid*uRes.x/uRes.y,uGrid);vec2 fp=uView.xy+(((floor(uv*g)+.5)/g)*2.-1.)*uView.zw;fp.x+=sin(fp.y*.03+uT*.4)*1.6;vec2 fu=vec2((fp.x-uView.x)/uView.z*.5+.5+uCam.x*.0011*sign(uv.x-.5)*0.,(fp.y-uView.y)/uView.w*.5+.5);fu=(fu-vec2(.5,.45))*(vec2(.66,.74)-uOpen*vec2(.12,.2))+vec2(.5,.45);fu.x+=uCam.x*.0007;
  vec4 f0=texture(uF0,fu);if(f0.a>.5&&uFrame>0.){vec4 f1=texture(uF1,fu),f2=texture(uF2,fu);vec2 n=f0.xy/f0.a;vec3 k=f1.rgb*f1.rgb*uAmbC*uAmb*.12;float side=max(0.,-n.x*sign(uv.x-.5));k+=(l2.rgb*1.2+uHazeIn*.12)*pow(side,1.6)*f2.y*(.3+f1.a*.6);k+=trip(f2.w*2.)*pow(.5+.5*cos(6.283*(f2.w*11.-uT*uFlowSpeed*.16)),30.)*(1.-f2.y)*smoothstep(.5,.8,vn(fp*.02+uT*.1))*uFlow*.12;c=mix(c,k,uFrame);cov*=1.-uFrame;}
  o=vec4(max(c,0.),cov);
 }

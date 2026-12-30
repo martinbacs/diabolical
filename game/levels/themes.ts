@@ -8,5 +8,8 @@ export const THEMES: Record<string, Theme> = {
   womb: { name: 'The Red Gestation', ruin: 0, flesh: 1, hazeIn: '#a85a78', hazeOut: '#0c0208', amb: '#5a2440', smoke: '#5a2038', fire: '#ff9a2a', veins: ['#ff5a1a', '#c01cff'], sky: 0, win: [0, 126], key: '#d08aa8', fill: '#8a10ff', rim: '#ff5a1a', dust: ['#a05a6a', '#d08a8a', '#ffb04a', '#ff6a2a'], vignette: '#14020a',
     palette: ['#050103', '#10030a', '#220612', '#3c0a1c', '#5e1026', '#8a1a30', '#b83440', '#e0685e', '#ffae90', '#1a0822', '#381042', '#641c68', '#a04a86', '#d08aa8', '#f0c8c8', '#2a1008', '#6a2a0c', '#b85a14', '#ff9a2a', '#ffdc8a', '#1c1614', '#4a3a34', '#8a7060', '#d8c4a0'] },
 };
+// The road to the Saint. Cold blue air, and a bleeding light far behind it.
+THEMES.procession = { name: 'The Procession', ruin: 0, flesh: 0, hazeIn: '#9c1f3e', hazeOut: '#04060f', amb: '#4a5fa0', smoke: '#232a4a', fire: '#ff3a10', veins: ['#ff2f6a', '#3f5cff'], sky: .3, win: [30, 120], key: '#8fb4ff', fill: '#ff2f6a', rim: '#ff3f5a', dust: ['#5a78b0', '#8fb4d8', '#ff4f7a', '#ff8a5a'], vignette: '#050414',
+  palette: ['#020208', '#060814', '#0c1226', '#152040', '#223462', '#36528c', '#5a80b8', '#92b6d8', '#d4e8ec', '#1c0412', '#3e0820', '#6e0f30', '#a81c44', '#e0467c', '#ff8aa4', '#ffd0cc', '#1e1822', '#403642', '#6e6068', '#a8988c', '#e4d8bc', '#5a0c08', '#c02c10', '#ff8a3a'] };
 export const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 export const lin = (h: string) => rgb(h).map(c => c * c * (c * .305 + .695));
