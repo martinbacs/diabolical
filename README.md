@@ -37,7 +37,7 @@ Pull requests are tested and built, but not published. This needs one setting, o
 
 ## The studio intros
 
-`/ident.html` plays all four MARBAC GAMES intros on their own. They last 6 to 10 seconds, and any key, click or gamepad button skips them.
+`/ident.html` plays all four MARBAC GAMES intros on their own. They last 7 to 10 seconds, and any key, click or gamepad button skips them.
 
 - **AI SLOP** (`branding/marbac-games/slop`) is the default and fits any game: the name fades in with taste, until a hand intervenes.
 - **Spaghetti** (`branding/marbac-games/spaghetti`) is stored for later use: more serious, then a handful of spaghetti and a man who was clearly generated. The man is invented and should stay that way: no real person's likeness.

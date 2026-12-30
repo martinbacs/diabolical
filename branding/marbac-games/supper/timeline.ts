@@ -1,9 +1,9 @@
 // What happens when. One shot, one camera move: the name on a plate, then up to the man who is eating it.
 export const CUES = {
-  /** Serious. The name, in spaghetti. */ chimes: [.25, .65, 1.05, 1.45],
-  /** Something above pulls, and the camera follows it. */ pull: 1.75, pan: 1.9, up: 2.75,
-  slurps: [[2.05, 2.95], [3.7, 4.1]] as [number, number][], chews: [3.04, 3.28, 4.18, 4.42],
-  /** He looks at you. That is the end. */ cut: 4.8, end: 5.6,
+  /** Serious. The name, in spaghetti. */ chimes: [.3, .8, 1.3, 1.8],
+  /** Something above pulls, and the camera follows it. */ pull: 2.45, pan: 2.6, up: 3.45,
+  slurps: [[2.75, 3.75], [4.55, 4.93], [5.55, 5.97]] as [number, number][], chews: [3.85, 4.11, 5.05, 5.31, 6.11, 6.35],
+  /** He looks at you. That is the end. */ cut: 6.75, end: 7.6,
 };
 export const CAPTIONS = [{ from: .3, to: CUES.pull, text: '[serious music]' }, { from: CUES.up, to: CUES.cut, text: '[man eats logo]' }];
 const { sin, exp, floor, max, min } = Math, sat = (x: number) => max(0, min(1, x)), ramp = (t: number, a: number, b: number) => { const x = sat((t - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -13,7 +13,7 @@ export const PLATE_Y = -220;
 /** x, y, scale, angle for things. `reach` how far the strands have risen, `odd` how generated it all looks. */
 export interface Frame { camera: number; zoom: number; light: number; plate: V4; reach: number; odd: number; slurp: number; clock: number; man: V4; fork: V4; mouth: [number, number]; from: number; to: number; mix: number }
 // Which of the four carved moments of the man is on screen, and from when.
-const FACES: [number, number][] = [[0, 1], [3, 3], [3.4, 2], [3.62, 1], [4.14, 3], [4.45, 0]];
+const FACES: [number, number][] = [[0, 1], [3.8, 3], [4.2, 2], [4.45, 1], [4.97, 3], [5.25, 0], [5.47, 1], [6.01, 2], [6.33, 0]];
 /** The picture at one moment. `calm` slows the camera's start and stop, for people who asked their system for less motion. */
 export function frame(t: number, calm = false): Frame {
   const c = CUES, m = floor(t * 12) / 12, i = max(0, FACES.filter(f => m >= f[0]).length - 1), k = calm ? 0 : 1;

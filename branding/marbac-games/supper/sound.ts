@@ -21,14 +21,14 @@ export function score(ctx: BaseAudioContext, out: AudioNode, t0: number): () => 
   /** Strings, swelling between two moments. */
   const strings = (notes: number[], a: number, b: number, v: [number, number][], bright: [number, number]) => { const f = filter('lowpass', bright[0], .5, gain([hall, send], v)); f.frequency.setValueAtTime(bright[0], at(a)); f.frequency.exponentialRampToValueAtTime(bright[1], at(b)); notes.forEach((n, i) => { for (const d of [-7, 1, 8]) { const o = osc('sawtooth', n, a, b, f); o.detune.value = d + i; } }); };
   c.chimes.forEach((t, i) => { key(t, TUNE[i] / 2, .3, 2.6); key(t + .012, TUNE[i], .13, 2); if (i % 2 === 0) key(t, [65.41, 0, 49][i], .3, 3); });
-  strings([65.41, 98, 130.8], .05, c.up, [[.05, 0], [.8, .04], [c.pull, .06], [c.up, 0]], [260, 1300]); strings([196, 246.9, 293.7, 392], .7, c.up, [[.7, 0], [c.pull, .045], [c.up, 0]], [400, 2600]);
+  strings([65.41, 98, 130.8], .05, c.up, [[.05, 0], [.8, .04], [c.pull, .06], [c.up, 0]], [260, 1300]); strings([196, 246.9, 293.7, 392], .9, c.up, [[.9, 0], [c.pull, .045], [c.up, 0]], [400, 2600]);
 
   // 2. Wet things.
   const blob = (s: number, f: number, v: number, up = 2.6) => osc('sine', f, s, s + .08, gain([master], [[s, 0], [s + .008, v], [s + .075, 0]])).frequency.exponentialRampToValueAtTime(f * up, at(s + .07));
   const wet = (a: number, b: number, from: number, to: number, v: number, q = 6, rate = 23) => { const g = gain([master], [[a, 0], [a + .04, v], [b - .05, v * .8], [b, 0]]), trem = ctx.createGain(); trem.gain.value = .6; trem.connect(g); const l = ctx.createGain(); l.gain.value = .4; l.connect(trem.gain); osc('sawtooth', rate, a, b, l); const f = filter('bandpass', from, q, trem); f.frequency.setValueAtTime(from, at(a)); f.frequency.exponentialRampToValueAtTime(to, at(b)); hiss(a, b, f, a % 1); };
   // 3. A man, a plate, and the same tune as a machine remembers it: right notes, wrong everything else.
   { const g = gain([master], [[c.up, 0], [c.up + .05, .6], [c.cut - .06, .6], [c.cut - .01, 0]]), f = filter('bandpass', 900, .7, g); const wow = ctx.createGain(); wow.gain.value = 55; osc('sine', 3.1, c.up, c.cut, wow); const wow2 = ctx.createGain(); wow2.gain.value = 38; osc('sine', 7.7, c.up, c.cut, wow2);
-    [0, 1, 2, 1, 3, 2, 0].forEach((n, i) => { const t = c.up + .04 + i * .25; for (const [m, v] of [[.5, 1], [1, .6], [1.26, .35]]) { const o = osc('triangle', TUNE[n] * m, t, Math.min(c.cut, t + .32), gain([f], [[t, 0], [t + .015, v], [t + .3, 0]])); wow.connect(o.detune); wow2.connect(o.detune); } });
+    [0, 1, 2, 1, 3, 2, 0, 3, 1, 2, 3, 2, 0].forEach((n, i) => { const t = c.up + .04 + i * .25; for (const [m, v] of [[.5, 1], [1, .6], [1.26, .35]]) { const o = osc('triangle', TUNE[n] * m, t, Math.min(c.cut, t + .32), gain([f], [[t, 0], [t + .015, v], [t + .3, 0]])); wow.connect(o.detune); wow2.connect(o.detune); } });
     hiss(c.up, c.cut, filter('bandpass', 450, .6, gain([master], [[c.up, .05], [c.cut - .01, .05], [c.cut, 0]])), .1);
     for (const [a, b] of c.slurps) { wet(a, b, 480, 3400, 5.2, 5, 31); osc('sine', 280, b - .26, b + .03, gain([master], [[b - .26, 0], [b - .05, .12], [b + .02, 0]])).frequency.exponentialRampToValueAtTime(1500, at(b + .02)); blob(b + .01, 620, .4, 2.2); }
     // chewing, and a voice that is nearly saying something
