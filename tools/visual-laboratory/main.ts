@@ -1,5 +1,6 @@
 // The laboratory page: builds its controls from the engine's settings list and drives a live Stage.
 import type { Stage } from '../../engine/core/Stage';
+import { fullscreen } from '../../game/ui/fullscreen';
 import { gate } from '../../game/ui/gate';
 import { LAYERS, type Layer } from '../../engine/renderer/Renderer';
 import { DEFAULTS, SETTINGS, TABS, type Look, type Setting } from '../../engine/renderer/settings';
@@ -76,6 +77,7 @@ $('forget').onclick = () => { const k = preset.value.slice(2); ask({ title: `Del
 listLooks(); openTab('scene');
 {
   let stage: Stage | null = null; const view = $('view'), layer = $<HTMLSelectElement>('layer');
+  fullscreen(view, $<HTMLButtonElement>('fullscreen'));
   gate(view, state.look, s => { stage = s; (window as any).stage = s; s.renderer.layer = layer.value as Layer; });
   const compare = (on: boolean) => { if (stage) stage.look = on ? { ...state.look, ...PLAIN } : state.look; $('compare').classList.toggle('on', on); $('tag').hidden = !on; };
   const cb = $('compare'); cb.onpointerdown = e => { cb.setPointerCapture(e.pointerId); compare(true); }; cb.onpointerup = cb.onpointercancel = () => compare(false); cb.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); compare(true); } }; cb.onkeyup = cb.onblur = () => compare(false);

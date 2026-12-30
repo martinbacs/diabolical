@@ -1,7 +1,7 @@
 // A first encounter: one pilgrim, one saint. Runs on fixed steps; drawing only reads it.
 import type { Frame, Light, Colours } from '../engine/renderer/Renderer';
 import type { Look } from '../engine/renderer/settings';
-import { THEMES, lin, rgb } from './levels/themes'; import { Limbs, MATS, Penitent, type Keys } from './player/Penitent'; import { Marks } from './Marks'; import { preview } from './preview'; import { poseSaint } from './bosses/PelvicSaint';
+import { THEMES, lin, rgb } from './levels/themes'; import { Limbs, MATS, Penitent, SHOULDER, type Keys } from './player/Penitent'; import { Marks } from './Marks'; import { preview } from './preview'; import { poseSaint } from './bosses/PelvicSaint';
 const cache: Record<string, Colours> = {};
 export function colours(theme: string): Colours {
   const t = THEMES[theme]; const pal = [...t.palette, ...t.palette.slice(0, 16)].slice(0, 40).flatMap(rgb);
@@ -13,6 +13,8 @@ export class Encounter {
     this.time += dt; this.player.update(dt, keys, half, this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.cam += (this.player.x * .07 - this.cam) * Math.min(1, dt * 1.6);
     for (const s of this.player.shots) for (const [x, y, r] of this.targets) if (Math.hypot(s.x - x, this.ground + s.y - y) < r) { s.dead = true; this.hurt = Math.min(1, this.hurt + .35); this.onHit(s.x, this.ground + s.y); break; }
   }
+  /** Direction from the hero's shoulder to a point on the stage. */
+  aim([x, y]: [number, number]): [number, number] { return [x - this.player.x, y - this.ground - this.player.y - SHOULDER]; }
   frame(look: Look, half: number): Frame {
     const T = THEMES[look.theme], C = colours(look.theme), G = this.ground, at = Math.floor(this.time * look.animFps) / look.animFps, X = -this.cam * .45, pl = this.player, b = poseSaint(at, X, G, 31, [pl.x, G + pl.y + 24], this.hurt), h = pl.build(this.limbs, at, G), l: Light[] = [], c = (x: string) => lin(x);
     this.targets = [[...b.core, 24], [...b.mouth, 22], [X, G + 22, 26]]; const f = .85 + .15 * Math.sin(this.time * 9) * Math.sin(this.time * 5.3), beat = b.beat;

@@ -7,12 +7,12 @@
 <main id="view"><canvas id="c" aria-label="A small pilgrim facing a colossal demon in a cathedral of bone"></canvas>
  <button id="show" hidden>Show controls</button><div id="tag" hidden>Plain 16-bit</div></main>
 <aside id="panel" aria-label="Visual Laboratory controls">
- <header><h1>Visual Laboratory</h1><button id="hide" title="H">Hide</button></header>
+ <header><h1>Visual Laboratory</h1><span><button id="fullscreen" title="F">Full screen</button> <button id="hide" title="H">Hide</button></span></header>
  <div class="row"><label for="preset">Look</label><select id="preset"></select><button id="save">Save as…</button><button id="text">Text…</button><button id="forget" hidden>Delete</button></div>
  <div class="row tools"><button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Shift+Z">Redo</button><button id="compare" title="Hold C">Hold to compare</button><button id="mutate" title="M">Mutate</button><input id="wild" type="range" min=".05" max="1" step=".05" value=".3" aria-label="Mutation strength" title="Mutation strength"></div>
  <div id="body"><nav id="tabs" role="tablist" aria-label="Categories" aria-orientation="vertical"></nav><section id="controls" role="tabpanel"></section></div>
  <footer><div class="row"><label for="layer">Show</label><select id="layer"></select><button id="full" hidden>Full detail</button></div><details id="perf"><summary id="stats">Not started</summary><div id="times"></div></details>
- <p>A/D walk, W or Space jumps, X or click fires. Wheel zooms, Shift+drag moves the camera.</p></footer>
+ <p>Mouse aims and fires, A/D walk, Space jumps. Keys only: arrows aim, X fires. Wheel zooms, Shift+drag moves the camera.</p></footer>
 </aside>
 <dialog id="dlg"><form method="dialog"><h2 id="dt"></h2><p id="dp"></p><input id="dn" type="text" maxlength="40" aria-labelledby="dt" autocomplete="off"><textarea id="da" rows="10" spellcheck="false" aria-labelledby="dt"></textarea><p id="de" role="alert"></p><div class="row"><button id="dc" type="button">Copy</button><button id="dx" type="button">Close</button><button id="dk" type="submit"></button></div></form></dialog>
 <script type="module" src="./tools/visual-laboratory/main.ts"></script></body></html>

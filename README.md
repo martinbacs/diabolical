@@ -35,6 +35,16 @@ Pull requests are tested and built, but not published. This needs one setting, o
 
 `dist/` is plain static files with relative paths, so it also works from any other folder or host. All three places together are about 23 MB; a visit downloads about 12 MB for the first place and 5 to 6 MB for each further one.
 
+## Controls
+
+| | Mouse and keys | Keys only |
+| --- | --- | --- |
+| Walk | A / D | Left / Right |
+| Aim | Point, any direction | Up, Down and diagonals with Left / Right |
+| Fire | Click or hold | X or J |
+| Jump | Space or K | Space or K |
+| Full screen | F, Esc leaves | F, Esc leaves |
+
 ## Where things are
 
 | Folder | What belongs there |
