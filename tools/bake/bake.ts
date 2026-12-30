@@ -3,17 +3,20 @@
 import { createGL, Program } from '../../engine/renderer/gl';
 import { Sculptor } from './Sculptor';
 import { CARVINGS } from '../../game/carvings';
-import { MARK } from '../../branding/marbac-games/mark';
-import bossG from '../../engine/shaders/sculpt/boss.glsl'; import naveG from '../../engine/shaders/sculpt/nave.glsl'; import markG from '../../branding/marbac-games/sculpt/mark.glsl';
+import { MARK } from '../../branding/marbac-games/roar/mark';
+import { SLOP_MARKS } from '../../branding/marbac-games/slop/marks';
+import bossG from '../../engine/shaders/sculpt/boss.glsl'; import naveG from '../../engine/shaders/sculpt/nave.glsl'; import markG from '../../branding/marbac-games/roar/sculpt/mark.glsl'; import slopG from '../../branding/marbac-games/slop/sculpt/slop.glsl';
 
 const log = (t: string) => { document.getElementById('log')!.textContent += t + '\n'; };
+// Polished metal shows every rounding step in its reflections, so those sculptures keep full precision.
+let polished = false;
 // Rounds away noise nobody can see, which halves the files. Full scale stays full scale.
-const trim = (v: number, k: number) => Math.min(255, Math.round(v / k) * k);
+const trim = (v: number, k: number) => polished ? Math.min(255, Math.round(v)) : Math.min(255, Math.round(v / k) * k);
 async function run(only?: string) {
-  const gl = createGL(document.createElement('canvas')), src: Record<string, string> = { boss: bossG, nave: naveG, mark: markG }, vao = gl.createVertexArray()!;
-  for (const [name, s] of [...Object.entries(CARVINGS), ...Object.entries(MARK).map(([n, s]) => [`marbac/${n}`, s] as const)]) {
+  const gl = createGL(document.createElement('canvas')), src: Record<string, string> = { boss: bossG, nave: naveG, mark: markG, slop: slopG }, vao = gl.createVertexArray()!;
+  for (const [name, s] of [...Object.entries(CARVINGS), ...Object.entries(MARK).map(([n, s]) => [`roar/${n}`, s] as const), ...Object.entries(SLOP_MARKS).map(([n, s]) => [`slop/${n}`, s] as const)]) {
     if (only && !only.split(',').includes(name)) continue;
-    const t0 = performance.now(), sc = new Sculptor(gl, { [s.program]: new Program(gl, s.program, src[s.program]) }), t = sc.bake(s);
+    polished = s.program === 'slop'; const t0 = performance.now(), sc = new Sculptor(gl, { [s.program]: new Program(gl, s.program, src[s.program]) }), t = sc.bake(s);
     while (!sc.work(1, vao)) { gl.finish(); await new Promise(r => setTimeout(r)); }
     t.bind(); const { w, h } = t, n = w * h, a = new Float32Array(n * 4), b = new Uint8Array(n * 4), c = new Uint8Array(n * 4);
     gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); gl.readBuffer(gl.COLOR_ATTACHMENT2); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, c);
