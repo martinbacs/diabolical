@@ -19,7 +19,7 @@ const carvings = (): Plugin => ({
       const parts: Buffer[] = []; req.on('data', d => parts.push(d)); req.on('end', () => { writeFileSync(resolve('assets/hero', name), Buffer.concat(parts)); server.moduleGraph.invalidateAll(); res.end('ok'); });
     });
     server.middlewares.use('/__carving', (req, res) => {
-      const [, mark, name] = /^\/(?:(roar|slop)\/)?([a-z]+)$/.exec(req.url ?? '') ?? [], own = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host; if (!name || !own || req.method !== 'POST') { res.statusCode = 400; res.end('Bad carving'); return; }
+      const [, mark, name] = /^\/(?:(roar|slop|spaghetti)\/)?([a-z]+)$/.exec(req.url ?? '') ?? [], own = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host; if (!name || !own || req.method !== 'POST') { res.statusCode = 400; res.end('Bad carving'); return; }
       const parts: Buffer[] = []; req.on('data', d => parts.push(d)); req.on('end', () => { writeFileSync(resolve(mark ? `branding/marbac-games/${mark}/carvings` : 'assets/carvings', `${name}.webp`), Buffer.concat(parts)); res.end('ok'); });
     });
   },
