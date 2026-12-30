@@ -88,9 +88,9 @@ listLooks(); openTab('scene');
   addEventListener('keydown', e => {
     if (dlg.open || (e.target as HTMLElement).closest?.('input:not([type=range]):not([type=checkbox]),select,textarea')) return; const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? state.redo() : state.undo(); } else if (k === 'y') { e.preventDefault(); state.redo(); } return; }
-    if (e.altKey || e.repeat) return; if (k === 'c') compare(true); else if (k === 'm') mutate(); else if (k === 'h') bare(!document.body.classList.contains('bare'));
+    if (e.altKey || e.repeat) return; if (k === 'b') compare(true); else if (k === 'm') mutate(); else if (k === 'h') bare(!document.body.classList.contains('bare'));
   });
-  addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') compare(false); });
+  addEventListener('keyup', e => { if (e.key.toLowerCase() === 'b') compare(false); });
   view.addEventListener('wheel', e => { e.preventDefault(); state.set('zoom', state.look.zoom * Math.exp(-e.deltaY * .0012)); }, { passive: false });
   view.addEventListener('pointermove', e => { if (!e.shiftKey || !e.buttons) return; const z = state.look.zoom, k = z > 1 ? 2 / (z - 1) : 0, r = view.querySelector('canvas')!.getBoundingClientRect(); state.set('panX', state.look.panX - e.movementX / r.width * k); state.set('panY', state.look.panY + e.movementY / r.height * k); });
   layer.append(...Object.entries(LAYERS).map(([value, textContent]) => el('option', { value, textContent }))); layer.onchange = () => { if (stage) stage.renderer.layer = layer.value as Layer; layer.blur(); };
