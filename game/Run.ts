@@ -64,7 +64,7 @@ export class Run implements World {
     for (const f of this.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 13 && h.y < 7) T.blow(f.x); } this.fires = this.fires.filter(f => f.t < .9);
     for (const x of Zone.VENTS) { const c = this.vent(x); if (c >= 1.6 && c - dt < 1.6 && Math.abs(x - this.cam) < 230) this.say('vent', x); if (c > 1.65 && c < 2.35 && Math.abs(h.x - x) < 13 && h.y < 46) T.blow(x); }
     // The Saint's own hand.
-    if (!this.slam && this.slams < Zone.HANDS.length && h.x > Zone.HANDS[this.slams] && !this.dying) { this.slams++; this.slam = { x: h.x, at: .95 * L.warn, t: 0, hx: h.x + 60, hy: 190, hit: false }; this.say('warn', h.x); }
+    if (!this.slam && this.slams < Zone.HANDS.length && h.x > Zone.HANDS[this.slams] && !this.dying) { this.slams++; this.slam = { x: h.x, at: .95 * L.warn, t: 0, hx: h.x + 60, hy: 190, hit: false }; this.say('warn', h.x); this.say('warnHand', h.x); }
     const s = this.slam; if (s) { s.t += dt; const u = s.t - s.at; if (u < -.27) s.x = h.x + h.vx * .12; if (u < 0) { s.hx += (s.x - s.hx) * .2; s.hy += (104 - s.hy) * .14; } else if (u < .2) { s.hx = s.x; s.hy = Math.max(8, s.hy - 104 / .12 * dt); if (Math.abs(h.x - s.hx) < 25 && h.y < s.hy + 14) T.blow(s.hx); if (s.hy === 8 && !s.hit) { s.hit = true; this.say('slam', s.hx); } } else if (u > 1) s.hy += (230 - s.hy) * .07; if (u > 1.9) this.slam = null; }
     if (h.grounded && Zone.floorAt(h.x, 0, this.time) === 0) this.safe = h.x;
     if (h.y < -75 && !this.dying) { h.safe = 0; this.lose(); if (this.health > 0) { const [a, b] = Zone.SEGMENTS.find(([a, b]) => this.safe > a && this.safe < b)!; h.rise(clamp(this.safe, a + 22, b - 22), 30); h.grounded = false; } }
