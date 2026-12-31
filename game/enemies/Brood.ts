@@ -1,11 +1,13 @@
 // The Saint's children, as rules: no drawing, no clock, no randomness. Plain data, fixed steps.
-import { LEVELS, clamp, touches, type Event, type Level, type Target } from '../combat';
+import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat';
 import type { Kind, Spawn } from '../zone/level';
 export interface Foe { id: number; kind: Kind; x: number; y: number; vx: number; vy: number; dir: number; hp: number; mode: string; t: number; cool: number; n: number; aim: [number, number]; from: [number, number]; pain: number; ground: boolean; /** 1 far in the background, 0 beside the hero */ depth: number; gone?: boolean; slain?: boolean }
 export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean }
 const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 10, cocoon: 6 };
 export const MOUTH = 33, TALL = 172;
 export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
+/** One moth of a flock that flies left, low between a and b. */
+export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({ ...hatch(id, { kind: 'moth', x, y: 160 }, x - 1), mode: 'swoop', hp: 2, vx: -speed, aim: [0, low], from: [a, b] });
 /** Where a foe can be hurt, and whether it is open now. */
 export function heart(f: Foe): [number, number, number, boolean] | null {
   if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 21, 14, true];
@@ -31,10 +33,13 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       if (k >= 1) { if (Math.abs(h.x - f.aim[0]) < 17 && Math.abs(h.y + 14 - f.aim[1]) < 24) h.blow(f.aim[0] - f.dir, 'Moth from the background'); f.depth = 0; f.n = 0; f.cool = 1.2; f.vy = 120; f.vx = f.dir * 60; go('drift'); }
       return;
     }
+    if (f.mode === 'swoop') { // one of a flock: low between the two marks, high before and after
+      const [a, b] = f.from, out = Math.max(0, f.x - b, a - f.x); f.x += f.vx * dt; f.y = f.aim[1] + 105 * ease(out / 125) + Math.sin(f.t * 7 + f.id) * 2.5; f.vy = 0; if (f.x < a - 210) f.gone = true; if (touches(h, f.x, f.y, 7)) h.blow(f.x, 'Flock');
+    } else {
     if (f.mode === 'drift') { const side = f.id % 2 ? 1 : -1, tx = h.x + side * (78 + 16 * Math.sin(f.t * 1.3)), ty = Math.max(h.y, 0) + 92 + Math.sin(f.t * 3.1 + f.id) * 10; f.vx += clamp((tx - f.x) * 2.2 - f.vx, -260 * dt, 260 * dt); f.vy += clamp((ty - f.y) * 2.6 - f.vy, -320 * dt, 320 * dt); f.dir = Math.sign(h.x - f.x) || 1; if (f.t > 1.1 * L.rest + .6 + f.id % 3 * .25 && f.cool <= 0 && Math.abs(h.x - f.x) < 150) { go('lock'); say('enemyDive'); } }
     else if (f.mode === 'lock') { f.vx *= 1 - 6 * dt; f.vy *= 1 - 6 * dt; if (f.t < .42 * L.warn) f.aim = [h.x, h.y + 14]; f.dir = Math.sign(f.aim[0] - f.x) || 1; if (f.t > .62 * L.warn) { const a = Math.atan2(f.aim[1] - f.y, f.aim[0] - f.x); f.vx = Math.cos(a) * 245; f.vy = Math.sin(a) * 245; go('dive'); } }
     else { const low = Math.max(0, w.floor(f.x, Math.max(f.y, 0))) + 9; if (f.y < low && f.vy < 0) f.vy = 40; if (f.t > .62) { f.vy += 420 * dt; f.vx *= 1 - 1.5 * dt; } if (f.t > 1.05) { f.cool = .5; go('drift'); } }
-    f.x += f.vx * dt; f.y += f.vy * dt; if (touches(h, f.x, f.y, 8)) h.blow(f.x, 'Moth');
+    f.x += f.vx * dt; f.y += f.vy * dt; if (touches(h, f.x, f.y, 8)) h.blow(f.x, 'Moth'); }
   } else if (f.kind === 'throat') {
     f.y = w.floor(f.x, f.y + 6); const near = Math.abs(h.x - f.x) < 185; f.dir = Math.sign(h.x - f.x) || 1;
     if (f.mode === 'shut') { if (f.t > .8 * L.rest + .35 && near) { f.n = 0; go('open'); say('enemyOpen'); } }
