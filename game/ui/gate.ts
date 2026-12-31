@@ -1,5 +1,6 @@
 // Stands between the page and the graphics card. Nothing touches the card until Start is pressed, a failure is
 // explained with a way back in, and if the whole browser goes down the next visit knows and starts gently.
+import { outdated } from '../../engine/core/load';
 import { Stage, type World } from '../../engine/core/Stage';
 import type { Look } from '../../engine/renderer/settings';
 import poster from '../../assets/poster.jpg';
@@ -15,7 +16,10 @@ export function gate(view: HTMLElement, look: Look, onStage: (s: Stage) => void,
   go.type = soft.type = 'button'; go.id = 'start'; soft.id = 'start-light'; text.setAttribute('role', 'status'); bar.max = 1; bar.setAttribute('aria-label', 'Loading'); box.style.backgroundImage = `url("${poster}")`; row.append(go, soft); box.append(text, bar); if (o.extra) box.append(o.extra); box.append(row); view.append(box);
   let stage: Stage | null = null, calm = 0;
   const idle = (message: string, gentle: boolean) => { box.hidden = false; box.classList.remove('fade'); bar.hidden = true; row.hidden = false; if (o.extra) o.extra.hidden = false; text.textContent = message; go.textContent = gentle ? 'Start in light mode' : 'Start'; soft.textContent = gentle ? 'Start normally' : 'Start in light mode'; go.onclick = () => start(gentle); soft.onclick = () => start(!gentle); };
-  const fail = (why: string) => { clearTimeout(calm); note(null); idle(`${why}${why.includes('did not load') ? '' : ' Light mode draws a smaller picture and may work.'}`, !why.includes('did not load')); };
+  // A tab that was open while a new version came out runs the old one, whose files are gone. It fetches the new one by itself, but never during a game.
+  const renew = async () => { if (!row.hidden && !box.hidden && await outdated() && !row.hidden) { text.textContent = 'There is a newer version. Loading it.'; location.reload(); } };
+  addEventListener('focus', () => void renew()); void Promise.resolve().then(renew);
+  const fail = (why: string) => { clearTimeout(calm); note(null); idle(`${why}${why.includes('did not load') ? '' : ' Light mode draws a smaller picture and may work.'}`, !why.includes('did not load')); if (why.includes('did not load')) void renew(); };
   async function start(light: boolean) {
     if (o.extra) o.extra.hidden = true; row.hidden = true; if (o.before) { text.textContent = ''; await o.before(); }
      bar.hidden = false; bar.value = 0; text.textContent = 'Preparing the shaders'; note('preparing the shaders');
