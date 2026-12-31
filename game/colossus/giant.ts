@@ -1,5 +1,5 @@
 // Puts the giant's parts where they belong. Reads a pose, never changes the rules.
-import type { Mesh, Scene } from '../../engine/renderer/Deep'; import type { Light } from '../../engine/renderer/Renderer'; import { EYES, HALO_Y, RING, TILE, TILES } from './shape'; import { HEAD, SHOULDER, T, add, cross, onArm, sub, unit, wrist, type Camera, type Pose, type Spot, type V3 } from './space';
+import type { Mesh, Scene } from '../../engine/renderer/Deep'; import type { Light } from '../../engine/renderer/Renderer'; import { EYES, HALO_Y, RING, TILE, TILES } from './shape'; import { HEAD, SHOULDER, T, add, cross, onArm, onHalo, sub, unit, wrist, type Camera, type Pose, type Spot, type V3 } from './space';
 export const FILES = Object.fromEntries(Object.entries(import.meta.glob<string>('../../assets/colossus/*.bin', { eager: true, query: '?url', import: 'default' })).map(([p, u]) => [p.split('/').pop()!.replace('.bin', ''), u]));
 /** Column by column: right, up, towards us, place. */ export const place = (p: V3, x: V3 = [1, 0, 0], y: V3 = [0, 1, 0], z: V3 = [0, 0, 1], k: V3 = [1, 1, 1]) => [x[0] * k[0], x[1] * k[0], x[2] * k[0], 0, y[0] * k[1], y[1] * k[1], y[2] * k[1], 0, z[0] * k[2], z[1] * k[2], z[2] * k[2], 0, p[0], p[1], p[2], 1];
 export const at = (q: Spot, x = 0, y = 0, z = 0, k = 1) => place(add(add(add(q.p, q.t, x), q.u, y), q.n, z), q.t, q.u, q.n, [k, k, k]);
@@ -28,6 +28,11 @@ export const arm = (o: Pose): Mesh[] => { const c = Math.cos(o.fore), s = Math.s
 export function slap(q: Spot, up: number, back: number, tilt = 0, /** the other way round, thumb to the right */ turned = false, /** without its arm, where the head hides it */ bare = false): Mesh[] {
   const c = Math.cos(tilt), s = Math.sin(tilt), y = add([q.u[0] * c, q.u[1] * c, q.u[2] * c], q.n, s), z = add([q.n[0] * c, q.n[1] * c, q.n[2] * c], q.u, -s), o = add(add(q.p, q.u, up), q.n, -back), hand = add(add(o, y, 250), z, -1000), sh: V3 = [1700, 4080, 0], mid = add(add([(hand[0] + sh[0]) / 2, (hand[1] + sh[1]) / 2, (hand[2] + sh[2]) / 2], [.25, .4, -1], 900), q.u, 300);
   const claw: Mesh = { mesh: 'claw', model: place(o, turned ? [-q.t[0], -q.t[1], -q.t[2]] : q.t, y, z) }; return bare ? [claw] : [claw, limb(mid, hand, .95), limb(sh, mid, 1.35)];
+}
+/** The flat hand on the halo, nails at s and the rest behind them, bent with the halo; its arm comes up from below, inside the ring. dir: which way it is dragged. out: pulled away inwards. */
+export function drag(s: number, up: number, dir: number, out = 0): Mesh[] {
+  const q = onHalo(s - dir * 640), a = add(add(q.p, q.u, up - 400), q.n, -330 - out), c: V3 = [HEAD[0] + (a[0] - HEAD[0]) * .45, HEAD[1] - 1500, HEAD[2] + (a[2] - HEAD[2]) * .45];
+  return [{ mesh: 'drag', model: place([s, HEAD[1] + HALO_Y + up, -out], [dir, 0, 0]), bend: [2, RING, HEAD[0], HEAD[2]], tile: 150 }, limb(a, c, .6)];
 }
 export const halo = (gone: (i: number) => boolean, drop: (i: number) => number = () => 0): Mesh[] => { const out: Mesh[] = []; for (let i = 0; i < TILES; i++) if (!gone(i)) out.push({ mesh: 'halo', model: place([i * TILE, HEAD[1] + HALO_Y - drop(i), 0]), bend: [2, RING, HEAD[0], HEAD[2]], tile: 120 }); return out; };
 /** The others, kneeling at the edge of the world. */
