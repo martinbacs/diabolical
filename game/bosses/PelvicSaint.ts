@@ -1,5 +1,5 @@
 // The Pelvic Saint: a pelvis worn as a skull, hung by its own spine over the furnace in its ribs.
-import type { Sculpture } from '../../engine/renderer/Carvings'; import type { Piece } from '../../engine/renderer/Renderer';
+import type { Limbs, V } from '../player/Limbs'; import type { Sculpture } from '../../engine/renderer/Carvings'; import type { Piece } from '../../engine/renderer/Renderer';
 export const SAINT: Record<string, Sculpture> = {
   body: { program: 'boss', piece: 0, box: [0, .35, 3, 3.3], range: [-2, 2], zScale: 34, lines: 1100 },
   skull: { program: 'boss', piece: 1, box: [0, .45, 1.75, 1.85], range: [-1.5, 1.5], zScale: 34, lines: 760 },
@@ -8,9 +8,27 @@ export const SAINT: Record<string, Sculpture> = {
   fore: { program: 'boss', piece: 4, box: [0, -1.1, .9, 1.35], range: [-1, 1], zScale: 34, lines: 520 },
 };
 export type Pose = Piece;
+/** His forms. Every phase leaves another body standing when the picture has burnt through: whole, then torn open, then coal. Only looks: nothing here can hurt, and nothing can be hit here.
+ *  open: his ribs have been broken outwards and stand behind him like wings of bone. char: how far he has burnt, 0 bone to 1 coal. crown: thorns of burnt spine round the place where his skull hangs. They belong to his neck, so they stay when the skull comes down. pale: his skull and jaw are burnt clean, white in front of all that black, so that the skull that falls is the easiest thing in the hall to see. */
+export interface Form { open: number; char: number; crown: number; pale: number }
+export const FORMS: Form[] = [{ open: 0, char: 0, crown: 0, pale: 0 }, { open: 1, char: .65, crown: 0, pale: .3 }, { open: 1.2, char: 1, crown: 1, pale: 1 }];
+/** between: seconds since the phase began, while one grows out of the other. */
+export function formAt(phase: number, since = 9): Form { const a = FORMS[max(0, phase - 1)], b = FORMS[phase], k = smooth((since - .12) / .75), mix = (q: keyof Form) => a[q] + (b[q] - a[q]) * k; return phase ? { open: mix('open'), char: mix('char'), crown: mix('crown'), pale: mix('pale') } : b; }
+
 const { sin, cos, atan2, hypot, min, max } = Math, smooth = (x: number) => { x = max(0, min(1, x)); return x * x * (3 - 2 * x); };
 /** What a fight asks of the body. hands: palm positions, from the Saint's centre and the floor. jaw 0..1. bite: the skull leaves the body, hangs over x, comes down on it (down) and cracks its jaws (open). sunk 0..1: still below the floor. lift: how far his body is above where it belongs; his hands stay. */
 export interface Doing { hands?: Record<number, { x: number; y: number; front: number }>; jaw?: number; bite?: { x: number; rise: number; down: number; open: number }; sunk?: number; lift?: number }
+/** What his forms add behind him: the broken ribs and the crown. x, y: the middle of his body. */
+export function drawForm(F: Limbs, f: Form, x: number, y: number, S: number, t: number) {
+  const mat = f.char > .7 ? 7 : 2, tip = f.char > .7 ? 1 : 3;
+  // Each rib leaves his side, bends out and up, and ends in a point. They spread as he breathes.
+  if (f.open > .01) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const long = (100 - 10 * Math.abs(i - 2.6)) * min(1.15, f.open), grow = min(1, f.open), a0 = -.62 + i * .3, bend = (1.05 - .06 * i) * (.55 + .45 * grow) + .05 * sin(t * .9 + i * .5); let p: V = [x + s * .55 * S, y + (-.55 + i * .33) * S, -26 - i], a = a0;
+    for (let j = 0; j < 6; j++) { const u = j / 6, step = long / 6; a += bend / 6; const q: V = [p[0] + s * cos(a) * step, p[1] + sin(a) * step, p[2] - 1]; F.part(p, 5.6 * (1 - u) + .7, q, 5.6 * (1 - u - 1 / 6) + .5, j > 1 ? tip : mat, j < 4 ? 1 : 0); p = q; }
+  }
+  // Thorns, long and short by turns, wide at the root.
+  if (f.crown > .01) for (let i = 0; i < 9; i++) { const k = i / 8, a = -.12 + k * (Math.PI + .24), long = (i % 2 ? 44 : 68) * (.8 + .2 * sin(a)) * f.crown, X = x, Y = y + 1.45 * S, w = .03 * sin(t * .7 + i), c = cos(a + w), q = sin(a + w), h = .06 * (i % 3 - 1); F.part([X + cos(a) * 20, Y + q * 20, -30], 5.4, [X + cos(a + h) * (20 + long * .55), Y + sin(a + h) * (20 + long * .55), -31], 3.2, mat, 3); F.part([X + cos(a + h) * (20 + long * .55), Y + sin(a + h) * (20 + long * .55), -31], 3.2, [X + c * (20 + long), Y + q * (20 + long), -32], .3, mat); }
+}
 export function poseSaint(t: number, X: number, G: number, S: number, look: [number, number], hurt: number, act: Doing = {}) {
   const br = sin(t * .9), sway = sin(t * .37) * 5 + sin(t * .83) * 1.6, bx = X + sway * .4, by = G + 80 + br * 1.8 - (act.sunk ?? 0) * 230 + (act.lift ?? 0), out: Pose[] = [], sinew: [number, number, number, number][] = [];
   const add = (piece: string, x: number, y: number, angle: number, z: number, mirror = 1, scale = S, flail = 0) => out.push({ piece, x, y, angle, z, mirror, scale, flail });
