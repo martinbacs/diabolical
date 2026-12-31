@@ -6,11 +6,14 @@ float join(float x,float y,float k){float h=clamp(.5+.5*(x-y)/k,0.,1.);return mi
 float lump(vec2 q,vec2 at,float r){return 1.-length(q-at)/r;}
 void paint(){
  float px=uView.w*2./uGrid;vec2 g=floor(P/px),p=(g+.5)*px,c=a.yz,q=p-c;float r=a.w,T=floor(uT*20.)/20.,h=-1.,s=b.w,thin=max(1.,px*5./r);int k=int(a.x+.5);vec4 f=vec4(0);
- if(k==0){ // a drop in flight: a heavy head, a tail that thins out and lets go of a smaller one
-  vec2 d=rot(b.x)*q/r;float L=.9+1.5*b.y,back=max(0.,-d.x);d.y+=(vn(vec2(d.x*.8+T*5.,s*17.))-.5)*.5*min(back,1.5);
-  h=d.x>0.?1.-length(d):1.-length(vec2(d.x/(L*1.4),d.y*(1.+back*(1.9/L)*1.6)));h=join(h,lump(d,vec2(-L*1.35-.3*sin(T*9.+s*20.),0.),.34),.12);h*=.62*min(thin,1.6);
-  // one of the dead: two holes and a mouth pulled open, turned the way it flies
-  if(b.z>.5){vec2 e=vec2(d.x-.18,abs(d.y)-.36);float hole=min(length(e/vec2(.3,.24)),length((d-vec2(.72+.04*sin(T*20.+s*9.),0.))/vec2(.2,.3)));if(length(d)<.98)h=hole<1.?.4:.2-.11*smoothstep(1.,1.6,hole);}
+ if(k==0){ // a drop in flight: a torn clod with a short blunt back, and crumbs that have come off it. Never a round head on a thread
+  vec2 d=rot(b.x)*q/r;float back=max(0.,-d.x),L=1.15+.75*b.y;
+  if(b.z<.5){vec2 e=d;e+=(vec2(vn(d*1.7+s*31.),vn(d*1.7+s*57.+9.))-.5)*.75;h=1.-length(vec2(e.x>0.?e.x:e.x/L,e.y*(1.+.35*back)));
+   for(int i=0;i<3;i++){float j=float(i),t=fract(T*2.2+j*.37+s*7.);h=max(h,lump(d,vec2(-1.-1.5*t*b.y-.3*j,(h11(j+s*50.)-.5)*1.5),.3*(1.-t)+.08));}h*=.62*min(thin,1.6);}
+  else{ // one of the dead: a skull, upright, its jaw torn open, and the shroud it is dragged out of, as wide as itself and in rags
+   vec2 e=q/r;float gape=.5+.12*sin(T*20.+s*9.),m=abs(e.x);float skull=1.-length((e-vec2(0.,.22))/vec2(.98,.92)),jaw=1.-max(m/.6,abs(e.y+.62+gape*.3)/.5);h=max(skull,min(jaw,.4)*1.1);bool face=h>0.;
+   if(!face){float rag=vn(vec2(d.y*3.2+s*40.,back*.8+T*5.)),len=(1.+1.5*b.y)*(.35+rag);h=min((1.05-abs(d.y)-.12*back)*.8,(len-back)*.5);if(d.x>.2)h=-1.;h=h<0.?-1.:min(h+.1,.4);}
+   else{float hole=min(length(vec2(m-.4,e.y-.2)/vec2(.27,.25)),min(length((e-vec2(0.,-.14))/vec2(.11,.16)),length((e-vec2(0.,-.62))/vec2(.33,.2+.1*gape))));h=hole<1.?.44:h<.07?.02:.2-.1*smoothstep(1.,1.5,hole);}}
  }else if(k==1){ // a clot: lumps under one skin. As it ripens it swells, its skin splits, and the light behind it shows
   float swell=b.x,sit=b.y;vec2 d=q/r;d.y+=sit*.28;d/=1.+.34*swell+.05*swell*sin(T*26.+s*9.);d.y*=1.+.35*sit*(1.-swell);
   for(int i=0;i<6;i++){float j=float(i),w=j*2.4+s*6.28;vec2 e=vec2(cos(w),sin(w))*(.36+.12*sin(T*(1.6+3.*swell)+j*1.9+s*30.));h=join(h,lump(d,e,.5+.13*h11(j+s*40.)),.22);}
