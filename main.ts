@@ -49,3 +49,5 @@ gate(view, look, s => { stage = s; s.beforeDraw = () => { if (hud.hidden) { hud.
   // While the studio intro plays, files download. The graphics card gets the game afterwards.
   before: async () => { void audio.unlock(); for (const n of ['ledge', 'frame', 'body', 'skull', 'jaw', 'upper', 'fore', 'choir', 'columns', 'slab', 'gate', 'ossuary']) fetch(FILES[n], { priority: 'low' }).catch(() => {}); if (introduced) return; introduced = true; for (const u of Object.values(MESHES)) if (second) fetch(u, { priority: 'low' }).catch(() => {}); const ctx = audio.engine?.ctx; if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]); await playIdent(view, audio.volumes.mute ? {} : { audio: ctx }).done; },
 });
+// Which version this is, on the start screen and while paused. The number is made in .github/workflows/pages.yml.
+for (const at of [view.querySelector('.gate')!, cover]) { const v = document.createElement('div'); v.className = 'version'; v.textContent = import.meta.env.VITE_VERSION ? `Version ${import.meta.env.VITE_VERSION}` : 'Unpublished version'; at.append(v); }
