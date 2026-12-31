@@ -13,8 +13,8 @@ export const WEAPONS: Record<Gun, Weapon> = {
   /** Finds its own way, and does the least: 5 a second. */ seeker: { id: 'seeker', name: 'Seeker', gap: .3, speed: 215, power: 1.5, life: 2.2, wide: [2, 2], turn: 6, sound: 'seeker' },
 };
 export const GUNS = Object.keys(WEAPONS) as Gun[];
-/** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
-export const NUKE = { start: 1, most: 3, draw: .42, ward: .12, small: 14, share: .2, least: .03, speed: 330, lasts: 1.5 };
+/** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
+export const NUKE = { start: 1, most: 3, draw: .45, ward: .15, hold: 16, small: 14, share: .15, least: .03, speed: 330, lasts: 1.5 };
 /** chance: for the first enemy after a drop; more: added for each one that leaves nothing. pause: seconds between two. nuke: how many of them are nukes. lies: seconds before one fades. */
 export const DROPS = { chance: .1, more: .06, pause: 5, nuke: .14, lies: 16, most: 3, reach: 17 };
 /** Dying takes his weapons and leaves the rifle. nukes: what he comes back with at least. */ export const DEATH = { weapons: true, nukes: 1 };

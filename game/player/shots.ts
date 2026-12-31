@@ -37,7 +37,7 @@ export function drawBurst(m: Marks, x: number, y: number, t: number, seed: numbe
 export function nukeLook(t: number) { const u = t - NUKE.draw; return { draw: u < 0 ? (t / NUKE.draw) ** 1.6 : max(0, 1 - u / .5), radius: u < 0 ? -1 : 8 + NUKE.speed * u * (1 + .35 * u), after: u < 0 ? 0 : max(0, 1 - u / NUKE.lasts) ** 1.4 }; }
 /** Everything of his that is drawn beside himself, in the axes of the road. Call it after Hero.build, before enemy fire is added to the marks. */
 export function drawKit(k: Arsenal, r: Limbs, m: Marks, shots: Shot[], ox: number, G: number, t: number) {
-  drawFlames(m, shots, ox, G); k.bursts.forEach((b, i) => drawBurst(m, ox + b.x, G + b.y, b.t, b.x * .1 + i)); for (const d of k.drops) drawThing(r, m, d.what, ox + d.x, G + d.y, t + d.x, d.t > DROPS.lies - 3 ? 0 : 1);
+  drawFlames(m, shots, ox, G); k.bursts.forEach((b, i) => drawBurst(m, ox + b.x, G + b.y, b.t, b.x * .1 + i)); for (const d of k.drops) drawThing(r, m, d.what, ox + d.x, G + d.y, t + d.x, !d.stays && d.t > DROPS.lies - 3 ? 0 : 1);
 }
 /** The lights of all that, the strongest first: x, y, reach, strength, haze. */
 export function kitLights(k: Arsenal, h: { x: number; y: number }): [number, number, number, number, number][] {
