@@ -70,7 +70,7 @@ export class Colossus implements World {
     else if (e === 'swallow') this.gulp(dt); else if (e === 'fall') this.drop(dt, keys);
     this.steps(dt); this.follow(dt); this.look();
     for (const q of this.events) this.react(q); this.heard.push(...this.events); if (this.heard.length > 200) this.heard.splice(0, 100);
-    if (this.dying && (this.wait += dt) > 1.7) { this.say('respawn', h.x); this.heard.push({ kind: 'respawn', x: h.x, y: 0 }); if (this.fall && this.scene === 'fall') this.plunge(this.fall.t > 13 ? 11.6 : 0); else if (this.fight) this.enter(this.fight.phase); else this.restart(this.checkpoint); }
+    if (this.dying && (this.wait += dt) > 1.7) { this.say('respawn', h.x); this.heard.push({ kind: 'respawn', x: h.x, y: 0 }); if (this.fall && this.scene === 'fall') this.plunge(this.fall.t > 23 ? 21.2 : this.fall.t > 14 ? 12.2 : 0); else if (this.fight) this.enter(this.fight.phase); else this.restart(this.checkpoint); }
   }
   private steps(dt: number) { const h = this.hero, w = this.was; if (h.clawed) this.say({ throw: 'clawThrow', bite: 'clawBite', miss: 'clawMiss', leave: 'clawLeave' }[h.clawed], h.x, h.y + 24); if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && Math.abs(h.vx) > 40) { w.stride += Math.abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded; }
   private follow(dt: number) {
@@ -94,16 +94,17 @@ export class Colossus implements World {
     const h = this.hero, f = this.fall!; if (this.dying) { f.t += dt * .4; return; }
     for (const q of h.fired) Down.shoot(f, q.x, q.y, this.sight(keys, q.x, q.y)); const me = this; Down.step(f, { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get vy() { return h.vy; }, blow: (x, what) => me.blow(x, what), power: this.cheats.power }, dt); this.events.push(...f.events); h.falling = { r: Down.ROOM }; if (f.done) { this.scene = 'won'; this.since = 0; h.falling = null; }
   }
-  /** What he aims at far below: a moth under the pointer, otherwise the point the pointer covers. Without a mouse, the nearest moth. */
+  /** What he aims at far below: a knot or tooth under the pointer, otherwise the point the pointer covers. Without a mouse, the nearest one that has to be shot. */
   private sight(keys: Keys, mx: number, my: number): [number, number, number] {
-    const f = this.fall!, h = this.hero, far = Down.travel(f.t), E = DEEP.half / TAN, W = (z: number): [number, number] => winding(far, z), P = keys.aim ? [keys.aim[0] + h.x, keys.aim[1] + h.y] : null; let best: [number, number, number] | null = null, top = P ? 34 : 1e9;
-    for (const m of f.moths) { const [wx, wy] = W(m.z), k = E / (E + m.z), d = P ? Math.hypot((m.x + wx) * k - P[0], (m.y + wy) * k - P[1]) : m.z; if (d < top) { top = d; const z = m.z * Down.DART / (Down.DART + Down.MOTH); best = [m.x, m.y, Math.max(60, z)]; } }
-    if (best) return best; if (!P) return [mx, my, 1500]; const Z = 1500, [wx, wy] = W(Z), k = (E + Z) / E; return [P[0] * k - wx, P[1] * k - wy, Z];
+    const f = this.fall!, h = this.hero, far = Down.travel(f.t), E = DEEP.half / TAN, P = keys.aim ? [keys.aim[0] + h.x, keys.aim[1] + h.y] : null, q = Down.shut(f), back = (z: number): [number, number] => { const [wx, wy] = winding(far, z), k = (E + z) / E; return [P![0] * k - wx, P![1] * k - wy]; };
+    if (q) { const z = q.at - far, [px, py] = P ? back(z) : [h.x, h.y]; let best: [number, number, number] | null = null, top = P ? 62 : 1e9; for (const [x, y] of Down.marks(q, px, py)) { const d = Math.hypot(x - px, y - py); if (d < top) { top = d; best = [x, y, Math.max(60, z * Down.DART / (Down.DART + 900))]; } } if (best) return best; if (P) return [px, py, Math.max(60, z * Down.DART / (Down.DART + 900))]; }
+    if (!P) return [mx, my, 1500]; const Z = 1500; return [...back(Z), Z];
   }
   /** A flat point on the stage. */ private show(x: number, y: number, z = 0) { return this.camera.see(lift(this.at(x), y, z)); }
+  /** Where in the throat something happened: at the gate he shoots at, or at himself. */ private deepAt(x: number, y: number, kind: string): V3 { const f = this.fall!, far = Down.travel(f.t), q = kind === 'hurt' ? null : f.gates.find(q => q.at > far && q.parts), z = q ? q.at - far - 20 : 0, [a, b] = winding(far, z); return [x + a, y + b, -z]; }
   private react(e: Event) {
-    const k = e.kind, puff = (x: number, y: number) => { const p = this.scene === 'fall' ? this.camera.see([x, y, 0]) : this.show(x, y); if (p.k > .3) this.onHit(p.x, p.y); };
-    if (k === 'hit' || k === 'spark' || k === 'weepLand') puff(e.x, e.y + 2); if (k === 'enemyDie' || k === 'cocoon' || k === 'hurt') { puff(e.x, e.y); puff(e.x, e.y); } if (k === 'dust') { puff(e.x - 18, 3); puff(e.x + 18, 3); }
+    const k = e.kind, puff = (x: number, y: number) => { const p = this.scene === 'fall' ? this.camera.see(this.deepAt(x, y, k)) : this.show(x, y); if (p.k > (this.scene === 'fall' ? .05 : .3)) this.onHit(p.x, p.y); };
+    if (k === 'hit' || k === 'bone' || k === 'spark' || k === 'weepLand') puff(e.x, e.y + 2); if (k === 'knotBurst' || k === 'fangBreak') for (let i = 0; i < 4; i++) puff(e.x + Math.sin(i * 2.4) * 16, e.y + Math.cos(i * 2.4) * 16); if (k === 'caulTear') { this.jolt = 6; for (let i = 0; i < 12; i++) puff(Math.sin(i * 2.4) * 14 * i, Math.cos(i * 2.4) * 14 * i); } if (k === 'enemyDie' || k === 'cocoon' || k === 'hurt') { puff(e.x, e.y); puff(e.x, e.y); } if (k === 'dust') { puff(e.x - 18, 3); puff(e.x + 18, 3); }
     if (k === 'handSlap') this.jolt = 10; if (k === 'giantRoar') this.jolt = 7; if (k === 'eyeBurst') { this.jolt = 12; for (let i = 0; i < 9; i++) puff(e.x + Math.sin(i * 2.4) * 30, e.y + Math.cos(i * 3.1) * 30); this.hurt = 1; } if (k === 'haloBreak') this.jolt = 12; if (k === 'gullet') this.jolt = 3; if (k === 'hit' && this.fight) this.hurt = Math.max(this.hurt, .2);
   }
 
@@ -161,12 +162,11 @@ export class Colossus implements World {
     if (this.scene === 'throw') meshes.push(...Giant.halo(i => Crown.GAPS.includes(i))); else { const mine = ((this.flat / TILE | 0) % TILES + TILES) % TILES; meshes.push(...Giant.halo(i => Crown.GAPS.includes(i), i => { const far = Math.abs((i - mine + TILES * 1.5) % TILES - TILES / 2), u = Math.max(0, t - Math.max(.95, 0) + (far > 0 ? Math.min(.85, .035 * far) : 0)); return 900 * u * u; })); }
   }
   private under(l: Light[], m: Marks, put: ReturnType<typeof putter>, meshes: Mesh[], sprites: Sprite[], flick: number): [number, number] {
-    const f = this.fall!, h = this.hero, T = THEMES.giant, far = Down.travel(f.t), cam = this.camera, fire = lin(T.fire), cy = lin('#59e6ff'), at = (x: number, y: number, z: number) => { const [a, b] = winding(far, z); return cam.see([x + a, y + b, -z]); }; meshes.push(...gullet(far, f.gates)); this.limbs.n = 0;
+    const f = this.fall!, h = this.hero, T = THEMES.giant, far = Down.travel(f.t), cam = this.camera, fire = lin(T.fire), cy = lin('#59e6ff'), at = (x: number, y: number, z: number) => { const [a, b] = winding(far, z); return cam.see([x + a, y + b, -z]); }; meshes.push(...gullet(far, f.gates, this.time)); this.limbs.n = 0;
     const me = cam.see([h.x, h.y, 0]), end = at(0, 0, 2600); for (const s of sprites) { const q = cam.see([s.x, s.y, 0]); s.x = q.x; s.y = q.y; s.scale *= q.k; }
     l.push({ at: [end.x, end.y, -160], range: 420, color: fire, k: 1.2 + 5 * f.heat, air: .1 + .6 * f.heat }, { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: .0001 }, { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: .0001 }, { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: .05 });
-    const flyers = [...f.moths].sort((a, b) => b.z - a.z); for (const q of flyers) { const p = at(q.x, q.y, q.z), S = 17 * p.k, flap = Math.sin(this.time * 17 + q.id) * .7, z = 40 * p.k - q.z * .02; if (S < .7) continue; put('wing', p.x, p.y + 2 * p.k, flap, z - 6, 1, S * 1.35); put('wing', p.x, p.y + 2 * p.k, -flap, z - 6, -1, S * 1.35); put('moth', p.x, p.y, Math.sin(this.time * 3 + q.id) * .3, z, 1, S * 1.1); }
-    const close = flyers[flyers.length - 1]; if (close) { const p = at(close.x, close.y, close.z); l.push({ at: [p.x, p.y, 50], range: 60 + 60 * p.k, color: lin('#ff7a4a'), k: 2 * flick + close.pain * 2, air: .3 }); }
-    for (const e of f.embers) { const p = at(e.x, e.y, e.z); m.coal(p.x, p.y, Math.max(1.2, 15 * p.k), 0, e.dx * 900); } const e0 = f.embers[0]; if (e0) { const p = at(e0.x, e0.y, e0.z); l.push({ at: [p.x, p.y, 60], range: 60 + 90 * p.k, color: fire, k: 2.6 * flick, air: .4 }); }
+    // The nearest thing that must be shot open burns: the light shows where.
+    const q = Down.shut(f); if (q?.kind === 'caul') { const [x, y] = Down.marks(q)[0], p = at(x, y, q.at - far - 60); l.push({ at: [p.x, p.y, Math.max(-150, 50 - (q.at - far) * .1)], range: 50 + 130 * p.k, color: fire, k: 3 * flick, air: .5 }); }
     for (const d of f.darts) { const p = at(d.x, d.y, d.z), q = at(d.x - d.dx * 150, d.y - d.dy * 150, Math.max(0, d.z - 150)); this.limbs.part([p.x, p.y, 58], Math.max(.5, 3 * p.k), [q.x, q.y, 58], Math.max(.3, 1.2 * q.k), 6, 0, 1); } const d0 = f.darts[f.darts.length - 1]; if (d0) { const p = at(d0.x, d0.y, d0.z); l.push({ at: [p.x, p.y, 58], range: 40 + 60 * p.k, color: cy, k: 1.8, air: .35 }); }
     return [end.x, end.y];
   }

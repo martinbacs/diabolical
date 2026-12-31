@@ -41,10 +41,11 @@ function crown(w: Colossus): Shape[] {
     if (a.kind === 'breath' && u < a.long) { const e = u < 0 ? x + a.dir * Crown.BREATH.mouth : home(a.edge), [p, q] = [e + a.dir * 5, e - a.dir * Crown.BREATH.tail]; if (u >= 0 || u > -1) out.push({ name: 'The Breath', by: 'feet', area: box(Math.min(p, q), Math.max(p, q), -80, Crown.BREATH.high), coming: u < 0 }); }
   } return out;
 }
-// Everything flies past him, so it is shown where it will be when it reaches him.
+// The next thing across the throat, drawn where he is.
 function fall(f: Down.Fall): Shape[] {
-  const now = Down.travel(f.t), out: Shape[] = []; for (const m of f.moths) if (m.z < 700) out.push({ name: 'Moth', by: 'feet', circle: [m.tx, m.ty, 19], coming: m.z > 60 }); for (const e of f.embers) if (e.z < 1100) out.push({ name: 'Ember', by: 'feet', circle: [e.x + e.dx * e.z, e.y + e.dy * e.z, 17], coming: e.z > 60 });
-  const g = f.gates.find(q => q.at > now); if (g && g.at - now < 1500) { const coming = g.at - now > 60, c = Math.cos(g.angle), s = Math.sin(g.angle), L = 260, turn = (x: number, y: number): Point => [x * c - y * s, x * s + y * c]; out.push(g.kind === 'iris' ? { name: 'Wall of the throat', by: 'feet', circle: [0, 0, 84], outside: true, coming } : { name: 'Wall of the throat', by: 'feet', area: [turn(-L, -7), turn(L, -7), turn(L, -L), turn(-L, -L)], coming }); } return out;
+  const now = Down.travel(f.t), g = f.gates.find(q => q.at > now); if (!g || g.at - now > 1500) return []; const coming = g.at - now > 60, name = Down.WHAT[g.kind], c = Math.cos(g.angle), s = Math.sin(g.angle), L = 260, turn = ([x, y]: Point): Point => [x * c - y * s, x * s + y * c], area = (a: Point[]): Shape => ({ name, by: 'feet', area: a.map(turn), coming });
+  if (g.kind === 'iris') return [{ name, by: 'feet', circle: [0, 0, 84], outside: true, coming }]; if (g.kind === 'flap') return [area([[-L, -7], [L, -7], [L, -L], [-L, -L]])];
+  if (g.kind === 'caul') return Down.solid(g, 0, 0) ? [area(box(-L, L, -L, L))] : []; return g.parts!.filter(p => p.hp > 0).map(p => area(box(p.x - Down.FANG / 2 + 3, p.x + Down.FANG / 2 - 3, -L, L)));
 }
 export type World = Run | Colossus;
 export function dangers(w: World): Shape[] { if (w instanceof Run) return w.fight ? w.fight.won ? [] : saint(w.fight) : w.scene === 'road' ? road(w) : []; return w.scene === 'climb' ? climb(w) : w.scene === 'crown' && !w.fight!.won ? crown(w) : w.scene === 'fall' ? fall(w.fall!) : []; }

@@ -25,8 +25,9 @@ export function climber(w: Colossus, i: number): Keys {
     k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0; if (chased && h.grounded && h.x - c.rake! < 130) k.sprint = true;
   } else if (w.scene === 'crown' && w.fight) return reader(w, i);
   else if (w.scene === 'fall' && w.fall) {
-    const f = w.fall, far = Down.travel(f.t), gate = f.gates.find(g => g.at > far); let gx = 0, gy = 0; if (gate && gate.kind === 'flap') { gx = -Math.sin(gate.angle) * 62; gy = Math.cos(gate.angle) * 62; }
-    const soon = gate ? (gate.at - far) / 900 : 9; for (const q of [...f.moths, ...f.embers]) if (q.z < 700) { const X = 'tx' in q ? q.tx : q.x + q.dx * q.z, Y = 'ty' in q ? q.ty : q.y + q.dy * q.z, dx = h.x - X, dy = h.y - Y, d = Math.hypot(dx, dy) || 1; if (d < 32) { gx += dx / d * 60 * (soon < .4 ? .3 : 1) + 8; gy += dy / d * 60 * (soon < .4 ? .3 : 1); } }
-    if (gx - h.x > 5) k.right = true; else if (gx - h.x < -5) k.left = true; if (gy - h.y > 5) k.up = true; else if (gy - h.y < -5) k.down = true; k.strike = f.moths.length > 0;
+    const f = w.fall, far = Down.travel(f.t), gate = f.gates.find(g => g.at > far); let gx = 0, gy = 0; if (gate?.kind === 'flap') { gx = -Math.sin(gate.angle) * 62; gy = Math.cos(gate.angle) * 62; }
+    // He shoots at the tooth nearest to him, then goes for the nearest gap.
+    if (gate?.kind === 'clench') { const c = Math.cos(gate.angle), s = Math.sin(gate.angle), u = h.x * c + h.y * s, open = gate.parts!.filter(p => p.hp <= 0 && Math.abs(p.x) < 130).sort((a, b) => Math.abs(a.x - u) - Math.abs(b.x - u))[0]; if (open) { gx = open.x * c; gy = open.x * s; } else { gx = h.x; gy = h.y; } }
+    if (gx - h.x > 5) k.right = true; else if (gx - h.x < -5) k.left = true; if (gy - h.y > 5) k.up = true; else if (gy - h.y < -5) k.down = true; k.strike = !!Down.shut(f);
   } return k;
 }
