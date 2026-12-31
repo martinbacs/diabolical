@@ -14,9 +14,9 @@ vec3 gloom(vec2 p){return unseenAir(p);}
 vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){return unseenLight(g0,al,g2,gloss,p);}
 #elif defined(THROAT)
 // Inside him there is no sun: only what glows at the bottom, a sick green nothing else in the game has.
-const vec3 BILE=vec3(.42,.72,.05);
+const vec3 BILE=vec3(.30,.36,.62);
 float pit(vec2 p){return acos(clamp(-ahead(p).z,-1.,1.));}
-vec3 below(vec2 p){float a=pit(p),t=uT;vec3 d=ahead(p);float g=atan(d.y,d.x),f=fbm(vec2(g*1.6+a*5.-t*.1,a*7.-t*.7)),beat=.8+.2*sin(t*1.9);return (BILE*(exp(-a*15.)*5.+exp(-a*6.)*.22*(.1+1.4*f))+vec3(.9,1.,.5)*exp(-a*30.)*5.)*beat+vec3(.028,.003,.014)*(.4+f);}
+vec3 below(vec2 p){float a=pit(p),t=uT;vec3 d=ahead(p);float g=atan(d.y,d.x),f=fbm(vec2(g*1.6+a*5.-t*.1,a*7.-t*.7)),beat=.8+.2*sin(t*1.9);return (BILE*(exp(-a*15.)*5.+exp(-a*6.)*.22*(.1+1.4*f))+vec3(.8,.88,1.)*exp(-a*30.)*5.)*beat+vec3(.028,.003,.014)*(.4+f);}
 vec3 abyss(vec2 p){return below(p);}
 vec3 gloom(vec2 p){return below(p)*.55;}
 vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){// lit from far below, in slow swallows that travel up past him
