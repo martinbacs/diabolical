@@ -8,6 +8,9 @@ it('the hall closes, he walks until it breaks, and then the air has him', () => 
   const r = until(dead()), x = r.hero.x; go(r, DARK - .5, { right: true }); expect(r.hero.x).toBeGreaterThan(x + 40); const heard = go(r, BREACH - DARK + .6); expect(heard).toContain('blastCrack'); expect(heard).not.toContain('break'); expect(r.hero.flung).toBe(true); const f = r.frame(look, 192); expect(f.shards!.kept).toBe(false); expect(f.outside!.k).toBe(1);
   go(r, END - BREACH); expect(r.finished).toBe(true); expect(r.frame(look, 192).sprites).toHaveLength(0); expect(r.health).toBeGreaterThan(0);
 });
+it('takes him from an iron ring too', () => {
+  const r = until(dead(-70)), h = r.hero; for (let i = 0; r.grasp!.t < BREACH - DT; i++) go(r, DT, { claw: h.on !== 'rope' && i % 30 < 3, aim: [-104 - h.x, 146 - h.y - 24], jump: false }); expect(h.on).toBe('rope'); go(r, .3); expect(h.on).toBe('flung'); go(r, 1); expect(r.finished).toBe(true); expect(Math.abs(h.x)).toBeLessThan(2);
+});
 it('waits in the dark until the next place is loaded', () => { const r = until(dead()); r.ready = false; go(r, 8); expect(r.grasp!.t).toBeLessThan(CRACKS[0]); r.ready = true; go(r, 4); expect(r.finished).toBe(true); });
 it('a fresh jump ends it, but only once the walls give', () => { const r = until(dead()); go(r, 1, {}); go(r, .1, { jump: true }); expect(r.finished).toBe(false); go(r, CRACKS[0]); go(r, .1, { jump: true }); expect(r.finished).toBe(true); expect(r.grasp!.skipped).toBe(true); });
 it('stays away when the player asked for less motion', () => { const r = dead(-60, true); go(r, 5); expect(r.grasp).toBeNull(); expect(r.finished).toBe(true); });
