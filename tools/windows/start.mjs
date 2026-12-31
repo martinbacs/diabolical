@@ -11,7 +11,7 @@ const watch = () => {
   for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced']) { const real = P[k]; P[k] = function (...a) { real.apply(this, a); window.draws = (window.draws ?? 0) + 1; const e = this.getError(); if (e) window.refused[`${k} ${e}`] = (window.refused[`${k} ${e}`] ?? 0) + 1; }; }
   const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { const g = get.apply(this, a), e = g?.getExtension?.('WEBGL_debug_renderer_info'); if (e) window.card = g.getParameter(e.UNMASKED_RENDERER_WEBGL); return g; };
 };
-for (const n of [0, 1, 2]) {
+for (const n of [0, 1, 2, 3]) {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } }), said = []; page.on('console', m => { if (/WebGL|GL_|shader|context/i.test(m.text()) && !/GPU stall/.test(m.text())) said.push(m.text().slice(0, 300)); }); page.on('pageerror', e => said.push(e.message.slice(0, 600)));
   await page.addInitScript(watch); await page.goto(url); await page.waitForTimeout(1000); const zone = page.locator('.levels').first().locator('button').nth(n), name = await zone.innerText(); await zone.dispatchEvent('click'); const t = Date.now(); await page.locator('#start').dispatchEvent('click'); await page.waitForTimeout(1500); await page.keyboard.press('Space');
   const up = await page.waitForFunction(() => document.body.dataset.ok === '1', null, { timeout: 240000, polling: 200 }).then(() => true, () => false), took = ((Date.now() - t) / 1000).toFixed(0);
