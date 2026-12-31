@@ -42,6 +42,6 @@ export class Arsenal {
     if (alive) for (const d of [...this.drops]) if (d.t > .35 && Math.abs(d.x - h.x) < DROPS.reach && Math.abs(d.y - h.y) < 34) { if (d.what === 'nuke') { if (this.nukes >= NUKE.most) continue; this.nukes++; say('nukeTake'); } else if (h.weapons[1] || this.has(d.what)) continue; else { this.give(1, d.what); say('weaponTake'); } this.drops.splice(this.drops.indexOf(d), 1); this.news++; }
     const q = swap ? this.near : null; if (q) { const hand = this.hand, old = h.weapons[hand]; this.drops.splice(this.drops.indexOf(q), 1); this.give(hand, q.what as Gun); if (old) this.leave(old.id, q.x, q.y + 4, true, q.stays); say('weaponTake'); }
     if (nuke && alive && f.live && this.bomb === null) { if (this.nukes > 0) { this.nukes--; this.news++; this.bomb = 0; h.ward = Math.max(h.ward, NUKE.draw + NUKE.ward); say('nukeDraw'); } else say('dry'); }
-    if (this.bomb !== null) { const t = this.bomb; this.bomb += dt; if (t < NUKE.draw && this.bomb >= NUKE.draw) { this.at = [h.x, h.y + 24]; say('nuke'); f.nuke(); } if (this.bomb > NUKE.draw + NUKE.lasts) this.bomb = null; }
+    if (this.bomb !== null) { const t = this.bomb, heard = NUKE.draw - NUKE.weight; this.bomb += dt; if (t < heard && this.bomb >= heard) say('nuke'); if (t < NUKE.draw && this.bomb >= NUKE.draw) { this.at = [h.x, h.y + 24]; say('nukeLand'); f.nuke(); } if (this.bomb > NUKE.draw + NUKE.lasts) this.bomb = null; }
   }
 }

@@ -9,12 +9,12 @@ export interface Weapon {
 export const WEAPONS: Record<Gun, Weapon> = {
   /** Good everywhere. 7.5 a second. */ rifle: { id: 'rifle', name: 'Rifle', gap: .13, speed: 330, power: 1, sound: 'shot' },
   /** Brutal, and only close by: 12 a second within 105. */ flame: { id: 'flame', name: 'Flamethrower', gap: .08, speed: 300, power: 1, life: .35, wide: [1, 10], sound: 'flame', every: .12 },
-  /** A little slower, and it hurts: 9 a second in single blows, and it bursts. */ missile: { id: 'missile', name: 'Missile', gap: .4, speed: 255, power: 3.6, wide: [3, 3], blast: [34, 1.6], sound: 'rocket' },
-  /** Finds its own way, and does the least: 6.4 a second. */ seeker: { id: 'seeker', name: 'Seeker', gap: .22, speed: 215, power: 1.4, life: 2.2, wide: [2, 2], turn: 6, sound: 'seeker' },
+  /** A little slower, and it hurts: the hardest single blow there is, 10 a second, and it bursts. For what is big and slow. */ missile: { id: 'missile', name: 'Missile', gap: .35, speed: 255, power: 3.6, wide: [3, 3], blast: [34, 1.6], sound: 'rocket' },
+  /** Finds its own way, and does the least: 6.8 a second. */ seeker: { id: 'seeker', name: 'Seeker', gap: .19, speed: 215, power: 1.3, life: 2.2, wide: [2, 2], turn: 6, sound: 'seeker' },
 };
 export const GUNS = Object.keys(WEAPONS) as Gun[];
-/** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
-export const NUKE = { start: 1, most: 3, draw: .45, ward: .15, hold: 16, small: 14, share: .15, least: .03, speed: 330, lasts: 1.5 };
+/** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. weight: how long before that its sound begins, so that the heavy part falls with it. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
+export const NUKE = { start: 1, most: 3, draw: .45, ward: .15, hold: 5, weight: .16, small: 14, share: .15, least: .03, speed: 330, lasts: 1.5 };
 /** chance: for the first enemy after a drop; more: added for each one that leaves nothing. pause: seconds between two. nuke: how many of them are nukes. lies: seconds before one fades. */
 export const DROPS = { chance: .1, more: .06, pause: 5, nuke: .14, lies: 16, most: 3, reach: 17 };
 /** Dying takes his weapons and leaves the rifle. nukes: what he comes back with at least. */ export const DEATH = { weapons: true, nukes: 1 };
@@ -25,6 +25,6 @@ const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b 
 /** A seeker looks for what lies ahead of it, the nearer the better, and stays with it. When that is gone, or was never settled, it flies straight on. prey: what can be hurt now. */
 export function seek(s: Shot, prey: readonly (readonly number[])[], dt: number) {
   s.turned = 0; const turn = s.gun?.turn; if (!turn) return; const at = Math.atan2(s.vy, s.vx); if (s.goal) { const [gx, gy] = s.goal, q = prey.filter(p => Math.hypot(p[0] - gx, p[1] - gy) < 30).sort((a, b) => Math.hypot(a[0] - gx, a[1] - gy) - Math.hypot(b[0] - gx, b[1] - gy))[0]; s.goal = q ? [q[0], q[1]] : null; }
-  if (!s.goal && s.t > .05) { let top = 1e9; for (const p of prey) { const d = Math.hypot(p[0] - s.x, p[1] - s.y), off = Math.abs(turnTo(at, Math.atan2(p[1] - s.y, p[0] - s.x))); if (d > 300 || off > 1.9) continue; const v = d * (1 + 1.5 * off); if (v < top) { top = v; s.goal = [p[0], p[1]]; } } }
-  if (!s.goal || s.t < .07) return; const a = Math.max(-turn * dt, Math.min(turn * dt, turnTo(at, Math.atan2(s.goal[1] - s.y, s.goal[0] - s.x)))), c = Math.cos(a), n = Math.sin(a); s.turned = a; [s.vx, s.vy] = [s.vx * c - s.vy * n, s.vx * n + s.vy * c];
+  if (!s.goal && s.t > .05) { let top = 1e9; for (const p of prey) { const d = Math.hypot(p[0] - s.x, p[1] - s.y), off = Math.abs(turnTo(at, Math.atan2(p[1] - s.y, p[0] - s.x))); if (d > 300 || off > 1.9) continue; const v = d * (1 + 2.5 * off); if (v < top) { top = v; s.goal = [p[0], p[1]]; } } }
+  if (!s.goal || s.t < .1) return; const a = Math.max(-turn * dt, Math.min(turn * dt, turnTo(at, Math.atan2(s.goal[1] - s.y, s.goal[0] - s.x)))), c = Math.cos(a), n = Math.sin(a); s.turned = a; [s.vx, s.vy] = [s.vx * c - s.vy * n, s.vx * n + s.vy * c];
 }
