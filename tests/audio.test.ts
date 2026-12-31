@@ -19,5 +19,8 @@ describe('audio files', () => {
   it('has every take of every sound, and rules for each', () => { expect(Object.keys(EFFECTS).sort()).toEqual(Object.keys(SOUNDS).sort()); expect(names.sort()).toEqual(Object.entries(SOUNDS).flatMap(([n, s]) => Array.from({ length: s.takes }, (_, i) => n + (i + 1))).sort()); });
   it('has a timing sheet that matches the scores', () => { for (const [id, t] of Object.entries({ zone, boss, gates })) { const s = sheet.tracks[id as 'zone']; expect(s.bpm).toBe(t.bpm); expect(s.sections).toEqual(t.sections); expect(existsSync(`assets/audio/${id}.mp3`)).toBe(true); } });
   it('has a blurred twin of the third track, bar for bar the same', () => { expect(existsSync(`assets/audio/${sheet.tracks.gates.unseen}.mp3`)).toBe(true); expect([unseen.bpm, unseen.bars, unseen.sections]).toEqual([gates.bpm, gates.bars, gates.sections]); });
+  it('is one tune at three speeds, so it can change speed without starting over', () => { for (const t of [zone, boss]) expect([t.name, t.bars, t.sections]).toEqual([gates.name, gates.bars, gates.sections]); });
+  // The lungs and every boss attack take their time from these. A new number here is a different fight.
+  it('keeps the speeds that the road and the fights are built on', () => { expect([sheet.tracks.zone.bpm, sheet.tracks.boss.bpm, sheet.tracks.gates.bpm]).toEqual([108, 114, 100]); });
   it('stays small enough for a web page', () => { let n = 0; for (const f of ['zone.mp3', 'boss.mp3', 'gates.mp3', 'gatesUnseen.mp3', 'ambience.mp3', ...readdirSync('assets/audio/sfx').map(x => `sfx/${x}`)]) n += readFileSync(`assets/audio/${f}`).length; expect(n).toBeLessThan(12e6); });
 });

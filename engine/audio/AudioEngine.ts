@@ -3,7 +3,7 @@
 import { findTick, nextBar, place, position, type Section } from './timing';
 
 export type Bus = 'music' | 'effects' | 'ambience';
-export interface Song { url: string; bpm: number; sections: Section[]; /** The same track out of focus, bar for bar. Heard while focus is 0. */ blurred?: string }
+export interface Song { url: string; bpm: number; sections: Section[]; /** Songs with the same tune have the same bars at another speed. One takes over from the other where it is, at a bar line. */ tune?: string; /** The same track out of focus, bar for bar. Heard while focus is 0. */ blurred?: string }
 export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** How far the music steps back, 0 to 1. */ duck?: number; /** Seconds it stays back. Left out, it follows the length of the sound. */ hold?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
 interface Playing { id: string; song: Song; buffer: AudioBuffer; source: AudioBufferSourceNode; gain: GainNode; began: number; offset: number; section: number; /** The blurred twin, and the gains of sharp and blurred. */ twin?: { buffer: AudioBuffer; source: AudioBufferSourceNode; sharp: GainNode; soft: GainNode } }
 
@@ -11,6 +11,7 @@ export class AudioEngine {
   readonly ctx: AudioContext; private buses: Record<Bus, GainNode>; private master: GainNode; private ducker: GainNode; private veil: BiquadFilterNode; readonly meter: AnalyserNode;
   private buffers = new Map<string, Promise<AudioBuffer | null>>(); private effects = new Map<string, { spec: Effect; takes: { buffer: AudioBuffer; skip: number }[]; last: number; turn: number; live: Map<AudioBufferSourceNode, GainNode> }>();
   private now: Playing | null = null; private wanted = 0; private bed: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Before the music's volume: 0 while it rests. */ private still: GainNode;
   view = { x: 0, half: 192 };
 
   constructor() {
@@ -19,7 +20,7 @@ export class AudioEngine {
     const net = c.createDynamicsCompressor(); net.threshold.value = -7; net.knee.value = 5; net.ratio.value = 12; net.attack.value = 0.002; net.release.value = 0.14;
     this.meter = c.createAnalyser(); this.meter.fftSize = 2048; net.connect(this.meter); this.meter.connect(c.destination);
     this.master = gain(net); this.ducker = gain(this.master); this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.connect(this.ducker);
-    this.buses = { music: gain(this.veil), effects: gain(this.master), ambience: gain(this.veil) };
+    this.buses = { music: gain(this.veil), effects: gain(this.master), ambience: gain(this.veil) }; this.still = gain(this.buses.music);
   }
   /** Browsers may start silent. Call from a click or key press. */
   resume() { return this.ctx.resume(); }
@@ -56,10 +57,17 @@ export class AudioEngine {
 
   /** Starts a song from its first section, which leads into the second and repeats that. Null stops the music. */
   async music(id: string | null, song: Song | null, fade = 0.6) {
-    const ticket = ++this.wanted; if (!song || !id) { this.drop(fade); return; } if (this.now?.id === id) return;
-    const [buffer, blurred] = await Promise.all([this.load(song.url), song.blurred ? this.load(song.blurred) : null]); if (!buffer || ticket !== this.wanted) return; this.drop(fade);
+    const ticket = ++this.wanted; if (!song || !id) { this.drop(fade); return; } this.level(1, fade); if (this.now?.id === id) return;
+    const [buffer, blurred] = await Promise.all([this.load(song.url), song.blurred ? this.load(song.blurred) : null]); if (!buffer || ticket !== this.wanted) return;
+    const n = this.now; if (n && song.tune && n.song.tune === song.tune) { const one = 240 / n.song.bpm, q = n.song.sections[n.section], t = nextBar(this.ctx.currentTime, n.began, one), at = Math.round(position(t - n.began, n.offset, q.from * one, q.to * one) / one); this.fade(n, t + 0.004, 0.008); this.begin(id, song, buffer, t, at >= q.to ? q.from : at, n.section, blurred); return; }
+    this.drop(fade);
     this.begin(id, song, buffer, this.ctx.currentTime + 0.05, 0, Math.min(1, song.sections.length - 1), blurred);
   }
+  /** Silence, with the song running on underneath. The next call of `music` brings it back where it would have been. */
+  rest(fade = 0.6) { this.level(0, fade); }
+  private level(v: number, fade: number) { const g = this.still.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, Math.max(0.01, fade / 3)); }
+  /** How far the song is into its beat, as heard, 0 to 1. Before a change of speed it already counts towards the new first beat. */
+  beat() { const n = this.now; if (!n) return null; const b = (this.ctx.currentTime - (this.ctx.outputLatency || 0) - n.began + n.offset) * n.song.bpm / 60; return (b % 1 + 1) % 1; }
   /** Moves to another section of the song at the next bar line. Returns the time it happens. */
   section(index: number): number {
     const n = this.now; if (!n || !n.song.sections[index] || index === n.section) return this.ctx.currentTime;
@@ -70,7 +78,7 @@ export class AudioEngine {
   /** What is playing: song, section and bar. */
   where() { const n = this.now; if (!n) return null; const bar = 240 / n.song.bpm, s = n.song.sections[n.section], p = position(Math.max(0, this.ctx.currentTime - n.began), n.offset, s.from * bar, s.to * bar) / bar; return { id: n.id, bar: p, section: n.song.sections.findIndex(q => p >= q.from && p < q.to) }; }
   private begin(id: string, song: Song, buffer: AudioBuffer, t: number, fromBar: number, section: number, blurred?: AudioBuffer | null) {
-    const bar = 240 / song.bpm, gain = (to: AudioNode, v = 1) => { const g = this.ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, g = gain(this.buses.music), loop = song.sections[section];
+    const bar = 240 / song.bpm, gain = (to: AudioNode, v = 1) => { const g = this.ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, g = gain(this.still), loop = song.sections[section]; if (fromBar !== loop.from) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.003); }
     const run = (b: AudioBuffer, to: AudioNode) => { const s = this.ctx.createBufferSource(), start = findTick(b.getChannelData(0), b.sampleRate) + this.leadIn; s.buffer = b; s.loop = true; s.loopStart = start + loop.from * bar; s.loopEnd = start + loop.to * bar; s.connect(to); s.start(t, start + fromBar * bar); return s; };
     const sharp = blurred ? gain(g, Math.sin(this.look * Math.PI / 2)) : null, source = run(buffer, sharp ?? g), soft = blurred ? gain(g, Math.cos(this.look * Math.PI / 2)) : null;
     this.now = { id, song, buffer, source, gain: g, began: t, offset: fromBar * bar, section, twin: blurred && sharp && soft ? { buffer: blurred, source: run(blurred, soft), sharp, soft } : undefined };

@@ -4,8 +4,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text: string, run: () => void, cls = '') => { const b = make('button', text, cls); b.type = 'button'; b.onclick = run; return b; };
 
-const ABOUT: Record<TrackName, string> = { zone: 'First zone', boss: 'First boss', gates: 'Third zone' };
-const PLACES: Record<TrackName, [number, string][]> = { zone: [[0, 'Intro'], [4, 'Beat'], [12, 'Fuller']], boss: [[0, 'Intro'], [4, 'Phase 1'], [12, 'Phase 2'], [20, 'Phase 3']], gates: [[0, 'Intro'], [4, 'In step'], [8, 'Apart'], [12, 'Fuller']] };
+const ABOUT: Record<TrackName, string> = { zone: 'The road', boss: 'The bosses', gates: 'Third zone' };
+const PLACES: [number, string][] = [[0, 'Intro'], [4, 'In step'], [8, 'Apart'], [12, 'Fuller']];
 let current: TrackName | null = null; const rows = {} as Record<TrackName, { go: HTMLButtonElement; canvas: HTMLCanvasElement; shape: number[]; bars: number }>;
 
 async function play(name: TrackName, bar = 0) {
@@ -23,9 +23,8 @@ for (const name of Object.keys(TRACKS) as TrackName[]) {
   go.setAttribute('aria-label', `Play or stop ${t.name}`); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Loudness of ${t.name} from start to end. Click to jump.`);
   canvas.onclick = e => { const r = canvas.getBoundingClientRect(); void play(name, Math.floor((e.clientX - r.left) / r.width * bars)); };
   top.append(go, make('h2', t.name), make('p', `${ABOUT[name]}, ${t.bpm} beats a minute`), jumps); box.append(top, canvas, marks); $('tracks').append(box); rows[name] = { go, canvas, shape: t.shape.match(/../g)!.map(v => Number(v) / 99), bars };
-  for (const [bar, label] of PLACES[name]) { const m = make('span', label); m.style.left = `${bar / bars * 100}%`; if (name === 'boss' || bar) marks.append(m); }
+  for (const [bar, label] of PLACES) { const m = make('span', label); m.style.left = `${bar / bars * 100}%`; if (bar) marks.append(m); }
   if (name === 'gates') { const look = button('Look', () => { const on = look.getAttribute('aria-pressed') !== 'true'; look.setAttribute('aria-pressed', String(on)); audio.gaze(on ? 1 : 0); }); look.setAttribute('aria-pressed', 'false'); jumps.append(look); }
-  if (name === 'boss') for (let i = 0; i < 3; i++) jumps.append(button(`Phase ${i + 1}`, () => { if (current === 'boss') audio.phase(i); else void play('boss', TRACKS.boss.sections[i + 1].from); }));
 }
 function draw() {
   requestAnimationFrame(draw); const w = audio.engine?.where();

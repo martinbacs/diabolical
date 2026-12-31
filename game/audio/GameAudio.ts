@@ -57,17 +57,19 @@ export class GameAudio {
   view(x: number, half: number) { if (this.engine) { this.engine.view.x = x; this.engine.view.half = half; } }
   /** Unknown names are ignored, so the simulation may emit events that make no sound. */
   play(kind: string, x?: number, level = 1) { return this.engine?.play(kind, x, level) ?? false; }
-  /** The zone track, the boss track, or silence. */
+  /** The road's track, the bosses', the third zone's, or none. For now they are one tune at three speeds, so it runs on when they change. */
   music(name: TrackName | null, fade = 0.6) { this.song = name; if (name) void this.start(name, fade); else void this.engine?.music(null, null, fade); }
-  private start(name: TrackName, fade: number) { const t: { bpm: number; sections: { name: string; from: number; to: number }[]; unseen?: string } = TRACKS[name]; return this.engine?.music(name, { url: file(name), bpm: t.bpm, sections: t.sections, blurred: t.unseen && file(t.unseen) }, fade); }
+  /** A silence in the game. The music runs on unheard, and `music` brings it back. */
+  rest(fade = 0.6) { this.song = null; this.engine?.rest(fade); }
+  private start(name: TrackName, fade: number) { const t: { name: string; bpm: number; sections: { name: string; from: number; to: number }[]; unseen?: string } = TRACKS[name]; return this.engine?.music(name, { url: file(name), bpm: t.bpm, tune: t.name, sections: t.sections, blurred: t.unseen && file(t.unseen) }, fade); }
   /** Once per drawn frame in the third zone: how firmly something is being looked at, 0 to 1. The music snaps sharp and blurs again slowly. */
   gaze(v: number) { this.engine?.focus(v); }
   /** Fetches a track early so it can start at once. */
   prepare(name: TrackName) { const t = TRACKS[name]; if ('unseen' in t) void this.engine?.load(file(t.unseen)); return this.engine?.load(file(name)); }
-  /** Boss phase 0, 1 or 2. The music gets there at the next bar line. */
+  /** Boss phase 0, 1 or 2. A track with a section for each gets there at the next bar line; one without plays on. */
   phase(n: number) { this.engine?.section(n + 1); }
   /** How far the music is into the beat being heard, 0 to 1. Null when none is playing. */
-  beat() { const e = this.engine, at = e?.ctx.state === 'running' ? e.where() : null; if (!e || !at) return null; const late = (e.ctx.outputLatency || 0) * TRACKS[at.id as TrackName].bpm / 60; return ((at.bar * 4 - late) % 1 + 1) % 1; }
+  beat() { const e = this.engine; return e?.ctx.state === 'running' ? e.beat() : null; }
   ambience(on: boolean) { void this.engine?.ambience(on ? file('ambience') : null, sheet.ambience); }
   pause(on: boolean) { this.paused = on; this.engine?.muffle(on); this.apply(); }
   set(v: Partial<Volumes>) { Object.assign(this.volumes, v); this.apply(); try { localStorage.setItem(KEY, JSON.stringify(this.volumes)); } catch { /* storage is optional */ } }

@@ -172,7 +172,7 @@ Creatures and architecture are 3D shapes carved once, in development, into norma
 
 ## Sound
 
-All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. The music is a stand-in for now: one simple, tight beat in `beat.ts`, which `zone.ts` plays bare and `boss.ts` plays a tad faster, with one more piece for each phase. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`) and keep the section names: the game asks for `intro`, `zone` and `phase1` to `phase3`.
+All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. For now one tune, "Two Gates" in `gates.ts`, plays through the whole game: at 100 beats a minute in the third zone, 108 on the road (`zone.ts`) and 114 for the bosses (`boss.ts`). Those speeds are also the clock of the lungs and of every boss attack, so a new track either keeps its speed or changes the fights. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`). Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A boss track may have the sections `intro` and `phase1` to `phase3`, which follow the fight.
 
 ```
 npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
@@ -189,7 +189,8 @@ void audio.unlock();             // inside the Start click; no need to wait for 
 audio.view(cameraX, halfWidth);  // every drawn frame
 audio.play('shot', x);           // the names are in game/audio/GameAudio.ts
 audio.music('zone');             // or 'boss', or null for silence
-audio.phase(1);                  // boss phase 0, 1 or 2, reached at the next bar line
+audio.rest();                    // a silence; the music runs on underneath until the next audio.music
+audio.phase(1);                  // boss phase 0, 1 or 2, for a track that has a section for each
 audio.gaze(1);                   // third zone, every drawn frame: 1 while he looks at something, 0 when not
 ```
 
