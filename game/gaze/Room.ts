@@ -1,5 +1,5 @@
 // The rules of the third zone's first rooms: nothing is settled until it is looked at. No drawing, no clock; chance comes from a seed.
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided';
+import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided'; import { step as tick, wake, type Vigil } from './Vigil';
 const { max, min, abs, hypot, sign, cos, PI, floor, exp } = Math;
 /** Something that is only real while it is watched. solid 0..1; keep: seconds until it starts to forget itself. */
 export interface Thing { solid: number; keep: number }
@@ -19,7 +19,7 @@ export const lumps = (x: number) => max(0, 1 - (min(abs(x - CHOIR.x - CHOIR.gate
 /** Fire on the ground at x, 0..1. Over SONG.deep it burns. */ export const fire = (c: Choir, x: number) => abs(x - CHOIR.x) > SONG.reach ? 0 : stripes(c, x) * (1 - c.told) + lumps(x) * c.told;
 
 export class Room {
-  slabs: Thing[] = SLABS.map(() => ({ solid: 0, keep: 0 })); walls: Thing[] = WALLS.map(() => ({ solid: 1, keep: .8 })); strays: Stray[] = []; choir: Choir = { t: 0, hp: 60, full: 60, volley: 0, told: 0, shift: 0, way: 1, on: false, pain: 0, over: 0 };
+  slabs: Thing[] = SLABS.map(() => ({ solid: 0, keep: 0 })); walls: Thing[] = WALLS.map(() => ({ solid: 1, keep: .8 })); strays: Stray[] = []; vigils: Vigil[] = []; choir: Choir = { t: 0, hp: 60, full: 60, volley: 0, told: 0, shift: 0, way: 1, on: false, pain: 0, over: 0 };
   /** What the hall does now, and how far it is. */ hall: { wave: number; t: number; on: boolean; done: boolean } = { wave: 0, t: 0, on: false, done: false }; /** The hall's floor, when it forgets itself: which part, and since when. */ rift: { a: number; b: number; t: number; thing: Thing } | null = null;
   events: Event[] = []; /** How often he has made something real. The eyes along the road count. */ looks = 0; /** How firmly he looks at something that can become real, 0..1. */ held = 0; done = false; private met = [false, false]; private ids = 0; private s: number;
   constructor(readonly level: Level, seed = 1) { this.s = seed >>> 0 || 1; this.choir.hp = this.choir.full = { normal: 60, hard: 75, nightmare: 90 }[level]; }
@@ -47,7 +47,7 @@ export class Room {
         if (abs(s.x - h.x) < 11 && h.y < s.y + 34 && h.y + 34 > s.y) { this.real(f, s, h); return; }
       }
       const s = f.spots.find(q => q.seen > SETTLE); if (s) { if (f.spots.length === 1 || this.chance() < s.p / sum) this.real(f, s, h); else { f.spots.splice(f.spots.indexOf(s), 1); this.say('smear', s.x, s.y + 20); } }
-      return;
+      f.x = f.spots[0]?.x ?? f.x; return;
     }
     const seen = see(f.x, f.y, 12); f.unseen = seen ? 0 : f.unseen + dt; if (seen) this.held = 1;
     if (f.state === 'dead') { f.solid = max(0, f.solid - dt / .7); if (f.t > .8) f.gone = true; return; } f.solid = min(1, f.solid + dt / .1);
@@ -55,7 +55,7 @@ export class Room {
     if (f.state === 'wake') { if (f.t > WAKE * L.warn) { go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } }
     else if (f.state === 'wind') { if (f.high) { f.x += clamp(f.aim[0] - f.x, -120 * dt, 120 * dt); f.y += 14 * dt; } if (f.t > WIND * L.warn) { go('leap'); const T = LEAP; if (f.high) { f.vx = 0; f.vy = -120; } else { f.vx = (f.aim[0] - f.x) / T; f.vy = G * T / 2; } this.say('enemyDive', f.x, f.y); } }
     else if (f.state === 'leap') { f.vy -= G * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (this.cuts(f, h)) h.blow(f.x, 'The Undecided'); if (f.vy < 0 && f.y <= under) { f.y = under; f.vx = f.vy = 0; go('down'); this.say('boneLand', f.x); } }
-    else if (f.state === 'down') { if (f.t > OPEN * L.rest + .35) { if (f.unseen > .9) this.scatter(f, h); else { f.high = false; go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } } }
+    else if (f.state === 'down') { if (f.t > OPEN * L.rest + .35) { if (f.unseen > .9 && f.y > -5) this.scatter(f, h); else { f.high = false; go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } } }
     // Whoever makes it real over nothing has made it heavy, too.
     if (f.state !== 'leap' && !f.high && under === -Infinity) { f.vy -= G * dt; f.y += f.vy * dt; } if (f.y < -150) { f.gone = true; this.say('smear', f.x, -60); return; }
     const heart = chest(this.pose(f)); for (const s of h.shots) if (!s.dead && hypot(s.x - heart[0], s.y - heart[1]) < 17) { s.dead = true; f.hp -= (h.power ?? 1) * (f.state === 'down' ? 1.5 : 1); f.pain = 1; this.say('hit', s.x, s.y); if (f.hp <= 0) { go('dead'); this.say('enemyDie', f.x, f.y + 20); return; } }
@@ -69,22 +69,22 @@ export class Room {
   step(dt: number, h: Target, gaze: Gaze, alive: boolean) {
     this.events.length = 0; this.held = 0; const near = (x: number, w: number, y0: number, y1: number) => !!gaze && hypot(max(0, abs(gaze[0] - x) - w), max(0, y0 - gaze[1], gaze[1] - y1)) < LOOK;
     SLABS.forEach(([x, w, y], i) => this.watch(this.slabs[i], near(x, w - 6, y - 26, y + 4), dt, x, y)); WALLS.forEach((x, i) => this.watch(this.walls[i], near(x, 6, 0, 190), dt, x, 60));
-    for (const f of this.strays) this.stray(f, h, gaze, dt); this.strays = this.strays.filter(f => !f.gone); if (!alive) return;
+    for (const f of this.strays) this.stray(f, h, gaze, dt); this.strays = this.strays.filter(f => !f.gone && abs(f.x - h.x) < 620); for (const v of this.vigils) { tick(v, h, gaze, dt, this.level, (k, x, y) => this.say(k, x, y)); if (v.watched) this.held = 1; } this.vigils = this.vigils.filter(v => !v.gone); if (!alive) return;
     if (!this.met[0] && h.x > 610) { this.met[0] = true; this.add(780, h.x); } if (!this.met[1] && h.x > 1230) { this.met[1] = true; this.add(1500, h.x); }
     this.crowd(dt, h); this.sing(dt, h, near);
   }
   /** The hall: they come in numbers and places nobody can know beforehand, and once the floor forgets itself. */
   private crowd(dt: number, h: Target) {
     const q = this.hall; if (q.done) return; if (!q.on) { if (h.x > HALL.at) { q.on = true; q.t = 0; this.say('lock', h.x); } return; } q.t += dt;
-    if (q.wave < 4 && q.t > (q.wave ? 1 : .5) && (this.strays.length === 0 || q.t > 9 && this.strays.length < 3)) { q.wave++; q.t = 0; const n = [1, 2, 2, 3][q.wave - 1]; let side = this.chance() < .5 ? 1 : -1; for (let i = 0; i < n; i++, side = -side) this.add(clamp(h.x + side * (120 + 70 * this.chance()), HALL.a + 30, HALL.b - 30), h.x); if (q.wave > 1 && (q.wave === 3 || this.chance() < .4)) { const w = 60 + 25 * this.chance(), m = clamp(h.x + (this.chance() - .5) * 160, HALL.a + 110, HALL.b - 110); this.rift = { a: m - w, b: m + w, t: 0, thing: { solid: 1, keep: 1.3 } }; this.say('smear', m); } }
+    if (q.wave < 4 && q.t > (q.wave ? 1 : .5) && (this.strays.length + this.vigils.length === 0)) { q.wave++; q.t = 0; const n = [1, 0, 2, 1][q.wave - 1]; if (q.wave % 2 === 0) { const x = h.x > HALL.at ? h.x - 190 : h.x + 190; this.vigils.push(wake(this.ids++, x, h.x)); this.say('enemyWake', x, 60); } let side = this.chance() < .5 ? 1 : -1; for (let i = 0; i < n; i++, side = -side) this.add(clamp(h.x + side * (120 + 70 * this.chance()), HALL.a + 30, HALL.b - 30), h.x); if (q.wave === 3) { const w = 60 + 25 * this.chance(), m = clamp(h.x + (this.chance() - .5) * 160, HALL.a + 110, HALL.b - 110); this.rift = { a: m - w, b: m + w, t: 0, thing: { solid: 1, keep: 1.3 } }; this.say('smear', m); } }
     const r = this.rift; if (r) { r.t += dt; if (r.t > 11) this.rift = null; else this.watch(r.thing, this.eyeOn(r), dt, (r.a + r.b) / 2, 0); }
-    if (q.wave === 4 && !this.strays.length && q.t > 1) { q.on = false; q.done = true; this.rift = null; this.say('clear', h.x); }
+    if (q.wave === 4 && !this.strays.length && !this.vigils.length && q.t > 1) { q.on = false; q.done = true; this.rift = null; this.say('clear', h.x); }
   }
   private gaze: Gaze = null; private eyeOn(r: { a: number; b: number }) { const g = this.gaze; return !!g && g[0] > r.a - LOOK && g[0] < r.b + LOOK && g[1] < LOOK; }
   /** Called before step, so that everything reads the same look. */ look(g: Gaze) { this.gaze = g; }
   private sing(dt: number, h: Target, near: (x: number, w: number, y0: number, y1: number) => boolean) {
     const c = this.choir, L = LEVELS[this.level]; c.pain = max(0, c.pain - dt * 6); if (c.over > 0) { c.over += dt; if (c.over > 1.2) this.done = true; return; } if (!c.on) { if (h.x > CHOIR.at) { c.on = true; c.t = 0; this.say('lock', h.x); this.say('bossRise', CHOIR.x); } return; }
-    const was = c.t, long = SONG.rest + SONG.call * L.warn + SONG.fly + SONG.burn + .3, hot = c.hp < c.full * .55; c.t += dt; if (was < SONG.rest && c.t >= SONG.rest) this.say('choirCall', CHOIR.x); const b = SONG.rest + SONG.call * L.warn; if (was < b && c.t >= b) this.say('choirFire', CHOIR.x); if (c.t > long) { c.t = hot ? .6 : 0; c.volley++; c.way = this.chance() < .5 ? -1 : 1; c.shift = (this.chance() - .5) * STRIPE; if (hot && c.volley % 2 && !this.strays.length) this.add(h.x + (h.x > CHOIR.x ? -170 : 170), h.x); }
+    const was = c.t, long = SONG.rest + SONG.call * L.warn + SONG.fly + SONG.burn + .3, hot = c.hp < c.full * .55; c.t += dt; if (was < SONG.rest && c.t >= SONG.rest) this.say('choirCall', CHOIR.x); const b = SONG.rest + SONG.call * L.warn; if (was < b && c.t >= b) this.say('choirFire', CHOIR.x); const e = b + SONG.fly + SONG.burn; if (was < e && c.t >= e) this.say('choirEnd', CHOIR.x); if (c.t > long) { c.t = hot ? .6 : 0; c.volley++; c.way = this.chance() < .5 ? -1 : 1; c.shift = (this.chance() - .5) * STRIPE; if (hot && c.volley % 2 && !this.strays.length) this.add(h.x + (h.x > CHOIR.x ? -170 : 170), h.x); }
     const seen = near(CHOIR.x - CHOIR.gate, 10, CHOIR.sill - 28, CHOIR.sill + 28) || near(CHOIR.x + CHOIR.gate, 10, CHOIR.sill - 28, CHOIR.sill + 28), old = c.told; c.told = clamp(c.told + (seen ? dt / .2 : -dt / .8), 0, 1); if (seen) this.held = 1; if (old < .5 && c.told >= .5) { this.say('collapse', CHOIR.x, CHOIR.sill); this.looks++; }
     const s = song(c, L.warn); if (s.burn > .9) { c.shift += c.way * (hot ? 34 : 22) * dt * ease((c.t - b - SONG.fly - .5) / .5); if (h.y < 46 && fire(c, h.x) > SONG.deep && c.t > b + SONG.fly + .1) h.blow(h.x + c.way, 'The Choir'); }
     if (s.open > .5) for (const q of h.shots) if (!q.dead && hypot(q.x - CHOIR.x, q.y - CHOIR.high) < 24) { q.dead = true; c.hp -= h.power ?? 1; c.pain = 1; this.say('hit', q.x, q.y); if (c.hp <= 0) { c.over = .01; for (const f of this.strays) { f.state = 'dead'; f.t = 0; } this.say('eyeBurst', CHOIR.x, CHOIR.high); return; } }
