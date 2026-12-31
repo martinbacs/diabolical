@@ -19,7 +19,7 @@ const arm: Shape = (x, y, z, r) => {
   // Faces pressing out through the side.
   const fp = round(x / 205), fx = x - fp * 205, fa = .95 + .55 * h1(fp + 60), f = [fx, cy * cos(fa) + z * sin(fa) - R, -cy * sin(fa) + z * cos(fa)]; { const u = abs(f[0]), v = -f[2], q = f[1]; let k = ell(u, v, q, 44, 62, 36); k = smax(k, -ell(u - 17, v - 9, q - 32, 12, 15, 20), 7); k = smax(k, -ell(u, v + 28, q - 30, 11, 22 + 8 * h1(fp), 20), 6); r.add(k * .85, BONE, 26); }
   // Wounds, burning at the bottom.
-  if (wound > -70) { r.cut(max(max(abs(z) - 92, -y - 150 - 12 * sin(z * .1)), -(wound + (vn(y * .05, z * .05, x * .01) - .5) * 16)), 9); r.add(max(d - R * .62 - 9 * vn(x * .06, z * .06, y * .06), -wound - 30), FIRE, 0); }
+  if (wound > -70) { r.cut(max(max(abs(z) - 92, -y - 150 - 12 * sin(z * .1), y - 46), -(wound + (vn(y * .05, z * .05, x * .01) - .5) * 16)), 9); r.add(max(d - R * .62 - 9 * vn(x * .06, z * .06, y * .06), -wound - 30), FIRE, 0); }
   rough(r, x, y, z, .03, y > -8 && abs(z) < w ? 2 : 9, 20);
 };
 

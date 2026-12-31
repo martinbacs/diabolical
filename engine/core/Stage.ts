@@ -7,7 +7,7 @@ import { Encounter } from '../../game/Encounter';
 import type { Keys } from '../../game/player/Hero';
 
 const STEP = 1 / 60;
-const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold' };
+const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold', KeyE: 'claw', KeyU: 'claw' };
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
 export interface World {

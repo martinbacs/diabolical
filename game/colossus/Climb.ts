@@ -38,7 +38,7 @@ export class Climb {
   }
   /** Which part he is in. */ get part(): 'offering' | 'reveal' | 'swat' | 'turning' | 'scraping' { return this.reveal < 0 ? 'offering' : this.reveal < REVEAL.end ? 'reveal' : this.locked ? 'turning' : this.wave >= WAVES.length ? 'scraping' : 'swat'; }
   get locked() { return this.wave >= 0 && this.wave < WAVES.length; }
-  get bounds(): [number, number] { return this.locked ? [ARENA.x - ARENA.half, ARENA.x + ARENA.half] : [START - 40, this.reveal < REVEAL.end ? 684 : this.slaps < SWAT.slaps || this.slap || this.wipe ? SWAT.to : this.wave < 0 ? ARENA.x + ARENA.half : 1e9]; }
+  get bounds(): [number, number] { return this.locked ? [ARENA.x - ARENA.half, ARENA.x + ARENA.half] : [START - 40, this.reveal < REVEAL.end ? 650 : this.slaps < SWAT.slaps || this.slap || this.wipe ? SWAT.to : this.wave < 0 ? ARENA.x + ARENA.half : 1e9]; }
   private held(x: number): Pose { if (this.turn < 0) return REST; if (this.turn < ARENA.turn) return mix(REST, STEEP, ease(this.turn / ARENA.turn)); const i = BENDS.findIndex(b => b[0] > x); return i === 0 ? STEEP : i < 0 ? BENDS[BENDS.length - 1][1] : mix(BENDS[i - 1][1], BENDS[i][1], ease((x - BENDS[i - 1][0]) / (BENDS[i][0] - BENDS[i - 1][0]))); }
   step(dt: number, h: Target, y: Yard, alive: boolean) {
     const say = (kind: string, x = h.x, b = 0) => y.events.push({ kind, x, y: b }), L = LEVELS[this.level], spawn = (s: Spawn) => y.foes.push(hatch(y.next(), s, h.x)), was = this.reveal;
