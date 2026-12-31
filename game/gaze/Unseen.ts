@@ -1,7 +1,7 @@
 // The third zone, its first rooms, as a World: moves the camera, turns the cursor into a look, and draws. The rules are in Room.ts.
 import type { World } from '../../engine/core/Stage'; import type { Mesh } from '../../engine/renderer/Deep'; import type { Look } from '../../engine/renderer/settings'; import type { Frame, Light, Piece } from '../../engine/renderer/Renderer';
 import { FILES as GIANT, place } from '../colossus/giant'; import { Camera, T as TAN, lift, mixShot, type Shot, type Spot, type V3 } from '../colossus/space'; import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat'; import { FAIR, type Cheats } from '../admin/cheats'; import { colours } from '../Encounter'; import { THEMES, lin } from '../levels/themes'; import { Marks } from '../Marks'; import { Hero, SHOULDER, type Keys } from '../player/Hero'; import { Limbs } from '../player/Limbs';
-import { Room, fire, song, type Gaze, type Stray } from './Room'; import { CHECKPOINTS, CHOIR, HALL, LOOK, SLABS, SOLID, WALLS } from './shape'; import { FILES as OWN, chest, undecided } from './undecided';
+import { Room, fire, song, type Gaze, type Stray } from './Room'; import { CHECKPOINTS, CHOIR, HALL, LOOK, SLABS, SOLID, WALLS } from './shape'; import { FILES as OWN, chest, undecided } from './undecided'; import { pose, vigil, weight } from './Vigil';
 const { sin, cos, abs, min, max, floor, hypot, PI, exp } = Math, ASP = 16 / 9;
 export const FILES: Record<string, string> = { ...OWN, ball: GIANT.ball, 'ball-far': GIANT['ball-far'], lid: GIANT.lid, 'lid-far': GIANT['lid-far'] };
 const WALK: Shot = { half: 116, x: 0, y: 76, yaw: -.05, pitch: .05, roll: 0 }, NEAR: Shot = { half: 64, x: 0, y: 26, yaw: .12, pitch: .02, roll: -.03 }, OVER: Shot = { half: 134, x: 0, y: 92, yaw: -.03, pitch: .07, roll: 0 }, SUNG: Shot = { half: 128, x: 0, y: 98, yaw: 0, pitch: .03, roll: 0 }, END: Shot = { half: 520, x: 60, y: 330, yaw: 0, pitch: -.1, roll: 0 };
@@ -67,6 +67,7 @@ export class Unseen implements World {
     WALLS.forEach((x, i) => { if (abs(x - this.camS) < reach + 60) put('wall', x, 0, 0, { solid: r.walls[i].solid, spread: [7, 0, 0] }); });
     for (const [x, y, z, turn, k] of WATCHERS) if (abs(x - this.camS) < reach * 3.4) this.watcher(meshes, x, y, z, turn, k, max(this.eyes * (.35 + .65 * ((x * .37) % 1 + 1) % 1), open), t);
     for (const f of r.strays) this.stray(f, meshes, light, hot, flick);
+    for (const v of r.vigils) { const p = pose(v), k = min(v.come, v.dead ? 1 - max(0, v.dead - .4) / .6 : 1), [x, y] = weight(p); for (const q of vigil(p)) meshes.push(k < 1 ? { ...q, solid: .25 + .7 * k, spread: [6, 2, 0] } : q); light(x, y, 60, 90, hot, (3 * v.run * flick + v.pain * 2) * (1 - v.dead), .4 * v.run); }
     const c = r.choir; if (this.camS > 2300) this.choir(meshes, m, light, hot, flick, c); void exp; void hypot;
     this.flatten(this.limbs, m); for (const s of sprites) { const q = this.see(s.x, s.y); s.x = q.x; s.y = q.y; s.scale *= q.k; s.z *= min(1.4, q.k); }
     if (this.ending) sprites.forEach(s => { s.glow = max(0, s.glow); });
