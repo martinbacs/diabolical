@@ -2,7 +2,7 @@
 
 A 2D action game for the browser by MARBAC GAMES. 16-bit soul, 32-bit detail, modern GPU rendering. It runs on its own WebGL 2 renderer, written in TypeScript and GLSL, with no runtime libraries.
 
-**Now:** one playable run on three difficulties: the Procession, a short road with three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and four checkpoints, and at its end the fight with the Pelvic Saint. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
+**Now:** one playable run on three difficulties: the Procession, a short road with three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and four checkpoints, and at its end the fight with the Pelvic Saint. Behind it stands the second zone, The One Who Kneels, and after that the first rooms of the third, The Unseen, an early test: nothing there is settled until it is looked at, and the mouse is the look (`game/gaze/DESIGN.md`). All of them can be chosen on the start screen. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
 
 ## Run it
 
@@ -22,6 +22,7 @@ npm run preview    # serves dist/
 Some development pages need `npm run dev`. Restart it after the hero's sheet changes, or his frames are cut wrongly:
 
 - `/tests/pages/run.html` shows chosen moments of a run. `?from=2` starts at a checkpoint, `?saint&phase=1&only=bite` in the fight. In the console, `play(300)` lets the test player play 300 steps and `show()` draws.
+- `/tests/pages/room.html` is the third zone. `?checkpoint=0..3`; in the console, `go(5, 'bot')` lets the test player play 5 seconds and `draw()` draws.
 - `/tests/pages/controls.html` moves every control to both ends and measures whether the picture changes.
 - `/tools/hearts/index.html` draws the life icons again from `heart.glsl` and saves `assets/hearts.webp`.
 - `/tools/bake/index.html` carves the sculptures again. **This is very heavy on a graphics card.** Only use it after changing a file in `engine/shaders/sculpt` or a size in `game/carvings.ts`, then restart the dev server.
@@ -147,7 +148,7 @@ All music and effects are original and made by code in `tools/audio`: oscillator
 
 ```
 npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
-npm run audio -- zone      # only what you name: zone, boss, ambience, sounds, or one sound such as shot
+npm run audio -- zone      # only what you name: zone, boss, gates, ambience, sounds, or one sound such as shot
 ```
 
 `/sound.html` is the listening room. Its fight button plays shots, hits and attacks over the music, to judge the balance.
@@ -161,8 +162,10 @@ audio.view(cameraX, halfWidth);  // every drawn frame
 audio.play('shot', x);           // the names are in game/audio/GameAudio.ts
 audio.music('zone');             // or 'boss', or null for silence
 audio.phase(1);                  // boss phase 0, 1 or 2, reached at the next bar line
+audio.gaze(1);                   // third zone, every drawn frame: 1 while he looks at something, 0 when not
 ```
 
+- The third zone's track, `gates.ts`, exists twice, bar for bar the same: sharp, and blurred as if nobody were looking. The engine plays both and fades between them with `gaze`.
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
 - Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
