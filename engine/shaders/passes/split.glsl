@@ -21,14 +21,14 @@ void main(){
  float lam=max(0.,dot(N,to)),near=1./(1.+dd*dd/42000.);
  vec3 white=vec3(1.,.8,.56),hue=mix(uHot,white,clamp(P*near*1.5,0.,1.)*T);
  float keep=mix(1.,.05,uK.x);if(he>.5)keep=mix(1.,.62,uK.x);keep=mix(keep,1.,step(.3,E.x)*be*.7);
- vec3 lit=al*hue*lam*T*near*P*mix(34.,14.,M)*(.2+.8*E.y)*(he>.5?.2:1.);
+ vec3 lit=al*hue*lam*T*near*P*mix(34.,13.,M)*(.2+.8*E.y)*(he>.5?.2:1.);
  // The light in the air, thick with the dust of him.
  float dust=.45+.9*vn(p*.035+vec2(0.,uT*.5))*vn(p*.09-n*uT*1.5+5.);
- vec3 air=mix(uHot,white,exp(-r/38.)*min(1.,P))*T*dust*P*(.7*exp(-r/55.)+.3*exp(-r/210.))*mix(1.25,.62,M);if(he>.5)air*=.25;
+ vec3 air=mix(uHot,white,exp(-r/38.)*min(1.,P))*T*dust*P*(.7*exp(-r/55.)+mix(.3,.13,M)*exp(-r/210.))*mix(1.25,.62,M);if(he>.5)air*=.25;
  c=c*keep+lit+air;
  // Against it he is black, with the light eating round his edges and through the holes in him.
  float out_=0.;if(M*be>.01)for(int k=0;k<8;k++){float a=float(k)*.785;out_+=1.-step(.5,textureLod(uS0,at(p+vec2(cos(a),sin(a))*(1.6+1.4*float(k&1))),0.).a);}
- float hole=smoothstep(.3,.08,E.y)*exp(-r/60.);c=mix(c,c*(1.-min(1.,P*1.2)),M*be*(1.-step(.3,E.x)));c+=mix(uHot,white,exp(-r/70.))*be*M*min(P,1.4)*(min(1.,out_*.22)*(.12+.8*exp(-r/70.))+hole*1.2);
+ float hole=smoothstep(.3,.08,E.y)*exp(-r/60.);c=mix(c,c*(1.-min(1.,P*1.2)),M*be*(1.-step(.3,E.x)*.9));c+=mix(uHot,white,exp(-r/70.))*be*M*min(P,1.4)*(min(1.,out_*.2)*.5*exp(-r/45.)+hole*.9);
  // In his skull it shows through eyes and jaws first.
  c+=mix(uHot,white,.4)*be*uM.z*(1.-M)*P*2.2*smoothstep(.5,.15,E.y)*exp(-r*r/900.);
  if(he>.5)c=max(c,raw*keep);o=vec4(c,1.);
