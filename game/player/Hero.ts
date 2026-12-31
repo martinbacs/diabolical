@@ -140,7 +140,7 @@ export class Hero {
     const free = this.state === 'free', [lo, hi] = this.bounds ?? [-1e9, 1e9], G = this.grip;
     if (this.flung && this.state !== 'dead') { this.on = 'flung'; this.grounded = false; this.vx = this.vy = 0; this.crept += dt * 9; this.catchBreath(dt); return true; }
     if (this.falling && (free || this.state === 'hurt')) {
-      const F = this.falling, go = free ? 1 : 0, slow = w && v ? .75 : 1, ease = (a: number, b: number) => a + sign(b - a) * min(abs(b - a), 900 * dt); this.on = 'fall'; this.grounded = false; this.crept += dt * 11; this.catchBreath(dt);
+      const F = this.falling, go = free ? 1 : 0, slow = w && v ? .75 : 1, ease = (a: number, b: number) => a + sign(b - a) * min(abs(b - a), 900 * dt); this.on = 'fall'; this.grounded = false; this.crept += dt * 16; this.catchBreath(dt);
       this.vx = ease(this.vx, w * 135 * slow * go); this.vy = ease(this.vy, v * 135 * slow * go); this.x += (this.vx + this.gust) * dt; this.y += this.vy * dt; this.hem(F); return true;
     }
     if (this.on === 'fall' || this.on === 'flung' || !G || !free) { if (this.on === 'wall' || this.on === 'bar') this.slip = .15; this.on = null; return false; }

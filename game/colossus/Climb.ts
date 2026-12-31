@@ -23,12 +23,12 @@ export const RAKE = { turns: [[2040, 2400], [2815, 1e9]], behind: 330, speed: 94
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }), A = ARENA.x;
 /** Each kind is met alone first. Nobody stands at the blood gap. While the hand chases there are few, and all of them ahead. */
 const SPAWNS: Spawn[] = [at('tick', 235), at('tick', 390), at('cantor', 520, { y: 170 }),
-  at('tick', 1125), at('tick', 1180), at('blister', 1290, { y: 135 }), at('tick', 1330),
+  at('tick', 1125), at('tick', 1180), at('tick', 1240), at('blister', 1290, { y: 135 }), at('tick', 1330), at('tick', 1370),
   at('tick', 1835), at('tick', 1890), at('cantor', 1900, { y: 170 }),
   at('tick', 2300), at('cantor', 2390, { y: 170 }),
   at('sty', 2745), at('tick', 2800), at('blister', 2790, { y: 135 }),
-  at('tick', 3085), at('tick', 3125)];
-export const WAVES: Spawn[][] = [[at('sty', A + 90), at('tick', A - 170)], [at('molar', A - 330), at('molar', A + 330)], [at('lash', A + 300), at('tick', A - 165), at('tick', A + 120)], [at('twin', A), at('cantor', A + 150, { y: 190 })], [at('glutton', A + 165), at('tick', A - 165), at('tick', A - 120)], [at('sty', A - 110), at('molar', A + 330), at('blister', A, { y: 190 }), at('tick', A + 120), at('tick', A + 160)]];
+  /* nobody on foot here: whoever he has to jump over makes him land in the last wound */ at('blister', 3070, { y: 140 })];
+export const WAVES: Spawn[][] = [[at('sty', A + 90), at('tick', A - 170), at('tick', A - 130)], [at('molar', A - 330), at('molar', A + 330)], [at('lash', A + 300), at('tick', A - 165), at('tick', A - 120), at('tick', A + 120)], [at('twin', A), at('cantor', A + 150, { y: 190 }), at('cantor', A - 150, { y: 170 })], [at('glutton', A + 165), at('tick', A - 165), at('tick', A - 120), at('tick', A + 90)], [at('sty', A - 110), at('molar', A + 330), at('blister', A, { y: 190 }), at('tick', A + 120), at('tick', A + 160), at('tick', A - 165)]];
 /** Half of the fight on the raised arm is won when this wave comes. */ export const HALF = 3;
 /** A wave comes when only so many of the last are left: at first one by one, the last two overlap. */ const LEFT = [0, 0, 0, 0, 0, 1];
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
