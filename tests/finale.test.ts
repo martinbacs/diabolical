@@ -1,0 +1,10 @@
+// The end of the second zone, played: every phase at the heart, the burst, and the way through the black sun.
+import { expect, it } from 'vitest'; import { Colossus, type From } from '../game/colossus/Colossus'; import { climber } from './climber'; import type { Level } from '../game/combat';
+/** Plays until done says so. Returns the seconds it took and what hit him. */
+function play(level: Level, from: From, done: (w: Colossus) => boolean, most: number) { const w = new Colossus(level, from), hits: string[] = []; w.cheats = { immune: true, power: 1, breath: false, struck: what => { hits.push(what); } }; let i = 0; for (; i < most * 60 && !done(w); i++) { w.step(1 / 60, climber(w, i), 192); w.heard.length = 0; } return { t: i / 60, hits, w }; }
+const note = (level: Level, part: number | string, r: { t: number; hits: string[] }) => { const n = new Map<string, number>(); for (const h of r.hits) n.set(h, (n.get(h) ?? 0) + 1); console.info(`${level} ${part}: ${r.t.toFixed(0)} s, ${[...n].map(q => q.join(' ')).join(', ') || 'unhurt'}`); };
+for (const level of ['normal', 'hard', 'nightmare'] as const) {
+  for (const heart of [0, 1, 2]) it(`${level}: phase ${heart + 1} at the heart ends`, () => { const r = play(level, { heart }, w => w.heart!.phase > heart || w.heart!.won, 240); note(level, heart, r); expect(r.w.heart!.phase > heart || r.w.heart!.won).toBe(true); }, 120000);
+  it(`${level}: through the black sun without a scratch`, () => { const r = play(level, { sun: 0 }, w => w.scene === 'won', 40); note(level, 'sun', r); expect(r.hits).toEqual([]); expect(r.w.scene).toBe('won'); });
+}
+it('bursts, and goes on by itself or with a new press of jump', () => { const a = play('normal', { blast: true }, w => w.scene === 'sun', 12); expect(a.t).toBeGreaterThan(7); const w = new Colossus('normal', { blast: true }); let i = 0; for (; i < 600 && w.scene === 'blast'; i++) w.step(1 / 60, { jump: i > 90 }, 192); expect(i).toBeLessThan(100); const v = new Colossus('normal', { blast: true }); for (let i = 0; i < 180; i++) v.step(1 / 60, { jump: true }, 192); expect(v.scene).toBe('blast'); });

@@ -17,3 +17,5 @@ export const FINGERS = [-198, -66, 66, 198], FINGER = 34;
 export const THROAT = 250, RIB = 320;
 /** Eyes, from the middle of the head. */
 export const EYES: [number, number, number][] = [[-168, 45, 330], [168, 45, 330], [0, 215, 345]];
+/** Inside its chest: the rim he runs on and the heart in the middle, as radii. */
+export const CHEST = { R: 250, r: 100 };
