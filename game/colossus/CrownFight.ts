@@ -17,12 +17,12 @@ export type Attack = 'stab' | 'roll' | 'chord' | 'spit' | 'wave' | 'clutch' | 'b
 /** Seconds of build-up at Normal. */ export const WARN: Record<Attack, number> = { stab: 1.05, roll: 1.05, chord: 1.15, spit: .7, wave: .95, clutch: 1.05, bite: 1.6 };
 /** A finger. r: half as wide as it hurts. lock: from here on it doesn't move sideways any more. drop: seconds it falls. hurts: seconds it hurts after landing. stuck: beats it is stuck. hp: what it takes to shoot it off. reach: how far from the middle of its piece it strikes. gap: beats between two blows. */
 export const STAB = { r: 15, lock: .55, drop: .16, hurts: .1, stuck: 3, lift: .45, hp: 20, reach: 30, gap: 2, roll: .5, chord: 2.5, high: 122 };
-/** What it spits straight at him. every: beats between two. */ export const SPIT = { speed: { normal: 215, hard: 240, nightmare: 262 } as Record<Level, number>, r: 6, every: .5, y: 46 };
+/** What it spits straight at him. every: beats between two. */ export const SPIT = { speed: { normal: 215, hard: 240, nightmare: 262 } as Record<Level, number>, r: 6, /* from its mouth */ every: .5, x: 150, y: 60 };
 /** What it brings up runs along the halo to the other side, low enough to leap. */ export const WAVE = { speed: { normal: 200, hard: 218, nightmare: 236 } as Record<Level, number>, long: 34, high: 21, every: 2 };
 /** The mouth. reach: the furthest piece from its side that it gets, counted from 0. lock: seconds before the blow from which the place is settled. stuck: beats its teeth are stuck. most: pieces it bites off. harm: what a shot into it does. */
 export const BITE = { reach: 3, lock: 1, hurts: .12, stuck: 4, most: 3, harm: 3, r: 30 };
 /** Its burst eye. The hand on that side closes over it (in ready seconds) and squeezes, and molten blood shoots out, once every so many beats. fly: seconds until a clot comes down. r: how large. land: how far to either side it splashes. burn: seconds it burns there. low: a leap clears that. hold: what a shot does through the fingers. open: beats the eye lies bare afterwards, and shots do more by harm. */
-export const CLUTCH = { every: 2, fly: 1.1, fall: 520, r: 10, land: 15, burn: .6, low: 9, hold: .5, open: 3, harm: 2, r0: 34 };
+export const CLUTCH = { every: 2, fly: 1.1, fall: 520, r: 10, land: 15, burn: .6, low: 9, hold: .5, open: 3, harm: 2, r0: 30 };
 /** Seconds it takes the face to sink and come up on the other side. */ export const CROSS = 1.3;
 
 export interface Cue { at: number; kind: Attack; /** how often it comes in a row */ times?: number }
@@ -71,12 +71,12 @@ export function floorAt(f: Fight, x: number): number { const q = x / TILE + LANE
 /** Where he is put back after a fall: the nearest piece that is left. */ export const firm = (f: Fight, x: number) => f.gone.map((g, i) => [g ? 1e9 : Math.abs(middle(i) - x), middle(i)]).sort((a, b) => a[0] - b[0])[0][1];
 /** Where a finger's nail is: x, and how high above the halo. At rest they hang beyond the edge, three on each side. */
 export function nail(f: Fight, i: number): [number, number] {
-  const q = f.fingers[i], s = i < 3 ? -1 : 1, slot = i < 3 ? i : 5 - i, rx = s * (EDGE + 46 + 27 * (2 - slot)), ry = 12 + 5 * Math.sin(f.t * 1.3 + i * 1.7); if (!q.on) return [rx, ry];
+  const q = f.fingers[i], s = i < 3 ? -1 : 1, slot = i < 3 ? i : 5 - i, rx = s * (EDGE + 12 + 17 * (2 - slot)), ry = 12 + 5 * Math.sin(f.t * 1.3 + i * 1.7); if (!q.on) return [rx, ry];
   const u = q.t - q.warn, off = u - STAB.stuck * BEAT; if (off > 0) { const k = ease(off / STAB.lift); return [q.x + (rx - q.x) * k, ry * k + 90 * Math.sin(Math.PI * k)]; }
   if (u >= 0) return [q.x, 0]; const rise = ease(q.t / Math.max(.3, q.warn * .55)), up = STAB.high + 22 * ease((u + .5) / .3); if (u > -STAB.drop) { const k = (u + STAB.drop) / STAB.drop; return [q.x, up * (1 - k * k)]; } return [rx + (q.x - rx) * rise, ry + (up - ry) * rise + 40 * Math.sin(Math.PI * rise)];
 }
 /** Is it stuck in the bone, where he can shoot it off? */ export const stuck = (q: Finger) => q.on && q.hit && q.t - q.warn < STAB.stuck * BEAT;
-/** Where its burst eye is. */ export const hole = (f: Fight): [number, number] => f.wound ?? [f.side * (EDGE - 20), 112];
+/** Where its burst eye is. */ export const hole = (f: Fight): [number, number] => f.wound ?? [f.side * 84, 83];
 /** The fingers that can lie over it: the three on the side of its face. */ export const hand = (f: Fight) => f.side < 0 ? [0, 1, 2] : [5, 4, 3];
 /** Are its teeth stuck? */ export const biting = (f: Fight) => f.attacks.find(a => a.kind === 'bite' && a.hit && a.t - a.warn < BITE.stuck * BEAT);
 /** The front of its mouth, where it is now. */ export const lips = (f: Fight) => { const home = f.side * (EDGE + 28); return home + (f.mouth - home) * f.lunge; };
@@ -85,7 +85,7 @@ const say = (f: Fight, kind: string, x = 0, y = 0) => { f.events.push({ kind, x,
 type Rules = typeof LEVELS.normal; const lead = (k: Attack, L: Rules) => WARN[k] * (k === 'bite' ? Math.max(.85, L.warn) : L.warn);
 /** Raises a finger, unless it is gone or busy. */
 function raise(f: Fight, i: number, warn: number, aimed: boolean) { const q = f.fingers[i]; if (q.cut || q.on || q.hold > .1 || f.gone[i]) return false; q.on = true; q.at = [0, 0]; q.t = 0; q.warn = warn; q.aimed = aimed; q.hit = false; q.x = middle(i); say(f, 'warnStab', middle(i)); return true; }
-function spit(f: Fight, h: Target) { const x = f.side * (EDGE + 6), y = SPIT.y, tx = h.x, ty = h.y + 20, d = Math.hypot(tx - x, ty - y) || 1, v = SPIT.speed[f.level]; f.spits.push({ x, y, vx: (tx - x) / d * v, vy: (ty - y) / d * v, id: ++f.born }); say(f, 'spitOut', x, y); f.jaw = 1; }
+function spit(f: Fight, h: Target) { const x = f.side * SPIT.x, y = SPIT.y, tx = h.x, ty = h.y + 20, d = Math.hypot(tx - x, ty - y) || 1, v = SPIT.speed[f.level]; f.spits.push({ x, y, vx: (tx - x) / d * v, vy: (ty - y) / d * v, id: ++f.born }); say(f, 'spitOut', x, y); f.jaw = 1; }
 const beside = (h: Target, x: number, r: number) => Math.abs(h.x - x) < r + 5;
 const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) => void> = {
   // The finger that reaches him. Where that one is gone, it spits.
@@ -118,7 +118,7 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
 /** What a shot can hurt now: x, y on his plane, radius, what it is, and how much more a shot does. Fingers are hurt all along, see step(). */
 export function targets(f: Fight): [number, number, number, string, number][] {
   const out: [number, number, number, string, number][] = []; if (f.change > 0 || f.won) return out; const held = f.fingers.some(q => q.hold > .6);
-  if (biting(f)) out.push([lips(f) + f.side * 34, 40, BITE.r, 'maw', BITE.harm]); else if (f.phase === 1) { const [x, y] = hole(f); out.push([x, y, CLUTCH.r0, 'wound', held ? CLUTCH.hold : f.bare > 0 ? CLUTCH.harm : 1]); } else if (f.sunk < .15 && f.lunge < .05) { const [x, y] = f.eye ?? [f.side * (EDGE + 35), 150]; out.push([x, y, f.phase ? 32 : 27, 'eye', 1]); } f.fingers.forEach((q, i) => { if (stuck(q)) out.push([q.x, 70, STAB.r, `finger ${i}`, 1]); }); return out;
+  if (biting(f)) out.push([lips(f) + f.side * 34, 40, BITE.r, 'maw', BITE.harm]); else if (f.phase === 1) { const [x, y] = hole(f); out.push([x, y, CLUTCH.r0, 'wound', held ? CLUTCH.hold : f.bare > 0 ? CLUTCH.harm : 1]); } else if (f.sunk < .15 && f.lunge < .05) { const [x, y] = f.eye ?? [f.side * (f.phase ? 118 : 72), f.phase ? 134 : 126]; out.push([x, y, f.phase ? 29 : 23, 'eye', 1]); } f.fingers.forEach((q, i) => { if (stuck(q)) out.push([q.x, 70, STAB.r, `finger ${i}`, 1]); }); return out;
 }
 function play(f: Fight, h: Target, L: Rules, dt: number) {
   if (f.bar < 0 || f.clock >= f.long * BEAT) {
