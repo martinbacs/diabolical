@@ -12,10 +12,11 @@ export type Pose = Piece;
  *  open: his ribs have been broken outwards and stand behind him like wings of bone. char: how far he has burnt, 0 bone to 1 coal. crown: thorns of burnt spine round the place where his skull hangs. They belong to his neck, so they stay when the skull comes down. pale: his skull and jaw are burnt clean, white in front of all that black, so that the skull that falls is the easiest thing in the hall to see. */
 export interface Form { open: number; char: number; crown: number; pale: number }
 export const FORMS: Form[] = [{ open: 0, char: 0, crown: 0, pale: 0 }, { open: 1, char: .65, crown: 0, pale: .3 }, { open: 1.2, char: 1, crown: 1, pale: 1 }];
-/** between: seconds since the phase began, while one grows out of the other. */
-export function formAt(phase: number, since = 9): Form { const a = FORMS[max(0, phase - 1)], b = FORMS[phase], k = smooth((since - .12) / .75), mix = (q: keyof Form) => a[q] + (b[q] - a[q]) * k; return phase ? { open: mix('open'), char: mix('char'), crown: mix('crown'), pale: mix('pale') } : b; }
+/** How his bones give way: at once, too far, and back a little. */ export const SNAP = { at: .53, takes: .07 };
+/** between: seconds since the phase began, while one breaks out of the other. */
+export function formAt(phase: number, since = 9): Form { const a = FORMS[max(0, phase - 1)], b = FORMS[phase], u = since - SNAP.at, k = smooth(u / SNAP.takes), over = u > 0 ? .42 * k * exp(-u * 5) * cos(u * 13) : .05 * smooth((u + .3) / .3), mix = (q: keyof Form) => a[q] + (b[q] - a[q]) * k; return phase ? { open: mix('open') + over, char: mix('char'), crown: mix('crown'), pale: mix('pale') } : b; }
 
-const { sin, cos, atan2, hypot, min, max } = Math, smooth = (x: number) => { x = max(0, min(1, x)); return x * x * (3 - 2 * x); };
+const { sin, cos, atan2, exp, hypot, min, max } = Math, smooth = (x: number) => { x = max(0, min(1, x)); return x * x * (3 - 2 * x); };
 /** What a fight asks of the body. hands: palm positions, from the Saint's centre and the floor. jaw 0..1. bite: the skull leaves the body, hangs over x, comes down on it (down) and cracks its jaws (open). sunk 0..1: still below the floor. lift: how far his body is above where it belongs; his hands stay. */
 export interface Doing { hands?: Record<number, { x: number; y: number; front: number }>; jaw?: number; bite?: { x: number; rise: number; down: number; open: number }; sunk?: number; lift?: number }
 /** What his forms add behind him: the broken ribs and the crown. x, y: the middle of his body. */
@@ -23,7 +24,7 @@ export function drawForm(F: Limbs, f: Form, x: number, y: number, S: number, t: 
   const mat = f.char > .7 ? 7 : 2, tip = f.char > .7 ? 1 : 3;
   // Each rib leaves his side, bends out and up, and ends in a point. They spread as he breathes.
   if (f.open > .01) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
-    const long = (100 - 10 * Math.abs(i - 2.6)) * min(1.15, f.open), grow = min(1, f.open), a0 = -.62 + i * .3, bend = (1.05 - .06 * i) * (.55 + .45 * grow) + .05 * sin(t * .9 + i * .5); let p: V = [x + s * .55 * S, y + (-.55 + i * .33) * S, -26 - i], a = a0;
+    const long = (100 - 10 * Math.abs(i - 2.6)) * min(1.5, f.open), grow = min(1, f.open), a0 = -.62 + i * .3, bend = (1.05 - .06 * i) * (.55 + .45 * grow) + .05 * sin(t * .9 + i * .5); let p: V = [x + s * .55 * S, y + (-.55 + i * .33) * S, -26 - i], a = a0;
     for (let j = 0; j < 6; j++) { const u = j / 6, step = long / 6; a += bend / 6; const q: V = [p[0] + s * cos(a) * step, p[1] + sin(a) * step, p[2] - 1]; F.part(p, 5.6 * (1 - u) + .7, q, 5.6 * (1 - u - 1 / 6) + .5, j > 1 ? tip : mat, j < 4 ? 1 : 0); p = q; }
   }
   // Thorns, long and short by turns, wide at the root.
