@@ -7,7 +7,7 @@ export const START = 60, /** Where the arm throws him off. */ TOP = 3300;
 export const CHECKPOINTS = [START, 905, 1345, 1735];
 /** The very edge still holds him. */ export const floorAt = (s: number) => WOUNDS.some(([a, b]) => s > a + 4 && s < b - 4) ? -Infinity : 0;
 /** The great look back: when it begins, when the eyes open, when it roars, when he is back in play. */ export const REVEAL = { at: 590, eyes: [3, 3.4, 3.8], roar: 4.6, hold: 6.3, end: 8.4 };
-/** The slaps come between these two, and nobody leaves before the third. */ export const SWAT = { from: 900, to: 1295, slaps: 3, every: 2.5, warn: 1.25, lock: .6, down: .55 };
+/** The slaps come between these two, and nobody leaves before the third. */ export const SWAT = { from: 900, to: 1295, slaps: 3, every: 2.5, warn: 1.8, lock: .85, down: .55 };
 export const ARENA = { x: 1515, half: 178, from: 1420, turn: 9, /** Seconds of the turn in which nothing attacks, so that he can look. */ still: 5 };
 export const RAKE = { from: 1790, behind: 330, speed: 94, reach: FINGERS[3] + FINGER };
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }), A = ARENA.x;
@@ -17,6 +17,11 @@ export const WAVES: Spawn[][] = [[at('husk', A + 330), at('husk', A - 330), at('
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
 const REST: Pose = { fore: 0, elbow: .82 }, STEEP: Pose = { fore: 1.5, elbow: -.5 }, BENDS: [number, Pose][] = [[1700, STEEP], [2150, { fore: 1.2, elbow: -.75 }], [2650, { fore: .8, elbow: .1 }], [3150, { fore: .45, elbow: .55 }]];
 const mix = (a: Pose, b: Pose, k: number): Pose => ({ fore: a.fore + (b.fore - a.fore) * k, elbow: a.elbow + (b.elbow - a.elbow) * k });
+/** How high the hand is u seconds after the blow (before it, under 0). It comes down over him and follows him, stops low enough to show between which fingers he stands, rears straight up from there, and strikes the same places. */
+export function reach(t: number, warn: number): number {
+  const u = t - warn; if (u >= 0) return u < SWAT.down ? 0 : 900 * ease((u - SWAT.down) / .8);
+  return 640 * (1 - ease(t / (warn - SWAT.lock))) + 98 + 112 * ease((u + .5) / .3) - 210 * clamp((u + .1) / .1, 0, 1) ** 2;
+}
 export interface Slap { x: number; t: number; warn: number; hit: boolean; side: number }
 export class Climb {
   /** Seconds into the great look back, -1 before it. */ reveal = -1; slap: Slap | null = null; slaps = 0; private rest = 0;
@@ -42,7 +47,7 @@ export class Climb {
     const s = this.slap; if (s) {
       s.t += dt; const u = s.t - s.warn; if (u < -SWAT.lock) s.x = h.x - s.side * FINGERS[2];
       if (u >= 0 && !s.hit) { s.hit = true; say('handSlap', h.x); say('rubble', h.x); for (const f of FINGERS) say('dust', s.x + f); for (const f of y.foes) if (!f.gone && FINGERS.some(q => Math.abs(f.x - s.x - q) < FINGER + 6) && f.y < 60) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); } }
-      if (u >= 0 && u < .12) { for (const f of FINGERS) if (Math.abs(h.x - s.x - f) < FINGER + 4) h.blow(s.x + f); } if (u > SWAT.down + .75) { this.slap = null; this.rest = (SWAT.every - 1.6) * L.rest; }
+      if (u >= 0 && u < .12) { for (const f of FINGERS) if (Math.abs(h.x - s.x - f) < FINGER + 4) h.blow(s.x + f, 'Slapping hand'); } if (u > SWAT.down + .75) { this.slap = null; this.rest = (SWAT.every - 1.6) * L.rest; }
     }
     // The arm rises under him. He fights on, level; the world goes over.
     if (this.wave < 0 && alive && this.slaps >= SWAT.slaps && !this.slap && h.x > ARENA.from) { this.wave = 0; this.pause = .5; say('warn'); }
@@ -53,10 +58,10 @@ export class Climb {
     if (this.rake === null && alive && !this.locked && this.wave > 0 && h.x > RAKE.from) { this.rake = h.x - RAKE.behind; this.rasp = 0; say('giantRoar'); }
     if (this.rake !== null && alive && !this.done) {
       const gap = h.x - this.rake, pace = (RAKE.speed + (this.level === 'normal' ? 0 : 4)) * (gap < 70 ? .86 : 1) + clamp((gap - 190) * .7, 0, 190); this.rake += pace * dt; this.raked += pace * dt; if ((this.rasp -= dt) <= 0) { this.rasp = 1.5; say('handScrape'); }
-      if (h.x - this.rake < 9 && h.blow(this.rake)) this.rake -= 170; for (const f of y.foes) if (!f.gone && !f.depth && f.x < this.rake + 4 && f.y < 150) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); }
+      if (h.x - this.rake < 9 && h.blow(this.rake, 'Hand that chases')) this.rake -= 170; for (const f of y.foes) if (!f.gone && !f.depth && f.x < this.rake + 4 && f.y < 150) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); }
     }
     for (const f of [...y.foes]) if (!f.gone) live(f, h, y, dt); y.foes = y.foes.filter(f => !f.gone && f.x > h.x - 700);
-    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -50 && b.y < 320);
+    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x, 'Throat spit'); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -50 && b.y < 320);
     if (h.x > TOP && alive) this.done = true;
   }
   /** Out of a wound: ahead of it when the hand is coming, so one mistake costs one hit. */

@@ -1,0 +1,6 @@
+canvas.admin-over{pointer-events:none}
+.admin{position:absolute;top:8px;right:8px;width:204px;max-height:calc(100% - 16px);overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:8px;background:#050307d9;border:1px solid #6b4a52;border-radius:4px;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums}
+.admin p{grid-column:1/-1;margin:0 0 4px;color:#d9ccbe}.admin button,.admin select{grid-column:1/-1;font:13px/1.2 Georgia,"Times New Roman",serif;min-height:26px;padding:4px 8px;text-align:left;white-space:pre;color:#b8a89c;background:#171018;border:1px solid transparent;border-radius:3px;cursor:pointer}
+.admin button.on{color:#efe2cf;border-color:#c22534;background:#3a0f16}.admin button:hover,.admin select:hover{border-color:#efe2cf}.admin select:focus-visible{outline:2px solid #59e6ff}
+.admin textarea{grid-column:1/-1;height:110px;font-size:12px;color:#efe2cf;background:#0b080c;border:1px solid #6b4a52}
+.admin-tag{position:absolute;top:8px;right:8px;padding:2px 8px;font-size:13px;color:#efe2cf;background:#8c1722cc;border-radius:3px;pointer-events:none}

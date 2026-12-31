@@ -14,7 +14,7 @@ export function climber(w: Colossus, i: number): Keys {
     const c = w.climb, near = w.foes.map(f => ({ f, o: heart(f) })).filter(q => q.o && Math.abs(q.o[0] - h.x) < 240).sort((a, b) => Math.abs(a.f.x - h.x) - Math.abs(b.f.x - h.x))[0], chased = c.rake !== null, pit = h.grounded && Up.floorAt(h.x + (chased ? 12 : 16)) === -Infinity;
     const threat = w.foes.some(f => f.kind !== 'moth' && Math.abs(f.x - h.x) < 34 && Math.abs(f.y - h.y) < 25) || w.bolts.some(b => Math.abs(b.x - h.x) < 45 && Math.abs(b.y - h.y - 12) < 30);
     if (near?.o) { k.aim = [near.o[0] - h.x, near.o[1] - h.y - 24]; k.strike = near.o[3]; } const s = c.slap;
-    if (s && s.t < s.warn + .15) { const off = FINGERS.map(f => h.x - s.x - f).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(off) < 46) k[off >= 0 ? 'right' : 'left'] = true; return k; }
+    if (s && s.t > s.warn - Up.SWAT.lock && s.t < s.warn + .15) { const off = FINGERS.map(f => h.x - s.x - f).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(off) < 46) k[off >= 0 ? 'right' : 'left'] = true; k.jump = h.grounded ? Up.floorAt(h.x + Math.sign(off || 1) * 16) === -Infinity && i % 8 < 5 : h.vy > 0; return k; }
     if (c.locked) { if (h.x < Up.ARENA.x - 70) k.right = true; else if (h.x > Up.ARENA.x + 70) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; }
     else if (!(near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 78) || !h.grounded || chased) k.right = true;
     k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0; if (chased && h.grounded && h.x - c.rake! < 130) k.sprint = true;

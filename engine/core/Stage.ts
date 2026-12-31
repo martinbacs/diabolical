@@ -17,7 +17,7 @@ export interface World {
   /** Direction from the hero to a point on the stage, for the mouse. */ aim(point: [number, number]): [number, number];
 }
 export class Stage {
-  renderer: Renderer; keys: Keys = {}; paused = false;
+  renderer: Renderer; keys: Keys = {}; paused = false; /** Stands still, but nudge steps still run one by one. Separate from paused, which belongs to the page's menus. */ frozen = false; nudge = 0;
   /** Runs just before each frame is drawn. */ beforeDraw: () => void = () => {};
   /** Smoothed milliseconds between drawn frames. */ ms = 16.7;
   /** Share of the chosen detail resolution in use. Starts low, climbs while the machine is comfortable, and drops for good when it is not. */ quality = .5;
@@ -76,7 +76,7 @@ export class Stage {
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     this.ms += (Math.min(gap, 200) - this.ms) * .05; this.adapt(Math.min(gap, 200));
     const w0 = this.world, at = w0.pointer = this.spot && this.toWorld(this.spot); this.keys.aim = at && this.mouse ? w0.aim(at) : null;
-    if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
+    if (!this.paused && this.frozen) { this.debt = 0; for (; this.nudge > 0; this.nudge--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; } } else if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
     this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality);
   };
   /** Allows the full chosen resolution again and climbs towards it. */
