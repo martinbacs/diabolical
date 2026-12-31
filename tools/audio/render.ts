@@ -21,7 +21,7 @@ for (const id in TRACKS) if (want(id)) { const b = await render(id); shapes[id] 
 // The same track as nobody hears it: blurred. The game plays both at once.
 if (want('gates')) { const b = await render('gates#unseen'); mp3(b, `${OUT}gatesUnseen.mp3`, 96); console.log(`gates, unseen: ${loudness(b).toFixed(1)} LUFS`); }
 const AIR = 48;
-if (want('ambience')) { const a = ambience(AIR), pad = Math.round(LEAD_IN * SR), b = a.map(c => { const o = new Float32Array(c.length + pad); o.set(c, pad); o[Math.round(TICK * SR)] = 0.8; return o; }) as Stereo; mp3(b, `${OUT}ambience.mp3`, 128); console.log(`ambience: ${loudness(a).toFixed(1)} LUFS`); }
+if (want('ambience')) { const a = ambience(AIR), pad = Math.round(LEAD_IN * SR), b = a.map(c => { const o = new Float32Array(c.length + pad); o.set(c, pad); o[Math.round(TICK * SR)] = 0.8; return o; }) as Stereo; mp3(b, `${OUT}ambience.mp3`, 96); console.log(`ambience: ${loudness(a).toFixed(1)} LUFS`); }
 for (const n in SOUNDS) if (want('sounds') || want(n)) {
   for (const f of readdirSync(`${OUT}sfx`)) if (f.replace(/\d+\.\w+$/, '') === n) rmSync(`${OUT}sfx/${f}`);
   for (let i = 0; i < SOUNDS[n].takes; i++) { const b = makeSound(n, i); if (!b.every(Number.isFinite)) throw new Error(`${n} is broken`); if (b.length > SR * 0.4) mp3(b, `${OUT}sfx/${n}${i + 1}.mp3`, 96); else writeFileSync(`${OUT}sfx/${n}${i + 1}.wav`, wav(b)); }
