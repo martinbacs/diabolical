@@ -47,6 +47,25 @@ const claw: Shape = (x, y, z, r) => {
   { const a: P = [-250, 170, -480], b: P = [-430, 150, -330], c: P = [-470, 70, -150]; r.add(muscle(x, y, z, a, b, 84, 74, 58, 9), SINEW, 40); r.add(muscle(x, y, z, b, c, 56, 50, 38, 8), SINEW, 24); r.add(ell(x - b[0], y - b[1], z - b[2], 68, 64, 66), BONE, 24); r.add(cone(x, y, z, c, [-440, -40, -70], 34, 3), TOOTH, 10); }
   for (let i = 0; i < 5; i++) r.add(cone(x, y, z, [(i - 2) * 82, 278 - 12 * abs(i - 2), -440], [(i - 2) * 96, 410 - 30 * abs(i - 2), -520], 26, 3), BONE, 18); rough(r, x, y, z, .025, 11, 30);
 };
+// ---------- the flat hand, dragged nails first. The nails end at x=0, the wrist is at -440; the halo is y=0 and its back, where he rides, is y=32 around z=0
+const drag: Shape = (x, y, z, r) => {
+  const TOP = 32;
+  for (let i = 0; i < 4; i++) { const c = 34 - i * 64, l = [0, 26, 14, -30][i], j = (px: number, R: number): P => [px + l, TOP - R, c]; r.add(muscle(x, y, z, j(-62, 26), j(-150, 30), 24, 27, 25, 8), SINEW, 14); r.add(muscle(x, y, z, j(-150, 31), [-262, TOP - 37, c * .92], 27, 33, 31, 8), SINEW, 16);
+    for (const [px, R] of [[-62, 27], [-150, 32]] as [number, number][]) r.add(ell(x - px - l, y - TOP + R - 2, z - c, R * 1.05, R, R * 1.05), BONE, 14); r.add(ell(x + 262, y - TOP + 38, z - c * .92, 40, 40, 38), BONE, 22);
+    // A claw as long as he is tall, and plates of bone along the finger, so that its back reads as ground.
+    r.add(cone(x, y, z, [-66 + l, TOP - 17, c], [-26 + l * .8, TOP - 12, c], 17, 11), TOOTH, 5); r.add(cone(x, y, z, [-28 + l * .8, TOP - 12, c], [l, -12, c], 11.5, 1), TOOTH, 4);
+    for (const [px, w, d] of [[-106, 32, 17], [-205, 42, 20]] as [number, number, number][]) { const q = [abs(x - px - l * .7) - w, abs(y - TOP + 7) - 4, abs(z - c) - d + .12 * abs(x - px)]; r.add((hypot(max(q[0], 0), max(q[1], 0), max(q[2], 0)) + min(max(q[0], q[1], q[2]), 0) - 3) * .9, BONE, 4); }
+    if (i > 1) { r.add(cone(x, y, z, [-262, TOP, c], [-306, TOP + 62 + 14 * i, c - 26], 17, 2), BONE, 14); r.add(cone(x, y, z, [-150 + l, TOP - 6, c], [-178 + l, TOP + 44, c - 16], 12, 1.5), BONE, 10); } }
+  // The back of the hand, flat where he stands, higher towards the head.
+  { const q = [abs(x + 350) - 78, abs(y - TOP + 46) - 14, abs(z + 60) - 88]; r.add((hypot(max(q[0], 0), max(q[1], 0), max(q[2], 0)) + min(max(q[0], q[1], q[2]), 0) - 32) * .9, SINEW, 26); }
+  for (let i = 0; i < 4; i++) { const c = 34 - i * 64; r.add(path(x, y, z, [[-268, TOP - 2, c * .92], [-350, TOP + 1, c * .7 - 16], [-430, TOP - 8, c * .4 - 40]], 8, 7, 20, .16), CABLE, 9); }
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const px = -308 - i * 46, pz = 14 - k * 52 - i * 5, q = [abs(x - px + .1 * (z - pz)) - 18, abs(y - TOP + 5) - 4, abs(z - pz) - 21]; r.add((hypot(max(q[0], 0), max(q[1], 0), max(q[2], 0)) + min(max(q[0], q[1], q[2]), 0) - 3) * .9, BONE, 5); }
+  // The thumb, on the side of the camera.
+  { const a: P = [-330, -14, 62], b: P = [-228, -8, 96], c: P = [-150, -8, 86]; r.add(muscle(x, y, z, a, b, 34, 30, 26, 7), SINEW, 20); r.add(muscle(x, y, z, b, c, 26, 24, 19, 7), SINEW, 12); r.add(ell(x - b[0], y - b[1], z - b[2], 28, 27, 27), BONE, 12); r.add(cone(x, y, z, c, [-104, -20, 74], 17, 2), TOOTH, 8); }
+  // Wrist and forearm, down and away behind the halo.
+  r.add(muscle(x, y, z, [-400, -44, -64], [-540, -110, -170], 70, 84, 78, 11), SINEW, 34); r.add(muscle(x, y, z, [-540, -110, -170], [-640, -400, -330], 78, 100, 112, 12), SINEW, 40); r.add(ell(x + 545, y + 105, z + 172, 90, 88, 90), BONE, 34); for (let i = 0; i < 3; i++) r.add(cone(x, y, z, [-520 - i * 40, -60 - i * 70, -200 - i * 40], [-560 - i * 50, 60 - i * 70, -270 - i * 40], 20, 2), BONE, 18);
+  rough(r, x, y, z, .04, 6, 16);
+};
 /** A length of arm, 1000 long, stretched between two joints. */
 const limb: Shape = (x, y, z, r) => { r.add(muscle(x, y, z, [0, 0, 0], [1000, 0, 0], 185, 225, 150, 17, .16), SINEW); r.add(ell(x, y, z, 225, 215, 215), BONE, 70); r.add(ell(x - 1000, y, z, 190, 175, 175), BONE, 60); for (let i = 0; i < 4; i++) { const g = i * 1.571 + .5; r.add(hose(x, y, z, [60, cos(g) * 205, sin(g) * 205], [940, cos(g + .9) * 172, sin(g + .9) * 172], 38, 27, 24, .16), CABLE, 20); } for (let i = 0; i < 6; i++) r.add(cone(x, y, z, [130 + i * 148, 190, 0], [90 + i * 148, 330 - 18 * i, -20], 34, 4), BONE, 26); rough(r, x, y, z, .016, 22, 50); };
 
@@ -249,6 +268,7 @@ const vessel: Shape = (x, y, z, r) => { const a = atan2(z, y), k = x * .012; r.a
 export const PARTS: Record<string, Part> = {
   arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 }, palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 },
   claw: { shape: claw, lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 }, limb: { shape: limb, lo: [-260, -300, -270], hi: [1220, 380, 270], cell: 17 },
+  drag: { shape: drag, lo: [-780, -520, -470], hi: [34, 170, 150], cell: 5.4 },
   skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 }, jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
   ball: { shape: ball, lo: [-56, -56, -20], hi: [56, 56, 56], cell: 4.6 }, lid: { shape: lid, lo: [-84, -16, -34], hi: [84, 74, 84], cell: 3 },
   wound: { shape: wound, lo: [-84, -180, -30], hi: [84, 78, 76], cell: 3.4 },
