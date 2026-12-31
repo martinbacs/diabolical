@@ -7,7 +7,7 @@ void main(){
  vec4 c=texture(uC,uv);ivec2 I=ivec2(gl_FragCoord.xy);o=c;if(texelFetch(uH0,I,0).a>.5)return;
  vec4 w=texelFetch(uW0,I,0),w2=texelFetch(uW2,I,0),s=texelFetch(uS0,I,0),s2=texelFetch(uS2,I,0);bool body=s.a>.5&&!(w.z>10.&&w.a>.5);float kind=w.a>.5?w2.z*8.:0.;
  float told=body?max(smoothstep(1.,1.25,s.a),smoothstep(.35,.7,s2.x)):abs(kind-5.)<.5?smoothstep(.15,.4,w2.x):abs(kind-7.)<.5?.8:0.;
- if(!body&&abs(kind-4.)<.5)told=.7*smoothstep(-40.,-5.,w.z);
+ if(!body)told=max(told,smoothstep(1.,1.25,w.a));
  float deep=body?.5*smoothstep(0.,-60.,s.z):w.a<.5?1.:smoothstep(-15.,-140.,w.z),k=uK.x*mix(uK.y,1.,deep)*(1.-told);
  // Of four patches around the point, the one with the least going on in it: grit goes, edges stay.
  if(k>.01){vec2 at=(floor(uv*uGrid)+.5)/uGrid,px=1./uGrid;float most=1e9,r=1.+uK.w*deep;vec3 best=c.rgb;for(int q=0;q<4;q++){vec2 d=(vec2(q&1,q>>1)*2.-1.)*px*r;vec3 m=vec3(0);float a=0.,b=0.;for(int i=0;i<16;i++){vec3 t=texture(uC,at+d*vec2(i&3,i>>2)).rgb;t/=1.+lum(t);m+=t;float l=sqrt(lum(t));a+=l;b+=l*l;}float v=b/16.-a*a/256.;if(v<most){most=v;best=m/16.;}}best/=max(.05,1.-lum(best));c.rgb=mix(c.rgb,best,k);}
