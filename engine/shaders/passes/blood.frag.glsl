@@ -6,23 +6,28 @@ float join(float x,float y,float k){float h=clamp(.5+.5*(x-y)/k,0.,1.);return mi
 float lump(vec2 q,vec2 at,float r){return 1.-length(q-at)/r;}
 void paint(){
  float px=uView.w*2./uGrid;vec2 g=floor(P/px),p=(g+.5)*px,c=a.yz,q=p-c;float r=a.w,T=floor(uT*20.)/20.,h=-1.,s=b.w,thin=max(1.,px*5./r);int k=int(a.x+.5);vec4 f=vec4(0);
- if(k==0){ // a drop in flight: a heavy head, a tail that thins out and lets go of a smaller one
-  vec2 d=rot(b.x)*q/r;float L=.9+1.5*b.y,back=max(0.,-d.x);d.y+=(vn(vec2(d.x*.8+T*5.,s*17.))-.5)*.5*min(back,1.5);
-  h=d.x>0.?1.-length(d):1.-length(vec2(d.x/(L*1.4),d.y*(1.+back*(1.9/L)*1.6)));h=join(h,lump(d,vec2(-L*1.35-.3*sin(T*9.+s*20.),0.),.34),.12);h*=.62*min(thin,1.6);
+ if(k==0){ // a drop in flight: a torn clod with a short blunt back, and crumbs that have come off it. Never a round head on a thread
+  vec2 d=rot(b.x)*q/r;float back=max(0.,-d.x),L=1.15+.75*b.y;
+  if(b.z<.5){vec2 e=d;e+=(vec2(vn(d*1.7+s*31.),vn(d*1.7+s*57.+9.))-.5)*.75;h=1.-length(vec2(e.x>0.?e.x:e.x/L,e.y*(1.+.35*back)));
+   for(int i=0;i<3;i++){float j=float(i),t=fract(T*2.2+j*.37+s*7.);h=max(h,lump(d,vec2(-1.-1.5*t*b.y-.3*j,(h11(j+s*50.)-.5)*1.5),.3*(1.-t)+.08));}h*=.62*min(thin,1.6);}
+  else{ // one of the dead: a skull, upright, its jaw torn open, and the shroud it is dragged out of, as wide as itself and in rags
+   vec2 e=q/r;float gape=.5+.12*sin(T*20.+s*9.),m=abs(e.x);float skull=1.-length((e-vec2(0.,.22))/vec2(.98,.92)),jaw=1.-max(m/.6,abs(e.y+.62+gape*.3)/.5);h=max(skull,min(jaw,.4)*1.1);bool face=h>0.;
+   if(!face){float rag=vn(vec2(d.y*3.2+s*40.,back*.8+T*5.)),len=(1.+1.5*b.y)*(.35+rag);h=min((1.05-abs(d.y)-.12*back)*.8,(len-back)*.5);if(d.x>.2)h=-1.;h=h<0.?-1.:min(h+.1,.4);}
+   else{float hole=min(length(vec2(m-.4,e.y-.2)/vec2(.27,.25)),min(length((e-vec2(0.,-.14))/vec2(.11,.16)),length((e-vec2(0.,-.62))/vec2(.33,.2+.1*gape))));h=hole<1.?.44:h<.07?.02:.2-.1*smoothstep(1.,1.5,hole);}}
  }else if(k==1){ // a clot: lumps under one skin. As it ripens it swells, its skin splits, and the light behind it shows
   float swell=b.x,sit=b.y;vec2 d=q/r;d.y+=sit*.28;d/=1.+.34*swell+.05*swell*sin(T*26.+s*9.);d.y*=1.+.35*sit*(1.-swell);
   for(int i=0;i<6;i++){float j=float(i),w=j*2.4+s*6.28;vec2 e=vec2(cos(w),sin(w))*(.36+.12*sin(T*(1.6+3.*swell)+j*1.9+s*30.));h=join(h,lump(d,e,.5+.13*h11(j+s*40.)),.22);}
   h=join(h,lump(d,vec2(0),.78),.25);h=min(h*1.25,h*.9+.12);if(sit>.5&&q.y<-r*.72-1.5*vn(vec2(q.x*.6,s*9.)))discard;
   float split=abs(vn(d*2.6+s*50.)-.5)+.02;float w=.015+.1*swell;if(h>.34&&split<w)h=split<w*.55?.1:.22;
  }else if(k==2){ // what pours out of its mouth: a rope of slime with lumps going down it, and threads beside it
-  vec2 d=b.xy-c;float L=max(length(d),.01);d/=L;float x=dot(q,d),y=dot(q,vec2(-d.y,d.x)),u=x/L;if(x<-r||x>L+r*.4)discard;
+  vec2 d=b.xy-c;float L=max(length(d),.01);d/=L;float x=dot(q,d),y=dot(q,vec2(-d.y,d.x)),u=max(0.,x/L);if(x<-r*.5||x>L+r*.4)discard;
   y+=(vn(vec2(x*.03-T*3.,s*9.))-.5)*r*1.1*min(1.,u*4.);float lumps=vn(vec2(x*.055-T*7.,s*13.)),R=r*(.25+.45*smoothstep(0.,.3,u)+.75*lumps*b.z*min(1.,u*5.)+.4*u*u);h=(1.-abs(y)/R)*1.15;
-  for(int i=0;i<3;i++){float j=float(i)-1.,Y=y-r*(1.15*j+.35*sin(x*.03-T*5.+j*3.+s*9.)),R2=r*.2*(.3+vn(vec2(x*.09-T*9.,j*7.+s*5.)))*b.z;h=max(h,(1.-abs(Y)/max(R2,.2))*.6);}h=min(h,(x+r)/r);
+  for(int i=0;i<3;i++){float j=float(i)-1.,Y=y-r*(1.15*j+.35*sin(x*.03-T*5.+j*3.+s*9.)),R2=r*.2*(.3+vn(vec2(x*.09-T*9.,j*7.+s*5.)))*b.z;h=max(h,(1.-abs(Y)/max(R2,.2))*.6);}h=min(h,(x+r*.5)/r+.05);
  }else if(k==3){ // a wave of it running along the ground: steep in front, its lip hanging over
   float H=b.x,u=q.x*b.y/r,y=q.y/H;y+=(vn(vec2(q.x*.12-T*4.*b.y,s*7.))-.5)*.16;
   float top=u>0.?1.-pow(max(0.,u)/.95,2.2):exp(u*1.15)*(.86+.14*cos(u*5.+T*7.));h=(top-y)*.75;h=max(h,lump(vec2(u,y),vec2(.55,.86+.05*sin(T*11.)),.42)*.9);h-=.8*smoothstep(.46,.2,length(vec2((u-.78)*1.1,(y-.42)*1.15)));if(q.y<-2.-3.*vn(vec2(q.x*.4,s*8.)))discard;
  }else if(k==4){ // a tile of it. Tiles fit together: everything goes by the place along the road, b.y, in halves of a tile. It hangs over the front edge in threads
-  float at=q.x/r;if(abs(at)>1.02)discard;float w=b.y+at,H=mix(b.x,b.w,at*.5+.5);float top=H*(.8+.2*sin(w*2.1-T*5.)+.35*(vn(vec2(w*2.3-T*2.2,3.))-.5)),
+  s=.37;float at=q.x/r;if(abs(at)>1.02)discard;float w=b.y+at,H=mix(b.x,b.w,at*.5+.5);float top=H*.9+min(H,26.)*(.14*sin(w*1.1-T*5.)+.42*(vn(vec2(w*1.25-T*2.2,3.))-.5)),
    thread=pow(vn(vec2(w*3.1,8.)),2.)*(17.+5.*sin(T*2.+w*4.))+2.5;h=min((top-q.y)/9.,(q.y+thread)/5.);if(H<.3)h=-1.;h+=.12*(vn(vec2(w*5.-T*3.,q.y*.2))-.5);
   if(h>.4&&abs(fract((q.y+4.*vn(vec2(w*1.6-T,5.)))*.075-T*.5)-.5)<.035)h=.3;
  }else{ // it shoots up out of the deep: a column that thins, with a heavy torn head

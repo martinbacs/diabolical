@@ -9,12 +9,12 @@ import * as Lungs from './zone/lungs'; import * as Saint from './bosses/SaintFig
 /** Great blows make everything stand still for a few steps, so that they are felt. */ const HALT: Record<string, number> = { slam: 3, bite: 5, weight: 6, hurt: 7, slump: 9, break: 16, bossDie: 26, nuke: NUKE.hold };
 type Slam = { x: number; at: number; t: number; hx: number; hy: number; hit: boolean; /** part of the chase over the bridge: which blow, and the lung it lands on, if any */ nth?: number; lung?: number };
 export class Run implements World {
-  time = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number, cold?: 1 | 2) => void = () => {}; readonly ground = 42; readonly places = ['choir', 'columns', 'slab', 'gate', ...Object.keys(BROOD), 'ossuary'];
+  time = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number, cold?: 1 | 2 | 3) => void = () => {}; readonly ground = 42; readonly places = ['choir', 'columns', 'slab', 'gate', ...Object.keys(BROOD), 'ossuary'];
   hero = new Hero(); /** His weapons, nukes, and what enemies leave behind. */ readonly kit: Arsenal; private field: Field; scene: 'road' | 'gate' | 'saint' | 'won' = 'road'; health: number; checkpoint = 0; deaths = 0; seconds = 0; cam = 192; fight: Saint.Fight | null = null; /** Since the last frame drew: for sound. */ heard: Event[] = [];
   /** No shaking or flashing. */ still = false; /** Admin mode. */ cheats: Cheats = FAIR;
   private events: Event[] = []; private yard: Yard; private coming = [...Zone.SPAWNS]; private ambush: { at: number; wave: number; pause: number } | null = null; private fought = 0; private rain = 0; coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = []; fires: { x: number; t: number }[] = []; slam: Slam | null = null; private slams = 0;
   /** What has been shot off the Saint. */ readonly flesh = new Flesh(); /** Great blows still running through the picture. */ private waves: { x: number; y: number; t: number; k: number }[] = []; private fps = 15;
-  /** The killing hit, while the picture is about nothing else. */ last: LastShot | null = null; private struckAt: Event = { kind: 'hit', x: 0, y: Saint.HEART[1] };
+  /** The killing hit, while the picture is about nothing else. */ last: LastShot | null = null; /** The next place is loaded; set by the page. */ ready = true; private struckAt: Event = { kind: 'hit', x: 0, y: Saint.HEART[1] };
   private born = 0; private safe = Zone.START; private fall = 0; private dark = 1; private wait = 0; private jolt = 0; private halt = new Halt(); private rise = 0; private hurt = 0; private was = { shots: 0, ground: true, stride: 0, dash: false, winded: false };
   lungs = Zone.LUNGS.map(Lungs.rest); private chase = -1; private struck = 0; /** where it last let go */ private fist: [number, number] | null = null;
   private awake = Lungs.rest(); private limbs = new Limbs(); private foeLimbs = new Limbs(); private marks = new Marks(400); private segs = new Float32Array(16);
@@ -26,7 +26,7 @@ export class Run implements World {
     this.yard = { foes: [], bolts: [], events: this.events, level, floor: (x, y) => Zone.floorAt(x, y, this.time), next: () => this.born++ };
     this.restart(from.checkpoint ?? 0); if (from.saint) { for (let i = 0; i < (from.phase ?? 0); i++) this.flesh.part(i); this.flesh.keep(); this.enter(from.phase ?? 0); }
   }
-  /** The Saint has gone under and the last of it has settled. */ get finished() { return this.scene === 'won' && this.wait > 4.5; }
+  /** The Saint has gone under, the last of it has settled, and the next place is there to go on to. A machine that needs very long for that gets the loading screen. */ get finished() { return this.scene === 'won' && this.wait > (this.ready ? 4.5 : 25); }
   get max() { return LEVELS[this.level].lives; }
   get boss() { const f = this.fight; return f && { name: 'The Pelvic Saint', phase: f.won ? 'Emptied' : Saint.PHASES[f.phase].name, share: f.won ? 0 : Math.max(0, f.hp) / Saint.PHASES[f.phase].hp, index: f.phase }; }
   get foes(): readonly Foe[] { return this.yard.foes; } get bolts(): readonly Bolt[] { return this.yard.bolts; } get dying() { return this.hero.state === 'dead'; } get locked() { return !!this.ambush; }
