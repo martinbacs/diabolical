@@ -125,7 +125,7 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
 /** What a shot can hurt now: x, y on his plane, radius, what it is, and how much more a shot does. Fingers are hurt all along, see step(). */
 export function targets(f: Fight): [number, number, number, string, number][] {
   const out: [number, number, number, string, number][] = []; if (f.change > 0 || f.won) return out; const d = f.demon; if (d && d.mode !== 'dead' && d.mode !== 'climb') out.push([d.x + d.dir * 3, d.y + 34, 17, 'demon', d.mode === 'rest' ? DEMON.harm : 1]);
-  if (biting(f)) out.push([lips(f) + f.side * 34, 40, BITE.r, 'maw', BITE.harm]); else if (f.sunk < .15 && f.lunge < .05) { const [x, y] = f.eye ?? [f.side * (EDGE + 35), 150]; out.push([x, y, 25, 'eye', d ? .5 : 1]); } f.fingers.forEach((q, i) => { if (stuck(q)) out.push([q.x, 70, STAB.r, `finger ${i}`, 1]); }); return out;
+  if (biting(f)) out.push([lips(f) + f.side * 34, 40, BITE.r, 'maw', BITE.harm]); else if (f.sunk < .15 && f.lunge < .05) { const [x, y] = f.eye ?? [f.side * (EDGE + 35), 150]; out.push([x, y, f.phase ? 32 : 27, 'eye', d ? .5 : 1]); } f.fingers.forEach((q, i) => { if (stuck(q)) out.push([q.x, 70, STAB.r, `finger ${i}`, 1]); }); return out;
 }
 function play(f: Fight, h: Target, L: Rules, dt: number) {
   if (f.bar < 0 || f.clock >= f.long * BEAT) {
