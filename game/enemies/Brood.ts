@@ -1,5 +1,5 @@
 // The Saint's children, as rules: no drawing, no clock, no randomness. Plain data, fixed steps.
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat';
+import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
 import type { Kind, Spawn } from '../zone/level'; import { FIRST, VERMIN_HP, isPest, stir, weakness } from '../colossus/vermin/Vermin';
 export interface Foe { id: number; kind: Kind; x: number; y: number; vx: number; vy: number; dir: number; hp: number; mode: string; t: number; cool: number; n: number; aim: [number, number]; from: [number, number]; pain: number; ground: boolean; /** 1 far in the background, 0 beside the hero */ depth: number; gone?: boolean; slain?: boolean }
 export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean; /** how fast it falls */ g?: number; /** its name, if it isn't spit */ what?: string }
@@ -14,6 +14,10 @@ export function heart(f: Foe): [number, number, number, boolean] | null {
   return [f.x, f.y + 28, 15, f.mode !== 'shut'];
 }
 export interface Yard { foes: Foe[]; bolts: Bolt[]; events: Event[]; level: Level; floor: (x: number, y: number) => number; /** ids of the newly born */ next: () => number }
+/** A blast reaches everything small around a point. all: a nuke, which nothing shuts out. Otherwise what the shot struck itself is left alone. */
+export function scorch(w: Pick<Yard, 'foes' | 'events'>, x: number, y: number, r: number, harm: number, all = false) {
+  for (const f of w.foes) { if (f.gone) continue; const o = heart(f) ?? (all ? [f.x, f.y + 14, 0, true] as const : null); if (!o) continue; const d = Math.hypot(o[0] - x, o[1] - y); if (d > r + o[2] || !all && (!o[3] || d < o[2] + 4)) continue; f.hp -= harm; f.pain = 1; w.events.push({ kind: 'hit', x: o[0], y: o[1] }); if (f.hp <= 0) { f.gone = f.slain = true; w.events.push({ kind: 'enemyDie', x: o[0], y: o[1] }); } } w.foes = w.foes.filter(f => !f.gone);
+}
 export function live(f: Foe, h: Target, w: Yard, dt: number) {
   if (isPest(f.kind)) return stir(f, h, w, dt);
   const L = LEVELS[w.level], say = (kind: string, x = f.x, y = f.y) => w.events.push({ kind, x, y }), go = (m: string) => { f.mode = m; f.t = 0; }; f.t += dt; f.pain = Math.max(0, f.pain - dt * 6); f.cool -= dt;
@@ -54,5 +58,5 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
     if (touches(h, f.x, f.y - 26, 12)) h.blow(f.x, 'Cocoon');
   }
   // Shots that reach it.
-  const o = heart(f); if (o) for (const b of h.shots) if (!b.dead && Math.hypot(b.x - o[0], b.y - o[1]) < o[2]) { b.dead = true; if (o[3]) { f.hp -= h.power ?? 1; f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y); if (f.hp <= 0) { f.gone = f.slain = true; say('enemyDie', o[0], o[1]); break; } }
+  const o = heart(f); if (o) for (const b of h.shots) if (!b.dead && Math.hypot(b.x - o[0], b.y - o[1]) < o[2] + (b.wide ?? 0)) { b.dead = true; if (o[3]) { f.hp -= harm(h, b); f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y); if (f.hp <= 0) { f.gone = f.slain = true; say('enemyDie', o[0], o[1]); break; } }
 }

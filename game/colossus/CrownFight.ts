@@ -1,7 +1,7 @@
 // The fight on the halo, as rules only: no drawing, no clock, no randomness. x is the distance along the halo, any number: it repeats every ROUND.
 // The giant plays four parts, timed to the boss track like the Saint's: its eyes, its sockets, its hand and its mouth.
 import sheet from '../audio/tracks.json';
-import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat';
+import { LEVELS, clamp, ease, harm, type Event, type Level, type Target } from '../combat';
 import { FINGER, FINGERS, HALO_Y, RING, TILE, TILES } from './shape'; import { CROWN_SHOT, T as TAN, eyeOnPlane } from './space';
 export const ROUND = 2 * Math.PI * RING, BEAT = 60 / sheet.tracks.boss.bpm;
 /** The missing pieces. Piece i lies from i * TILE to (i + 1) * TILE. They are six apart, so that running before the Breath asks for a jump about every four beats. */
@@ -140,7 +140,7 @@ export function step(f: Fight, h: Target, dt: number, cam: number) {
   for (const q of f.teeth) { q.t += dt; if (q.t >= q.fly) { if (near(h, q.x, TEETH.r) && h.y < TEETH.high && h.y > -8) h.blow(q.x, 'Teeth'); if (floorAt(q.x) === 0) say(f, 'spark', q.x, 1); } } f.teeth = f.teeth.filter(q => q.t < q.fly);
   for (const c of f.coals) { c.t += dt; if (c.t >= c.fly) { c.dead = true; const on = ground(f, c.x, WIPE.back); if (near(h, c.x, 13) && h.y < Math.max(0, on) + 24) h.blow(c.x, 'Burning tear'); if (on === 0) { f.fires.push({ x: c.x, t: 0 }); say(f, 'coalLand', c.x); } } } f.coals = f.coals.filter(c => !c.dead);
   for (const q of f.fires) { q.t += dt; if (q.t > .1 && near(h, q.x, 8) && h.y < 7 && h.y > -8) h.blow(q.x, 'Fire on the halo'); } f.fires = f.fires.filter(q => q.t < .9);
-  const open = targets(f, cam); for (const b of h.shots) if (!b.dead) for (const [x, y, r, i] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; f.hits++; f.hp[i] -= h.power ?? 1; say(f, 'hit', b.x, b.y); if (f.hp[i] <= 0) { burst(f, i, x, y); return; } break; }
+  const open = targets(f, cam); for (const b of h.shots) if (!b.dead) for (const [x, y, r, i] of open) if (Math.hypot(b.x - x, b.y - y) < r + (b.wide ?? 0)) { b.dead = true; f.hits++; f.hp[i] -= harm(h, b); say(f, 'hit', b.x, b.y); if (f.hp[i] <= 0) { burst(f, i, x, y); return; } break; }
 }
 function burst(f: Fight, i: number, x: number, y: number) {
   f.hp[i] = 0; f.attacks = []; f.teeth = []; f.coals = []; f.fires = []; f.wind = 0; f.heat = [0, 0, 0]; f.jaw = 1; f.lean = -1; say(f, 'break', x, y);

@@ -1,0 +1,46 @@
+// What he carries, what enemies leave behind, and the nuke. Every zone owns one and calls step after its own rules. No drawing, no clock; chance comes from a seed.
+import { DEATH, DROPS, GUNS, NUKE, WEAPONS, type Gun } from './weapons'; import type { Event } from './combat'; import type { Hero, Keys } from './player/Hero';
+export type Thing = Gun | 'nuke';
+/** Something lying there for him. */ export interface Drop { what: Thing; x: number; y: number; vy: number; t: number; /** left behind by him, so it isn't picked up again by itself */ left?: boolean }
+export interface Loadout { weapons: [Gun, Gun | null]; nukes: number }
+/** What the zone lends it. */
+export interface Field {
+  hero: Hero; events: Event[]; floor(x: number, y: number): number; /** Do enemies leave anything here? Not in a boss fight. */ drops: boolean; /** Is he playing now, and not in a cinematic? */ live: boolean;
+  /** Hurts everything small within r of a point by that much, except what a shot struck itself. */ blast(x: number, y: number, r: number, harm: number): void;
+  /** A nuke lands: small things, things in the air, and the boss. */ nuke(): void;
+}
+export class Arsenal {
+  drops: Drop[] = []; nukes = NUKE.start; /** Seconds since he set one off, or null. */ bomb: number | null = null; /** Where its ring starts: his chest as it lands. */ at: [number, number] = [0, 0]; bursts: { x: number; y: number; t: number }[] = []; /** Counts up whenever what he holds changes. */ news = 0; /** Admin mode: they never run out. */ endless = false;
+  private luck = DROPS.chance; private pause = 1; private s: number; private was: Keys = {}; private quiet: Record<string, number> = {};
+  constructor(private hero: Hero, seed = 1) { this.s = seed >>> 0 || 1; }
+  /** 0..1, from the seed. */ private chance() { let t = this.s = this.s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  has(w: Thing) { return this.hero.weapons.some(q => q?.id === w); }
+  /** Which hand would let go of its weapon: the empty one, else the one that fired last. */ get hand(): 0 | 1 { return !this.hero.weapons[1] ? 1 : this.hero.hand ? 1 : 0; }
+  /** The weapon he stands at and could change for one of his. */ get near(): Drop | null { const h = this.hero; if (h.state === 'dead') return null; let best: Drop | null = null, d = DROPS.reach + 5; for (const q of this.drops) { const v = Math.abs(q.x - h.x); if (q.what !== 'nuke' && !this.has(q.what) && v < d && Math.abs(q.y - h.y) < 40) { best = q; d = v; } } return best; }
+  give(hand: 0 | 1, w: Gun | null) { const g = this.hero.weapons; if (hand) g[1] = w && WEAPONS[w]; else if (w) g[0] = WEAPONS[w]; if (!g[1]) this.hero.hand = 0; this.news++; }
+  save(): Loadout { const [a, b] = this.hero.weapons; return { weapons: [a.id, b?.id ?? null], nukes: this.nukes }; }
+  load(l: Loadout) { this.give(0, l.weapons[0]); this.give(1, l.weapons[1]); this.nukes = l.nukes; }
+  /** He died. */ lose() { if (DEATH.weapons) { this.give(0, 'rifle'); this.give(1, null); } this.nukes = Math.max(this.nukes, DEATH.nukes); this.clear(); }
+  /** Another place: nothing that lay here is there. */ clear() { this.drops = []; this.bursts = []; this.bomb = null; }
+  leave(what: Thing, x: number, y: number, left = false) { if (this.drops.length >= DROPS.most) this.drops.shift(); this.drops.push({ what, x, y, vy: 130, t: 0, left }); }
+  private fell(x: number, y: number) {
+    if (this.pause > 0 || this.drops.filter(d => !d.left).length > 1) return; if (this.chance() > this.luck) { this.luck += DROPS.more; return; } this.luck = DROPS.chance; this.pause = DROPS.pause;
+    const lie = (w: Thing) => this.has(w) || this.drops.some(d => d.what === w), guns = GUNS.filter(w => !lie(w)); this.leave(this.chance() < DROPS.nuke && this.nukes < NUKE.most || !guns.length ? 'nuke' : guns[Math.floor(this.chance() * guns.length)], x, y); return true;
+  }
+  step(dt: number, keys: Keys, f: Field) {
+    const h = this.hero, tap = (k: 'swap' | 'nuke') => !!keys[k] && !this.was[k], say = (kind: string, x = h.x, y = h.y) => f.events.push({ kind, x, y }), swap = tap('swap'), nuke = tap('nuke'), alive = h.state !== 'dead'; this.was = { swap: keys.swap, nuke: keys.nuke }; this.pause -= dt; if (this.endless) this.nukes = NUKE.most;
+    for (const k in this.quiet) this.quiet[k] -= dt; for (const q of h.fired) if (!(this.quiet[q.gun.sound] > 0)) { say(q.gun.sound); this.quiet[q.gun.sound] = q.gun.every ?? .02; }
+    if (f.drops && alive) for (const e of [...f.events]) if (e.kind === 'enemyDie' && this.fell(e.x, e.y)) say('weaponDrop', e.x, e.y);
+    // Missiles that struck something burst there, and hurt what stands beside it.
+    for (const s of h.shots) if (s.dead && s.gun?.blast && !s.burst) { s.burst = true; const [r, harm] = s.gun.blast; this.bursts.push({ x: s.x, y: s.y, t: 0 }); say('rocketBoom', s.x, s.y); f.blast(s.x, s.y, r, harm); } else if (s.dead && s.gun?.turn && !s.burst) { s.burst = true; say('seekerHit', s.x, s.y); }
+    for (const b of this.bursts) b.t += dt; this.bursts = this.bursts.filter(b => b.t < .32);
+    for (const d of this.drops) {
+      // Over a pit it floats, and drifts to where he can get it.
+      d.t += dt; const under = f.floor(d.x, d.y + 3); if (under === -Infinity && d.y < 14 && d.vy <= 0) { d.vy = 0; d.y += (12 - d.y) * Math.min(1, dt * 4); d.x += Math.sign(h.x - d.x) * 45 * dt; } else { d.vy = Math.max(-260, d.vy - 480 * dt); d.y += d.vy * dt; if (d.vy < 0 && d.y <= under) { d.y = under; d.vy = 0; } }
+    } this.drops = this.drops.filter(d => d.t < DROPS.lies);
+    if (alive) for (const d of [...this.drops]) if (d.t > .35 && Math.abs(d.x - h.x) < DROPS.reach && Math.abs(d.y - h.y) < 34) { if (d.what === 'nuke') { if (this.nukes >= NUKE.most) continue; this.nukes++; say('nukeTake'); } else if (h.weapons[1] || this.has(d.what)) continue; else { this.give(1, d.what); say('weaponTake'); } this.drops.splice(this.drops.indexOf(d), 1); this.news++; }
+    const q = swap ? this.near : null; if (q) { const hand = this.hand, old = h.weapons[hand]; this.drops.splice(this.drops.indexOf(q), 1); this.give(hand, q.what as Gun); if (old) this.leave(old.id, q.x, q.y + 4, true); say('weaponTake'); }
+    if (nuke && alive && f.live && this.bomb === null) { if (this.nukes > 0) { this.nukes--; this.news++; this.bomb = 0; h.ward = Math.max(h.ward, NUKE.draw + NUKE.ward); say('nukeDraw'); } else say('dry'); }
+    if (this.bomb !== null) { const t = this.bomb; this.bomb += dt; if (t < NUKE.draw && this.bomb >= NUKE.draw) { this.at = [h.x, h.y + 24]; say('nuke'); f.nuke(); } if (this.bomb > NUKE.draw + NUKE.lasts) this.bomb = null; }
+  }
+}

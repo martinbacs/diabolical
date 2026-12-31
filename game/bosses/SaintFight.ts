@@ -2,7 +2,7 @@
 // with the hero's own movement in place of the test's stand-in. x -192..192, y is height above the floor.
 import sheet from '../audio/tracks.json';
 import * as Lungs from '../zone/lungs';
-import { LEVELS, clamp, ease, touches, type Event, type Jumper, type Level, type Target } from '../combat';
+import { LEVELS, clamp, ease, harm, touches, type Event, type Jumper, type Level, type Target } from '../combat';
 export const MOUTH: [number, number] = [0, 116], HEART: [number, number] = [0, 67], REST: Record<number, [number, number]> = { [-1]: [-112, 58], 1: [112, 58] };
 export type Attack = 'spit' | 'alms' | 'hand' | 'sweep' | 'litany' | 'bite' | 'toll' | 'tide' | 'offering';
 /** Seconds of warning at Normal. */ export const WARN: Record<Attack, number> = { spit: .75, alms: .6, hand: .85, sweep: .9, litany: .85, bite: 1.25, toll: 1, tide: 1.4, offering: 1.9 };
@@ -174,6 +174,6 @@ export function step(s: Fight, hero: Target, dt: number) {
   for (const c of s.coals) { c.t += dt; if (c.t >= c.fly) { c.dead = true; if (Math.abs(h.x - c.x) < 13 + HALF && h.y < 24) h.blow(c.x, 'Falling coal'); s.fires.push({ x: c.x, t: 0 }); say(s, 'coalLand', c.x); } } s.coals = s.coals.filter(c => !c.dead);
   for (const f of s.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 8 + HALF && h.y < 7) h.blow(f.x, 'Fire on the floor'); } s.fires = s.fires.filter(f => f.t < FIRE);
   for (const w of s.waves) { w.t += dt; w.x += w.d * 130 * dt; if (Math.abs(h.x - w.x) < (w.fire ? 8 : 5) + HALF && h.y < (w.fire ? 14 : 10)) h.blow(w.x, w.fire ? 'Skull fire' : 'Floor wave'); } s.waves = s.waves.filter(w => Math.abs(w.x) < 190);
-  const open = targets(s); for (const b of h.shots) if (!b.dead) for (const [x, y, r, harm] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; s.hits++; s.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: harm > 1 }); if (!s.only) s.hp -= (h.power ?? 1) * harm; break; }
+  const open = targets(s); for (const b of h.shots) if (!b.dead) for (const [x, y, r, more] of open) if (Math.hypot(b.x - x, b.y - y) < r + (b.wide ?? 0)) { b.dead = true; s.hits++; s.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: more > 1 }); if (!s.only) s.hp -= harm(h, b) * more; break; }
   if (s.hp <= 0) { s.attacks = []; s.bolts = []; s.coals = []; s.fires = []; s.waves = []; if (s.phase === PHASES.length - 1) { s.won = true; say(s, 'bossDie', 0, 80); } else { say(s, 'break', 0, 80); s.phase++; s.hp = PHASES[s.phase].hp; s.step = 0; s.bar = -1; s.open = 0; s.clean = true; s.over = false; s.change = 2; s.wait = .5; } }
 }

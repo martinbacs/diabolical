@@ -2,7 +2,7 @@
 // He runs on the inside of a wheel of ribs. Its heart hangs in the middle, and something lives in it: it comes down to him, watches him, and every blow is made by its own body.
 // x is the distance along the ground, any number: it repeats after one round. y is the height above it. X, Y are the picture's axes with the middle of the wheel at 0,0.
 import sheet from '../audio/tracks.json';
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat';
+import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
 import { CHEST } from './shape';
 const { sin, cos, PI, abs, hypot, atan2, max, min, sign, floor } = Math; const { R } = CHEST;
 export const BEAT = 60 / sheet.tracks.boss.bpm;
@@ -125,7 +125,7 @@ export function step(f: Fight, h: Target, dt: number) {
   for (const s of f.spears) { const was = s.t - s.warn; s.t += dt; const u = s.t - s.warn; if (u < -SPEAR.lock) s.x = h.x; if (was < 0 && u >= 0) { say(f, 'spear', s.x); f.thump = .7; } if (u >= -.03 && u < .1 && near(s.x, SPEAR.r)) h.blow(s.x, 'Its claws'); } f.spears = f.spears.filter(s => s.t < s.warn + SPEAR.stay + .35);
   for (const s of f.souls) { s.t += dt; s.X += s.vx * dt; s.Y += s.vy * dt; const [x, y] = ground(s.X, s.Y); if (touches(h, h.x + way(x, h.x), y, SOULS.r - 2)) h.blow(x, 'Screaming dead'); if (y < 4) { s.t = 99; say(f, 'soulLand', x, 2); } } f.souls = f.souls.filter(s => s.t < 6);
   const open = targets(f), brow = onFace(f, 0, FACE.brow.y); for (const b of h.shots) if (!b.dead) {
-    const [X, Y] = plane(b.x, b.y); for (const [vx, vy, vr, i] of open) if (hypot(X - vx, Y - vy) < vr) { b.dead = true; f.hits++; f.hp -= (h.power ?? 1) * (f.spent > 0 ? SPENT.power : 1); f.heat[i] = 1; say(f, 'hit', b.x, b.y); break; } if (f.hp <= 0) break; if (b.dead) continue;
+    const [X, Y] = plane(b.x, b.y); for (const [vx, vy, vr, i] of open) if (hypot(X - vx, Y - vy) < vr + (b.wide ?? 0)) { b.dead = true; f.hits++; f.hp -= harm(h, b) * (f.spent > 0 ? SPENT.power : 1); f.heat[i] = 1; say(f, 'hit', b.x, b.y); break; } if (f.hp <= 0) break; if (b.dead) continue;
     if (!b.dead && hypot(X - brow[0], Y - brow[1]) < FACE.brow.r) { b.dead = true; say(f, 'blocked', b.x, b.y); }
   } if (f.hp <= 0) tear(f, h);
 }

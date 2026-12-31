@@ -1,7 +1,7 @@
 // The Vigil: a clock on four stilts that does not run while it is watched (the quantum Zeno effect). Body first, rules below; no drawing, no chance, no clock of its own.
 // What hurts is the weight, and only that: he can run between the stilts. Seen, it stops where it is, even hanging askew, and its lids shut, so staring keeps him safe but never kills it.
 // It can only be hurt by someone who shoots at it without looking at it: hold the cursor short of the weight, or past it.
-import type { Mesh } from '../../engine/renderer/Deep'; import { LEVELS, touches, type Level, type Target } from '../combat'; import { LOOK } from './shape'; import type { Gaze } from './Room';
+import type { Mesh } from '../../engine/renderer/Deep'; import { LEVELS, harm, touches, type Level, type Target } from '../combat'; import { LOOK } from './shape'; import type { Gaze } from './Room';
 export interface Pose { /** x: under the pivot; y: the ground. */ x: number; y: number; dir: number; /** Where the weight hangs, radians from straight down, + is forward. */ swing: number; /** How far it has walked, in strides of STRIDE units; feet stay planted when x moves along with it. */ step: number; /** 0 the lids are shut and nothing gets in, 1 wide open. */ open: number; pain?: number; /** 0..1 through its fall. */ dead?: number; time?: number }
 type V = [number, number]; const { sin, cos, atan2, hypot, acos, min, max, PI, abs, floor } = Math, clamp = (v: number, a: number, b: number) => max(a, min(b, v)), ease = (k: number) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 /** Height of the pivot, from there to the middle of the weight, and how far round it hurts. */ export const PIVOT = 74, REACH = 59, SIZE = 9, STRIDE = 40;
@@ -37,5 +37,5 @@ export function step(v: Vigil, h: Target, gaze: Gaze, dt: number, level: Level =
   // Its own time: everything it does goes slower and stops with it, the walking too.
   const d = dt * v.run / L.warn, far = h.x - v.x, half = CLOCK.beat / 2, side = floor((v.time - half / 2) / half), tick = floor(v.time / half * 4); v.v += ((abs(far) < 10 ? 0 : far > 0 ? 1 : -1) * CLOCK.walk - v.v) * min(1, d * 2.5); v.x += v.v * d; v.step += v.v * d * v.dir / STRIDE; v.time += d; if (floor(v.time / half * 4) !== tick) say('vigilTick', ...weight(pose(v))); if (floor((v.time - half / 2) / half) !== side) say('enemyDive', ...weight(pose(v)));
   const at = weight(pose(v)); if (v.run > .3 && v.come === 1 && touches(h, at[0], at[1], SIZE)) h.blow(v.x, 'The Vigil');
-  for (const s of h.shots) if (!s.dead && hypot(s.x - at[0], s.y - at[1]) < 14) { s.dead = true; if (v.run < .5) { say('blocked', s.x, s.y); continue; } v.hp -= h.power ?? 1; v.pain = 1; say('hit', s.x, s.y); if (v.hp <= 0) { v.dead = .001; say('enemyDie', ...at); return; } }
+  for (const s of h.shots) if (!s.dead && hypot(s.x - at[0], s.y - at[1]) < 14 + (s.wide ?? 0)) { s.dead = true; if (v.run < .5) { say('blocked', s.x, s.y); continue; } v.hp -= harm(h, s); v.pain = 1; say('hit', s.x, s.y); if (v.hp <= 0) { v.dead = .001; say('enemyDie', ...at); return; } }
 }

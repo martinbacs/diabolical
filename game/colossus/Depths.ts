@@ -19,7 +19,7 @@ export class Straight {
   private known = new WeakMap<Bolt, [number, number, number, number]>();
   step(shots: Bolt[], x: number, dt: number) {
     const q = inside(x); for (const s of shots) {
-      let w = this.known.get(s); if (!w) { const a = s.x - x, b = s.y; w = [q.p[0] + q.t[0] * a + q.u[0] * b, q.p[1] + q.t[1] * a + q.u[1] * b, q.t[0] * s.vx + q.u[0] * s.vy, q.t[1] * s.vx + q.u[1] * s.vy]; this.known.set(s, w); } else { w[0] += w[2] * dt; w[1] += w[3] * dt; }
+      let w = this.known.get(s); if (!w) { const a = s.x - x, b = s.y; w = [q.p[0] + q.t[0] * a + q.u[0] * b, q.p[1] + q.t[1] * a + q.u[1] * b, q.t[0] * s.vx + q.u[0] * s.vy, q.t[1] * s.vx + q.u[1] * s.vy]; this.known.set(s, w); } else { if (s.turned) { const c = Math.cos(s.turned), n = Math.sin(s.turned); [w[2], w[3]] = [w[2] * c - w[3] * n, w[2] * n + w[3] * c]; } w[0] += w[2] * dt; w[1] += w[3] * dt; }
       const [a, b] = Heart.ground(w[0], w[1]), here = inside(a); s.x = x + Heart.way(a, x); s.y = b; s.vx = w[2] * here.t[0] + w[3] * here.t[1]; s.vy = w[2] * here.u[0] + w[3] * here.u[1]; if (hypot(w[0], w[1]) > R + 6 || b < -2) s.dead = true;
     }
   }

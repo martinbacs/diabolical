@@ -1,5 +1,5 @@
 // The rules of the third zone's first rooms: nothing is settled until it is looked at. No drawing, no clock; chance comes from a seed.
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided'; import { pose as clock, step as tick, wake, weight, type Vigil } from './Vigil'; import { heart, pose as pair, step as bind, wed, type Vow } from './Vow';
+import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided'; import { pose as clock, step as tick, wake, weight, type Vigil } from './Vigil'; import { nuked } from '../weapons'; import { PACT, heart, pose as pair, step as bind, wed, type Vow } from './Vow';
 const { max, min, abs, hypot, sign, cos, PI, floor, exp } = Math;
 /** Something that is only real while it is watched. solid 0..1; keep: seconds until it starts to forget itself. */
 export interface Thing { solid: number; keep: number }
@@ -58,7 +58,7 @@ export class Room {
     else if (f.state === 'down') { if (f.t > OPEN * L.rest + .35) { if (f.unseen > .9 && f.y > -5) this.scatter(f, h); else { f.high = false; go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } } }
     // Whoever makes it real over nothing has made it heavy, too.
     if (f.state !== 'leap' && !f.high && under === -Infinity) { f.vy -= G * dt; f.y += f.vy * dt; } if (f.y < -150) { f.gone = true; this.say('smear', f.x, -60); return; }
-    const heart = chest(this.pose(f)); for (const s of h.shots) if (!s.dead && hypot(s.x - heart[0], s.y - heart[1]) < 17) { s.dead = true; f.hp -= (h.power ?? 1) * (f.state === 'down' ? 1.5 : 1); f.pain = 1; this.say('hit', s.x, s.y); if (f.hp <= 0) { go('dead'); this.say('enemyDie', f.x, f.y + 20); return; } }
+    const heart = chest(this.pose(f)); for (const s of h.shots) if (!s.dead && hypot(s.x - heart[0], s.y - heart[1]) < 17 + (s.wide ?? 0)) { s.dead = true; f.hp -= harm(h, s) * (f.state === 'down' ? 1.5 : 1); f.pain = 1; this.say('hit', s.x, s.y); if (f.hp <= 0) { go('dead'); this.say('enemyDie', f.x, f.y + 20); return; } }
   }
   /** How it holds itself now. The drawing and the rules read the same body, so it cuts where it is seen. */
   pose(f: Stray): Pose { const L = LEVELS[this.level], long = { ghost: 9, wake: WAKE * L.warn, wind: WIND * L.warn, leap: LEAP, down: OPEN * L.rest + .35, dead: .8 }[f.state]; return { x: f.x, y: f.y, dir: f.dir, state: f.state, k: min(1, f.t / long), aim: f.aim, pain: f.pain, solid: f.solid, time: f.t + f.id }; }
@@ -69,6 +69,13 @@ export class Room {
   /** Where it will strike. Set when it winds up, never after. */ private lock(f: Stray, h: Target) { f.dir = sign(h.x - f.x) || f.dir; f.aim = [f.high ? h.x : f.x + clamp(h.x - f.x, -190, 190), 0]; if (!f.high && abs(f.aim[0] - f.x) < 30) f.aim[0] = f.x + f.dir * 30; }
   /** Nobody looked: it is in three places again. */
   private scatter(f: Stray, h: Target) { const y = f.y, x = f.x; f.state = 'ghost'; f.t = 0; f.high = false; const side = this.chance() < .5 ? 1 : -1, k = floor(this.chance() * 3); f.spots = [[x, y, false], [h.x - (sign(x - h.x) || 1) * 105, 0, false], [h.x + side * 60, 112, true]].map(([sx, sy, high], i) => ({ x: sx as number, y: sy as number, high: !!high, p: SHINE[(i + k) % 3], seen: 0 })); this.say('smear', x, y + 20); }
+  /** A blast around a point. It settles nothing: what is still in several places stays unhurt. */
+  scorch(x: number, y: number, r: number, harm: number, all = false) { for (const f of this.strays) { if (f.state === 'ghost' || f.state === 'dead') continue; const o = chest(this.pose(f)), d = hypot(o[0] - x, o[1] - y); if (d > r + 17 || !all && d < 21) continue; f.hp -= harm; f.pain = 1; this.say('hit', ...o); if (f.hp <= 0) { f.state = 'dead'; f.t = 0; this.say('enemyDie', f.x, f.y + 20); } } }
+  /** A nuke: everything real, whether it can be shot now or not. */
+  nuke(x: number, harm: number) {
+    this.scorch(x, 60, 330, harm, true); for (const v of this.vigils) if (!v.dead) { v.hp -= harm; v.pain = 1; if (v.hp <= 0) { v.dead = .001; this.say('enemyDie', ...weight(clock(v))); } }
+    const v = this.vow, c = this.choir; if (v && !v.dead) { v.hp = nuked(v.hp, PACT.hp); v.pain = 1; } if (c.on && !c.over) { c.hp = nuked(c.hp, c.full); c.pain = 1; this.say('hit', CHOIR.x, CHOIR.high); }
+  }
   step(dt: number, h: Target, gaze: Gaze, alive: boolean) {
     this.events.length = 0; this.held = 0; const near = (x: number, w: number, y0: number, y1: number) => !!gaze && hypot(max(0, abs(gaze[0] - x) - w), max(0, y0 - gaze[1], gaze[1] - y1)) < LOOK;
     SLABS.forEach(([x, w, y], i) => this.watch(this.slabs[i], near(x, w - 6, y - 26, y + 4), dt, x, y)); WALLS.forEach((x, i) => this.watch(this.walls[i], near(x, 6, 0, 190), dt, x, 60));
@@ -90,6 +97,6 @@ export class Room {
     const was = c.t, long = SONG.rest + SONG.call * L.warn + SONG.fly + SONG.burn + .3, hot = c.hp < c.full * .55; c.t += dt; if (was < SONG.rest && c.t >= SONG.rest) this.say('choirCall', CHOIR.x); const b = SONG.rest + SONG.call * L.warn; if (was < b && c.t >= b) this.say('choirFire', CHOIR.x); const e = b + SONG.fly + SONG.burn; if (was < e && c.t >= e) this.say('choirEnd', CHOIR.x); if (c.t > long) { c.t = hot ? .6 : 0; c.volley++; c.way = this.chance() < .5 ? -1 : 1; c.shift = (this.chance() - .5) * STRIPE; if (hot && c.volley % 2 && !this.strays.length) this.add(h.x + (h.x > CHOIR.x ? -170 : 170), h.x); }
     const seen = near(CHOIR.x - CHOIR.gate, 10, CHOIR.sill - 28, CHOIR.sill + 28) || near(CHOIR.x + CHOIR.gate, 10, CHOIR.sill - 28, CHOIR.sill + 28), old = c.told; c.told = clamp(c.told + (seen ? dt / .2 : -dt / .8), 0, 1); if (seen) this.held = 1; if (old < .5 && c.told >= .5) { this.say('collapse', CHOIR.x, CHOIR.sill); this.looks++; }
     const s = song(c, L.warn); if (s.burn > .9) { c.shift += c.way * (hot ? 34 : 22) * dt * ease((c.t - b - SONG.fly - .5) / .5); if (h.y < 46 && fire(c, h.x) > SONG.deep && c.t > b + SONG.fly + .1) h.blow(h.x + c.way, 'The Choir'); }
-    if (s.open > .5) for (const q of h.shots) if (!q.dead && hypot(q.x - CHOIR.x, q.y - CHOIR.high) < 24) { q.dead = true; c.hp -= h.power ?? 1; c.pain = 1; this.say('hit', q.x, q.y); if (c.hp <= 0) { c.over = .01; for (const f of this.strays) { f.state = 'dead'; f.t = 0; } this.say('choirDie', CHOIR.x, CHOIR.high); return; } }
+    if (s.open > .5) for (const q of h.shots) if (!q.dead && hypot(q.x - CHOIR.x, q.y - CHOIR.high) < 24 + (q.wide ?? 0)) { q.dead = true; c.hp -= harm(h, q); c.pain = 1; this.say('hit', q.x, q.y); if (c.hp <= 0) { c.over = .01; for (const f of this.strays) { f.state = 'dead'; f.t = 0; } this.say('choirDie', CHOIR.x, CHOIR.high); return; } }
   }
 }
