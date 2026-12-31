@@ -74,7 +74,7 @@ export class Hero {
     // The rifle's flash is gone before its next shot, or the gun would never seem to move.
     this.fire = max(0, this.fire - dt * (this.weapons[this.hand]?.id === 'rifle' ? 12 : 7)); this.pull(dt, k);
     // What burst or struck in the last step is gone now. A missile that meets the ground stays one step longer, so that it can burst there.
-    this.shots = this.shots.filter(s => !s.dead); for (const s of this.shots) { const g = s.gun; s.t += dt; seek(s, this.prey, dt); if (s.tail) { s.tail.unshift([s.x, s.y]); if (s.tail.length > 9) s.tail.pop(); } s.x += s.vx * dt; s.y += s.vy * dt; if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1)); if (g?.life && s.t > g.life) s.dead = s.burst = true; if (g?.blast && s.y <= this.floor(s.x, s.y + 8)) s.dead = true; }
+    this.shots = this.shots.filter(s => !s.dead); for (const s of this.shots) { const g = s.gun; s.t += dt; if (g?.tight && s.t >= g.tight[0] && s.t - dt < g.tight[0]) s.power! /= g.tight[1]; seek(s, this.prey, dt); if (s.tail) { s.tail.unshift([s.x, s.y]); if (s.tail.length > 9) s.tail.pop(); } s.x += s.vx * dt; s.y += s.vy * dt; if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1)); if (g?.life && s.t > g.life) s.dead = s.burst = true; if (g?.blast && s.y <= this.floor(s.x, s.y + 8)) s.dead = true; }
     this.shots = this.shots.filter(s => !(s.dead && s.burst) && (s.dead || abs(s.x - this.x) < half * 2 + 40 && s.y > this.floor(s.x, s.y) - 4 && abs(s.y - this.y) < this.sight));
   }
   /** Lets go of the claw without a leap. */ private drop() { if (this.claw && this.claw.state !== 'back') { this.claw.state = 'back'; this.claw.t = 0; this.claw.id = null; } if (this.on === 'rope') { this.on = null; this.slip = .15; } this.loose = false; }
@@ -196,7 +196,7 @@ export class Hero {
     // Flames waver a little. Everything else leaves straight for the point he aims at, seekers too; they bend afterwards.
     const n = this.count++, off = gun.id === 'flame' ? .07 * sin(n * 2.4) : 0; if (off) { const c = cos(off), q = sin(off); [ux, uy] = [ux * c - uy * q, ux * q + uy * c]; }
     const [many, side] = gun.fan ?? [1, 0]; for (let i = 0; i < many; i++) {
-      const w = many > 1 ? side * (2 * i / (many - 1) - 1) : 0, c = cos(w), q = sin(w), s: Shot = { x: this.x + mx, y: this.y + my, vx: (ux * c - uy * q) * gun.speed, vy: (ux * q + uy * c) * gun.speed, t: 0, gun, power: gun.power * (this.duel ? gun.boss ?? 1 : 1), wide: gun.wide?.[0] }; if (gun.turn) s.tail = []; this.shots.push(s);
+      const w = many > 1 ? side * (2 * i / (many - 1) - 1) : 0, c = cos(w), q = sin(w), s: Shot = { x: this.x + mx, y: this.y + my, vx: (ux * c - uy * q) * gun.speed, vy: (ux * q + uy * c) * gun.speed, t: 0, gun, power: gun.power * (this.duel ? gun.boss ?? 1 : 1) * (gun.tight?.[1] ?? 1), wide: gun.wide?.[0] }; if (gun.turn) s.tail = []; this.shots.push(s);
     }
   }
   /** Flickers while he cannot be hurt. */
