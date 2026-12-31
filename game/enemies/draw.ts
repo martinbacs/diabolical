@@ -16,7 +16,7 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
   if (f.kind === 'husk') {
     const air = !f.ground, coil = f.mode === 'coil' ? ease(f.t / (.34 * W)) : 0, ph = f.x * d / (9.5 * K), bob = air ? 0 : abs(sin(ph)) * 2.2, bx = x + hurt - d * coil * 5, by = y + 20 + bob - coil * 7, tilt = air ? max(-.5, min(.6, f.vy / 420)) : coil * .22 + sin(ph) * .07;
     // Four arms where legs should be. The far pair is a little behind.
-    for (const [k, off, z] of [[0, 9, 30], [1, -8, 30], [2, 11, 47], [3, -6, 47]]) { const q = ph + [0, PI * .9, PI, PI * 1.9][k], hx = bx + d * (off * cos(tilt)), hy = by - 3 + off * sin(tilt), fx = air ? hx + d * (off > 0 ? 9 : -10) : x + d * (off + sin(q) * 9), fy = air ? y + (off > 0 ? 8 : 3) + 2 : y + 3.5 + max(0, cos(q)) * 6; arm(put, hx, hy, fx, fy, 5.1, (off > 0 ? 1 : -1) * d, z); }
+    for (const [k, off, z] of [[0, 9, 30], [1, -8, 30], [2, 11, 47], [3, -6, 47]]) { const q = ph + [0, PI * .9, PI, PI * 1.9][k], hx = bx + d * (off * cos(tilt)), hy = by - 3 + off * sin(tilt), fx = air ? hx + d * (off > 0 ? 9 : -10) : x + d * (off + sin(q) * 9), fy = air ? y + (off > 0 ? 8 : 3) + 2 : y + 3.5 + max(0, cos(q)) * 6; arm(put, hx, hy, fx, fy, 4.9, (off > 0 ? 1 : -1) * d, z); }
     put('husk', bx, by, tilt * d, 38, d, 15);
   } else if (f.kind === 'moth') {
     const near = 1 - .72 * f.depth, S = 14 * near, z = 44 - f.depth * 330, dive = f.mode === 'dive', lock = f.mode === 'lock' ? ease(f.t / .3) : 0, flap = dive ? -.75 : sin(t * (f.mode === 'lock' ? 26 : 13) + f.id) * .62 + .15 + lock * .4, tilt = dive ? atan2(f.vy, abs(f.vx)) : lock * -.3 + sin(t * 3 + f.id) * .12, X = x + hurt;
@@ -28,7 +28,7 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
   } else if (f.kind === 'bearer') {
     // A husk that learned to stand. Its jaws point up and hold the coal like a bowl.
     const W2 = BEARER.lean * W, back = f.mode === 'lean' ? ease(f.t / (W2 * .7)) : 0, whip = f.mode === 'spent' ? 1 - ease(f.t / .45) : 0, ph = f.x * d / (7 * K), go = f.vx ? 1 : 0, rock = go * sin(ph) * .09 + sin(t * 2.2 + f.id) * .03, lean = 1.32 + rock + back * .42 - whip * .75, X = x + hurt - d * (back * 4 - whip * 5), by = y + 19 + go * abs(cos(ph)) * 1.6 - back * 3;
-    for (const [q, z] of [[0, 30], [PI, 46]]) { const s = q ? 1 : -1; arm(put, X + d * s * 2, by - 5, x + d * (s * 5 + go * sin(ph + q) * 6), y + 3.5 + go * max(0, cos(ph + q)) * 4, 5.8, d, z); }
+    for (const [q, z] of [[0, 30], [PI, 46]]) { const s = q ? 1 : -1; arm(put, X + d * s * 2, by - 5, x + d * (s * 5 + go * sin(ph + q) * 6), y + 3.5 + go * max(0, cos(ph + q)) * 4, 5.6, d, z); }
     // Its arms hang, and grab its own knees when it leans back.
     for (const s of [-1, 1]) arm(put, X + d * 3 * s, by + 8, X + d * (7 + 3 * s + whip * 9 - back * 3), y + 11 + 2 * sin(t * 3 + s) + whip * 12, 4.6, -d, s > 0 ? 48 : 28);
     put('husk', X, by, lean * d, 38, d, 17);
