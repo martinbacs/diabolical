@@ -13,3 +13,4 @@
 .volumes{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px}.volumes label{display:flex;align-items:center;gap:10px;min-height:44px}.volumes input{width:150px;height:28px;accent-color:#c22534}.volumes input:focus-visible{outline:2px solid #59e6ff;outline-offset:2px}
 nav{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;padding:6px 16px;font-size:15px;color:#a4968c}nav button,nav a{all:unset;cursor:pointer;padding:8px 0}nav button:hover,nav a:hover{color:#efe2cf}nav a{color:#ff8f86}nav span{margin-left:auto}
 @media(prefers-reduced-motion:reduce){#say,#boss-bar i,#breath{transition:none}#life i:not(.gone){animation:none}#life i.gone{animation-duration:1ms}}
+.version{position:absolute;top:12px;right:12px;padding:4px 12px;background:#050307d0;border-radius:4px;font-size:16px}
