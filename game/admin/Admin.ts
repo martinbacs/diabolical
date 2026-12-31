@@ -8,7 +8,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 export class Admin {
   on = false; /** The runs read this one object. */ readonly cheats: Cheats = { immune: false, power: 1, breath: false, struck: (what, x, y) => this.struck(what, x, y) };
   // What F2 switches on: the user's own last choice, at first immune and five times the damage.
-  private want = { immune: true, power: 5, breath: false, boxes: false }; private slow = 1; private bare = false;
+  private want = { immune: true, power: 5, breath: false, boxes: false, torn: false }; private slow = 1; private bare = false;
   private hits: Hit[] = []; private flash = 0; private gaps: number[] = []; private last = 0; private drawn = 0; private total = 0; private worst = 0; private stutters = 0; private quietUntil = 0; private shown = 0;
   private panel = document.createElement('div'); private tag = document.createElement('div'); private canvas = document.createElement('canvas'); private pen = this.canvas.getContext('2d')!; private buttons: Record<string, HTMLButtonElement> = {}; private info = document.createElement('p'); private list = document.createElement('p'); private text = document.createElement('textarea');
   constructor(private host: Host) {
@@ -21,20 +21,20 @@ export class Admin {
     pick.onchange = () => { const s = SPOTS[+pick.value]; pick.value = ''; pick.blur(); if (s) this.go(s); }; this.panel.append(pick, this.text); host.view.querySelector('canvas')!.after(this.canvas); host.view.append(this.panel, this.tag);
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.toggle(); return; } if (!this.on || (e.target as HTMLElement).closest?.('textarea,select')) return;
-      const id = Object.keys(this.acts)[+(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0) - 1]; if (id && (!e.repeat || id === 'step')) { e.preventDefault(); this.acts[id](); }
+      const digit = /^Digit(\d)$/.exec(e.code)?.[1], id = digit && Object.keys(this.acts)[(+digit + 9) % 10]; if (id && (!e.repeat || id === 'step')) { e.preventDefault(); this.acts[id](); }
     });
   }
   // In the order of the number keys.
   private acts: Record<string, () => void> = {
     immune: () => { this.want.immune = !this.want.immune; this.set(); }, power: () => { this.want.power = POWER[(POWER.indexOf(this.want.power) + 1) % POWER.length]; this.set(); }, breath: () => { this.want.breath = !this.want.breath; this.set(); }, boxes: () => { this.want.boxes = !this.want.boxes; this.set(); },
-    slow: () => { this.slow = SLOW[(SLOW.indexOf(this.slow) + 1) % SLOW.length]; this.set(); }, freeze: () => { const s = this.host.stage(); if (s) s.frozen = !s.frozen; this.set(); }, step: () => { const s = this.host.stage(); if (s) { s.frozen = true; s.nudge = 1; } this.set(); }, report: () => void this.copy(), hide: () => { this.bare = !this.bare; this.set(); },
+    slow: () => { this.slow = SLOW[(SLOW.indexOf(this.slow) + 1) % SLOW.length]; this.set(); }, freeze: () => { const s = this.host.stage(); if (s) s.frozen = !s.frozen; this.set(); }, step: () => { const s = this.host.stage(); if (s) { s.frozen = true; s.nudge = 1; } this.set(); }, report: () => void this.copy(), hide: () => { this.bare = !this.bare; this.set(); }, torn: () => { this.want.torn = !this.want.torn; this.set(); },
   };
   toggle() { this.on = !this.on; if (this.on) this.bare = false; else { this.slow = 1; this.text.hidden = true; const s = this.host.stage(); if (s) s.frozen = false; } this.set(); }
   /** The music keeps its own pace, so a slowed fight must not wait for it. */ get slowed() { return this.on && this.slow !== 1; }
   private set() {
-    const { on, want, cheats: c } = this, s = this.host.stage(); c.immune = on && want.immune; c.power = on ? want.power : 1; c.breath = on && want.breath; if (s) s.look.speed = this.slow; try { localStorage.setItem(KEY, JSON.stringify(want)); } catch { /* optional */ }
-    const label = (id: string, text: string, down: boolean) => { const b = this.buttons[id], n = Object.keys(this.acts).indexOf(id) + 1; b.textContent = `${n}  ${text}`; b.classList.toggle('on', down); if (id !== 'step' && id !== 'report' && id !== 'hide') b.setAttribute('aria-pressed', String(down)); };
-    label('immune', want.immune ? 'Immune' : 'Can be hurt', want.immune); label('power', `Damage x${want.power}`, want.power > 1); label('breath', 'Endless stamina', want.breath); label('boxes', 'Hitboxes', want.boxes); label('slow', this.slow === 1 ? 'Full speed' : `Speed ${this.slow * 100}%`, this.slow !== 1); label('freeze', 'Freeze', !!s?.frozen); label('step', 'One step', false); label('report', 'Copy report', false); label('hide', 'Hide panel', false);
+    const { on, want, cheats: c } = this, s = this.host.stage(); c.immune = on && want.immune; c.power = on ? want.power : 1; c.breath = on && want.breath; c.torn = on && want.torn; if (s) s.look.speed = this.slow; try { localStorage.setItem(KEY, JSON.stringify(want)); } catch { /* optional */ }
+    const label = (id: string, text: string, down: boolean) => { const b = this.buttons[id], n = (Object.keys(this.acts).indexOf(id) + 1) % 10; b.textContent = `${n}  ${text}`; b.classList.toggle('on', down); if (id !== 'step' && id !== 'report' && id !== 'hide') b.setAttribute('aria-pressed', String(down)); };
+    label('immune', want.immune ? 'Immune' : 'Can be hurt', want.immune); label('power', `Damage x${want.power}`, want.power > 1); label('breath', 'Endless stamina', want.breath); label('boxes', 'Hitboxes', want.boxes); label('slow', this.slow === 1 ? 'Full speed' : `Speed ${this.slow * 100}%`, this.slow !== 1); label('freeze', 'Freeze', !!s?.frozen); label('step', 'One step', false); label('report', 'Copy report', false); label('hide', 'Hide panel', false); label('torn', 'Shoot him apart', want.torn);
     this.shown = 0; this.reveal();
   }
   private reveal() { const go = this.on && !!this.host.stage() && !!this.host.world(); this.panel.hidden = !go || this.bare; this.tag.hidden = !go || !this.bare; this.canvas.hidden = !go; }
@@ -72,7 +72,7 @@ export class Admin {
   report(): string {
     const w = this.host.world(), s = this.host.stage(); if (!w || !s) return 'Nothing is running yet.'; const gl = s.renderer.gl, x = gl.getExtension('WEBGL_debug_renderer_info'), c = this.cheats, h = w.hero, build = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.split('/').pop() ?? 'unknown';
     return ['DIABOLICAL test report', `Where: ${this.where(w)} (x ${Math.round(h.x)}, y ${Math.round(h.y)}), ${LEVELS[w.level].name}, ${clock(w.seconds)} played, ${w.deaths} deaths, ${w.health} of ${w.max} hits left`,
-      `Admin: ${this.on ? `on, ${c.immune ? 'immune' : 'can be hurt'}, damage x${c.power}${c.breath ? ', endless stamina' : ''}${this.slow !== 1 ? `, speed ${this.slow * 100}%` : ''}` : 'off'}`, w.boss ? `Boss: ${w.boss.name}, ${w.boss.phase}, ${Math.round(Math.max(0, w.boss.share) * 100)}% left` : '',
+      `Admin: ${this.on ? `on, ${c.immune ? 'immune' : 'can be hurt'}, damage x${c.power}${c.breath ? ', endless stamina' : ''}${c.torn ? ', shoot him apart' : ''}${this.slow !== 1 ? `, speed ${this.slow * 100}%` : ''}` : 'off'}`, w.boss ? `Boss: ${w.boss.name}, ${w.boss.phase}, ${Math.round(Math.max(0, w.boss.share) * 100)}% left` : '',
       `Speed: ${Math.round(this.fps)} fps now, ${this.total ? Math.round(1000 * this.drawn / this.total) : 0} on average, worst frame ${Math.round(this.worst)} ms, ${this.stutters} stutters over 50 ms`, `Picture: ${s.renderer.canvas.width} x ${s.renderer.canvas.height}, detail ${Math.round(s.quality * 100)}%${s.light ? ', light mode' : ''}, ${x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unknown graphics card'}`,
       `Hits: ${this.hits.length}${this.hits.length ? ` (${this.tally().map(([k, n]) => `${k} ${n}`).join(', ')})` : ''}`, ...this.hits.slice(-12).map(q => `  ${clock(q.at)} ${q.what}, ${q.where}${q.free ? '' : ', cost health'}`), `Build: ${build}`].filter(Boolean).join('\n');
   }

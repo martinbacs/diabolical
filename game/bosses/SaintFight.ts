@@ -175,6 +175,6 @@ export function step(s: Fight, h: Target, dt: number) {
   for (const c of s.coals) { c.t += dt; if (c.t >= c.fly) { c.dead = true; if (Math.abs(h.x - c.x) < 13 + HALF && h.y < 24) h.blow(c.x, 'Falling coal'); s.fires.push({ x: c.x, t: 0 }); say(s, 'coalLand', c.x); } } s.coals = s.coals.filter(c => !c.dead);
   for (const f of s.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 8 + HALF && h.y < 7) h.blow(f.x, 'Fire on the floor'); } s.fires = s.fires.filter(f => f.t < .9);
   for (const w of s.waves) { w.t += dt; w.x += w.d * 130 * dt; if (Math.abs(h.x - w.x) < (w.fire ? 8 : 5) + HALF && h.y < (w.fire ? 14 : 10)) h.blow(w.x, w.fire ? 'Skull fire' : 'Floor wave'); } s.waves = s.waves.filter(w => Math.abs(w.x) < 190);
-  const open = targets(s); for (const b of h.shots) if (!b.dead) for (const [x, y, r] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; s.hits++; say(s, 'hit', b.x, b.y); if (!s.only) s.hp -= h.power ?? 1; break; }
+  const open = targets(s); for (const b of h.shots) if (!b.dead) for (const [x, y, r] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; s.hits++; s.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy }); if (!s.only) s.hp -= h.power ?? 1; break; }
   if (s.hp <= 0) { s.attacks = []; s.bolts = []; s.coals = []; s.fires = []; s.waves = []; if (s.phase === PHASES.length - 1) { s.won = true; say(s, 'bossDie', 0, 80); } else { say(s, 'break', 0, 80); s.phase++; s.hp = PHASES[s.phase].hp; s.step = 0; s.bar = -1; s.deck = []; s.change = 2; s.wait = .5; } }
 }
