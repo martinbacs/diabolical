@@ -1,13 +1,14 @@
-// The four weapons, the nuke, and how he comes by them. Every number that can be tuned is in this file. No drawing, no clock.
-// Damage is counted in rifle shots: 1 is what one shot of the standard rifle does.
-export type Gun = 'rifle' | 'flame' | 'missile' | 'seeker';
+// The five weapons, the nuke, and how he comes by them. Every number that can be tuned is in this file. No drawing, no clock.
+// Damage is counted so that the standard rifle does 7.5 a second: every boss is timed for that. It fires twelve, so one of them does five eighths.
+export type Gun = 'rifle' | 'fan' | 'flame' | 'missile' | 'seeker';
 /** What a hand can hold. gap: seconds between shots. power: what one shot does. */
 export interface Weapon {
   id: Gun; name: string; gap: number; speed: number; power: number; /** seconds a shot lives; without it, until it leaves the picture */ life?: number;
-  /** How far beside a target a shot still counts, at first and at the end of its life. */ wide?: [number, number]; /** It bursts: how far, and what that does to whatever stands beside the target. */ blast?: [number, number]; /** How fast it turns after a target, radians a second. */ turn?: number; /** The sound it leaves with, and how close together those may be. */ sound: string; every?: number;
+  /** How far beside a target a shot still counts, at first and at the end of its life. */ wide?: [number, number]; /** It bursts: how far, and what that does to whatever stands beside the target. */ blast?: [number, number]; /** How fast it turns after a target, radians a second. */ turn?: number; /** It fires several at once: how many, and how far to each side of the aim the outermost go, radians. */ fan?: [number, number]; /** For so many seconds its shots are still too close together to do more than this share: right at the muzzle the flames are stronger. */ tight?: [number, number]; /** What is left of its power in a boss fight. */ boss?: number; /** The sound it leaves with, and how close together those may be. */ sound: string; every?: number; /** How loud it still is in a long burst: the ear has it by then. */ hush?: number;
 }
 export const WEAPONS: Record<Gun, Weapon> = {
-  /** Good everywhere. 7.5 a second. */ rifle: { id: 'rifle', name: 'Rifle', gap: .13, speed: 330, power: 1, sound: 'shot' },
+  /** A machine gun: small shots, close together, all of them where he aims. Good everywhere, best nowhere but in precision. 7.5 a second. */ rifle: { id: 'rifle', name: 'Rifle', gap: 5 / 60, speed: 400, power: .625, sound: 'shot', hush: .6 },
+  /** A wide cone that reaches across the picture. Each shot does little, so it is for many weak things at once. Of what stands alone most of it goes past, and a boss is too big to mind splinters. */ fan: { id: 'fan', name: 'Scattergun', gap: .3, speed: 310, power: .5, wide: [1, 8], fan: [9, .46], tight: [.1, .75], boss: .4, sound: 'scatter', hush: .7 },
   /** Brutal, and only close by: 12 a second within 105. */ flame: { id: 'flame', name: 'Flamethrower', gap: .08, speed: 300, power: 1, life: .35, wide: [1, 10], sound: 'flame', every: .12 },
   /** A little slower, and it hurts: the hardest single blow there is, 10 a second, and it bursts. For what is big and slow. */ missile: { id: 'missile', name: 'Missile', gap: .35, speed: 255, power: 3.6, wide: [3, 3], blast: [34, 1.6], sound: 'rocket' },
   /** Finds its own way, and does the least: 6.8 a second. */ seeker: { id: 'seeker', name: 'Seeker', gap: .19, speed: 215, power: 1.3, life: 2.2, wide: [2, 2], turn: 6, sound: 'seeker' },
@@ -20,7 +21,7 @@ export const DROPS = { chance: .1, more: .06, pause: 5, nuke: .14, lies: 16, mos
 /** Dying takes his weapons and leaves the rifle. nukes: what he comes back with at least. */ export const DEATH = { weapons: true, nukes: 1 };
 /** What a boss has left after a nuke. It never ends a phase. */ export const nuked = (hp: number, full: number) => Math.min(hp, Math.max(full * NUKE.least, hp - full * NUKE.share));
 /** A shot in the air. */
-export interface Shot { x: number; y: number; vx: number; vy: number; t: number; dead?: boolean; gun?: Weapon; /** what it does, in rifle shots */ power?: number; /** how far beside a target it still counts */ wide?: number; /** how much it turned in this step, radians */ turned?: number; /** what it is after */ goal?: [number, number] | null; /** where it has been */ tail?: [number, number][]; burst?: boolean }
+export interface Shot { x: number; y: number; vx: number; vy: number; t: number; dead?: boolean; gun?: Weapon; /** what it does; 1 if left out */ power?: number; /** how far beside a target it still counts */ wide?: number; /** how much it turned in this step, radians */ turned?: number; /** what it is after */ goal?: [number, number] | null; /** where it has been */ tail?: [number, number][]; burst?: boolean }
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** A seeker looks for what lies ahead of it, the nearer the better, and stays with it. When that is gone, or was never settled, it flies straight on. prey: what can be hurt now. */
 export function seek(s: Shot, prey: readonly (readonly number[])[], dt: number) {
