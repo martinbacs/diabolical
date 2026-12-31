@@ -197,7 +197,8 @@ export class Hero {
     const s: Shot = { x: this.x + mx, y: this.y + my, vx: ux * gun.speed, vy: uy * gun.speed, t: 0 }; if (gun.id !== 'rifle') { s.gun = gun; s.power = gun.power; s.wide = gun.wide?.[0]; if (gun.turn) s.tail = []; } this.shots.push(s);
   }
   /** Flickers while he cannot be hurt. */
-  private get blink() { return this.safe > 0 && this.state === 'free' && floor(this.safe * 24) % 4 === 1; }
+  /** Doesn't blink while he can't be hurt: he throws a shadow that would blink with him. */ whole = false;
+  private get blink() { return !this.whole && this.safe > 0 && this.state === 'free' && floor(this.safe * 24) % 4 === 1; }
   private get crawling() { return this.prone && abs(this.vx) > 6; }
   private get running() { return this.grounded && abs(this.vx) > 24; }
   /** Moving at sprinting speed, and forwards. */ private get fast() { return this.grounded && this.vx * this.dir > 118; }

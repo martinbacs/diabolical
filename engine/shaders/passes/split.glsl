@@ -14,7 +14,7 @@ void main(){
  vec2 push=n*swell*13.*(1.-uK.w)*(1.-he),v=uv-push/uView.zw*.5;vec3 raw=texture(uC,uv).rgb,c=texture(uC,v).rgb;
  vec4 A=mix(texture(uW0,v),texture(uS0,uv),be);vec3 al=mix(texture(uW1,v).rgb,texture(uS1,uv).rgb,be);vec4 E=mix(texture(uW2,v),texture(uS2,uv),be);if(he>.5){A=H;al=texture(uH1,uv).rgb;E=vec4(0,1,0,0);}al*=al;
  // How much of the light gets here. More looks near his heart, where the ribs are.
- float T=1.,j=h21(floor(p/.7))*.9;for(int k=0;k<30;k++){float q=r*pow((float(k)+j)/30.,1.5);vec2 s=uAt+n*q;if(q>r-2.5)break;T*=1.-mix(.62,.24,uM.z)*bone(s)*smoothstep(3.,9.,q);if(he<.5)T*=1.-.8*step(.5,textureLod(uH0,at(s),0.).a);}
+ float T=1.,j=h21(floor(p/.7))*.9;for(int k=0;k<30;k++){float q=r*pow((float(k)+j)/30.,1.5);vec2 s=uAt+n*q;if(q>r-2.5)break;T*=1.-mix(.62,.24,uM.z)*bone(s)*smoothstep(1.,18.,q);if(he<.5)T*=1.-.8*step(.5,textureLod(uH0,at(s),0.).a);}
  // Once it is out nothing holds it back but himself.
  float M=uM.x;T=mix(T,mix(1.,.0,be),.9*M);
  float P=uK.y;vec3 N=vec3(A.xy+n*swell*1.4,0.);N.z=sqrt(max(.04,1.-dot(A.xy,A.xy)));N=normalize(N);vec3 to=vec3(uAt,8.)-vec3(p,A.z);float dd=length(to);to/=dd;
