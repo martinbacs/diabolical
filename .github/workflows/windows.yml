@@ -15,18 +15,11 @@ permissions:
 
 jobs:
   windows:
-    name: every zone starts on Windows ${{ matrix.ref }}
+    name: every zone starts on Windows
     runs-on: windows-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        # One time only: version 16, where zone 3 didn't start, to show that this check sees it.
-        ref: ['', 5563d0a]
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -36,7 +29,6 @@ jobs:
       - shell: bash
         run: |
           cp tools/windows/start.mjs "start.mjs"
-          if [ -n "${{ matrix.ref }}" ]; then git checkout -f ${{ matrix.ref }}; fi
           npx vite build
           npx vite preview --port 4173 --strictPort &
           sleep 5
@@ -44,5 +36,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stills ${{ matrix.ref || 'new' }}
+          name: stills
           path: stills
