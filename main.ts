@@ -37,7 +37,7 @@ function each() {
     $('boss').hidden = !b; if (b) { $('boss-name').textContent = `${b.name}: ${b.phase}`; ($('boss-bar').firstElementChild as HTMLElement).style.width = `${b.share * 100}%`; }
   }
   const { stamina, winded, refused } = run.hero, breath = $('breath'); (breath.firstElementChild as HTMLElement).style.transform = `scaleX(${stamina})`; breath.classList.toggle('full', stamina >= 1); breath.classList.toggle('winded', winded); breath.classList.toggle('refused', refused > 0); breath.classList.toggle('short', stamina < COST);
-  if (run instanceof Run && run.finished) { if (!leaving) { leaving = true; setTimeout(onward); } return; } if (run.finished && !ended) { ended = true; audio.play('won'); const d = run.deaths; open('It has swallowed you', `And it goes on, further down. ${LEVELS[run.level].name}, ${time(run.seconds)}, ${d === 0 ? 'without dying' : d === 1 ? 'one death' : `${d} deaths`}.`, 'Play again', () => stage!.run(fresh())); }
+  if (run instanceof Run && run.finished) { if (!leaving) { leaving = true; setTimeout(onward); } return; } if (run.finished && !ended) { ended = true; audio.play('won'); const d = run.deaths; open('It saw you', `And now you are somewhere else. What waits there is still being made. ${LEVELS[run.level].name}, ${time(run.seconds)}, ${d === 0 ? 'without dying' : d === 1 ? 'one death' : `${d} deaths`}.`, 'Play again', () => stage!.run(fresh())); }
 }
 fullscreen(view, $('fullscreen'));
 const hush = () => { $('sound').textContent = audio.volumes.mute ? 'Sound is off' : 'Sound is on'; $('sound').setAttribute('aria-pressed', String(!audio.volumes.mute)); };

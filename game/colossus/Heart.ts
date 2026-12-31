@@ -29,23 +29,23 @@ export interface Cue { at: number; kind: Attack; /** beats it lasts, or how many
 export interface Bar { name: string; beats: number; cues: Cue[] }
 const cue = (at: number, kind: Attack, more: Partial<Cue> = {}): Cue => ({ at, kind, ...more }), RANK: Record<Level, number> = { normal: 0, hard: 1, nightmare: 2 };
 export const PHASES: { name: string; side: Side; hp: number; bars: Bar[] }[] = [
-  { name: 'It Beats', side: 'wall', hp: 95, bars: [
+  { name: 'It Beats', side: 'wall', hp: 140, bars: [
     { name: 'Pulse', beats: 9, cues: [cue(4, 'wave'), cue(8, 'wave')] },
     { name: 'The Spoke', beats: 13, cues: [cue(4, 'jet', { long: 7 })] },
     { name: 'Clots', beats: 12, cues: [cue(4, 'clot'), cue(10, 'wave')] },
     { name: 'The Tide', beats: 13, cues: [cue(5, 'tide'), cue(10, 'jet', { long: 4, from: 'hard' }), cue(11, 'wave')] },
-    { name: 'Running Wheel', beats: 16, cues: [cue(4, 'jet', { long: 10 }), cue(9, 'wave')] } ] },
-  { name: 'Skin to Skin', side: 'heart', hp: 80, bars: [
+    { name: 'Running Wheel', beats: 16, cues: [cue(4, 'jet', { long: 10 }), cue(8, 'wave'), cue(12, 'wave')] } ] },
+  { name: 'Skin to Skin', side: 'heart', hp: 120, bars: [
     { name: 'Ribs', beats: 9, cues: [cue(4, 'spear')] },
     { name: 'Open Veins', beats: 11, cues: [cue(4, 'gush', { long: 6 }), cue(6, 'wave')] },
-    { name: 'Between Ribs', beats: 12, cues: [cue(4, 'spear'), cue(10, 'wave')] },
-    { name: 'Bled Dry', beats: 13, cues: [cue(4, 'gush', { long: 8 }), cue(7, 'spear')] } ] },
-  { name: 'It Will Not Stop', side: 'wall', hp: 150, bars: [
+    { name: 'Between Ribs', beats: 12, cues: [cue(4, 'spear'), cue(7, 'wave'), cue(11, 'wave')] },
+    { name: 'Bled Dry', beats: 13, cues: [cue(4, 'gush', { long: 8 }), cue(6, 'spear'), cue(11, 'wave')] } ] },
+  { name: 'It Will Not Stop', side: 'wall', hp: 250, bars: [
     { name: 'The Clench', beats: 13, cues: [cue(4, 'clench', { long: 4 })] },
-    { name: 'Two Spokes', beats: 24, cues: [cue(5, 'jet', { long: 17, both: true }), cue(10, 'wave'), cue(16, 'wave')] },
+    { name: 'Two Spokes', beats: 24, cues: [cue(5, 'jet', { long: 17, both: true }), cue(9, 'wave'), cue(13, 'clot'), cue(19, 'wave')] },
     { name: 'Teeth and Tide', beats: 18, cues: [cue(4, 'clench', { long: 3 }), cue(13, 'tide'), cue(17, 'wave')] },
-    { name: 'Bleeding Out', beats: 14, cues: [cue(3, 'clot'), cue(7, 'clench', { long: 3 })] },
-    { name: 'Cardiac', beats: 26, cues: [cue(4, 'jet', { long: 9, both: true }), cue(9, 'wave'), cue(17, 'clench', { long: 2 }), cue(24, 'tide')] } ] },
+    { name: 'Bleeding Out', beats: 15, cues: [cue(3, 'clot'), cue(7, 'clench', { long: 4 }), cue(13, 'wave')] },
+    { name: 'Cardiac', beats: 26, cues: [cue(4, 'jet', { long: 9, both: true }), cue(8, 'wave'), cue(12, 'wave'), cue(17, 'clench', { long: 2 }), cue(24, 'tide')] } ] },
 ];
 /** One attack on its way. t: seconds since it began; it strikes at warn. x: where it lands. valve: the one that burns, and can be hurt. n: how often it has struck. */
 export interface Act { kind: Attack; t: number; warn: number; n: number; done: boolean; x: number; dir: number; valve: number; long: number; both: boolean; hit: boolean }
