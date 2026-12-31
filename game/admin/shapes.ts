@@ -54,6 +54,7 @@ function fall(f: Down.Fall): Shape[] {
 function chest(f: Heart.Fight, at: number): Shape[] {
   if (f.won || f.change !== null) return []; const out: Shape[] = [], home = (x: number) => at + Heart.way(x, at);
   for (const q of f.waves) out.push(spot('Wave of blood', home(q.x), Heart.WAVE.r + 5, -8, Heart.WAVE.high)); for (const s of f.spears) { const u = s.t - s.warn; if (u > -Heart.SPEAR.lock && u < .14) out.push(spot('Its claws', home(s.x), Heart.SPEAR.r + 5, -8, TALL, u < 0)); } for (const s of f.souls) { const [x, y] = Heart.ground(s.X, s.Y); out.push(ball('Screaming dead', home(x), y, Heart.SOULS.r - 2)); }
+  for (const s of f.flames) { const [x, y] = Heart.ground(s.X, s.Y); out.push(ball('Flaming blood', home(x), y, Heart.FOUNT.r - 1)); }
   for (const q of f.drops) out.push(ball('Spat blood', home(q.x), q.y, Heart.SPIT.r - 1));
   for (const v of f.vessels) if (v.plant !== null && v.plant < .9) out.push({ name: 'Its vein', by: 'feet', area: box(home(v.x) - Heart.ROUSE.r - 5, home(v.x) + Heart.ROUSE.r + 5, -8, Heart.ROUSE.high), coming: v.plant > .05 });
   for (const a of f.attacks) {

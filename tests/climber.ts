@@ -9,13 +9,14 @@ function ahead(w: Colossus): Keys {
 }
 function reader(w: Colossus, i: number): Keys { const f = w.fight!, h = w.hero; if (i % 6 === 0) held = ahead(w); const o = Crown.targets(f)[0] ?? [h.x, 200]; return { ...held, aim: [o[0] - h.x, o[1] - h.y - 24], strike: true }; }
 /** The same for the fight in its chest. */
+/** Whether he goes for its vessels, or only ever shoots at its face. Both have to win. */ export const habit = { veins: true };
 function deeper(w: Colossus): Keys {
   const f0 = w.heart!, moves: Keys[] = [{}, { left: true }, { right: true }, { jump: true }, { left: true, jump: true }, { right: true, jump: true }, { left: true, sprint: true }, { right: true, sprint: true }], still: Keys[] = [{}, { left: true }, { right: true }, { right: true, jump: true }, { left: true, jump: true }]; let top = -1e9, pick = moves[0];
   // Closed: he goes where the nearest vessel is that still holds. In the last phase he keeps to one until it is cut.
-  const on = f0.vessels.filter(v => v.live && v.grown >= 1).sort((a, b) => Math.abs(Heart.way(a.x, w.hero.x)) - Math.abs(Heart.way(b.x, w.hero.x)))[0], off = on ? Heart.way(on.x, w.hero.x) : 0, want = Heart.shut(f0) && on && Math.abs(off) > 130 ? on : null;
+  const on = f0.vessels.filter(v => v.live && v.grown >= 1).sort((a, b) => Math.abs(Heart.way(a.x, w.hero.x)) - Math.abs(Heart.way(b.x, w.hero.x)))[0], off = on ? Heart.way(on.x, w.hero.x) : 0, want = habit.veins && Heart.shut(f0) && on && Math.abs(off) > 130 ? on : null;
   for (const a of moves) for (const b of still) { const q = structuredClone(f0), h = copy(w.hero); let i = 0, hit = false; h.shots = []; h.safe = 0; const t = target(h, () => { hit = true; }); for (; i < 84 && !hit; i++) beat(q, h, t, i < 12 ? a : b); const v = i * 100 - (want ? Math.abs(Heart.way(h.x, want.x)) * .5 : a === moves[0] ? 0 : 1); if (v > top) { top = v; pick = a; } } return pick;
 }
-function diver(w: Colossus, i: number): Keys { const f = w.heart!, h = w.hero; if (f.won || f.change !== null) return {}; if (i % 6 === 0) held = deeper(w); const s = inside(h.x), o = Heart.targets(f).sort((a, b) => Math.hypot(a[0] - s.p[0], a[1] - s.p[1]) - Math.hypot(b[0] - s.p[0], b[1] - s.p[1]))[0]; if (!o) return { ...held, aim: [0, 100] }; const X = o[0] - s.p[0], Y = o[1] - s.p[1]; return { ...held, aim: [X * s.t[0] + Y * s.t[1], X * s.u[0] + Y * s.u[1] - 24], strike: true }; }
+function diver(w: Colossus, i: number): Keys { const f = w.heart!, h = w.hero; if (f.won || f.change !== null) return {}; if (i % 6 === 0) held = deeper(w); const s = inside(h.x), all = Heart.targets(f), knots = habit.veins ? all.filter(o => o[3] === 2) : [], o = (knots.length ? knots : all.filter(o => o[3] < 2)).sort((a, b) => Math.hypot(a[0] - s.p[0], a[1] - s.p[1]) - Math.hypot(b[0] - s.p[0], b[1] - s.p[1]))[0]; if (!o) return { ...held, aim: [0, 100] }; const X = o[0] - s.p[0], Y = o[1] - s.p[1]; return { ...held, aim: [X * s.t[0] + Y * s.t[1], X * s.u[0] + Y * s.u[1] - 24], strike: true }; }
 export function climber(w: Colossus, i: number): Keys {
   const h = w.hero, k: Keys = {};
   if (w.scene === 'climb') {
