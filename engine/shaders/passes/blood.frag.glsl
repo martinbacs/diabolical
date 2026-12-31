@@ -12,11 +12,11 @@ float shape(vec2 p,float px,float T){
   if(b.z<.5){vec2 e=d;e+=(vec2(vn(d*1.7+s*31.),vn(d*1.7+s*57.+9.))-.5)*.75;h=1.-length(vec2(e.x>0.?e.x:e.x/L,e.y*(1.+.35*back)));
    for(int i=0;i<3;i++){float j=float(i),t=fract(T*2.2+j*.37+s*7.);h=max(h,lump(d,vec2(-1.-1.5*t*b.y-.3*j,(h11(j+s*50.)-.5)*1.5),.3*(1.-t)+.08));}h*=.62*min(thin,1.6);}
   else{ // one of the dead: a skull, upright, its jaw torn open, and the shroud it is dragged out of, as wide as itself and in rags
-   vec2 e=q/r;float gape=.5+.12*sin(T*20.+s*9.),m=abs(e.x);float skull=1.-length((e-vec2(0.,.22))/vec2(.98,.92)),jaw=1.-max(m/.6,abs(e.y+.62+gape*.3)/.5);h=max(skull,min(jaw,.4)*1.1);bool face=h>0.;
+   vec2 e=q/r;float gape=.5+.12*sin(T*20.+s*9.),m=abs(e.x);float skull=1.-length((e-vec2(0.,.22))/vec2(.98,.92)),jaw=1.-length(vec2(m/(.62+.2*(e.y+.6)),(e.y+.62+gape*.3)/.56));h=max(skull,min(jaw,.4)*1.1);bool face=h>0.;
    if(!face){float rag=vn(vec2(d.y*3.2+s*40.,back*.8+T*5.)),len=(1.+1.5*b.y)*(.35+rag);h=min((1.05-abs(d.y)-.12*back)*.8,(len-back)*.5);if(d.x>.2)h=-1.;h=h<0.?-1.:min(h+.1,.4);}
    else{float hole=min(length(vec2(m-.4,e.y-.2)/vec2(.27,.25)),min(length((e-vec2(0.,-.14))/vec2(.11,.16)),length((e-vec2(0.,-.62))/vec2(.33,.2+.1*gape))));h=hole<1.?.44:h<.07?.02:.2-.1*smoothstep(1.,1.5,hole);}}
  }else if(k==1){ // a clot: lumps under one skin. As it ripens it swells, its skin splits, and the light behind it shows
-  float swell=b.x,sit=b.y;vec2 d=q/r;d.y+=sit*.28;d/=1.+.34*swell+.05*swell*sin(T*26.+s*9.);d.y*=1.+.35*sit*(1.-swell);
+  float swell=b.x,sit=b.y>1.5?0.:b.y;vec2 d=q/r;d.y+=sit*.28;d/=1.+.34*swell+.05*swell*sin(T*26.+s*9.);d.y*=1.+.35*sit*(1.-swell);
   for(int i=0;i<6;i++){float j=float(i),w=j*2.4+s*6.28;vec2 e=vec2(cos(w),sin(w))*(.36+.12*sin(T*(1.6+3.*swell)+j*1.9+s*30.));h=join(h,lump(d,e,.5+.13*h11(j+s*40.)),.22);}
   h=join(h,lump(d,vec2(0),.78),.25);h=min(h*1.25,h*.9+.12);if(sit>.5&&q.y<-r*.72-1.5*vn(vec2(q.x*.6,s*9.)))return -1.;
   vec2 z=d*2.1+s*50.;z+=1.2*vec2(vn(z*1.4),vn(z.yx*1.4+5.));float split=abs(vn(z)-.5)+.02;float w=.015+.1*swell;if(h>.4&&split<w*.7)h=split<w*.3&&swell>.7?.1:.36-.1*swell;
@@ -40,10 +40,13 @@ float shape(vec2 p,float px,float T){
 void paint(){
  float px=uView.w*2./uGrid,T=floor(uT*20.)/20.;vec2 g=floor(P/px),p=(g+.5)*px;int k=int(a.x+.5);
  if(k==6){ // scratches in skin that is hot underneath: thin broken lines, dull red, each cooling in its own time. Never a flame
-  float w=(b.y*a.w+p.x-a.y),y=p.y-a.z,l=0.;for(int i=0;i<4;i++){float j=float(i),at=-1.5-3.6*j+1.6*(vn(vec2(w*.045,j*9.))-.5);if(abs(y-at)<px*.6&&vn(vec2(w*.11,j*17.+3.))>.36)l=max(l,smoothstep(.12+.5*h11(j+2.),1.,b.x+.25*(vn(vec2(w*.2,j*5.))-.5)));}
-  if(l<=.02)discard;l*=.85+.15*vn(vec2(w*.1,T*3.));vec3 c=mix(vec3(.13,.012,.004),vec3(.7,.13,.02),l*l);o=vec4(c*.8*l,.55*l);return;}
+  float w=(b.y*a.w+p.x-a.y),y=p.y-a.z,l=0.,cut=0.;for(int i=0;i<4;i++){float j=float(i),at=-1.5-3.6*j+2.4*(vn(vec2(w*.03,j*9.))-.5),d=abs(y-at)/px;if(d>1.6||vn(vec2(w*.07,j*17.+3.))<.34)continue;cut=max(cut,min(1.,b.x*3.));if(d<.6)l=max(l,smoothstep(.1+.45*h11(j+2.),.9,b.x+.25*(vn(vec2(w*.2,j*5.))-.5)));}
+  if(cut<=0.)discard;vec3 c=l>.02?mix(vec3(.2,.014,.004),vec3(.95,.22,.03),l*l):vec3(.012,.004,.004);o=vec4(c*cut,cut*.85);return;}
  float h=shape(p,px,T);vec4 f=blood(h,g,b.w,T);
+ bool calm=k==1&&b.y>1.5; // a lump that is not danger: 2 can be shot apart, pale bone; 3 is only flesh, dark. Neither burns
+ if(calm&&f.a>0.){float l=dot(f.rgb,vec3(.4));f.rgb=b.y<2.5?l*vec3(1.,.86,.68)+vec3(.05,.04,.035):l*vec3(.45,.09,.1)+vec3(.04,.004,.01);}
  if(f.a<=0.){
+  if(calm)discard;
   vec2 up=k==0?-vec2(cos(b.x),sin(b.x))*b.y+vec2(0,.55):vec2(0,1);float len=k==0?a.w*2.2:k==2?a.w*1.1:k==4?17.:k==3?15.:a.w*.9+6.;len=clamp(len,5.,24.);
   vec2 n=(p-a.yz+vec2(k==4?b.y*a.w:0.,0))/len; // along the road for tiles, so that they fit together
   float t=T*2.4,tongue=vn(vec2(n.x*3.6+b.w*31.*float(k!=4),n.y*1.1-t)),tip=vn(vec2(n.x*5.+9.,n.y*2.2-t*1.7));
