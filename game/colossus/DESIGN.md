@@ -34,14 +34,16 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 
 ## CrownFight.ts, the contract
 
-Everything that hurts is in his own plane and comes at him from its mouth, its fingers or what lived behind its eye. He takes it to pieces and it takes his ground to pieces, and both last.
+Everything that hurts is in his own plane and comes at him from its mouth, its fingers or the hole where its eye was. He takes it to pieces and it takes his ground to pieces, and both last.
 
 - `x` is flat, 0 in the middle, `LANES` = 6 pieces, `middle(i)` the middle of one. `gone[i]`: bitten off. `floorAt(f, x)`, `firm(f, x)`. `GAPS` are far round the halo, for the picture and the scene after.
 - `side` -1 or 1: where its face is. `cross` in a bar sends it over (`CROSS` seconds, harmless).
 - **Fingers**, one per piece: they lift, follow him within their piece until `STAB.lock` before the blow, stab, and stay stuck for `STAB.stuck` beats. Harmless then, and can be shot off (`STAB.hp`); that also hurts it. A cut finger never comes back, in any phase. `stab`: the one over him. `roll`: all in turn. `chord`: every other, then the rest. Where the finger is gone, `stab` becomes a spit.
 - **Mouth:** `spit`, clods at him, can be shot. `wave`, along the halo from its side: jump; a gap stops it. `bite`: draws back, the place is settled `BITE.lock` seconds before the blow, everything from its side up to there hurts. Run away from it. Then its teeth are stuck for `BITE.stuck` beats and a shot into the mouth does `BITE.harm` times as much; then the piece is torn off, unless its neighbour is gone or `BITE.most` are.
-- **Demon** (phase 2): walks harmlessly; crouches with its claws back and leaps, or with its claws down and rakes; then stands spent for `DEMON.rest` beats and takes double.
-- What he shoots at all the time: the nearest eye in phase 1, the one in its forehead later (half harm while the demon lives). The zone sets `eye` before each step, so that what he aims at is what he hits.
+- **Its burst eye** (phase 2, `clutch`): the hand on that side closes over the hole and squeezes, `CLUTCH.every` beats apart. Clots fly in an arc to the piece he stands on and every other piece from there, so the one beside him is always free, and burn for `CLUTCH.burn` seconds where they land. They can be shot. Every finger lies there only if he left it: shots through the fingers do half and wear the lowest one down; with one missing, one clot more gets out. When it lets go, the hole lies bare for `CLUTCH.open` beats and shots do `CLUTCH.harm` times as much. Its face stays on one side in this part.
+- What he shoots at all the time: the nearest eye in phase 1, the hole in phase 2, the eye in its forehead in phase 3, which its bowed head brings down into the picture. The zone sets `eye` and `wound` before each step, and `aim()` follows the round halo, so that what he aims at is what he hits (`crown-aim.test.ts`: from everywhere, also in a 4 to 3 window and beside the test panel).
+- Length: 20 to 26 seconds a part with the rifle if every shot hits, about 110 in all at 60 % (it was 185: the user felt it drag).
+- The goat demon that used to climb out of the eye made no sense there. It is saved, with rules, movements and sculptures, in `Stalker.ts` for another encounter.
 - Tests: `crown.test.ts` (rules), `crown.solve.ts` and `crown-ways-*` (a search that finds a way through every bar without shooting).
 
 ## Second pass: the hook and its own vermin
