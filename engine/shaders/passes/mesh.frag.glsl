@@ -10,10 +10,7 @@ struct Skin{vec2 n;float ao,g,f;vec3 c;};
 Skin at(vec2 u){vec4 a=texture(uHA,u),b=texture(uHB,u),c=texture(uHC,u);return Skin(a.xy/max(a.a,.01),c.g,b.a,c.a,b.rgb*b.rgb);}
 // Laid on from the side the surface faces most; the edges between sides are torn by noise.
 vec3 lay(float size,float k,vec3 n,inout float ao,inout vec3 al,inout float gl,out float fl){vec3 w=abs(vON);w.x*=.9;vec3 q=vO/size;w+=.16*(vn3(q*5.)-.5);vec3 t,b;vec2 u;if(w.z>w.x&&w.z>w.y){u=q.xy;t=vec3(1,0,0);b=vec3(0,1,0);}else if(w.y>w.x){u=q.xz;t=vec3(1,0,0);b=vec3(0,0,1);}else{u=q.zy;t=vec3(0,0,1);b=vec3(0,1,0);}Skin s=at(u);ao*=mix(1.,s.ao,k);al=mix(al,al*(.12+4.6*s.c),k);gl=mix(gl,s.g,k*.6);fl=s.f;return n+(t*s.n.x+b*s.n.y)*k;}
-void main(){
-#ifdef GHOST
- if(ghost())return;
-#endif
+void surface(){
  vec3 n=normalize(vN),on=vec3(0),V=vW-uEye;float w=-dot(V,uCamera[2]),px=w/uFar/max(uUnit,1e-4)*.6;int m=vM;
  vec3 al=vec3(1);float ao=vAO*vAO,gl=.6,em=0.,fl=0.,f1,f2,f3;bool plain=m==5||m==7||m==8;// A gate in the throat is bare muscle, so that its shape reads at once.
  bool gate=uDim>1.;float kt=(m==4?.25:m==3?.4:1.)*(gate?.3:1.);
@@ -42,3 +39,8 @@ void main(){
  // Depth is squeezed the further away it is, so light still reaches the giant. Clouds swallow what is low.
  float z=(uFar-w)*uUnit;z=z<0.?-170.*log(1.-z/170.):min(z,95.);z-=1100.*smoothstep(uFog.x,uFog.y,vW.y+260.*(fbm(vW.xz*.0011+uT*.02)-.5));
  o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:m)/8.,fl);}
+void main(){
+#ifdef GHOST
+ float f=torn();if(f<=.1||uCopy.w>0.)ghost(f);else
+#endif
+ surface();}

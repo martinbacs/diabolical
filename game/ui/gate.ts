@@ -2,6 +2,7 @@
 // explained with a way back in, and if the whole browser goes down the next visit knows and starts gently.
 import { outdated } from '../../engine/core/load';
 import { Stage, type World } from '../../engine/core/Stage';
+import { BLOCKED } from '../../engine/renderer/gl';
 import type { Look } from '../../engine/renderer/settings';
 import poster from '../../assets/poster.jpg';
 const KEY = 'diabolical-running';
@@ -19,7 +20,8 @@ export function gate(view: HTMLElement, look: Look, onStage: (s: Stage) => void,
   // A tab that was open while a new version came out runs the old one, whose files are gone. It fetches the new one by itself, but never during a game.
   const renew = async () => { if (!row.hidden && !box.hidden && await outdated() && !row.hidden) { text.textContent = 'There is a newer version. Loading it.'; location.reload(); } };
   addEventListener('focus', () => void renew()); void Promise.resolve().then(renew);
-  const fail = (why: string) => { clearTimeout(calm); note(null); idle(`${why}${why.includes('did not load') ? '' : ' Light mode draws a smaller picture and may work.'}`, !why.includes('did not load')); if (why.includes('did not load')) void renew(); };
+  // Light mode only helps against too much work, not against missing files or a card that is switched off.
+  const fail = (why: string) => { clearTimeout(calm); note(null); const files = why.includes('did not load'), off = why.startsWith(BLOCKED) || why.includes('no WebGL 2'); idle(files || off ? why : `${why} Light mode draws a smaller picture and may work.`, !files && !off); if (files) void renew(); };
   async function start(light: boolean) {
     if (o.extra) o.extra.hidden = true; row.hidden = true; if (o.before) { text.textContent = ''; await o.before(); }
      bar.hidden = false; bar.value = 0; text.textContent = 'Preparing the shaders'; note('preparing the shaders');

@@ -33,12 +33,14 @@ export function parcels(count: number, most = 5000): number[] { const out: numbe
 /** A copy of a mesh for far away has this after its name. */ const FAR = '-far';
 /** How many lines of the picture's grid a face of the far copy may span: stiff, arm, ring, throat. The ring's far side is behind the head, and the haze of the throat hides more. */ const ROUGH = [1.3, 1.3, 2.2, 4];
 export class Deep {
-  private mesh: Program; private ghost: Program; private pixel: Program; private made = new Map<string, Loaded>(); private asked = new Map<string, { data?: Uint8Array; error?: Error }>(); private hide: WebGLTexture[] = []; private t: Target;
-  constructor(private gl: GL) { this.mesh = new Program(gl, 'mesh', meshF, meshV); this.ghost = new Program(gl, 'ghost', '#define GHOST\n' + meshF, '#define GHOST\n' + meshV); this.pixel = new Program(gl, 'pixel', pixelF); this.t = new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8], true); }
+  private mesh: Program; private ghost: Program | null = null; private pixel: Program; private made = new Map<string, Loaded>(); private asked = new Map<string, { data?: Uint8Array; error?: Error }>(); private hide: WebGLTexture[] = []; private t: Target;
+  constructor(private gl: GL) { this.mesh = new Program(gl, 'mesh', meshF, meshV); this.pixel = new Program(gl, 'pixel', pixelF); this.t = new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8], true); }
+  /** Draws what is not settled yet. Only made for places that have such things. */ private unsettled() { return this.ghost ??= new Program(this.gl, 'ghost', '#define GHOST\n' + meshF, '#define GHOST\n' + meshV); }
   /** Fetches the meshes and puts at most one on the graphics card per call. Needs the carving 'hide'. Returns 0..1. */
-  want(files: Record<string, string>, parallel: any, carvings: Carvings): number {
+  want(files: Record<string, string>, parallel: any, carvings: Carvings, ghosts = false): number {
+    if (ghosts) this.unsettled();
     const names = Object.keys(files); let ready = 0, worked = false; for (const n of names) { if (this.made.has(n)) { ready++; continue; } const a = this.asked.get(n); if (a?.error) { this.asked.delete(n); throw a.error; } if (!a) { const slot: { data?: Uint8Array; error?: Error } = {}; this.asked.set(n, slot); unpacked(files[n]).then(d => { slot.data = d; }, e => { slot.error = e; }); } else if (a.data && !worked) { this.build(n, a.data); this.asked.delete(n); worked = true; ready++; } }
-    if (ready < names.length) return ready / (names.length + 2); if (!this.hide.length) { this.skin(carvings.get('hide')); return .95; } const p = [this.mesh, this.ghost, this.pixel]; if (!p.every(q => q.ready(parallel))) return .97; p.forEach(q => q.warm()); return 1;
+    if (ready < names.length) return ready / (names.length + 2); if (!this.hide.length) { this.skin(carvings.get('hide')); return .95; } const p = [this.mesh, this.pixel, ...this.ghost ? [this.ghost] : []]; if (!p.every(q => q.ready(parallel))) return .97; p.forEach(q => q.warm()); return 1;
   }
   /** The giant's skin: shape, colour, and what lies under it. It repeats. */ get skins(): WebGLTexture[] { return this.hide; }
   private build(name: string, b: Uint8Array) {
@@ -67,7 +69,7 @@ export class Deep {
       const parcelsOf = () => { for (let i = 0; i < parts.length;) { const from = parts[i].from; let n = parts[i++].n; while (i < parts.length && parts[i].from === from + n) n += parts[i++].n; gl.drawElements(gl.TRIANGLES, n, g.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, from * (g.big ? 4 : 2)); this.drawn += n / 3; } };
       if (solid >= 1) { this.mesh.use(u); parcelsOf(); continue; }
       const [x, y, z] = m.spread ?? [11, 3, 0], look2 = s.unseen, gaze = look2 ? [...look2.gaze, look2.reach] : [m.model[12], m.model[13], m.model[14], 60];
-      for (let i = 0; i < 3; i++) { const a = i * 2.4 + T * .7, k = i ? 1 : 0; this.ghost.use({ ...u, uSolid: solid, uFades: m.fades ? 1 : 0, uTime: T, uCell: t.h / look.worldRes, uGaze: gaze, uCopy: [Math.cos(a) * x * k + (i === 1 ? x : -x) * k * .6, Math.sin(a * 1.3) * y * k, z * Math.sin(a) * k, i] }); parcelsOf(); }
+      for (let i = 0; i < 3; i++) { const a = i * 2.4 + T * .7, k = i ? 1 : 0; this.unsettled().use({ ...u, uSolid: solid, uFades: m.fades ? 1 : 0, uTime: T, uCell: t.h / look.worldRes, uGaze: gaze, uCopy: [Math.cos(a) * x * k + (i === 1 ? x : -x) * k * .6, Math.sin(a * 1.3) * y * k, z * Math.sin(a) * k, i] }); parcelsOf(); }
     }
     gl.frontFace(gl.CCW); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); to.bind(); gl.bindVertexArray(this.flat ??= gl.createVertexArray()!); this.pixel.use({ uA: t.tex[0], uB: t.tex[1], uC: t.tex[2], uRes: t.res, uGrid: look.worldRes, uInner: look.inner }); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
