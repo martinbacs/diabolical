@@ -1,20 +1,21 @@
 // The Saint's children, as rules: no drawing, no clock, no randomness. Plain data, fixed steps.
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat';
-import type { Kind, Spawn } from '../zone/level';
+import type { Kind, Spawn } from '../zone/level'; import { FIRST, VERMIN_HP, isPest, stir, weakness } from '../colossus/vermin/Vermin';
 export interface Foe { id: number; kind: Kind; x: number; y: number; vx: number; vy: number; dir: number; hp: number; mode: string; t: number; cool: number; n: number; aim: [number, number]; from: [number, number]; pain: number; ground: boolean; /** 1 far in the background, 0 beside the hero */ depth: number; gone?: boolean; slain?: boolean }
-export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean }
-const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 10, cocoon: 6 };
+export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean; /** how fast it falls */ g?: number; /** its name, if it isn't spit */ what?: string }
+const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 10, cocoon: 6, ...VERMIN_HP };
 export const MOUTH = 33, TALL = 172;
-export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
+export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: isPest(s.kind) ? FIRST[s.kind] : s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
 /** One moth of a flock that flies left, low between a and b. */
 export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({ ...hatch(id, { kind: 'moth', x, y: 160 }, x - 1), mode: 'swoop', hp: 2, vx: -speed, aim: [0, low], from: [a, b] });
 /** Where a foe can be hurt, and whether it is open now. */
 export function heart(f: Foe): [number, number, number, boolean] | null {
-  if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 21, 14, true];
+  if (isPest(f.kind)) return weakness(f); if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 21, 14, true];
   return [f.x, f.y + 28, 15, f.mode !== 'shut'];
 }
 export interface Yard { foes: Foe[]; bolts: Bolt[]; events: Event[]; level: Level; floor: (x: number, y: number) => number; /** ids of the newly born */ next: () => number }
 export function live(f: Foe, h: Target, w: Yard, dt: number) {
+  if (isPest(f.kind)) return stir(f, h, w, dt);
   const L = LEVELS[w.level], say = (kind: string, x = f.x, y = f.y) => w.events.push({ kind, x, y }), go = (m: string) => { f.mode = m; f.t = 0; }; f.t += dt; f.pain = Math.max(0, f.pain - dt * 6); f.cool -= dt;
   if (f.kind === 'husk') {
     if (f.mode === 'run') {

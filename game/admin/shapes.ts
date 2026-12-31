@@ -1,8 +1,8 @@
 // What can hurt him, and what he can hurt, as shapes on the flat road. Read from the state of a run; it changes nothing.
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
-import { touches, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import type { Colossus } from '../colossus/Colossus';
-import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import { FINGER, FINGERS } from '../colossus/shape';
+import { touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import type { Colossus } from '../colossus/Colossus';
+import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string; /** 'body': must touch his box. 'feet': the point he stands on must be inside. */ by: 'body' | 'feet';
@@ -12,7 +12,7 @@ export interface Shape {
 const TALL = 220, box = (x0: number, x1: number, y0: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const ball = (name: string, x: number, y: number, r: number, more: Partial<Shape> = {}): Shape => ({ name, by: 'body', circle: [x, y, r], ...more });
 const spot = (name: string, x: number, wide: number, y0: number, y1: number, coming = false): Shape => ({ name, by: 'feet', area: box(x - wide, x + wide, y0, y1), coming });
-const brood = (foes: readonly Foe[], bolts: readonly Bolt[]): Shape[] => [...foes.flatMap(f => f.kind === 'husk' ? [ball('Husk', f.x, f.y + 13, 9)] : f.kind === 'throat' ? [ball('Throat', f.x, f.y + 13, 10)] : f.kind === 'cocoon' ? [ball('Cocoon', f.x, f.y - 26, 12)] : f.mode === 'swoop' ? [ball('Flock', f.x, f.y, 7)] : f.mode !== 'far' ? [ball('Moth', f.x, f.y, 8)] : f.depth < .45 ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)] : []), ...bolts.map(b => ball('Throat spit', b.x, b.y, b.r))];
+const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'normal'): Shape[] => [...foes.flatMap(f => isPest(f.kind) ? pests(f, level) : f.kind === 'husk' ? [ball('Husk', f.x, f.y + 13, 9)] : f.kind === 'throat' ? [ball('Throat', f.x, f.y + 13, 10)] : f.kind === 'cocoon' ? [ball('Cocoon', f.x, f.y - 26, 12)] : f.mode === 'swoop' ? [ball('Flock', f.x, f.y, 7)] : f.mode !== 'far' ? [ball('Moth', f.x, f.y, 8)] : f.depth < .45 ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)] : []), ...bolts.map(b => ball(b.what ?? 'Throat spit', b.x, b.y, b.r))];
 
 function road(r: Run): Shape[] {
   const out = brood(r.foes, r.bolts); for (const c of r.coals) out.push(spot('Falling coal', c.x, 18, -80, 24, true)); for (const f of r.fires) out.push(spot('Fire on the floor', f.x, 13, -80, 7, f.t <= .1));
@@ -30,7 +30,8 @@ function saint(f: Saint.Fight): Shape[] {
   } return out;
 }
 function climb(w: Colossus): Shape[] {
-  const c = w.climb, out = brood(w.foes, w.bolts), s = c.slap; if (s) { const u = s.t - s.warn; if (u > -Up.SWAT.lock && u < .12) for (const f of FINGERS) out.push(spot('Slapping hand', s.x + f, FINGER + 4, -80, TALL, u < 0)); }
+  const c = w.climb, out = brood(w.foes, w.bolts, w.level), s = c.slap; if (s) { const u = s.t - s.warn; if (u > -Up.SWAT.lock && u < .12) for (const f of FINGERS) out.push(spot('Slapping hand', s.x + f, FINGER + 4, -80, TALL, u < 0)); }
+  const p = c.wipe; if (p && p.t > p.warn * .4 && p.x > RINGS[1][0] - 420) out.push({ name: 'Wiping hand', by: 'feet', area: box(p.x, p.x + Up.WIPE.wide, -80, Up.WIPE.low), coming: !p.landed });
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {

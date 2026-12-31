@@ -64,16 +64,28 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 
 | Where | s | What happens |
 |---|---|---|
-| Offering | 440..560 | A wound too wide to jump, with a rib arching over it. Nothing attacks. He learns the hook. |
+| After the reveal | 665..885 | A wound too wide to jump, with a rib arching over it. Nothing attacks. He learns the hook. |
 | Offering | 60..590 | The first new creature, alone, then two. |
-| Swat | 900..1295 | Slaps one and two: four fingers, stand between them. Slap three: the flat palm, no gaps. It shows its palm while it hovers. Hang from the rib above and it passes under him. |
+| Swat | 900..1295 | Slaps one and two: four fingers, stand between them. Then the hand lies down flat ahead of him and wipes the road clean, no gaps (`WIPE`). He hangs from the ring above, wound up short with W, and it passes under him. |
 | Turning | 1337..1693 | Waves of the new creatures. The second kind comes in here. |
 | Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. The third kind sits on the ribs. |
 | Crown | halo | The same flat palm comes back, and hooks hang from the fingers of the crown. |
-| Swallowed | throat | A creature of its own in place of the moths. |
+| Swallowed | throat | No creatures: they made it hard to tell what to dodge. |
 
 **Who owns what.** The hook, its cable, poses and movement: `game/player` (hero). The creatures: `game/colossus/vermin/` (enemies). `CrownFight.ts` and the places of its hooks: boss fights. Everything else here, and where all of it stands on the road: the zone.
 
-**The hook's contract.** The world sets `hero.hooks: () => [x, y][]`, the places the claw can bite, in flat road units. Only those in reach. The hero needs nothing else. `Colossus.flatten` already puts limbs, pieces and marks on the bent road, so the cable is an ordinary limb in flat units.
+**The hook's contract.** The world sets `hero.hooks = [{ id, x, y }]`, the places the claw can bite, in flat road units, and null where he has no claw. The hero needs nothing else. `Colossus.flatten` already puts limbs, pieces and marks on the bent road, so the cable is an ordinary limb in flat units.
 
 **The creatures' contract.** They live in the same `Yard` as `Brood` (`foes`, `bolts`, `events`, `floor`), in flat units, one step each frame, no clock and no chance. `hatch`, `live`, `heart` and a draw function with the same shape as `drawFoe`. The throat's creature works with `x, y, z` like the moths in `Fall.ts`.
+
+### The vermin, as built (`vermin/`)
+
+| Creature | What it does | What gives it away | The answer | Asked again at the head by |
+|---|---|---|---|---|
+| Tick | Tunnels to where he will be and bursts out | The lump stops, clenches, swells | Be somewhere else, then shoot it while it is out | The slap |
+| Sty | Whatever its eye looks at burns, from its foot outwards | Lids peel open, the eye rolls to the ground | Jump the flames. Only an open eye can be hurt | The gaze, the burning eyes |
+| Lash | One long whip, high or low | High: reared up tall behind it. Low: folded up in front of it | Lie flat, or jump | The teeth |
+| Molar | Leaps to where he stood | Squats until its roots splay | Run underneath. The crown turns shots away, the roots don't | The slap |
+| Blister | Floats over him and drips; popped, it lets everything go | It swells and a drop grows below it | Change pace, and pop it when it isn't overhead | The weeping |
+
+`whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.

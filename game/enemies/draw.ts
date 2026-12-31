@@ -1,6 +1,6 @@
 // How the Saint's children move. Reads their rules, never changes them. x is already shifted to the stage.
 import type { Piece } from '../../engine/renderer/Renderer';
-import type { Limbs } from '../player/Limbs'; import type { Foe } from './Brood'; import { ease } from '../combat'; import { LEVELS, type Level } from '../combat';
+import type { Limbs } from '../player/Limbs'; import type { Foe } from './Brood'; import { drawPest } from '../colossus/vermin/draw'; import { isPest } from '../colossus/vermin/Vermin'; import { ease } from '../combat'; import { LEVELS, type Level } from '../combat';
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math;
 type Put = (piece: string, x: number, y: number, angle: number, z: number, mirror?: number, scale?: number, flail?: number) => void;
 export const putter = (out: Piece[]): Put => (piece, x, y, angle, z, mirror = 1, scale = 15, flail = 0) => { out.push({ piece, x, y, angle, z, mirror, scale, flail }); };
@@ -10,6 +10,7 @@ export function arm(put: Put, x: number, y: number, tx: number, ty: number, S: n
   put(names[0], x, y, u + PI / 2, z, -bend, S); put(names[1], ex, ey, atan2(ty - ey, tx - ex) + PI / 2, z + 3, -bend, S);
 }
 export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, put: Put, limbs: Limbs) {
+  if (isPest(f.kind)) return drawPest(f, ox, G, t, level, put, limbs);
   const x = f.x + ox, y = G + f.y, d = f.dir, W = LEVELS[level].warn, hurt = f.pain * sin(t * 70) * 1.6;
   if (f.kind === 'husk') {
     const air = !f.ground, coil = f.mode === 'coil' ? ease(f.t / (.34 * W)) : 0, ph = f.x * d / 9.5, bob = air ? 0 : abs(sin(ph)) * 2.2, bx = x + hurt - d * coil * 5, by = y + 20 + bob - coil * 7, tilt = air ? max(-.5, min(.6, f.vy / 420)) : coil * .22 + sin(ph) * .07;
