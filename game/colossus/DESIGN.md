@@ -89,6 +89,18 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 | Molar | Leaps to where he stood | Squats until its roots splay | Run underneath. The crown turns shots away, the roots don't | The slap |
 | Blister | Floats over him and drips; popped, it lets everything go | It swells and a drop grows below it | Change pace, and pop it when it isn't overhead | The weeping |
 
+Their bodies are meshes in pieces (`tools/colossus/vermin.ts`, carve with `npm run giant -- p-crown`), posed in `vermin/bodies.ts`. The first ones were things (a mound, a ball on a stalk, a box) in the giant's own red. Now each is somebody, with one big pale face or shell, burning eyes, and a violet body, a colour nothing else in this zone has:
+
+| Creature | Who it is |
+|---|---|
+| Tick | The gravedigger: a skull with a spade for a jaw. Swims through the skin like a crocodile; after its strike it is stuck to the waist and dizzy |
+| Sty | A nun without eyes who holds up the one she found. Her fingers are its lids |
+| Lash | A dancer bent over backwards on all fours. The whip is her own spine |
+| Molar | A hermit that is all jaw and wears a tooth for a house |
+| Blister | A crowned child with a belly of fire too heavy for its wings. It presses the belly before it drips |
+
+All of them climb out of the skin, open their eyes wide on seeing him, follow him with their heads, blink, wince, laugh when he is hurt, and take most of a second to die. `Keeper` holds these feelings; the rules know nothing of them. `Mesh.own` gives small creatures clean colours instead of the giant's.
+
 `whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.
 
 ## The end of it (parts 7 to 10)
