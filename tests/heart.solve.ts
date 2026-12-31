@@ -1,14 +1,14 @@
 // Searches for a way through each bar of the fight at the heart with the real hero, keeping many different futures alive at once.
-import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, PHASES, BEAT, VESSELS, ground, way, type Fight } from '../game/colossus/Heart'; import { copy, target } from './bot'; import { LEVELS, type Level } from '../game/combat';
+import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, PHASES, BEAT, ground, way, type Fight } from '../game/colossus/Heart'; import { copy, target } from './bot'; import { LEVELS, type Level } from '../game/combat';
 const DT = 1 / 60, HOLD = 8;
 export const stand = (x: number) => { const h = new Hero(); h.x = x; h.bounds = [-1e9, 1e9]; h.floor = () => 0; return h; };
-/** What somebody shoots at who looks after himself: whatever flies at him and is near, otherwise the vessel beside him. */
-export function nearest(f: Fight, h: Hero, reach = 150): [number, number] | null { let top = reach, at: [number, number] | null = null; for (const s of f.souls) { const [x, y] = ground(s.X, s.Y), X = h.x + way(x, h.x), d = Math.hypot(X - h.x, y - h.y - 14); if (d < top) { top = d; at = [X, y]; } } if (!at) for (const v of f.vessels) { const d = Math.abs(way(v.x, h.x)); if (v.grown >= 1 && d < 220) at = [h.x + way(v.x, h.x), VESSELS.knot]; } return at; }
+/** What somebody shoots at who looks after himself: whatever flies at him and is near. The vessels stay whole, so no place is quiet. */
+export function nearest(f: Fight, h: Hero, reach = 150): [number, number] | null { let top = reach, at: [number, number] | null = null; for (const s of f.souls) { const [x, y] = ground(s.X, s.Y), X = h.x + way(x, h.x), d = Math.hypot(X - h.x, y - h.y - 14); if (d < top) { top = d; at = [X, y]; } } return at; }
 /** As structuredClone, many times as fast. */ const each = <T extends object>(a: T[]) => a.map(o => ({ ...o })), clone = (f: Fight): Fight => ({ ...f, heat: [...f.heat], attacks: each(f.attacks), waves: each(f.waves), spears: each(f.spears), souls: each(f.souls), vessels: each(f.vessels), pumps: each(f.pumps), drops: each(f.drops), events: [] });
 export const both = (f: Fight, h: Hero, t: ReturnType<typeof target>, k: Keys) => { h.update(DT, k, 305, f.t); step(f, t, DT); };
 /** 0 when the bar can be survived from x, otherwise the beat of the latest death. He starts to react after 0.3 s. round: 0 as he first meets it, 1 with its twist. The bar is played twice, so that it also fits its own end. */
-export function solve(level: Level, phase: number, solo: number, x: number, round = 0, more: { dash?: boolean; unarmed?: boolean; why?: (ends: Record<string, number>, at: Fight) => void } = {}, keep = 24, bars = 2): number {
-  const f = begin(level, phase, solo); f.wait = 0; f.round = round; const total = 60 * ((PHASES[phase].bars[solo].beats + 5 * round + 3 + LEVELS[level].pause) * bars + 2) * BEAT;
+export function solve(level: Level, phase: number, solo: number, x: number, round = 0, more: { /** so many vessels are cut already, the ones farthest from him */ cut?: number; dash?: boolean; unarmed?: boolean; why?: (ends: Record<string, number>, at: Fight) => void } = {}, keep = 24, bars = 2): number {
+  const f = begin(level, phase, solo); f.wait = 0; f.round = round; for (const v of f.vessels.filter(v => v.live).sort((a, b) => Math.abs(way(b.x, x)) - Math.abs(way(a.x, x))).slice(0, more.cut ?? 0)) v.grown = 0; const total = 60 * ((PHASES[phase].bars[solo].beats + 5 * round + 3 + LEVELS[level].pause) * bars + 2) * BEAT;
   const moves: Keys[] = [-1, 0, 1].flatMap(d => [false, true].map(jump => ({ left: d < 0, right: d > 0, jump }))); moves.push({ left: true, sprint: true }, { right: true, sprint: true }); if (more.dash) moves.push({ left: true, dash: true }, { right: true, dash: true });
   let live: [Fight, Hero][] = [[f, stand(x)]], ends: Record<string, number> = {};
   for (let n = 0; n < total; n += HOLD) {

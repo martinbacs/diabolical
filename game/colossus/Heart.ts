@@ -2,7 +2,9 @@
 // He runs on the inside of a wheel of ribs. Its heart hangs in the middle, and something lives in it: it comes down to him, watches him, and every blow is made by its own body.
 // x is the distance along the ground, any number: it repeats after one round. y is the height above it. X, Y are the picture's axes with the middle of the wheel at 0,0.
 // What sets this fight apart: the place is its body. It hangs in ten vessels, and each ends in an open mouth in the floor. When it squeezes, a lump runs down every one of them, seen all the way, and two beats later their mouths spit.
-// A vessel can be shot through. Then that stretch of floor is quiet until it has grown together again, so he chooses: hurt the heart now, or make himself a place, or a way for when it hunts him.
+// It drinks through a few of them at a time, and as long as it does its ribs are closed over it and nothing gets through. Shoot those through (or have it bite one off itself) and it hangs there open, for a short while.
+// Then it shakes, closes, and drives new ones into the floor. So every round is: avoid, cut, hurt. What a phase adds is in PHASES: at first nothing, then what is left bleeds all the harder, then they grow back while he works.
+// The one he cuts first runs dry and never comes back: that place stays quiet for as long as the phase lasts, so it matters where he begins. The more are cut on one side, the further the others pull it over to theirs.
 import sheet from '../audio/tracks.json';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
 import { CHEST } from './shape';
@@ -25,9 +27,12 @@ export const WAVE = { speed: 165, life: 2.7, r: 8, high: 13, /** half the width 
 /** The jet: how far behind him it starts, half its width, and its speed along the floor: quicker than a man runs, slower than he sprints. */ export const JET = { from: 185, r: 9, speed: { normal: 114, hard: 120, nightmare: 122 } as Record<Level, number> };
 /** The stabbing plates: how high, and how long they stay out. */ export const CLENCH = { high: 56, out: .3, /** seconds that the points show before */ show: .62 };
 export const SPEAR = { r: 13, lock: .42, stay: .4, gap: 1.5 * BEAT };
-/** Its vessels. n: how many, evenly round the wheel. knot: how high the soft place is where one can be shot through, r its size, hp in shots of the rifle. back: beats until it has grown together. run: beats that a lump needs to get down. reach: how far from him their mouths still spit. */
-export const VESSELS = { n: 10, knot: 66, r: 15, hp: 7, back: 36, run: 2, reach: 520 };
-/** What a mouth in the floor spits: how fast up and how it falls, and how fast sideways. Every second time the drops go between those of the last, and wider. */ export const SPIT = { up: 232, fall: 330, r: 4.5, fans: [[-92, -46, 0, 46, 92], [-142, -85, -28, 28, 85, 142]] };
+/** Its vessels. n: how many, evenly round the wheel. knot: how high the soft place is where one can be shot through, r its size, hp in damage. scar: how much of that is left each time it has grown back. run: beats that a lump needs to get down. reach: how far from him their mouths still spit. */
+export const VESSELS = { n: 10, knot: 66, r: 15, hp: 8, scar: .72, run: 2, reach: 520 };
+/** What a mouth in the floor spits: how fast up and how it falls, and how fast sideways. Every second time the drops go between those of the last, and wider. */ export const SPIT = { up: 232, fall: 330, r: 4.5, apart: [46, 57], n: [5, 6] };
+/** One fan, as speeds sideways. more: how many vessels are cut already, when what is left has to take their blood as well. */ export const fan = (n: number, more = 0) => { const m = SPIT.n[n % 2] + 2 * more; return Array.from({ length: m }, (_, i) => (i - (m - 1) / 2) * SPIT.apart[n % 2]); };
+/** Open: how much more every shot does. */ export const OPEN = { power: 3, low: 140 };
+/** It shakes: beats that it lasts. Blood flies off it, and one after the other the new vessels strike the floor: first and gap in beats, r how far beside its mouth one still hurts, high how far up. */ export const ROUSE = { beats: 3.5, rain: .35, n: 9, first: 1.5, gap: .5, r: 13, high: 90 };
 /** Beats between two squeezes that go on under everything else, by phase. 0: only when that is all it does. */ export const PUMP = [0, 4, 4];
 /** What it screams out: a wall of small ones too close to slip through everywhere, so he shoots himself a hole. The next one flies through the gaps of the last. */ export const SOULS = { r: 7.5, speed: { normal: 122, hard: 134, nightmare: 146 } as Record<Level, number>, n: 15, apart: .215, gap: 2 * BEAT };
 /** Its face on the floor: half its width, how high it is, how long it is stuck, and when it stops following him. */ export const BITE = { r: 50, high: 135, stuck: 1.35, lock: .7, low: 62, rear: 236 };
@@ -35,42 +40,48 @@ export interface Cue { at: number; kind: Attack; /** beats it lasts, or how many
 /** One pattern: beats, and what comes on which. twist: how many beats longer it is from the second time round. */ export interface Bar { name: string; beats: number; twist?: number; cues: Cue[] }
 const cue = (at: number, kind: Attack, long?: number): Cue => ({ at, kind, long }), then = (at: number, kind: Attack, long?: number): Cue => ({ at, kind, long, twist: true });
 /** First its hands and its pulse, each alone. Then the pulse never stops again, and its voice and its jaws come on top. At last the floor itself. */
-export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
+/** veins: how many vessels it drinks through at a time. open: beats that it hangs open. press: what is left bleeds harder for each one that is cut. back: beats until one that is cut has grown back, while it is closed. */
+export const PHASES: { name: string; hp: number; veins: number; open: number; press?: true; back?: number; bars: Bar[] }[] = [
   // Its hands, and its hunger.
-  { name: 'It Wakes', hp: 250, bars: [
+  { name: 'It Wakes', hp: 170, veins: 3, open: 10, bars: [
     { name: 'Fists', beats: 9, twist: 3, cues: [cue(4, 'wave'), cue(8, 'wave'), then(11, 'wave')] },
     { name: 'Claws', beats: 9, twist: 3, cues: [cue(4, 'spear'), then(11, 'wave')] },
     { name: 'Pulse', beats: 9, twist: 2, cues: [cue(4, 'pulse', 3), then(7, 'wave'), then(10, 'pulse', 1)] },
     { name: 'Hunger', beats: 13, cues: [cue(4, 'jet', 8), cue(6, 'pulse', 3), then(8, 'wave')] } ] },
   // Its voice, and its jaws.
-  { name: 'It Comes Out', hp: 270, bars: [
+  { name: 'It Comes Out', hp: 200, veins: 4, open: 10, press: true, bars: [
     { name: 'Choir', beats: 11, twist: 4, cues: [cue(4, 'souls', 3), then(14, 'wave')] },
     { name: 'Jaws', beats: 13, twist: 5, cues: [cue(4, 'bite'), cue(9, 'bite'), then(14, 'bite')] },
     { name: 'Choir and Claws', beats: 13, cues: [cue(4, 'spear'), cue(8, 'souls', 2), then(12, 'wave')] } ] },
   // The place itself is its body, and all of it wants him dead.
-  { name: 'It Will Not Stop', hp: 380, bars: [
+  { name: 'It Will Not Stop', hp: 290, veins: 3, open: 9, back: 17, bars: [
     { name: 'The Clench', beats: 13, cues: [cue(4, 'clench', 4), then(9, 'wave')] },
     { name: 'Song of the Ribs', beats: 14, cues: [cue(4, 'clench', 4), cue(7, 'souls', 2), then(12, 'souls', 1)] },
     { name: 'No Rest', beats: 22, cues: [cue(4, 'jet', 11), cue(7, 'wave'), cue(13, 'wave'), then(10, 'wave'), cue(19, 'bite')] } ] },
 ];
-/** It struck with all it has and never touched him: beats that it hangs there, spent and open, and how much more every shot does. */ export const SPENT = { beats: 3, power: 2 };
 /** One attack on its way. t: seconds since it began; it strikes at warn. x: where it lands. n: how often it has struck. */
 export interface Act { kind: Attack; t: number; warn: number; n: number; done: boolean; x: number; dir: number; long: number; hit: boolean }
 /** One of the dead it screams out, in the picture. */ export interface Soul { X: number; Y: number; vx: number; vy: number; t: number }
-/** One vessel. x: where its mouth is. grown: 1 whole, 0 just cut. hurt: jumps up when it is hit. */ export interface Vessel { x: number; hp: number; grown: number; hurt: number }
+/** One vessel. x: where its mouth is. grown: 1 whole, 0 just cut. hurt: jumps up when it is hit. live: it drinks through this one. dry: cut first, and gone for good. cuts: how often it was shot through; at: when it was last. plant: seconds until it strikes the floor. */
+export interface Vessel { x: number; hp: number; grown: number; hurt: number; live: boolean; dry: boolean; cuts: number; at: number; plant: number | null }
 /** Blood spat out of the floor, along the ground and above it. */ export interface Drop { x: number; y: number; vx: number; vy: number; id: number }
 /** A hand that stabs. hand: -1 its left on the picture, 1 the right. */ export interface Spear { x: number; t: number; warn: number; hand: number }
 export interface Fight {
   t: number; level: Level; phase: number; hp: number; full: number; won: boolean; events: Event[];
-  /** Where its face is: along the ground, and how high. */ x: number; y: number; /** How hard mouth and eyes burn, 0..1. Only what burns can be hurt. */ heat: [number, number];
+  /** Where its face is: along the ground, and how high. */ x: number; y: number; /** How hard mouth and eyes burn, 0..1. It shows what is about to strike. */ heat: [number, number];
   /** 0..1, jumps up with each beat. */ thump: number; attacks: Act[]; waves: { x: number; dir: number; t: number }[]; spears: Spear[]; souls: Soul[]; vessels: Vessel[]; /** Squeezes on their way down the vessels, seconds each. n: which fan. */ pumps: { t: number; n: number }[]; drops: Drop[]; /** How many squeezes there have been, in this pattern and in all. */ flow: number; squeezed: number; born: number;
   /** Seconds since a phase ended, while he is thrown across. Null in the fight. The zone calls land(). */ change: number | null;
-  /** Seconds until it begins; it wakes, or finds him, in this time. */ wait: number; bar: number; clock: number; cued: number; /** How many times it has been through all its patterns. */ round: number; /** He was hurt in this pattern. The zone says so. */ marred: boolean; /** Seconds that it is still spent. */ spent: number; turn: number; hits: number; /** How far the music is into its beat. */ pulse: number | null; held: number; /** Plays one bar for ever, for testing. */ solo: number; ticks: number; /** Seconds the picture has stood still, which the pattern has to catch up with. */ late: number;
+  /** Seconds until it begins; it wakes, or finds him, in this time. */ wait: number; bar: number; clock: number; cued: number; /** How many times it has been through all its patterns. */ round: number; /** Seconds that it still hangs open. */ open: number; /** Seconds that it still shakes. */ rouse: number; /** Openings so far, in this phase. */ opened: number; turn: number; hits: number; /** How far the music is into its beat. */ pulse: number | null; held: number; /** Plays one bar for ever, for testing. */ solo: number; ticks: number; /** Seconds the picture has stood still, which the pattern has to catch up with. */ late: number;
 }
-const whole = (): Vessel[] => Array.from({ length: VESSELS.n }, (_, i) => ({ x: (i + .5) * ROUND / VESSELS.n, hp: VESSELS.hp, grown: 1, hurt: 0 }));
+const whole = (): Vessel[] => Array.from({ length: VESSELS.n }, (_, i) => ({ x: (i + .5) * ROUND / VESSELS.n, hp: VESSELS.hp, grown: 1, hurt: 0, live: false, dry: false, cuts: 0, at: 0, plant: null }));
+/** The vessels nearest to him that are not dry are the ones it drinks through next. Those that hang loose it drives into the floor, one after the other. */
+function drink(f: Fight, x: number) { const near = f.vessels.filter(v => !v.dry).sort((a, b) => abs(way(a.x, x)) - abs(way(b.x, x))).slice(0, PHASES[f.phase].veins); let n = 0; for (const v of f.vessels) { v.live = near.includes(v); if (v.grown >= 1) v.hp = hardy(v); else if (v.live) { v.grown = 0; v.plant = (ROUSE.first + ROUSE.gap * n++) * BEAT; } } }
+/** What it takes to cut it: less each time. */ const hardy = (v: Vessel) => VESSELS.hp * max(.5, VESSELS.scar ** v.cuts);
+/** How many of those it drinks through are cut. */ export const loose = (f: Fight) => f.vessels.filter(v => v.live && v.grown < 1 && v.plant === null).length;
+/** Closed, nothing gets through. */ export const shut = (f: Fight) => f.open <= 0;
 /** Seconds before its end at which it opens its eyes, and roars. */ export const WAKE = 3.9, OPENS = 2.2, ROARS = 1.5;
 /** wake: it still hangs in the middle, dead to look at. */
-export const begin = (level: Level = 'normal', phase = 0, solo = -1, wake = false): Fight => ({ t: 0, level, phase, hp: PHASES[phase].hp, full: PHASES[phase].hp, won: false, events: [], x: 0, y: wake ? R : FACE.high, heat: [0, 0], thump: 0, attacks: [], waves: [], spears: [], souls: [], vessels: whole(), pumps: [], drops: [], flow: 0, squeezed: 0, born: 0, change: null, wait: wake ? WAKE : 1.4, bar: -1, clock: 0, cued: 0, round: 0, marred: false, spent: 0, turn: 1, hits: 0, pulse: null, held: 0, solo, ticks: 0, late: 0 });
+export const begin = (level: Level = 'normal', phase = 0, solo = -1, wake = false): Fight => { const f: Fight = { t: 0, level, phase, hp: PHASES[phase].hp, full: PHASES[phase].hp, won: false, events: [], x: 0, y: wake ? R : FACE.high, heat: [0, 0], thump: 0, attacks: [], waves: [], spears: [], souls: [], vessels: whole(), pumps: [], drops: [], flow: 0, squeezed: 0, born: 0, change: null, wait: wake ? WAKE : 1.4, bar: -1, clock: 0, cued: 0, round: 0, open: 0, rouse: 0, opened: 0, turn: 1, hits: 0, pulse: null, held: 0, solo, ticks: 0, late: 0 }; drink(f, 0); return f; };
 const say = (f: Fight, kind: string, x = 0, y = 0) => { f.events.push({ kind, x, y }); };
 type Rules = typeof LEVELS.normal; 
 /** Before the first bar of the first phase: 0 dead, 1 awake. */ export const awake = (f: Fight) => f.phase || f.bar >= 0 ? 1 : ease((OPENS - f.wait) / .5);
@@ -104,25 +115,31 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
   // It holds still and screams. One fan at him, the next through the gaps.
   souls(f, a, _L, h) { const u = a.t - a.warn; if (u >= a.n * SOULS.gap && a.n < a.long) { const [X, Y] = onFace(f, 0, FACE.mouth.y), [hx, hy] = plane(h.x, 20), at = atan2(hy - Y, hx - X), v = SOULS.speed[f.level]; for (let i = 0; i < SOULS.n; i++) { const g = at + (i - (SOULS.n - 1) / 2 + (a.n % 2 ? .5 : 0)) * SOULS.apart; f.souls.push({ X, Y, vx: cos(g) * v, vy: sin(g) * v, t: 0 }); } a.n++; say(f, 'souls', h.x); f.thump = 1; } a.done = u > (a.long - 1) * SOULS.gap + .5; },
   // It rears up over him, hangs there, and comes down with all it is. Then its teeth are stuck in the floor. In the end blood breaks out where it hits.
-  bite(f, a, _L, h) { const u = a.t - a.warn; if (u < -BITE.lock) a.x = h.x; if (u >= 0 && !a.hit) { a.hit = true; say(f, 'jaws', a.x); f.thump = 1; if (f.phase === 2) for (const dir of [-1, 1]) f.waves.push({ x: a.x + dir * 40, dir, t: 0 }); } if (u >= -.05 && u < BITE.stuck && abs(way(h.x, a.x)) < BITE.r + 5 && h.y < BITE.high) h.blow(a.x, 'Its jaws'); a.done = u > BITE.stuck + .55; },
+  bite(f, a, _L, h) { const u = a.t - a.warn; if (u < -BITE.lock) a.x = h.x; if (u >= 0 && !a.hit) { a.hit = true; say(f, 'jaws', a.x); f.thump = 1; if (f.phase === 2) for (const dir of [-1, 1]) f.waves.push({ x: a.x + dir * 40, dir, t: 0 }); /* It bites off whatever is under it, its own veins too. */ for (const v of f.vessels) if (whole1(v) && abs(way(v.x, a.x)) < BITE.r + 6) cut(f, v); } if (u >= -.05 && u < BITE.stuck && abs(way(h.x, a.x)) < BITE.r + 5 && h.y < BITE.high) h.blow(a.x, 'Its jaws'); a.done = u > BITE.stuck + .55; },
 };
-/** What can be hurt now, in the picture: X, Y, radius, which. */ export const targets = (f: Fight): [number, number, number, number][] => { if (f.change !== null || f.won) return []; const o: [number, number, number, number][] = [], { mouth: m, eyes: e } = FACE; if (f.heat[0] > .35) o.push([...onFace(f, 0, m.y), m.r, 0]); if (f.heat[1] > .35) for (const d of [-1, 1]) o.push([...onFace(f, d * e.x, e.y), e.r, 1]); return o; };
+/** It can be shot through. */ const whole1 = (v: Vessel) => v.live && v.grown >= 1;
+function cut(f: Fight, v: Vessel) { v.grown = 0; v.hurt = 0; v.cuts++; v.at = f.t; say(f, 'vesselCut', v.x, VESSELS.knot); }
+/** A nuke: it tears through every vessel near him. */ export function shock(f: Fight, x: number) { f.souls = []; f.drops = []; if (f.bar >= 0 && shut(f)) for (const v of f.vessels) if (whole1(v) && abs(way(v.x, x)) < 320) cut(f, v); }
+/** Nothing feeds it any more: all it was about to do falls apart, and it hangs there. */
+function fall(f: Fight, x: number) { const first = f.vessels.filter(v => v.live).sort((a, b) => a.at - b.at)[0]; first.dry = true; hush(f, x, []); f.waves = []; f.spears = []; f.souls = []; f.drops = []; f.pumps = []; f.open = PHASES[f.phase].open * BEAT; f.opened++; f.thump = 1; say(f, 'spent', f.x, f.y); }
+/** What can be hurt now, in the picture: X, Y, radius, and what it is: 0 its mouth, 1 its eyes and brow, 2 a vessel. */
+export const targets = (f: Fight): [number, number, number, number][] => { if (f.change !== null || f.won || f.bar < 0 && shut(f)) return []; const { mouth: m, eyes: e, brow: b } = FACE; if (shut(f)) return f.vessels.filter(whole1).map(v => [...plane(v.x, VESSELS.knot), VESSELS.r, 2]); return [[...onFace(f, 0, m.y), m.r, 0], ...[-1, 1].map((d): [number, number, number, number] => [...onFace(f, d * e.x, e.y), e.r, 1]), [...onFace(f, 0, b.y), b.r, 1]]; };
 /** How long a pattern is now, in beats. */ const beats = (f: Fight, b: Bar) => b.beats + (f.round ? b.twist ?? 0 : 0);
 function play(f: Fight, h: Target, L: Rules, dt: number) {
-  const { bars } = PHASES[f.phase], now = bars[f.bar]; if (f.spent > 0) { if ((f.spent -= dt) > 0) return; say(f, 'spentEnd', f.x, f.y); f.clock = 1e9; f.marred = true; }
-  if (now && f.clock < 1e8 && f.clock >= beats(f, now) * BEAT && !f.marred && !f.attacks.length && !f.pumps.length && !f.drops.length) { f.spent = SPENT.beats * BEAT; say(f, 'spent', f.x, f.y); return; }
-  if (!now || f.clock >= (beats(f, now) + (f.clock > 1e8 ? 0 : L.pause)) * BEAT) { if (!now && (f.wait -= dt) > 0) return; if (f.pulse !== null && f.pulse > .12 && f.pulse < .97 && (f.held += dt) < BEAT) return; f.held = 0; if (f.solo >= 0) f.bar = f.solo; else if (++f.bar >= bars.length) { f.bar = 0; f.round++; } f.clock = f.cued = f.flow = 0; f.marred = false; }
+  const { bars } = PHASES[f.phase], now = bars[f.bar]; if (f.open > 0) { if ((f.open -= dt) > 0) return; f.open = 0; f.rouse = ROUSE.beats * BEAT; f.clock = 1e9; f.thump = 1; say(f, 'spentEnd', f.x, f.y); say(f, 'heartRoar', f.x, f.y); drink(f, h.x); }
+  if (!now || f.clock >= (beats(f, now) + (f.clock > 1e8 ? 0 : L.pause)) * BEAT) { if (!now && (f.wait -= dt) > 0) return; if (f.pulse !== null && f.pulse > .12 && f.pulse < .97 && (f.held += dt) < BEAT) return; f.held = 0; if (f.solo >= 0) f.bar = f.solo; else if (++f.bar >= bars.length) { f.bar = 0; f.round++; } f.clock = f.cued = f.flow = 0; }
   const soon = min(f.late, dt * .3); f.late -= soon; f.clock += dt + soon; { const every = PUMP[f.phase]; if (every && f.clock >= (f.flow * every + .01) * BEAT && f.clock < (beats(f, bars[f.bar]) - 1) * BEAT) { f.flow++; squeeze(f); } } bars[f.bar].cues.forEach((c, i) => { if (f.cued >> i & 1 || c.twist && !f.round || f.clock < c.at * BEAT - WARN[c.kind] * L.warn) return; f.cued |= 1 << i; strike(f, c, h, L); });
 }
 /** The artery roars until it is empty. */ function hush(f: Fight, x: number, left: Act[]) { if (f.attacks.some(a => a.kind === 'jet' && a.hit) && !left.some(a => a.kind === 'jet' && a.hit)) say(f, 'jetEnd', x); f.attacks = left; }
+/** Those that still hold pull it over to their side. */ const tug = (f: Fight, x: number) => { const on = f.vessels.filter(whole1); return on.length && loose(f) ? clamp(on.reduce((n, v) => n + way(v.x, x), 0) / on.length * .4, -110, 110) : 0; };
 /** Where its face goes. Its hands work on their own; its mouth has one job at a time. */
 function hover(f: Fight, h: Target, dt: number) {
   const of = (k: Attack) => f.attacks.find(a => a.kind === k), go = (x: number, y: number, k: number) => { f.x += way(x, f.x) * min(1, dt * k); f.y += (y - f.y) * min(1, dt * k); }, bite = of('bite'), jet = of('jet');
   if (f.bar < 0) { const d = f.phase ? 1 : ease((WAKE - .3 - f.wait) / 1.3); if (f.phase || f.wait < WAKE - .3) go(h.x * +!!f.phase + f.x * +!f.phase, f.phase ? FACE.high : R + (FACE.high + 14 - R) * d, f.phase ? 4 : 9); return; }
-  if (f.spent > 0) return go(f.x, 158 + 3 * sin(f.t * 23) * f.thump, 5);
+  if (f.open > 0) return go(f.x, OPEN.low + 3 * sin(f.t * 23) * f.thump, 5); if (f.rouse > 0) return go(f.x + 26 * sin(f.t * 31), FACE.high + 14 * sin(f.t * 43), 14 * min(1, f.rouse));
   if (bite && !(jet && jet.t < jet.warn + jet.long)) { const u = bite.t - bite.warn; if (u < -.13) go(bite.x, BITE.rear, u < -BITE.lock ? 6 : 16); else if (u < BITE.stuck) { f.x = bite.x; f.y = BITE.rear + (BITE.low - BITE.rear) * clamp((u + .13) / .13, 0, 1) ** 2; } else go(bite.x, FACE.high, 6); return; }
   if (jet && jet.t < jet.warn + jet.long) { if (jet.t >= jet.warn - .12) { f.x = jet.x; f.y += (FACE.high - 8 - f.y) * min(1, dt * 6); } else go(jet.x, FACE.high + 10, 7); return; }
-  if (of('souls')) return go(f.x, FACE.high + 6, 2.5); go(h.x + 70 * sin(f.t * .8), FACE.high + 9 * sin(f.t * 1.9), 2.4);
+  if (of('souls')) return go(f.x, FACE.high + 6, 2.5); go(h.x + 70 * sin(f.t * .8) + tug(f, h.x), FACE.high + 9 * sin(f.t * 1.9), 2.4);
 }
 /** One step. He has already moved. */
 export function step(f: Fight, h: Target, dt: number) {
@@ -131,21 +148,24 @@ export function step(f: Fight, h: Target, dt: number) {
   // It beats by itself, too: quicker the worse it gets.
   f.ticks += dt; if (f.ticks > BEAT * (f.phase === 2 ? 1 : 2)) { f.ticks = 0; f.thump = max(f.thump, .45); say(f, 'giantHeart', h.x); }
   for (const a of [...f.attacks]) { a.t += dt; RUN[a.kind](f, a, L, h, dt); } hush(f, h.x, f.attacks.filter(a => !a.done));
-  if (f.spent > 0) f.heat = [1, 1];
+  if (f.open > 0) f.heat = [1, 1];
+  // It shakes: its blood flies off it, and the new vessels whip down.
+  if (f.rouse > 0) { const was = ROUSE.beats * BEAT - f.rouse, now = was + dt; f.rouse = max(0, f.rouse - dt); if (was < ROUSE.rain && now >= ROUSE.rain) { for (let i = 0; i < ROUSE.n; i++) f.drops.push({ x: f.x, y: f.y - 20, vx: (i - (ROUSE.n - 1) / 2) * 42, vy: 60 + 16 * (i % 2), id: ++f.born }); f.thump = 1; } }
+  for (const v of f.vessels) if (v.plant !== null) { v.plant -= dt; if (v.plant > 0) continue; v.plant = null; v.grown = 1; v.hp = hardy(v); say(f, 'spear', v.x); say(f, 'vesselGrow', v.x, VESSELS.knot); if (near(v.x, ROUSE.r) && h.y < ROUSE.high) h.blow(v.x, 'Its vein'); }
   // What it uses burns: its mouth when it spits, breathes or screams, its eyes when it strikes with its hands, or lies there with its teeth in the floor.
   for (const a of f.attacks) { const k = ease(a.t / (a.warn * .8)), i = a.kind === 'wave' || a.kind === 'pulse' || a.kind === 'spear' || a.kind === 'bite' ? 1 : 0; f.heat[i] = max(f.heat[i], k); }
   for (const w of f.waves) { w.t += dt; w.x += w.dir * WAVE.speed * dt; if (near(w.x, WAVE.r) && h.y < WAVE.high) h.blow(w.x, 'Wave of blood'); } f.waves = f.waves.filter(w => w.t < WAVE.life);
   for (const s of f.spears) { const was = s.t - s.warn; s.t += dt; const u = s.t - s.warn; if (u < -SPEAR.lock) s.x = h.x; if (was < 0 && u >= 0) { say(f, 'spear', s.x); f.thump = .7; } if (u >= -.03 && u < .1 && near(s.x, SPEAR.r)) h.blow(s.x, 'Its claws'); } f.spears = f.spears.filter(s => s.t < s.warn + SPEAR.stay + .35);
-  for (const p of f.pumps) { p.t += dt; if (p.t < VESSELS.run * BEAT) continue; p.t = 1e9; for (const v of f.vessels) if (v.grown >= 1 && abs(way(v.x, h.x)) < VESSELS.reach) { for (const vx of SPIT.fans[p.n % 2]) f.drops.push({ x: v.x, y: 2, vx, vy: SPIT.up - abs(vx) * .12, id: ++f.born }); say(f, 'vesselSpit', v.x); } } f.pumps = f.pumps.filter(p => p.t < 1e8);
+  for (const p of f.pumps) { p.t += dt; if (p.t < VESSELS.run * BEAT) continue; p.t = 1e9; for (const v of f.vessels) if (whole1(v) && abs(way(v.x, h.x)) < VESSELS.reach) { for (const vx of fan(p.n, PHASES[f.phase].press ? loose(f) : 0)) f.drops.push({ x: v.x, y: 2, vx, vy: SPIT.up - abs(vx) * .12, id: ++f.born }); say(f, 'vesselSpit', v.x); } } f.pumps = f.pumps.filter(p => p.t < 1e8);
   for (const q of f.drops) { q.vy -= SPIT.fall * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (touches(h, h.x + way(q.x, h.x), q.y, SPIT.r - 1)) h.blow(q.x, 'Spat blood'); } f.drops = f.drops.filter(q => q.y > 0 || q.vy > 0);
-  for (const v of f.vessels) { v.hurt = max(0, v.hurt - dt * 6); if (v.grown < 1 && f.spent <= 0 && (v.grown += dt / (VESSELS.back * BEAT)) >= 1) { v.grown = 1; v.hp = VESSELS.hp; say(f, 'vesselGrow', v.x, VESSELS.knot); } }
+  for (const v of f.vessels) { v.hurt = max(0, v.hurt - dt * 6); const back = PHASES[f.phase].back; if (back && v.live && v.grown < 1 && v.plant === null && shut(f) && (v.grown += dt / (back * BEAT)) >= 1) { v.grown = 1; v.hp = hardy(v); say(f, 'vesselGrow', v.x, VESSELS.knot); } }
   for (const s of f.souls) { s.t += dt; s.X += s.vx * dt; s.Y += s.vy * dt; const [x, y] = ground(s.X, s.Y); if (touches(h, h.x + way(x, h.x), y, SOULS.r - 2)) h.blow(x, 'Screaming dead'); if (y < 4) { s.t = 99; say(f, 'soulLand', x, 2); } } f.souls = f.souls.filter(s => s.t < 6);
-  const open = targets(f), brow = onFace(f, 0, FACE.brow.y); for (const b of h.shots) if (!b.dead) {
+  const open = shut(f) ? [] : targets(f), cage = [onFace(f, 0, FACE.brow.y), onFace(f, 0, -8)]; for (const b of h.shots) if (!b.dead) {
     const [X, Y] = plane(b.x, b.y), wide = b.wide ?? 0; for (const s of f.souls) if (hypot(X - s.X, Y - s.Y) < SOULS.r + 3 + wide) { b.dead = true; s.t = 99; say(f, 'clotPop', b.x, b.y); break; }
     if (!b.dead) for (const q of f.drops) if (hypot(way(b.x, q.x), b.y - q.y) < SPIT.r + 2 + wide) { b.dead = true; q.y = -9; q.vy = -1; say(f, 'clotHit', b.x, b.y); break; }
-    if (!b.dead) for (const v of f.vessels) if (v.grown >= 1 && hypot(way(b.x, v.x), b.y - VESSELS.knot) < VESSELS.r + wide) { b.dead = true; v.hurt = 1; if ((v.hp -= harm(h, b)) <= 0) { v.grown = 0; say(f, 'vesselCut', v.x, VESSELS.knot); } else say(f, 'clotHit', b.x, b.y); break; } if (b.dead) continue; for (const [vx, vy, vr, i] of open) if (hypot(X - vx, Y - vy) < vr + (b.wide ?? 0)) { b.dead = true; f.hits++; f.hp -= harm(h, b) * (f.spent > 0 ? SPENT.power : 1); f.heat[i] = 1; f.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: f.spent > 0 }); break; } if (f.hp <= 0) break; if (b.dead) continue;
-    if (!b.dead && hypot(X - brow[0], Y - brow[1]) < FACE.brow.r) { b.dead = true; say(f, 'blocked', b.x, b.y); }
-  } f.souls = f.souls.filter(s => s.t < 6); if (f.hp <= 0) tear(f, h);
+    if (!b.dead && f.bar >= 0 && shut(f)) for (const v of f.vessels) if (whole1(v) && hypot(way(b.x, v.x), b.y - VESSELS.knot) < VESSELS.r + wide) { b.dead = true; v.hurt = 1; if ((v.hp -= harm(h, b)) <= 0) cut(f, v); else say(f, 'clotHit', b.x, b.y); break; } if (b.dead) continue; for (const [vx, vy, vr, i] of open) if (hypot(X - vx, Y - vy) < vr + (b.wide ?? 0)) { b.dead = true; f.hits++; f.hp -= harm(h, b) * OPEN.power; f.heat[i] = 1; f.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: true }); break; } if (f.hp <= 0) break; if (b.dead) continue;
+    if (cage.some(c => hypot(X - c[0], Y - c[1]) < FACE.brow.r + 4)) { b.dead = true; say(f, 'blocked', b.x, b.y); }
+  } f.souls = f.souls.filter(s => s.t < 6); if (f.hp <= 0) tear(f, h); else if (f.solo < 0 && f.bar >= 0 && shut(f) && f.vessels.every(v => !v.live || v.grown < 1 && v.plant === null)) fall(f, h.x);
 }
-function tear(f: Fight, h: Target) { f.hp = 0; hush(f, h.x, []); f.waves = []; f.spears = []; f.souls = []; f.drops = []; f.pumps = []; f.heat = [0, 0]; f.thump = 1; if (f.phase === 2) { f.won = true; say(f, 'heartDie', h.x, 60); } else { f.change = 0; say(f, 'heartBreak', h.x, 60); } }
-/** He has come down on the other side, at x, and it comes after him: the next phase. */ export function land(f: Fight, x: number) { f.phase++; f.hp = f.full = PHASES[f.phase].hp; f.change = null; f.bar = -1; f.round = 0; f.spent = 0; f.marred = false; f.wait = 1.5; f.x = x; f.y = 520; f.vessels = whole(); f.events.push({ kind: 'phase', x: f.phase, y: 0 }); }
+function tear(f: Fight, h: Target) { f.hp = 0; hush(f, h.x, []); f.waves = []; f.spears = []; f.souls = []; f.drops = []; f.pumps = []; f.heat = [0, 0]; f.open = f.rouse = 0; f.thump = 1; if (f.phase === 2) { f.won = true; say(f, 'heartDie', h.x, 60); } else { f.change = 0; say(f, 'heartBreak', h.x, 60); } }
+/** He has come down on the other side, at x, and it comes after him: the next phase. */ export function land(f: Fight, x: number) { f.phase++; f.hp = f.full = PHASES[f.phase].hp; f.change = null; f.bar = -1; f.round = 0; f.open = f.rouse = f.opened = 0; f.wait = 1.5; f.x = x; f.y = 520; f.vessels = whole(); drink(f, x); f.events.push({ kind: 'phase', x: f.phase, y: 0 }); }
