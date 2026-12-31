@@ -18,7 +18,7 @@ export const RAKE = { from: 1790, behind: 330, speed: 94, reach: FINGERS[3] + FI
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }), A = ARENA.x;
 /** Each creature is met alone first. In the chase nobody has time to kill them, only to pass them. */
 const SPAWNS: Spawn[] = [at('tick', 330), at('tick', 455), at('tick', 560),
-  at('sty', 1880), at('blister', 2075, { y: 135 }), at('molar', 2330), at('sty', 2700), at('blister', 2770, { y: 135 }), at('tick', 3075), at('lash', 3260)];
+  at('sty', 1880), at('blister', 2075, { y: 135 }), at('molar', 2390), at('sty', 2700), at('blister', 2770, { y: 135 }), at('tick', 3075)];
 export const WAVES: Spawn[][] = [[at('sty', A + 90)], [at('molar', A - 330), at('molar', A + 330)], [at('lash', A + 300), at('blister', A - 110, { y: 175 })], [at('sty', A - 100), at('molar', A + 340), at('tick', A + 150)]];
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
 const REST: Pose = { fore: 0, elbow: .82 }, STEEP: Pose = { fore: 1.5, elbow: -.5 }, BENDS: [number, Pose][] = [[1700, STEEP], [2150, { fore: 1.2, elbow: -.75 }], [2650, { fore: .8, elbow: .1 }], [3150, { fore: .45, elbow: .55 }]];
