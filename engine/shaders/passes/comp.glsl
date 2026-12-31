@@ -32,7 +32,7 @@ vec3 shade(vec4 g0,vec4 g1,vec4 g2,vec2 p,float live,float k0){
 #ifndef SKY
  c+=trip(g2.w*2.+uT*.05)*band*gate*uFlow*k0*.5*(.25+.75*pow(.5+.5*sin(p.y*.09+p.x*.03+uT*1.6),3.));
 #endif
- float em=g2.x;c+=em*(k0<.5?vec3(.09,.8,1.):live<.5&&abs(g2.z*8.-5.)<.5?mix(uBloodC,vec3(.62,.78,1.),step(.9,g2.w)):mix(uFire,vec3(1.,.42,.12),step(.99,g2.w)*step(1.01,g0.w)))*(live>.5?(.75+.35*sin(uT*2.2+g2.w*30.)+uBeat*.9):1.1)*mix(.55,2.6,smoothstep(.5,1.,em));c+=(uHurt*.35)*live*.5*uFire*(1.-n.z);
+ float em=g2.x;c+=em*(k0<.5?vec3(.09,.8,1.):live<.5&&abs(g2.z*8.-5.)<.5?mix(uBloodC,vec3(1.,.74,.42),step(.9,g2.w)):mix(uFire,vec3(1.,.42,.12),step(.99,g2.w)*step(1.01,g0.w)))*(live>.5?(.75+.35*sin(uT*2.2+g2.w*30.)+uBeat*.9):1.1)*mix(.55,2.6,smoothstep(.5,1.,em));c+=(uHurt*.35)*live*.5*uFire*(1.-n.z);
  return c;}
 // A cold key that follows the player everywhere, so armour stays steel and bone stays bone in any place.
 vec3 heroLight(vec4 g0,vec4 g1,vec4 g2){vec3 n=vec3(g0.xy,sqrt(max(.03,1.-dot(g0.xy,g0.xy)))),al=g1.rgb*g1.rgb,L=normalize(vec3(-.38,.74,.56));float d=max(0.,dot(n,L)),s=pow(max(0.,dot(n,normalize(L+vec3(0,0,1)))),34.)*g1.a;d=mix(d,floor(d*4.+.5)/4.,uCel);

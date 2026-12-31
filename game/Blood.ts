@@ -1,4 +1,4 @@
-// What the giant bleeds and vomits, as a flat list that the renderer draws in one call. Act 2's own danger: nothing in it is fire.
+// What the giant bleeds and vomits, as a flat list that the renderer draws in one call. Act 2's own danger: it is molten and it burns.
 // Everything is given in the place where it hurts, like Marks. A bent road moves it with flattenBlood().
 export class Blood {
   data: Float32Array; n = 0; constructor(readonly cap = 256) { this.data = new Float32Array(cap * 8); }
@@ -11,6 +11,8 @@ export class Blood {
   /** A breaking wave that runs along the ground to dir. */ wave(x: number, floor: number, half: number, high: number, dir: number, seed = 0) { this.add(3, x, floor, half, high, dir, 0, seed * .618 % 1); }
   /** Blood lying or running from x0 to x1, in tiles that follow a bent road. high: its surface at a place; whatever rises there lifts it. */
   pool(x0: number, x1: number, floor: number, high: (x: number) => number, half = 13) { for (let i = Math.floor(x0 / half / 2); i * half * 2 < x1; i++) { const x = (i + .5) * half * 2, a = high(x - half), b = high(x + half); if (Math.max(a, b) > .3) this.add(4, x, floor, half, a, i * 2 % 4096, 0, b); } }
+  /** Where nails have dragged through the skin, from x0 to x1: a faint glow in thin lines that cools and goes out. It does not hurt. fresh: 1 if the newest end is x0, -1 if it is x1. */
+  scar(x0: number, x1: number, fresh: number, half = 13) { for (let i = Math.floor(x0 / half / 2); i * half * 2 < x1; i++) { const x = (i + .5) * half * 2, k = Math.min(1, Math.max(0, fresh > 0 ? (x1 - x) / (x1 - x0) : (x - x0) / (x1 - x0))); if (k > .03) this.add(6, x, 0, half, k, i * 2 % 4096); } }
   /** It shoots up. */ spout(x: number, floor: number, half: number, high: number, seed = 0) { if (high > 1) this.add(5, x, floor, half, high, 1, 0, seed * .618 % 1); }
 }
 /** From the flat road to the picture. show: where a point is seen and how large; lean: how far the road leans there. */
