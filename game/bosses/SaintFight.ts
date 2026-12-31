@@ -1,14 +1,15 @@
 // The Pelvic Saint, as rules only: no drawing, no clock, no randomness. Ported from the attack test (boss-fights/play/fight.js),
 // with the hero's own movement in place of the test's stand-in. x -192..192, y is height above the floor.
 import sheet from '../audio/tracks.json';
-import * as Lungs from '../zone/lungs';
+import * as Lungs from '../zone/lungs'; import type { Hook } from '../player/claw';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Jumper, type Level, type Target } from '../combat';
 export const MOUTH: [number, number] = [0, 116], HEART: [number, number] = [0, 67], REST: Record<number, [number, number]> = { [-1]: [-112, 58], 1: [112, 58] };
 export type Attack = 'spit' | 'alms' | 'hand' | 'sweep' | 'litany' | 'bite' | 'toll' | 'tide' | 'offering';
 /** Seconds of warning at Normal. */ export const WARN: Record<Attack, number> = { spit: .75, alms: .6, hand: .85, sweep: .9, litany: .85, bite: 1.25, toll: 1, tide: 1.4, offering: 1.9 };
 /** Seconds in one beat of the music he fights to. Everything he does lands on a beat, so it can be learned like a drum part. */ export const BEAT = 60 / sheet.tracks.boss.bpm;
 /** One blow. at: the beat it lands on (for coals, the first one). side and every are for the tolling hand, times for whatever comes more than once. */
-export interface Cue { at: number; kind: Attack; side?: number; times?: number; every?: number; /** the blow sends waves along the floor, on every level */ wave?: boolean }
+export interface Cue { at: number; kind: Attack; side?: number; times?: number; every?: number; /** the blow sends waves along the floor, on every level */ wave?: boolean; /** where the hole is in each ring of skulls */ gaps?: Gap[] }
+/** low: somewhere on the floor. high: where he would hang from one of the iron rings. */ export type Gap = 'low' | 'high';
 /** A few bars that are always the same. Three parts of him play: mouth (spit, bite), heart (alms, litany) and hands (hand, sweep, toll). */
 export interface Bar { name: string; beats: number; cues: Cue[]; /** The same pattern the next time it comes, with one thing changed. */ twist: Cue[]; /** beats of that */ long?: number }
 export const PART: Record<Attack, 'mouth' | 'heart' | 'hands'> = { spit: 'mouth', bite: 'mouth', alms: 'heart', litany: 'heart', hand: 'hands', sweep: 'hands', toll: 'hands', tide: 'hands', offering: 'hands' };
@@ -23,7 +24,7 @@ export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
   // His heart: it throws, it bursts, it breathes. The bell says when to jump, the rest says where to be.
   { name: 'The Open Rib', hp: 380, bars: [
     { name: 'Bell and Ash', beats: 9, cues: [cue(3, 'toll', { side: 1, times: 2, every: 4 }), cue(4, 'alms')], twist: [cue(3, 'toll', { side: -1, times: 3, every: 3 }), cue(4, 'alms')], long: 11 },
-    { name: 'Open Rib', beats: 8, cues: [cue(3, 'litany', { times: 1 }), cue(7, 'hand')], twist: [cue(3, 'litany', { times: 2 }), cue(9, 'hand')], long: 10 },
+    { name: 'Open Rib', beats: 11, cues: [cue(3, 'litany', { gaps: ['low', 'high'] }), cue(10, 'hand')], twist: [cue(3, 'litany', { gaps: ['high', 'low', 'high'] }), cue(14, 'hand')], long: 15 },
     { name: 'The Tide', beats: 8, cues: [cue(4, 'tide')], twist: [cue(4, 'tide'), cue(7, 'spit')] } ] },
   // His weight: first the skull, then all of him.
   { name: 'Communion', hp: 410, bars: [
@@ -39,18 +40,20 @@ const HALF = 5;
 /** Where the tolling hand strikes. */ const BELL = 156; /** More than this in one volley only hides the others. */ const MOST = 5; /** Seconds a coal burns where it fell. */ export const FIRE = .55;
 /** Warning on a level. He can sprint no faster on the harder ones, so the weight takes its time on all of them. */ const wait = (k: Attack, L: Rules) => WARN[k] * (k === 'offering' ? 1 : L.warn);
 /** How long before it lands an attack has to begin. */ const lead = (k: Attack, L: Rules) => wait(k, L) + (k === 'alms' ? FLY(L) : k === 'hand' || k === 'toll' ? .12 : 0), FLY = (L: Rules) => .95 * Math.max(.85, L.warn);
-/** Seconds between rings. Under 1.3 the hero has no time to turn. */ const RING = 3 * BEAT;
+/** Seconds between rings of skulls, and how fast one spreads. He has to find the hole and get there. */ const RING = 4 * BEAT; export const SPREAD = 88;
+/** Two iron rings hang in his hall from the start, like the ones that hold him. Their straps are living hide: they stretch while he hangs in one, tear, and knit again. So nobody can stay up there, and a ring used now is gone for a while. hold, knit: seconds. body: how high the middle of the hero is when he has wound himself up. */
+export const RINGS: Hook[] = [{ id: 0, x: -104, y: 146 }, { id: 1, x: 104, y: 146 }], STRAP = { hold: 3.2, knit: 4, body: 100, room: 31 };
 /** The skull that comes down: how far to each side its teeth crush, when its jaws let the first fire out, the time between fires, and how long it hangs still before it drops. */ export const SKULL = { half: 34, first: .45, gap: 1.05, still: .45 };
 /** When the skull lets go of the floor, counted from the slam. */ export const lift = (a: Act) => SKULL.first + (a.rolls - 1) * SKULL.gap + .95;
 /** How far the fallen skull's jaws are open, 0..1: they part before each fire and close after it. */ export const jaws = (a: Act) => { let k = 0; for (let i = 0; i < a.rolls; i++) { const v = a.t - a.warn - SKULL.first - i * SKULL.gap; k = Math.max(k, Math.min(ease((v + .3) / .3), 1 - ease((v - .25) / .3))); } return k; };
 /** The Tide: a wall of ash he pushes across the floor. Too high to jump and too thick to dash through; the lungs that break through his floor throw him over it. */ export const TIDE = { half: 65, high: 80, speed: 250, from: 257 };
-/** His two lungs, as on the road. Each fills so that whoever is on it is at the top of the throw when the wall passes under. */ export const LUNGS = [-95, 95], LUNG = { sunk: -16, top: 10, half: 26, before: .65 };
+/** His own two lungs. They lie empty on the floor of his hall, on long windpipes, and fill when he draws breath for the Tide. A hand that falls on one crushes it, as on the bridge, and it stays flat through his next breath. Each fills so that whoever is on it is at the top of the throw when the wall passes under. */ export const LUNGS = [-95, 95], LUNG = { sunk: -10, top: 10, half: 26, before: .65, crush: 34 };
 /** The Offering: he lifts himself under the roof, and his whole weight comes down. Only the space under the hand he holds out is safe, first at one wall, then at the other: sprint. */ export const OFFER = { x: 126, half: 34, high: 46, lasts: .22 };
 /** How far his body is above (or below) where it belongs while he offers. */ export const weight = (a: Act) => { const every = (a.every ?? 4) * BEAT, i = Math.min(a.n, a.times! - 1), u = a.t - a.warn - i * every, last = a.n >= a.times!, up = (k: number) => 34 * ease(k); if (u < 0) return i && u > -every + .5 || !i ? up((u + 1.4) / 1) * (1 - ease((u + .12) / .12)) - 40 * ease((u + .12) / .12) : 0; return -40 * (1 - ease((u - .45) / (last ? .8 : .6))); };
-interface Open { angle: number; wide: number; x: number }
-export interface Act { kind: Attack; t: number; warn: number; n: number; rolls: number; /** rings */ rounds: number; wave: boolean; done: boolean; x: number; y: number; side: number; gap: number; hit?: boolean; again?: boolean; quick?: boolean; times?: number; every?: number; open?: Open; rings?: { x: number; at: number }[] }
-export interface Fight { t: number; level: Level; only: Attack | null; /** plays one bar for ever, for testing */ solo: number; bar: number; /** this pattern has not touched the hero */ clean: boolean; /** seconds his heart still lies bare */ open: number; /** the pattern is over, and he slumps or rests */ over: boolean; rest: number; /** the cues of this bar */ cues: Cue[]; long: number; /** seconds into the bar */ clock: number; /** cues of this bar already begun */ cued: number; /** His lungs: how far they stand out of the floor, 0 to 1. */ rise: number; lungs: Lungs.Lung[]; dents: number[]; /** how far the music is into its beat, 0 to 1, when there is any: a bar waits for the beat to begin */ pulse: number | null; /** seconds it has waited for that */ held: number; /** seconds the picture has stood still, which the bar has to catch up with */ late: number; phase: number; hp: number; step: number; wait: number; turn: number; won: boolean; /** hit for the last time, but not down yet */ last?: boolean; change: number; hits: number; bolts: { x: number; y: number; vx: number; vy: number; r: number; ring?: boolean; dead?: boolean }[]; coals: { x: number; t: number; fly: number; dead?: boolean }[]; fires: { x: number; t: number }[]; waves: { x: number; d: number; t: number; fire?: boolean }[]; attacks: Act[]; events: Event[]; hands: Record<number, { x: number; y: number }> }
-export const begin = (level: Level = 'normal', phase = 0, only: Attack | null = null, solo = -1): Fight => ({ t: 0, level, only, solo, bar: -1, clean: true, open: 0, over: false, rest: 0, cues: [], long: 0, clock: 0, cued: 0, rise: 0, lungs: LUNGS.map(x => ({ x, y: LUNG.sunk, phase: 0, every: 4 * BEAT })), dents: [0, 0], pulse: null, held: 0, late: 0, phase, hp: PHASES[phase].hp, step: 0, wait: only ? .8 : 1.6, turn: 1, won: false, change: 0, hits: 0, bolts: [], coals: [], fires: [], waves: [], attacks: [], events: [], hands: { [-1]: { x: REST[-1][0], y: REST[-1][1] }, 1: { x: REST[1][0], y: REST[1][1] } } });
+interface Open { angle: number; wide: number; x: number; /** the iron ring it points at */ ring?: number }
+export interface Act { kind: Attack; t: number; warn: number; n: number; rolls: number; /** rings */ rounds: number; wave: boolean; done: boolean; x: number; y: number; side: number; gap: number; hit?: boolean; again?: boolean; quick?: boolean; times?: number; every?: number; open?: Open; gaps?: Gap[]; rings?: { x: number; at: number; ring?: number }[] }
+export interface Fight { t: number; level: Level; only: Attack | null; /** plays one bar for ever, for testing */ solo: number; bar: number; /** this pattern has not touched the hero */ clean: boolean; /** seconds his heart still lies bare */ open: number; /** the pattern is over, and he slumps or rests */ over: boolean; rest: number; /** the cues of this bar */ cues: Cue[]; long: number; /** seconds into the bar */ clock: number; /** cues of this bar already begun */ cued: number; /** His lungs: how full of his breath they are, 0 to 1. */ rise: number; lungs: Lungs.Lung[]; dents: number[]; /** seconds since each was crushed, -1 while whole */ flat: number[]; /** the straps of the iron rings: how far each has stretched, 0 to 1, and whether it has torn */ worn: number[]; torn: boolean[]; /** how far the music is into its beat, 0 to 1, when there is any: a bar waits for the beat to begin */ pulse: number | null; /** seconds it has waited for that */ held: number; /** seconds the picture has stood still, which the bar has to catch up with */ late: number; phase: number; hp: number; step: number; wait: number; turn: number; won: boolean; /** hit for the last time, but not down yet */ last?: boolean; change: number; hits: number; bolts: { x: number; y: number; vx: number; vy: number; r: number; ring?: boolean; dead?: boolean }[]; coals: { x: number; t: number; fly: number; dead?: boolean }[]; fires: { x: number; t: number }[]; waves: { x: number; d: number; t: number; fire?: boolean }[]; attacks: Act[]; events: Event[]; hands: Record<number, { x: number; y: number }> }
+export const begin = (level: Level = 'normal', phase = 0, only: Attack | null = null, solo = -1): Fight => ({ t: 0, level, only, solo, bar: -1, clean: true, open: 0, over: false, rest: 0, cues: [], long: 0, clock: 0, cued: 0, rise: 0, lungs: LUNGS.map(x => ({ x, y: LUNG.sunk, phase: 0, every: 4 * BEAT })), dents: [0, 0], flat: [-1, -1], worn: [0, 0], torn: [false, false], pulse: null, held: 0, late: 0, phase, hp: PHASES[phase].hp, step: 0, wait: only ? .8 : 1.6, turn: 1, won: false, change: 0, hits: 0, bolts: [], coals: [], fires: [], waves: [], attacks: [], events: [], hands: { [-1]: { x: REST[-1][0], y: REST[-1][1] }, 1: { x: REST[1][0], y: REST[1][1] } } });
 const say = (s: Fight, kind: string, x = 0, y = 0) => { s.events.push({ kind, x, y }); };
 const home = (h: { x: number; y: number }, side: number) => { h.x += (REST[side][0] - h.x) * .08; h.y += (REST[side][1] - h.y) * .08; };
 function strike(s: Fight, kind: Attack, h: Target, extra: Partial<Act> = {}) {
@@ -58,7 +61,8 @@ function strike(s: Fight, kind: Attack, h: Target, extra: Partial<Act> = {}) {
   if (kind === 'bite') a.gap = clamp(h.x, -100, 100); s.attacks.push(a); say(s, 'warn' + kind[0].toUpperCase() + kind.slice(1), a.x); return a;
 }
 /** Where a ring's opening points: a floor position the hero can reach, never the spot they already stand on. */
-function opening(s: Fight, from: number): Open {
+function opening(s: Fight, from: number, gap: Gap = 'low'): Open {
+  if (gap === 'high') { const free = RINGS.filter(r => !s.torn[r.id]).sort((a, b) => Math.abs(a.x - from) - Math.abs(b.x - from))[0]; if (free) return { x: free.x, angle: Math.atan2(STRAP.body - HEART[1], free.x - HEART[0]), wide: STRAP.room / Math.hypot(free.x, STRAP.body - HEART[1]), ring: free.id }; }
   const at = (x: number) => Math.atan2(11 - HEART[1], x - HEART[0]), here = at(from); s.turn = Math.abs(from) > 60 ? -Math.sign(from) : -s.turn; let x = from, wide = 0;
   for (let i = 0; i < 40; i++) { x = clamp(x + s.turn * 3, -170, 170); wide = 21 / Math.hypot(x - HEART[0], 11 - HEART[1]); if (Math.abs(at(x) - here) > wide + .16) break; } return { x, angle: at(x), wide };
 }
@@ -76,7 +80,7 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
   hand(s, a, L, h, dt) {
     const lock = a.warn - .27, m = s.hands[a.side], fall = .12, stay = a.quick ? .4 : 1, u = a.t - a.warn; if (a.t < lock) a.x = clamp(h.x, -165, 165);
     if (u < 0) { m.x += (a.x - m.x) * .2; m.y += (98 + Math.max(0, a.t - lock) * 40 - m.y) * .16; }
-    else if (u < fall + .08) { m.x = a.x; m.y = Math.max(8, m.y - 98 / fall * dt); if (Math.abs(h.x - m.x) < 20 + HALF && h.y < m.y + 14) h.blow(m.x, 'Hand slam'); if (m.y === 8 && !a.hit) { a.hit = true; say(s, 'slam', m.x, 0); if (a.wave) for (const d of [-1, 1]) s.waves.push({ x: m.x + d * 18, d, t: 0 }); } }
+    else if (u < fall + .08) { m.x = a.x; m.y = Math.max(8, m.y - 98 / fall * dt); if (Math.abs(h.x - m.x) < 20 + HALF && h.y < m.y + 14) h.blow(m.x, 'Hand slam'); if (m.y === 8 && !a.hit) { a.hit = true; say(s, 'slam', m.x, 0); s.lungs.forEach((l, i) => { if (s.flat[i] < 0 && Math.abs(l.x - m.x) < LUNG.crush) { s.flat[i] = 0; say(s, 'lungCrushed', l.x); } }); if (a.wave) for (const d of [-1, 1]) s.waves.push({ x: m.x + d * 18, d, t: 0 }); } }
     else if (u > fall + stay) { home(m, a.side); if (s.only && L.slams > 1 && !a.again) { a.again = true; strike(s, 'hand', h, { again: true, side: -a.side }); } }
     a.done = u > fall + stay + (a.quick ? .15 : .5);
   },
@@ -93,12 +97,12 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     for (const d of [-1, 1]) { const m = s.hands[d]; if (u < 0) { m.x += (d * 178 - m.x) * .14; m.y += (10 - m.y) * .12; } else if (u < 1) { m.x = d * 178 + (a.x + d * 14 - d * 178) * u; m.y = 10; if (Math.abs(h.x - m.x) < 17 + HALF && h.y < 24) h.blow(m.x, 'Sweeping hands'); } else home(m, d); }
     if (u >= 1 && !a.hit) { a.hit = true; say(s, 'slam', a.x, 8); } a.done = u > 1 && a.t > a.warn + L.sweep + .6;
   },
-  // A ring in every direction with one opening, marked on the floor in the hero's own light.
+  // A ring in every direction with one opening: on the floor, or up where an iron ring hangs. It shows around his heart before the ring flies.
   litany(s, a, _L, h) {
-    if (!a.open) { a.open = opening(s, h.x); a.rings = [{ x: a.open.x, at: a.warn }]; } const o = a.open;
+    if (!a.open) { a.open = opening(s, h.x, a.gaps?.[0]); a.rings = [{ x: a.open.x, at: a.warn, ring: a.open.ring }]; } const o = a.open;
     if (a.t >= a.warn + a.n * RING && a.n < a.rounds) {
-      a.n++; say(s, 'ring', ...HEART); for (let i = 0; i < 72; i++) { const g = i / 72 * Math.PI * 2 - Math.PI, off = Math.abs((g - o.angle + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (off > o.wide) s.bolts.push({ x: HEART[0], y: HEART[1], vx: Math.cos(g) * 115, vy: Math.sin(g) * 115, r: 3, ring: true }); }
-      if (a.n < a.rounds) { a.open = opening(s, o.x); a.rings!.push({ x: a.open.x, at: a.warn + a.n * RING }); }
+      a.n++; say(s, 'ring', ...HEART); for (let i = 0; i < 72; i++) { const g = i / 72 * Math.PI * 2 - Math.PI, off = Math.abs((g - o.angle + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (off > o.wide) s.bolts.push({ x: HEART[0], y: HEART[1], vx: Math.cos(g) * SPREAD, vy: Math.sin(g) * SPREAD, r: 3, ring: true }); }
+      if (a.n < a.rounds) { a.open = opening(s, o.x, a.gaps?.[a.n]); a.rings!.push({ x: a.open.x, at: a.warn + a.n * RING, ring: a.open.ring }); }
     }
     a.done = a.t > a.warn + (a.rounds - 1) * RING + .15;
   },
@@ -108,11 +112,11 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     const u = a.t - a.warn; if (u < -SKULL.still) a.gap += clamp(clamp(h.x, -100, 100) - a.gap, -65 * dt, 65 * dt); if (u >= 0 && u < .12 && Math.abs(h.x - a.gap) < SKULL.half + HALF) h.blow(a.gap, 'Falling skull'); if (u >= 0 && !a.hit) { a.hit = true; say(s, 'bite', a.gap); }
     if (a.n < a.rolls && u >= SKULL.first + a.n * SKULL.gap) { a.n++; say(s, 'skullFire', a.gap); for (const d of [-1, 1]) s.waves.push({ x: a.gap + d * 38, d, t: 0, fire: true }); } a.done = u > lift(a) + .35;
   },
-  // His hand pushes a wall of ash through the hall, from the wall that is further away. The lungs come up through the floor and fill: be on one.
+  // His hand pushes a wall of ash through the hall, from the wall that is further away. For that he draws breath, and his lungs fill: be on one that is still whole, or high in an iron ring.
   tide(s, a, _L, h) {
     const u = a.t - a.warn, m = s.hands[a.side]; if (!a.quick) { a.quick = true; for (const l of s.lungs) l.phase = 1 - (s.t + a.warn + (TIDE.from + a.side * -l.x) / TIDE.speed - LUNG.before) / l.every! % 1; }
     a.x = a.side * (TIDE.from - TIDE.speed * Math.max(0, u)); if (u < 0) { m.x += (a.side * 178 - m.x) * .14; m.y += (12 - m.y) * .12; } else if (a.x * a.side > -TIDE.from) { m.x = clamp(a.x + a.side * TIDE.half * .6, -200, 200); m.y = 12; if (!a.hit) { a.hit = true; say(s, 'tide', 0, 10); } }
-    if (u >= 0 && Math.abs(h.x - a.x) < TIDE.half && h.y < TIDE.high) h.blow(a.x, 'Wall of ash'); a.done = a.x * a.side <= -TIDE.from;
+    if (u >= 0 && Math.abs(h.x - a.x) < TIDE.half && h.y < TIDE.high) h.blow(a.x, 'Wall of ash'); a.done = a.x * a.side <= -TIDE.from; if (a.done) s.flat = [-1, -1];
   },
   offering(s, a, _L, h) {
     const every = (a.every ?? 4) * BEAT, i = Math.min(a.n, a.times! - 1), u = a.t - a.warn - i * every, last = a.n >= a.times!, side = i % 2 ? -a.side : a.side; a.x = side * OFFER.x;
@@ -125,9 +129,14 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
 /** The lungs: whatever lands or stands on one is thrown while it fills, and bounces otherwise. */
 function breathe(s: Fight, h: Jumper, dt: number) {
   s.lungs.forEach((l, i) => {
-    s.dents[i] = Math.max(0, s.dents[i] - dt * 4); if (s.rise < .6) return; const y = lungTop(s, i), near = Math.abs(h.x - l.x), up = Lungs.throwing(l, s.t, AWAKE);
+    s.dents[i] = Math.max(0, s.dents[i] - dt * 4); if (s.flat[i] >= 0) { s.flat[i] += dt; return; } if (s.rise < .6) return; const y = lungTop(s, i), near = Math.abs(h.x - l.x), up = Lungs.throwing(l, s.t, AWAKE);
     if (near < Lungs.HALF && !h.grounded && h.vy <= 0 && h.y <= y && h.y > y - 22 || h.grounded && near < LUNG.half && Lungs.breath(l, s.t) < .1) { h.y = y; h.bounce(up ? Lungs.THROW : Lungs.hop(l, s.t)); s.dents[i] = 1; say(s, up ? 'lungThrow' : 'lung', l.x, y); }
   });
+}
+/** The straps of the iron rings, and which of them his claw can still bite. */
+function hang(s: Fight, h: Jumper, dt: number) {
+  for (const r of RINGS) { const i = r.id; if (!s.torn[i] && h.on === 'rope' && h.claw?.id === i) { if ((s.worn[i] += dt / STRAP.hold) >= 1) { s.worn[i] = 1; s.torn[i] = true; say(s, 'knotBurst', r.x, r.y); } } else if ((s.worn[i] = Math.max(0, s.worn[i] - dt / STRAP.knit)) === 0) s.torn[i] = false; }
+  h.hooks = RINGS.filter(r => !s.torn[r.id]);
 }
 const AWAKE = Lungs.rest(); /** Height of the top of a lung. */ export const lungTop = (s: Fight, i: number) => Lungs.top(s.lungs[i], s.t, AWAKE);
 /** How far his body is above (or below) where it belongs. */ export const height = (s: Fight) => { const o = s.attacks.find(a => a.kind === 'offering'); return o ? weight(o) : -SLUMP.down * slumped(s); };
@@ -153,7 +162,7 @@ function play(s: Fight, h: Target, L: Rules, dt: number) {
   // Harder levels need less time before a blow, so its beginning moves and the beat it lands on does not.
   s.cues.forEach((c, i) => {
     if (s.cued >> i & 1 || s.clock < c.at * BEAT - lead(c.kind, L)) return; s.cued |= 1 << i;
-    const extra: Partial<Act> = { times: c.times ?? 1, every: c.every }; if (c.side) extra.side = c.side; if (c.wave) extra.wave = true; if (c.kind === 'litany') extra.rounds = c.times ?? 1;
+    const extra: Partial<Act> = { times: c.times ?? 1, every: c.every }; if (c.side) extra.side = c.side; if (c.wave) extra.wave = true; if (c.gaps) { extra.gaps = c.gaps; extra.rounds = c.gaps.length; }
     if (c.kind === 'hand') { extra.side = h.x < 0 ? -1 : 1; extra.quick = true; if (s.attacks.some(a => PART[a.kind] === 'hands' && a.side === extra.side)) extra.side = -extra.side!; }
     if (c.kind === 'tide') extra.side = h.x < 0 ? 1 : -1; if (c.kind === 'offering') { extra.side = h.x < 0 ? -1 : 1; }
     // The first skull breathes once on every level, so it teaches itself.
@@ -165,7 +174,7 @@ const clear = (s: Fight) => { s.attacks = []; s.bolts = []; s.coals = []; s.fire
 /** One step. The hero has already moved. linger: the hit that ends him only sets `last`, and the caller says when he is dead, with end(). */
 export function step(s: Fight, hero: Target, dt: number, linger = false) {
   s.events = []; if (s.won || s.last) return; const h: Target = Object.create(hero, { blow: { value: (x: number, what?: string) => { const hit = hero.blow(x, what); if (hit) s.clean = false; return hit; } } }); s.t += dt; const L = LEVELS[s.level];
-  s.rise = clamp(s.rise + (s.attacks.some(a => a.kind === 'tide') ? dt * 2 : -dt * 2), 0, 1); for (const l of s.lungs) l.y = LUNG.sunk + (LUNG.top - LUNG.sunk) * ease(s.rise); if (h.feet) breathe(s, h.feet, dt);
+  s.rise = clamp(s.rise + (s.attacks.some(a => a.kind === 'tide') ? dt * 2 : -dt * 2), 0, 1); for (const l of s.lungs) l.y = LUNG.sunk + (LUNG.top - LUNG.sunk) * ease(s.rise); if (h.feet) { breathe(s, h.feet, dt); hang(s, h.feet, dt); }
   if (s.change > 0) { s.change -= dt; for (const d of [-1, 1]) home(s.hands[d], d); }
   else {
     if (s.only) { if (!s.attacks.length && (s.wait -= dt) <= 0) { strike(s, s.only, h, s.only === 'toll' || s.only === 'offering' ? { times: 2 } : {}); s.wait = 1; } } else play(s, h, L, dt);
@@ -177,5 +186,5 @@ export function step(s: Fight, hero: Target, dt: number, linger = false) {
   for (const f of s.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 8 + HALF && h.y < 7) h.blow(f.x, 'Fire on the floor'); } s.fires = s.fires.filter(f => f.t < FIRE);
   for (const w of s.waves) { w.t += dt; w.x += w.d * 130 * dt; if (Math.abs(h.x - w.x) < (w.fire ? 8 : 5) + HALF && h.y < (w.fire ? 14 : 10)) h.blow(w.x, w.fire ? 'Skull fire' : 'Floor wave'); } s.waves = s.waves.filter(w => Math.abs(w.x) < 190);
   const open = targets(s); for (const b of h.shots) if (!b.dead) for (const [x, y, r, more] of open) if (Math.hypot(b.x - x, b.y - y) < r + (b.wide ?? 0)) { b.dead = true; s.hits++; s.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: more > 1 }); if (!s.only) s.hp -= harm(h, b) * more; break; }
-  if (s.hp <= 0) { const last = s.phase === PHASES.length - 1; if (last && linger) { s.last = true; return; } clear(s); if (last) { s.won = true; say(s, 'bossDie', 0, 80); } else { say(s, 'break', 0, 80); s.phase++; s.hp = PHASES[s.phase].hp; s.step = 0; s.bar = -1; s.open = 0; s.clean = true; s.over = false; s.change = 2; s.wait = .5; } }
+  if (s.hp <= 0) { const last = s.phase === PHASES.length - 1; if (last && linger) { s.last = true; return; } clear(s); if (last) { s.won = true; say(s, 'bossDie', 0, 80); } else { say(s, 'break', 0, 80); s.phase++; s.hp = PHASES[s.phase].hp; s.step = 0; s.bar = -1; s.open = 0; s.clean = true; s.over = false; s.change = 2; s.wait = .5; s.flat = [-1, -1]; } }
 }
