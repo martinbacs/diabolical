@@ -1,6 +1,6 @@
 // Measurements that the sculpture, the rules and the drawing share. Stage units; the hero stands 40 tall.
 /** Open wounds in the giant's arm: from, to. You have to jump them. */
-export const WOUNDS: [number, number][] = [[665, 885], [1010, 1068], [1955, 2016], [2170, 2234], [2440, 2600], [2850, 3010], [3130, 3196]];
+export const WOUNDS: [number, number][] = [[665, 885], [1010, 1068], [1955, 2016], [2170, 2234], [2440, 2600], [2850, 3010], [3214, 3280]];
 /** Hoops of rib over the road: where, and how much higher than the lowest. Iron rings hang from some of them. */
 export const HOOPS: [number, number][] = [[230, 0], [797, 45], [1252, 80], [1650, 10], [2097, 0], [2542, 45], [2952, 45], [3450, 0]];
 /** The rings he can hook: along the road, above it. A hoop leans back, so its top is 22 before its foot. */
