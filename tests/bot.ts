@@ -28,7 +28,7 @@ let held: Keys = {}, crosser = new Crosser();
 // In the boss room it looks a second ahead at six ways to move, twice, and takes the one that stays unhurt longest.
 function look(r: Run): Keys {
   const moves: Keys[] = [{}, { left: true }, { right: true }, { jump: true }, { left: true, jump: true }, { right: true, jump: true }]; let top = -1e9, pick = moves[0];
-  for (const a of moves) for (const b of moves) { const q = structuredClone(r.fight!), h = copy(r.hero); let i = 0, hit = false; h.shots = []; const t = target(h, () => { hit = true; }); for (; i < 66 && !hit; i++) { h.update(DT, i < 14 ? a : b, 192, q.t); step(q, t, DT); } const v = i * 100 - Math.abs(Math.abs(h.x) - 60) * .1; if (v > top) { top = v; pick = a; } } return pick;
+  for (const a of moves) for (const b of moves) { const q = structuredClone(r.fight!), h = copy(r.hero); let i = 0, hit = false; h.shots = []; const t = target(h, () => { hit = true; }); for (; i < 66 && !hit; i++) { h.update(DT, i < 14 ? a : b, 192, q.t); step(q, t, DT); } const v = i * 100 - Math.abs(Math.abs(h.x) - 60 - r.deaths % 3 * 25) * .1; /* whoever has died tries another place, or he would die the same way for ever */ if (v > top) { top = v; pick = a; } } return pick;
 }
 // Not clever: runs right, shoots the nearest thing, jumps over pits, runners and bolts, steps off marks.
 export function bot(r: Run, i: number): Keys {
