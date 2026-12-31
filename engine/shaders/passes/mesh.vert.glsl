@@ -2,6 +2,12 @@
 layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(location=2) in vec2 aM;
 uniform mat4 uModel,uPV;uniform vec3 uLo,uSize,uEye;uniform vec4 uBend;
 out vec3 vO,vW,vN,vON;out float vAO;flat out int vM;
+#ifdef GHOST
+// Not settled: the shape breathes in slow standing waves, stands in several places at once, and on its way to being real it is first hewn in rough blocks.
+uniform float uSolid,uTime;uniform vec4 uCopy;
+vec3 loose(vec3 w,vec3 m){float o=1.-uSolid,s=sin(3.14159*clamp(uSolid*1.15,0.,1.)),a=sin(w.y*.11+uTime*1.3+uCopy.w*2.1)*sin(w.x*.09-uTime*.9+uCopy.w)+.5*sin(w.x*.23+w.y*.19+uTime*2.1);
+ w+=m*a*(uCopy.w==0.?1.1:2.4)*o*o;w=mix(w,(floor(w/5.)+.5)*5.,s*.8);return w+uCopy.xyz*o*o;}
+#endif
 vec2 wind(float z){return vec2(sin(z*.00115)*330.+sin(z*.0031+1.)*70.,cos(z*.00093+.6)*300.+sin(z*.0027)*80.);}
 void main(){
  vec3 p=uLo+aP*uSize,n=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.);n=normalize(n);vO=p;vON=n;vM=int(aM.x*255.+.5);vAO=aM.y;
@@ -9,4 +15,7 @@ void main(){
  vec4 w=uModel*vec4(p,1);vec3 m=normalize(mat3(uModel)*n);
  if(uBend.x==2.){float a=w.x/uBend.y,R=uBend.y+w.z,s=sin(a),c=cos(a);w.xyz=vec3(s*R,w.y,c*R)+vec3(uBend.z,0.,uBend.w);m=vec3(c*m.x+s*m.z,m.y,c*m.z-s*m.x);}
  if(uBend.x==3.){float t=uBend.y;vec2 a=wind(t),b=(wind(t+1.)-a);float d=-w.z;w.xy+=wind(t+d)-a-b*d;}
+#ifdef GHOST
+ w.xyz=loose(w.xyz,m);
+#endif
  vW=w.xyz;vN=m;gl_Position=uPV*w;}

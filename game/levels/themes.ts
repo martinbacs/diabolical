@@ -13,5 +13,8 @@ export const THEMES: Record<string, Theme> = {
 // The road to the Saint. Cold blue air, and a bleeding light far behind it.
 THEMES.procession = { name: 'The Procession', ruin: 0, flesh: 0, hazeIn: '#9c1f3e', hazeOut: '#04060f', amb: '#4a5fa0', smoke: '#232a4a', fire: '#ff3a10', veins: ['#ff2f6a', '#3f5cff'], sky: .3, win: [30, 120], key: '#8fb4ff', fill: '#ff2f6a', rim: '#ff3f5a', dust: ['#5a78b0', '#8fb4d8', '#ff4f7a', '#ff8a5a'], vignette: '#050414',
   palette: ['#020208', '#060814', '#0c1226', '#152040', '#223462', '#36528c', '#5a80b8', '#92b6d8', '#d4e8ec', '#1c0412', '#3e0820', '#6e0f30', '#a81c44', '#e0467c', '#ff8aa4', '#ffd0cc', '#1e1822', '#403642', '#6e6068', '#a8988c', '#e4d8bc', '#5a0c08', '#c02c10', '#ff8a3a'] };
+// Smaller than an atom. Black, ash and violet, so that fire, which only real things have, is the one warm colour in it.
+THEMES.unseen = { name: 'The Unseen', ruin: 0, flesh: 0, hazeIn: '#8a7cc8', hazeOut: '#0a0520', amb: '#2c2452', smoke: '#1a1434', fire: '#ff4a10', veins: ['#8a5cff', '#c84a9a'], sky: 0, win: [0, 9999], key: '#e8dcff', fill: '#5a34d8', rim: '#a08aff', dust: ['#8a82a8', '#cfc6dc', '#6a4ad0', '#b85a98'], vignette: '#06030f',
+  palette: ['#020104', '#06040d', '#0c0818', '#150f2a', '#211840', '#33265e', '#4c3a84', '#6c58ac', '#9484c4', '#beb2d8', '#e4dcea', '#fffaf0', '#1c0818', '#3e1232', '#6e2458', '#a84888', '#d88ab8', '#2a0a06', '#7a1e08', '#d84a14', '#ff9a4a', '#18161c', '#48424e', '#8a8290'] };
 export const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 export const lin = (h: string) => rgb(h).map(c => c * c * (c * .305 + .695));
