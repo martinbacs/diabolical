@@ -27,7 +27,7 @@ export class Body {
     this.old.unshift({ bones: s.darting ? this.bones(s) : [], x: s.x, z: s.z }); this.old.length = min(this.old.length, 9);
   }
   /** How high its body is. */ get up() { return (40 + sin(this.time * 2.1) * 1.8 - this.low * 17) * SIZE + this.high; }
-  /** Its own place a moment ago, while it darts. */ ghosts(s: Spider) { return s.darting ? [7, 3].map((i, n) => ({ bones: this.old[i]?.bones ?? [], k: [.22, .42][n] })).filter(g => g.bones.length) : []; }
+  /** Its own place a moment ago, while it darts. */ ghosts(s: Spider) { return s.darting ? [7, 3].map((i, n) => ({ bones: this.old[i]?.bones ?? [], k: [.12, .26][n] })).filter(g => g.bones.length) : []; }
   bones(s: Spider): Bone[] {
     const o: Bone[] = [], S = SIZE, T = this.time, up = this.up, n = sin(this.yaw), m = cos(this.yaw), tip = (this.low * .10 - this.high * .006) + (s.act === 'turn' ? -.16 : 0), ct = cos(tip), st = sin(tip), R: V = [m, 0, -n], U: V = [-n * st, ct, -m * st], F: V = [n * ct, st, m * ct], M = (x: V, y: V, z: V, at: V) => new Float32Array([...x.map(v => v * S), 0, ...y.map(v => v * S), 0, ...z.map(v => v * S), 0, ...at, 1]);
     o.push({ mesh: 'spider-body', model: M(R, U, F, [s.x, up, s.z]), seed: 0 }); const c = cos(1.02), q = sin(1.02), Y = U.map((v, i) => v * c + F[i] * q) as V, Z = U.map((v, i) => -v * q + F[i] * c) as V, a = cos(this.spin), b = sin(this.spin); o.push({ mesh: 'spider-ring', model: M(R.map((v, i) => v * a - Z[i] * b) as V, Y, R.map((v, i) => v * b + Z[i] * a) as V, [s.x + (U[0] * 40 - F[0] * 26) * S, up + (U[1] * 40 - F[1] * 26) * S, s.z + (U[2] * 40 - F[2] * 26) * S]), seed: 0 });
