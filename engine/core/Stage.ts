@@ -1,5 +1,5 @@
 // Runs the world on a canvas: fixed 60 Hz simulation, free-running drawing, keys, pointer, and automatic quality.
-import { Renderer, type Frame } from '../renderer/Renderer';
+import { Renderer, type Frame, type Sky } from '../renderer/Renderer';
 import type { Look } from '../renderer/settings';
 import { HERO } from '../../game/player/sheet';
 import { CARVINGS, FILES } from '../../game/carvings';
@@ -13,7 +13,7 @@ const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', K
 export interface World {
   time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number, /** the hero's own shot: sparks in his colour, so that they never look like fire. 2 for one that goes deep */ cold?: 1 | 2) => void;
   step(dt: number, keys: Keys, half: number): void; frame(look: Look, half: number): Frame;
-  /** Every place this world visits. Without it, the one the look names. */ places?: string[]; /** Files of the 3D scenery it needs. */ meshes?: Record<string, string>;
+  /** Every place this world visits. Without it, the one the look names. */ places?: string[]; /** Files of the 3D scenery it needs. */ meshes?: Record<string, string>; /** The skies it is seen under. */ skies?: Sky[];
   /** Direction from the hero to a point on the stage, for the mouse. */ aim(point: [number, number]): [number, number];
 }
 export class Stage {
@@ -71,7 +71,7 @@ export class Stage {
     // Never draw more pixels than a 1080p screen has, however large or dense the display is.
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
-    let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
+    let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes, this.world.skies); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
     if (done < 1) { this.shown = done; this.onProgress(done); this.settle = 0; return; }
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     // One long frame (a scene change, another program) must not cost a fast machine its detail, so it counts as 40 ms at most; a machine that is slow all the time still shows.
