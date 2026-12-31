@@ -44,7 +44,7 @@ void paint(){
   if(cut<=0.)discard;vec3 c=l>.02?mix(vec3(.2,.014,.004),vec3(.95,.22,.03),l*l):vec3(.012,.004,.004);o=vec4(c*cut,cut*.85);return;}
  float h=shape(p,px,T);vec4 f=blood(h,g,b.w,T);
  bool calm=k==1&&b.y>1.5; // a lump that is not danger: 2 can be shot apart, pale bone; 3 is only flesh, dark. Neither burns
- if(calm&&f.a>0.){float l=dot(f.rgb,vec3(.4));f.rgb=b.y<2.5?l*vec3(1.,.86,.68)+vec3(.05,.04,.035):l*vec3(.45,.09,.1)+vec3(.04,.004,.01);}
+ if(calm&&f.a>0.){float l=dot(f.rgb,vec3(.4));f.rgb=b.y<2.5?l*vec3(.4,.33,.26)+vec3(.045,.032,.028):l*vec3(.45,.09,.1)+vec3(.04,.004,.01);}
  if(f.a<=0.){
   if(calm)discard;
   vec2 up=k==0?-vec2(cos(b.x),sin(b.x))*b.y+vec2(0,.55):vec2(0,1);float len=k==0?a.w*2.2:k==2?a.w*1.1:k==4?17.:k==3?15.:a.w*.9+6.;len=clamp(len,5.,24.);
