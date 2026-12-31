@@ -9,6 +9,8 @@ Nothing is settled until it is looked at. The cursor is the look (with keys alon
 | The Choir | fire through two openings lands in stripes, he stands between them | at an opening: it lands under the two of them | [double slit](https://en.wikipedia.org/wiki/Double-slit_experiment): knowing the way removes the fringes, little by little | each spark of a real pattern lands alone, by chance |
 | The Vow (later) | two bodies, one fate | | entangled outcomes agree | [nobody can steer the far one](https://en.wikipedia.org/wiki/No-communication_theorem) by looking at the near one |
 
-Rules that keep it readable: ghosts are pale and never hurt. Fire colour means real, and only real things hurt. Every blow winds up first, and what hurts is read from the same body that is drawn (`blades`, `chest`).
+Unwatched, a creature is one running wave (`waves.ts`, `strand.frag.glsl`): it swells at each place it could be in, highest where it is most likely, and the crests light slices of a body there as a hint. The look tightens a swell until it breaks into the body, or into nothing.
+
+Rules that keep it readable: waves are pale and never hurt. Fire colour means real, and only real things hurt. Every blow winds up first, and what hurts is read from the same body that is drawn (`blades`, `chest`).
 
 Eyes: everyone who stands along the road keeps theirs shut. Each time he makes something real, they open a little.
