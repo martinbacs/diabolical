@@ -1,0 +1,18 @@
+name: Preview
+
+# A push to preview shows up at https://martinbacs.github.io/diabolical/preview/ without waiting for the tests.
+on:
+  push:
+    branches: [preview]
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      # Only main may publish, so this asks main's own workflow to do it.
+      - run: gh workflow run publish.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
