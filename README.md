@@ -35,7 +35,7 @@ Every change to `main` is tested, built and published to GitHub Pages by `.githu
 - The Visual Laboratory: https://martinbacs.github.io/diabolical/lab.html
 - The listening room: https://martinbacs.github.io/diabolical/sound.html
 
-Pull requests are tested and built, but not published. This needs one setting, once: in the repository's Settings, Pages, set Source to **GitHub Actions**. A failed first publish can be started again from the Actions tab.
+Pull requests are tested and built, but not published. GitHub runs the tests in 8 groups side by side, so the slowest single test file sets how long publishing takes: split a file that grows long. This needs one setting, once: in the repository's Settings, Pages, set Source to **GitHub Actions**. A failed first publish can be started again from the Actions tab.
 
 `dist/` is plain static files with relative paths, so it also works from any other folder or host. The whole build is about 45 MB, and a visit only downloads the places it shows.
 
