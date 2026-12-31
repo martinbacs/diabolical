@@ -14,6 +14,6 @@ void main(){
  // The distance steps back: dimmer, and its lightest spots most of all.
  {float f=uK.w*deep*(1.-told),l=lum(c.rgb);c.rgb*=mix(1.,.72/(1.+2.2*l),f);}
  // Neon turns to dried blood. It gets darker, never paler.
- if(uK.z>0.){float l=lum(c.rgb),hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),h=uK.z*(1.-told),loud=smoothstep(.03,.4,hi-lo);vec3 q=mix(vec3(l),c.rgb,.9);q.b=mix(q.b,min(q.b,q.r*.22+l*.3),step(c.b,c.r));q*=mix(1.,.4,loud)/(1.+.8*l);c.rgb=mix(c.rgb,q,h);}
+ if(uK.z>0.){float l=lum(c.rgb),hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),h=uK.z*(1.-told)*(body?.2:1.)/* a creature's hand glows before it strikes */,loud=smoothstep(.03,.4,hi-lo);vec3 q=mix(vec3(l),c.rgb,.9);q.b=mix(q.b,min(q.b,q.r*.22+l*.3),step(c.b,c.r));q*=mix(1.,.4,loud)/(1.+.8*l);c.rgb=mix(c.rgb,q,h);}
  o=c;
 }
