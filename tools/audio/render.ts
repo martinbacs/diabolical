@@ -17,7 +17,7 @@ const SHEET = new URL('../../game/audio/tracks.json', import.meta.url), old = ex
 /** The picture of a track: 240 loudness steps, two digits each. */
 const outline = (b: Stereo, t: Track) => { const from = LEAD_IN * SR, n = Math.floor(t.bars * 240 / t.bpm * SR / 240), v = Array.from({ length: 240 }, (_, i) => { let e = 0; for (let j = 0; j < n; j++) e += b[0][from + i * n + j] ** 2; return Math.sqrt(e / n); }), top = Math.max(...v); return v.map(x => String(Math.round((x / top) ** 1.5 * 99)).padStart(2, '0')).join(''); };
 mkdirSync(`${OUT}sfx`, { recursive: true });
-for (const id in TRACKS) if (want(id)) { const b = await render(id); shapes[id] = outline(b, TRACKS[id]); mp3(b, `${OUT}${id}.mp3`, id === 'gates' ? 128 : 192); console.log(`${id}: ${loudness(b).toFixed(1)} LUFS, peak ${(20 * Math.log10(peak(b))).toFixed(1)} dB`); }
+for (const id in TRACKS) if (want(id)) { const b = await render(id); shapes[id] = outline(b, TRACKS[id]); mp3(b, `${OUT}${id}.mp3`, 128); console.log(`${id}: ${loudness(b).toFixed(1)} LUFS, peak ${(20 * Math.log10(peak(b))).toFixed(1)} dB`); }
 // The same track as nobody hears it: blurred. The game plays both at once.
 if (want('gates')) { const b = await render('gates#unseen'); mp3(b, `${OUT}gatesUnseen.mp3`, 96); console.log(`gates, unseen: ${loudness(b).toFixed(1)} LUFS`); }
 const AIR = 48;
