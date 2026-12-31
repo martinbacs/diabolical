@@ -1,5 +1,5 @@
 // What changes the whole picture may only play while nothing can reach him, on every level and before every phase.
-import { expect, it } from 'vitest'; import { Run } from '../game/Run'; import { LASTS, look } from '../game/omens'; import type { Level } from '../game/combat';
+import { expect, it } from 'vitest'; import { Run } from '../game/Run'; import { LASTS, look } from '../game/omens'; import { COVER } from '../game/omens'; import { FORMS, formAt } from '../game/bosses/PelvicSaint'; import type { Level } from '../game/combat';
 const LEVELS: Level[] = ['normal', 'hard', 'nightmare'], DT = 1 / 60;
 /** Steps until something could hurt him, while he stands still; and what still plays then. */
 function first(run: Run) { let struck = false; run.cheats = { ...run.cheats, immune: true, struck: () => { struck = true; } }; for (let i = 0; i < 1200; i++) { run.step(DT, {}, 192); const f = run.fight!; if (struck || f.bolts.length || f.coals.length || f.waves.length || f.attacks.some(a => a.t > a.warn * .5)) return { at: i * DT, plays: run.omen.kind }; } throw new Error('he never attacks'); }
@@ -18,4 +18,10 @@ it('act 2: the giant\'s blood has run off before the head or the heart can hurt 
     for (let i = 0; i < 60; i++) w.step(DT, {}, 192); let n = 0; while (w.omen.kind !== 'flood' && n++ < 4000) { const f = heart ? fight() : crown(); f.hp = Math.min(f.hp, .01); if (n % 6 === 0) for (const [X, Y] of (heart ? Heart.targets(f as never) : Crown.targets(f as never)) as number[][]) { const [x, y] = heart ? Heart.ground(X, Y) : [X, Y]; w.hero.shots.push({ x: heart ? w.hero.x + Heart.way(x, w.hero.x) : x, y, vx: .1, vy: 0, t: 0, power: 1, wide: 20 } as never); } w.step(DT, {}, 192); } expect(w.omen.kind, `${level} ${heart ? 'heart' : 'head'} ${phase}`).toBe('flood'); expect(w.omen.before).toBe(true);
     struck = false; for (let i = 0; i < 140 && w.omen.kind; i++) { w.step(DT, {}, 192); if (heart && fight().change !== null && fight().change! > 1.15) expect(w.omen.kind).toBeUndefined(); } expect(struck).toBe(false); expect(w.omen.kind).toBeUndefined(); if (!heart) expect(crown().phase).toBe(phase + 1);
   }
+});
+it('the giant\'s blood covers everything while its form is changed, and is gone at the end', () => { for (const long of [1.3, 2.2]) { for (const u of COVER) { const k = look('flood', long * u, long); expect(k[1]).toBeCloseTo(1); expect(k[2]).toBeCloseTo(1); } expect(look('flood', long, long)[2]).toBeCloseTo(0); expect(look('flood', 0, long)[1]).toBeLessThan(0); } });
+it('the Saint is another in every phase, and has become it while the picture burns', () => {
+  for (const phase of [1, 2]) { expect(formAt(phase, 0)).toEqual(FORMS[phase - 1]); expect(formAt(phase, 1)).toEqual(FORMS[phase]); expect(FORMS[phase].char - FORMS[phase - 1].char).toBeGreaterThan(.3); }
+  // His hands say what they do by their colour: none of it may touch them.
+  for (const phase of [0, 1, 2]) { const run = new Run('nightmare', { saint: true, phase }), look = { animFps: 15 } as never; let most = 0; for (let i = 0; i < 900; i++) { run.health = run.max; run.step(DT, {}, 192); if (i % 5) continue; const f = run.frame(look, 192), body = f.pieces.filter(p => p.piece !== 'fore'); most = Math.max(most, f.foes!.n); expect(f.pieces.filter(p => p.piece === 'fore').every(p => !p.char)).toBe(true); expect(body.some(p => p.char)).toBe(phase > 0); } expect(most).toBeLessThan(400); }
 });
