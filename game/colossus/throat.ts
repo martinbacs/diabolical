@@ -14,7 +14,7 @@ export function gullet(travel: number, gates: Gate[] = [], time = 0): Mesh[] {
       // It strains outwards with every beat; once burst, its rags fly aside.
       const u = g.torn; if (u === undefined) { out.push(put('caul', 0, 0, 0, [1, 1, 1 + .3 * Math.sin(time * 5)])); for (const p of g.parts!) if (p.hp > 0) { const b = 1.4 + .12 * Math.sin(time * 9 + p.x) + .25 * p.pain; out.push(put('knot', p.x, p.y, 22 - 46 * (1 - (p.x * p.x + p.y * p.y) / 67600), [b, b, b], 1, 1 + 1.5 * p.pain)); } }
       else { const k = 1 + .55 * Math.min(1, u * 5) ** .5; out.push(put('torn', 0, 0, -40 * Math.min(1, u * 4), [k, k, 1])); }
-    } else if (g.kind === 'clench') g.parts!.forEach((p, i) => { const up = i % 2 ? -1 : 1, jerk = 4 * p.pain * Math.sin(time * 80); out.push(put('fang', p.x + jerk, -168 * up, -10 * (i % 2), p.hp > 0 ? [1.02, 1.1, 1] : [1.02, .2, 1], up)); });
+    } else if (g.kind === 'clench') { /* They stand in gums, a ring of the same muscle as the rest of the way. */ out.push(put('iris', 0, 0, -30, [1.75, 1.75, 1])); g.parts!.forEach((p, i) => { const up = i % 2 ? -1 : 1, jerk = 4 * p.pain * Math.sin(time * 80); out.push(put('fang', p.x + jerk, -168 * up, -10 * (i % 2), p.hp > 0 ? [1.02, 1.1, 1] : [1.02, .2, 1], up, 0)); }); }
     else out.push(put(g.kind));
   } return out;
 }

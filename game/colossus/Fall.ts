@@ -31,7 +31,7 @@ export function marks(q: Gate, x = 0, y = 0): [number, number, number, number][]
 /** A nuke breaks open whatever is shut ahead of him. */ export function blast(f: Fall) { const q = shut(f); if (!q) return; for (const p of q.parts!) if (p.hp > 0) { p.hp = 0; p.pain = 1; f.events.push({ kind: q.kind === 'clench' ? 'fangBreak' : 'knotBurst', x: p.x, y: p.y }); } if (q.kind === 'caul') { q.torn = 0; f.events.push({ kind: 'caulTear', x: 0, y: 0 }); } }
 /** How fast his shots leave him, and how many seconds ahead his aim takes to a gate by itself. */ export const DART = 2300, SIGHT = 3.6;
 export function step(f: Fall, h: { x: number; y: number; vx: number; vy: number; blow(from: number, what?: string): boolean; power?: number }, dt: number) {
-  f.events = []; if (f.done) return; const say = (kind: string, x = 0, y = 0) => f.events.push({ kind, x, y }), was = travel(f.t); f.t += dt; if ((f.rush -= dt) <= 0) { f.rush = 2.7; say('throatFall'); }
+  f.events = []; if (f.done) return; const say = (kind: string, x = 0, y = 0) => f.events.push({ kind, x, y }), was = travel(f.t); f.t += dt; if ((f.rush -= dt) <= 0) { f.rush = 4; say('throatFall'); }
   const now = travel(f.t), rush = (now - was) / dt; f.heat = ease((f.t - LONG + 9) / 9);
   for (const q of f.gates) {
     turnTo(q, f.t); for (const p of q.parts ?? []) p.pain = Math.max(0, p.pain - dt * 7); if (q.torn !== undefined) q.torn += dt;

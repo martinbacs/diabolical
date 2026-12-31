@@ -23,7 +23,7 @@ vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){// lit from far
   vec3 n=vec3(g0.xy,sqrt(max(0.,1.-dot(g0.xy,g0.xy)))),l=vec3(0,0,-1)*uSkyCam;vec2 c=uView.xy+l.xy/max(.1,-l.z)/uSkyLens.xy*uView.zw;vec2 to=normalize(c-p+1e-3);float f=max(0.,dot(n.xy,to)),dep=max(0.,-g0.z),wave=pow(.5+.5*sin(dep*.022-uT*2.4),6.),ed=pow(1.-n.z,1.6),near=.35+.65*smoothstep(1.1,.15,pit(p));
   vec3 H=normalize(vec3(to,.35)+vec3(0,0,1));float wet=pow(max(0.,dot(n,H)),mix(14.,60.,gloss));vec3 fl=normalize(vec3(-.3,.6,.7));
   float pale=abs(g2.z*8.-4.)<.5?1.:smoothstep(.55,.8,al.g/max(al.r,.002))*smoothstep(.02,.1,al.r);vec3 meat=mix(vec3(3.1,.14,.4),vec3(.55,.46,.38),pale),skin=al/(al+.22)*.5;
-  return (BILE*(skin*f*.1+wet*gloss*gloss*(.04+.22*wave)+f*ed*(.16+.12*wave))*near+meat*(skin*(max(0.,dot(n,fl))*1.1+f*(.9+2.6*wave))+pow(max(0.,dot(n,normalize(fl+vec3(0,0,1)))),40.)*gloss*.22)*exp(-dep*.0035)*mix(1.,.1,smoothstep(-6.,45.,g0.z)))*g2.y*(.4+.6*g2.y)*(1.-step(.25,g2.x));}
+  return (BILE*mix(1.,.3,pale)*(skin*f*.1+wet*gloss*gloss*(.04+.22*wave)+f*ed*(.16+.12*wave))*near+meat*(skin*(max(0.,dot(n,fl))*1.1+f*(.9+2.6*wave))+pow(max(0.,dot(n,normalize(fl+vec3(0,0,1)))),40.)*gloss*.22)*exp(-dep*.0035)*mix(1.,.1,smoothstep(-6.,45.,g0.z)))*g2.y*(.4+.6*g2.y)*(1.-step(.25,g2.x));}
 #else
 #include "gaze.glsl"
 float sunAngle(vec2 p){return acos(clamp(dot(ahead(p),uSun),-1.,1.));}
