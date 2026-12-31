@@ -2,6 +2,7 @@
 #include "gaze.glsl"
 uniform mat3 uSkyCam;uniform vec4 uSkyLens;uniform vec3 uSun;/* How far the black sun has opened its eye, and how much it burns. */uniform vec2 uLook;
 vec3 ahead(vec2 p){vec2 s=(p-uView.xy)/uView.zw;return normalize(uSkyCam*vec3(s*uSkyLens.xy,-1.));}
+#include "rift.glsl"
 #include "unseen.glsl"
 // Inside him there is no sun: only what glows at the bottom, a sick green nothing else in the game has. A sun of no size means inside.
 const vec3 BILE=vec3(.42,.72,.05);

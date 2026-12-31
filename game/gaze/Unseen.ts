@@ -5,7 +5,7 @@ import { Room, fire, song, type Gaze, type Stray } from './Room'; import { CHECK
 const { sin, cos, abs, min, max, floor, hypot, PI, exp } = Math, ASP = 16 / 9;
 export const FILES: Record<string, string> = { ...OWN, ball: GIANT.ball, 'ball-far': GIANT['ball-far'], lid: GIANT.lid, 'lid-far': GIANT['lid-far'] };
 const WALK: Shot = { half: 116, x: 0, y: 76, yaw: -.05, pitch: .05, roll: 0 }, NEAR: Shot = { half: 64, x: 0, y: 26, yaw: .12, pitch: .02, roll: -.03 }, OVER: Shot = { half: 134, x: 0, y: 92, yaw: -.03, pitch: .07, roll: 0 }, SUNG: Shot = { half: 146, x: 0, y: 116, yaw: 0, pitch: .03, roll: 0 }, END: Shot = { half: 520, x: 60, y: 330, yaw: 0, pitch: -.1, roll: 0 };
-/** How the arrival goes: white, dots, ground. */ const ARRIVE = 2.6, FINALE = 6;
+/** He stands there when the white clears, and the ground settles outwards from his feet. Seconds before he can move. */ const ARRIVE = .8, FINALE = 6;
 const spot = (s: number): Spot => ({ p: [s, 0, 0], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] });
 /** They stand on both sides of nothing and keep their eyes shut. */ const WATCHERS: [number, number, number, number, number][] = []; for (let i = 0; i < 13; i++) { const k = (i * .618) % 1, far = i % 3 === 0 ? 0 : 1; WATCHERS.push([-420 + i * 330 + 150 * k, -150 - 170 * far, far ? -900 - 700 * ((k * 3) % 1) : -430 - 120 * k, .3 * sin(i * 2.4), far ? 2.5 + 1.6 * ((k * 5) % 1) : 1.5 + .4 * k]); }
 export class Unseen implements World {
@@ -19,7 +19,7 @@ export class Unseen implements World {
   }
   get max() { return LEVELS[this.level].lives; } get dying() { return this.hero.state === 'dead'; } get finished() { return this.ending > FINALE; } get ear() { return this.hero.x; }
   get boss() { const c = this.room.choir; return c.on && !c.over ? { name: 'The Choir', phase: c.hp < c.full * .55 ? 'It wavers' : 'It sings', share: c.hp / c.full } : null; }
-  private restart(n: number, first = false) { const h = this.hero; this.checkpoint = n; this.room = new Room(this.level, this.seed + this.deaths * 77 + 1); this.room.skip(n); h.bounds = this.room.bounds; h.rise(CHECKPOINTS[n], first ? 210 : 0); h.grounded = !first; h.flung = first; h.shots = []; h.dir = 1; this.health = this.max; this.camS = h.x + (first ? 0 : 20); this.since = 0; this.shot = first ? { ...NEAR, y: 194 } : { ...WALK }; if (!first) this.white = 0; this.dark = first ? 0 : 1; this.aimCamera(); }
+  private restart(n: number, first = false) { const h = this.hero; this.checkpoint = n; this.room = new Room(this.level, this.seed + this.deaths * 77 + 1); this.room.skip(n); h.bounds = this.room.bounds; h.rise(CHECKPOINTS[n], 0); h.grounded = true; h.shots = []; h.dir = 1; this.health = this.max; this.camS = h.x + (first ? 0 : 20); this.since = 0; this.shot = first ? { ...NEAR } : { ...WALK }; if (!first) this.white = 0; this.dark = first ? 0 : 1; this.aimCamera(); }
   private say(kind: string, x: number, y = 0) { this.room.events.push({ kind, x, y }); }
   private blow(from: number, what = 'Something') { if (this.ending || !this.hero.hit(from, this.cheats.immune)) return false; this.lose(what); return true; }
   private lose(what: string) { const h = this.hero; this.cheats.struck?.(what, h.x, h.y); if (!this.cheats.immune) this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', h.x, h.y + 16); if (this.health <= 0) { h.die(); this.wait = 0; this.deaths++; this.say('death', h.x, h.y + 16); } }
@@ -32,8 +32,7 @@ export class Unseen implements World {
     // With keys alone he looks along his gun.
     const a = h.aim * PI / 8; this.gaze = this.ending || this.dying || arriving ? null : keys.aim ? [h.x + keys.aim[0], h.y + SHOULDER + keys.aim[1]] : [h.x + cos(a) * h.dir * 105, h.y + SHOULDER + sin(a) * 105];
     r.look(this.gaze); const x0 = h.x; h.bounds = r.bounds; h.update(dt, this.ending || arriving ? {} : keys, 300, this.time);
-    if (arriving) { const k = min(1, this.since / 1.55); h.x = CHECKPOINTS[0]; h.y = 210 * (1 - k * k); h.vy = 0; if (k >= 1 && h.flung) { h.flung = false; h.y = 0; h.grounded = true; this.jolt = 5; } }
-    r.step(dt, this.target, this.gaze, !this.dying && !arriving); if (arriving && this.since >= 1.55 && this.since - dt < 1.55) this.say('land', h.x);
+    r.step(dt, this.target, this.gaze, !this.dying && !arriving);
     // A wall that is seen is a wall. One that isn't was never there.
     WALLS.forEach((x, i) => { const t = r.walls[i]; if (h.y > 185 || this.dying) return; const side = x0 < x ? -1 : 1, reach = 13; if (t.solid >= .5 && abs(h.x - x) < reach) { const inside = abs(x0 - x) < reach - 3; h.x = inside ? x + (h.vx >= 0 ? reach : -reach) : x + side * reach; h.vx = 0; if (h.state === 'dash' || h.state === 'slide') this.say('blocked', x, h.y + 20); } else if (t.solid < .5 && (x0 - x) * (h.x - x) < 0) this.say('tunnel', x, h.y + 20); for (const s of h.shots) if (t.solid >= .5 && abs(s.x - x) < 8 && s.y < 188) s.dead = true; });
     this.hurt = max(0, this.hurt - dt * 3); this.jolt *= 1 - 6 * dt; this.dark = max(0, this.dark - dt * 1.6); this.white = max(0, this.white - dt / .9);
@@ -46,9 +45,9 @@ export class Unseen implements World {
   }
   private steps(dt: number) { const h = this.hero, w = this.was; if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && abs(h.vx) > 40) { w.stride += abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded; }
   private follow(dt: number, arriving: boolean) {
-    const h = this.hero, r = this.room, c = r.choir; let want = WALK, at = h.x + h.dir * 16 + clamp(h.vx * .22, -34, 34); if (arriving) { want = this.since > 1.5 ? WALK : NEAR; at = h.x; }
+    const h = this.hero, r = this.room, c = r.choir; let want = WALK, at = h.x + h.dir * 16 + clamp(h.vx * .22, -34, 34); if (arriving) { want = NEAR; at = h.x; }
     else if (this.ending) { want = this.ending > 1.4 ? END : SUNG; at = CHOIR.x; } else if (c.on) { want = SUNG; at = CHOIR.x + (h.x - CHOIR.x) * .3; } else if (h.x > 1070 && h.x < 1700) want = OVER; else if (r.vow) at = r.vow.x; else if (r.hall.on) at = clamp(at, HALL.a + 190, HALL.b - 190);
-    this.camS += (at - this.camS) * min(1, dt * 3.6); if (arriving && want === NEAR) want = { ...NEAR, y: 26 + h.y * .8 }; this.shot = mixShot(this.shot, want, min(1, dt * (this.ending ? .9 : arriving ? 6 : 1.7)));
+    this.camS += (at - this.camS) * min(1, dt * 3.6); this.shot = mixShot(this.shot, want, min(1, dt * (this.ending ? .9 : arriving ? 6 : 1.7)));
   }
   private react(e: Event) {
     const k = e.kind, puff = (x: number, y: number) => { const p = this.see(x, y); if (p.k > .3) this.onHit(p.x, p.y); }; if (k === 'hit') puff(e.x, e.y); if (k === 'enemyDie' || k === 'hurt') for (let i = 0; i < 3; i++) puff(e.x + i * 5 - 5, e.y + i * 4); if (k === 'boneLand') this.jolt = max(this.jolt, 2.5); if (k === 'eyeBurst') { this.jolt = 11; this.hurt = 1; for (let i = 0; i < 9; i++) puff(e.x + sin(i * 2.4) * 28, e.y + cos(i * 3.1) * 28); } if (k === 'choirFire') this.jolt = 3;
@@ -62,8 +61,8 @@ export class Unseen implements World {
     if (this.gaze) light(this.gaze[0], this.gaze[1], 52, LOOK * 2.7, pale, 1.25 + .7 * r.held, .3);
     const put = (mesh: string, x: number, y: number, z = 0, o: Partial<Mesh> & { k?: number; turn?: number } = {}) => { const { k = 1, turn = 0, ...rest } = o, c = cos(turn), s = sin(turn); meshes.push({ mesh, model: place([x, y, z], [c, 0, -s], [0, 1, 0], [s, 0, c], [k, k, k]), tile: 90, ...rest }); };
     // The road, in pieces of 200, cut where it isn't. While he arrives it still has to make up its mind.
-    const born = this.checkpoint === 0 && this.deaths === 0 ? ease((this.since - .5) / 1.1) : 1, rift = r.rift;
-    for (const [a, b] of SOLID) for (let x = a; x < b; x += 40) if (abs(x + 20 - this.camS) < reach + 60) { const torn = rift && x + 40 > rift.a && x < rift.b; put(`road${((floor(x / 40) % 5) + 5) % 5}`, x + 20, 0, 0, { solid: torn ? min(born, rift.thing.solid) : born, fades: !!torn && rift.thing.keep <= 0, spread: [0, 5, 0] }); }
+    const settle = (x: number) => this.checkpoint === 0 && this.deaths === 0 ? ease((this.since - .3 - max(0, abs(x - CHECKPOINTS[0]) - 45) / 170) / .5) : 1, rift = r.rift;
+    for (const [a, b] of SOLID) for (let x = a; x < b; x += 40) if (abs(x + 20 - this.camS) < reach + 60) { const torn = rift && x + 40 > rift.a && x < rift.b; const born = abs(x + 20 - CHECKPOINTS[0]) < 45 ? 1 : settle(x + 20); put(`road${((floor(x / 40) % 5) + 5) % 5}`, x + 20, 0, 0, { solid: torn ? min(born, rift.thing.solid) : born, fades: !!torn && rift.thing.keep <= 0, spread: [0, 5, 0] }); }
     SLABS.forEach(([x, w, y], i) => { if (abs(x - this.camS) < reach + 80) { const s = r.slabs[i].solid; meshes.push({ mesh: 'slab', fades: r.slabs[i].keep <= 0, model: place([x, y, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [w / 48, 1, 1]), tile: 70, solid: s, spread: [0, 5, 0] }); } });
     WALLS.forEach((x, i) => { if (abs(x - this.camS) < reach + 60) put('wall', x, 0, 0, { solid: r.walls[i].solid, fades: r.walls[i].keep <= 0, spread: [7, 0, 0] }); });
     for (const [x, y, z, turn, k] of WATCHERS) if (abs(x - this.camS) < reach * 3.4) this.watcher(meshes, x, y, z, turn, k, max(this.eyes * (.35 + .65 * ((x * .37) % 1 + 1) % 1), open), t);
