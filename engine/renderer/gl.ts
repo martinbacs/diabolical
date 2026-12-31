@@ -66,6 +66,7 @@ export class Target {
     gl.drawBuffers(this.formats.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); this.clear(); return this;
   }
   bind(): this { this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.fb); this.gl.viewport(0, 0, this.w, this.h); return this; }
+  /** To copy out of. */ read() { this.gl.bindFramebuffer(this.gl.READ_FRAMEBUFFER, this.fb); this.gl.readBuffer(this.gl.COLOR_ATTACHMENT0); }
   clear(): this { const { gl } = this; this.bind(); this.formats.forEach((_, i) => gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0])); if (this.depth) gl.clearBufferfv(gl.DEPTH, 0, [1]); return this; }
   dispose(all = true) { this.tex.forEach(t => this.gl.deleteTexture(t)); this.tex = []; if (this.rb) this.gl.deleteRenderbuffer(this.rb); this.rb = null; if (all) this.gl.deleteFramebuffer(this.fb); }
   get res(): [number, number] { return [this.w, this.h]; }

@@ -11,7 +11,7 @@ const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', K
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
 export interface World {
-  time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number, /** the hero's own shot: sparks in his colour, so that they never look like fire. 2 for one that goes deep */ cold?: 1 | 2) => void;
+  time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number, /** the hero's own shot: sparks in his colour, so that they never look like fire. 2 for one that goes deep */ cold?: 1 | 2 | 3) => void;
   step(dt: number, keys: Keys, half: number): void; frame(look: Look, half: number): Frame;
   /** Every place this world visits. Without it, the one the look names. */ places?: string[]; /** Files of the 3D scenery it needs. */ meshes?: Record<string, string>; /** The skies it is seen under. */ skies?: Sky[];
   /** Direction from the hero to a point on the stage, for the mouse. */ aim(point: [number, number]): [number, number];
@@ -46,7 +46,7 @@ export class Stage {
     addEventListener('contextmenu', e => { if (e.target === canvas || this.fired) e.preventDefault(); this.fired = false; }, o); canvas.addEventListener('pointerdown', () => { this.fired = true; }, o); addEventListener('pointerdown', e => { if (e.target !== canvas) this.fired = false; }, o);
   }
   /** Puts another world on the stage. The graphics card keeps what it has loaded. */
-  run(world: World) { this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y, cold) => this.renderer.splash(x, y, cold === 1 ? 9 : cold ? 20 : 26, world.time, cold === 2 ? 120 : 70, !!cold); }
+  run(world: World) { if (world !== this.world) this.renderer.settle(); this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y, cold) => this.renderer.splash(x, y, cold === 1 ? 9 : cold === 3 ? 14 : cold ? 20 : 26, world.time, cold === 2 ? 120 : 70, cold === 3 ? 2 : !!cold); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */

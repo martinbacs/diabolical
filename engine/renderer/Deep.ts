@@ -58,7 +58,7 @@ export class Deep {
     const { gl } = this, levels = Math.floor(Math.log2(Math.max(from.w, from.h))) + 1, any = gl.getExtension('EXT_texture_filter_anisotropic'); from.bind();
     this.hide = [gl.RGBA16F, gl.RGBA8, gl.RGBA8].map((f, i) => { const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, f, from.w, from.h); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, from.w, from.h); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (any) gl.texParameterf(gl.TEXTURE_2D, any.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t; }); gl.readBuffer(gl.COLOR_ATTACHMENT0);
   }
-  draw(s: Scene, to: Target, T: number, look: Look, asp: number, half: number) {
+  draw(s: Scene, to: Target, T: number, look: Look, asp: number, half: number, blood?: number[]) {
     const { gl, t } = this; void asp; void half; t.size(to.w, to.h).clear(); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     // What is near goes first: it hides the rest, which then costs nothing.
     const seen: { m: Mesh; g: Loaded; near: number; parts: Loaded['parts'] }[] = [], view = (m: Mesh, g: Loaded) => { let near = Infinity; const parts = g.parts.filter(p => { const d = sight(m, p, s.pv); if (d !== null && d < near) near = d; return d !== null; }); return { m, g, near, parts }; };
@@ -66,7 +66,7 @@ export class Deep {
     seen.sort((a, b) => a.near - b.near); this.drawn = 0; for (const { m, g, parts } of seen) {
       // A mirrored copy, like the other hand, turns its faces inside out.
       const o = m.model, mirrored = o[0] * (o[5] * o[10] - o[6] * o[9]) - o[4] * (o[1] * o[10] - o[2] * o[9]) + o[8] * (o[1] * o[6] - o[2] * o[5]) < 0; gl.frontFace(mirrored ? gl.CW : gl.CCW);
-      gl.bindVertexArray(g.vao); const solid = m.solid ?? 1, u = { uModel: m.model as Float32Array, uPV: s.pv, uLo: g.lo, uSize: g.size, uEye: s.eye, uBend: m.bend ?? [0, 0, 0, 0], uHA: this.hide[0], uHB: this.hide[1], uHC: this.hide[2], uCamera: s.turn, uEyes: s.eyes, uHeat: m.heat ?? [0, 0, 0, 1], uFog: s.fog, uT: T, uFar: s.far, uUnit: s.unit, uTile: m.tile ?? 210, uDim: m.dim ?? 1, uPale: m.pale ?? 0, uOwn: m.own ?? 0, uGlow: m.glow ?? 0 };
+      gl.bindVertexArray(g.vao); const solid = m.solid ?? 1, u = { uModel: m.model as Float32Array, uPV: s.pv, uLo: g.lo, uSize: g.size, uEye: s.eye, uBend: m.bend ?? [0, 0, 0, 0], uHA: this.hide[0], uHB: this.hide[1], uHC: this.hide[2], uCamera: s.turn, uEyes: s.eyes, uHeat: m.heat ?? [0, 0, 0, 1], uFog: s.fog, uT: T, uFar: s.far, uUnit: s.unit, uTile: m.tile ?? 210, uDim: m.dim ?? 1, uPale: m.pale ?? 0, uOwn: m.own ?? 0, uGlow: m.glow ?? 0, uBloody: blood ? 1 : 0, uBlood: blood ?? [0, 0, 0] };
       const parcelsOf = () => { for (let i = 0; i < parts.length;) { const from = parts[i].from; let n = parts[i++].n; while (i < parts.length && parts[i].from === from + n) n += parts[i++].n; gl.drawElements(gl.TRIANGLES, n, g.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, from * (g.big ? 4 : 2)); this.drawn += n / 3; } };
       if (solid >= 1) { this.mesh.use(u); parcelsOf(); continue; }
       const [x, y, z] = m.spread ?? [11, 3, 0], look2 = s.unseen, gaze = look2 ? [...look2.gaze, look2.reach] : [m.model[12], m.model[13], m.model[14], 60];

@@ -1,7 +1,8 @@
 #include "../common/noise.glsl"
+#include "../common/blood.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO,vW,vN,vON;in float vAO;flat in int vM;
-uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow;
+uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 #ifdef GHOST
 #include "psi.glsl"
@@ -22,6 +23,9 @@ void surface(){
  else if(m==2){c=mix(vec3(.03,.016,.026),vec3(.14,.045,.05),r2);c=mix(c,vec3(.2,.13,.12),smoothstep(.6,.8,r)*.35);gl=.85;}
  else if(m==3){c=mix(vec3(.02,.02,.028),vec3(.09,.085,.1),r);gl=.95;}
  else if(m==4){c=mix(vec3(.28,.2,.13),vec3(.8,.72,.55),r);gl=.9;}
+ else if(m==5&&uBloody>.5){ // Its blood, open to the air: black, with stars that stand still while it moves, and a shining skin where it meets the flesh and along its far edge.
+  vec3 v=normalize(-V);vec2 q=V*mat2x3(uCamera[0],uCamera[1])/max(w,1.)*uFar*uUnit;float e=1.-clamp(dot(n,v),0.,1.),rip=vn(vO.xz*.035+vec2(uT*.45,-uT*.3))*.65+vn(vO.xz*.09-vec2(uT*.6,uT*.2))*.35,slow=nebula(q,uT);
+  float skin=max(smoothstep(.86,.97,e+(rip-.5)*.1),smoothstep(.55,.3,vAO+(rip-.5)*.2)),crest=smoothstep(.028,.0,abs(rip-.6))*smoothstep(.35,.8,e)*.62;float st=stars(q,uT);em=max(max(st*.95,skin),crest);fl=st>max(skin,crest)?1.:0.;c=mix(vec3(.0),vec3(.02,.006,.05),slow);al=vec3(1);ao=.12+.25*slow;gl=.05;}
  else if(m==5){float v=vn3(vO*.05+vec3(0,-uT*.7,uT*.2)),v2=vn3(vO*.14+vec3(uT*.3,-uT*1.6,0));em=.35+.65*smoothstep(.35,.75,v*.6+v2*.4);c=vec3(.1,.02,.01);ao=1.;}
  else if(m==8){float q=uTile<100.?pow(210./uTile,2.):1.,v=vn3(vO*.006*q+vec3(0,-uT*.35,0)),v2=vn3(vO*.019*q+vec3(uT*.2,-uT*.8,0));/* small bodies burn in small patches */em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;}
  else{ // An eye: a wet ball with a burning well in it, a slit across the opening of the lids. It looks where the camera looks, which is always him.
@@ -37,10 +41,10 @@ void surface(){
  if(uPale>0.){c=mix(c,vec3(.34,.35,.42)*(.55+.9*r2),uPale);al=mix(al,vec3(1.3*max(al.r,al.g)),uPale);em*=1.-uPale;}// Not real yet: ash all through, and nothing in it burns.
  // Small creatures keep clean, clear colours of their own: ivory, linen and near-black, with only a little of the giant's skin on them.
  if(uOwn>0.&&m!=8&&m!=5){vec3 w=m==4?mix(vec3(.27,.17,.13),vec3(.6,.5,.37),smoothstep(.25,.85,ao))*(.62+.5*smoothstep(.3,.62,r)):m==6?mix(vec3(.22,.17,.23),vec3(.66,.6,.6),smoothstep(.3,.9,ao)):m==1?vec3(.42,.31,.42):m==2?mix(vec3(.2,.08,.33),vec3(.5,.24,.62),r2):vec3(.022,.018,.026);c=mix(c,w,uOwn);al=mix(al,vec3(1),uOwn*.75);on*=1.-.6*uOwn;gl=mix(gl,m==4?.75:m==6?.2:.95,uOwn);}
- n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);em=max(em,uOwn*.42*q*q*smoothstep(-.3,.7,e.y));if(uGlow>0.){em=max(em,uGlow*(.8+.2*q)*mix(.45,1.,smoothstep(.1,.6,ao)));c=mix(c,vec3(1.,.8,.55),.7*min(uGlow,1.));}}if(e.z<.03)e.z=.03;e=normalize(e);
+ n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);float edge=uOwn*.42*q*q*smoothstep(-.3,.7,e.y);/* On the giant they stand in cold light from above, which nothing else there has. */if(uBloody>.5){edge=uOwn*.62*pow(q,1.6)*smoothstep(-.45,.6,e.y);fl=edge>em?1.:0.;if(m!=5)c=min(c*(m==2?.62:1.45),vec3(1.));}em=max(em,edge);if(uGlow>0.&&uBloody>.5){vec2 g=V*mat2x3(uCamera[0],uCamera[1])/max(w,1.)*uFar*uUnit;float st=stars(g,uT),rim=smoothstep(.22,.5,q);em=mix(em,max(rim,max(.44,st*.9)),min(uGlow*1.6,1.));if(st>rim)fl=1.;else fl=0.;c*=1.-.96*min(uGlow*1.6,1.);gl*=1.-.8*min(uGlow,1.);}else if(uGlow>0.){em=max(em,uGlow*(.8+.2*q)*mix(.45,1.,smoothstep(.1,.6,ao)));c=mix(c,vec3(1.,.8,.55),.7*min(uGlow,1.));}}if(e.z<.03)e.z=.03;e=normalize(e);
  // Depth is squeezed the further away it is, so light still reaches the giant. Clouds swallow what is low.
  float z=(uFar-w)*uUnit;z=z<0.?-170.*log(1.-z/170.):min(z,95.);z-=1100.*smoothstep(uFog.x,uFog.y,vW.y+260.*(fbm(vW.xz*.0011+uT*.02)-.5));
- o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:m)/8.,fl);}
+ o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&(uOwn>0.&&em>0.||gate&&m==8)?5:m)/8.,fl);}
 void main(){
 #ifdef GHOST
  float f=torn();if(f<=.1||uCopy.w>0.)ghost(f);else

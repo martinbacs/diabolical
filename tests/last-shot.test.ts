@@ -7,7 +7,7 @@ const go = (r: Run, seconds: number, keys = {}) => { const heard: string[] = [];
 it('stops time at the killing hit, and he dies when it goes on', () => {
   const { r, heard } = kill(), t = r.time, s = r.seconds; expect(r.last).toBeTruthy(); expect(heard).not.toContain('bossDie'); expect(r.boss!.share).toBe(0);
   const first = go(r, STILL - .1, { strike: true }); expect(r.time).toBe(t); expect(r.seconds).toBe(s); expect(r.frame(look, 192).orbit).toBeTruthy(); expect(first).toContain('lost'); expect(first).not.toContain('bossDie');
-  expect(go(r, .2).filter(k => k === 'bossDie')).toHaveLength(1); expect(r.fight!.won).toBe(true); go(r, WAKE); expect(r.last).toBeNull(); expect(r.scene).toBe('won'); expect(r.frame(look, 192).orbit).toBeUndefined(); go(r, 6); expect(r.finished).toBe(true);
+  expect(go(r, .2).filter(k => k === 'bossDie')).toHaveLength(1); expect(r.fight!.won).toBe(true); go(r, WAKE); expect(r.last).toBeNull(); expect(r.scene).toBe('won'); expect(r.frame(look, 192).orbit).toBeUndefined(); go(r, 9); expect(r.finished).toBe(true);
 });
 it('is skipped by a fresh jump, but not by one that was held or came at once', () => {
   const { r } = kill(); go(r, SKIP + .5, { jump: true }); expect(r.last!.still).toBe(true); go(r, .1); go(r, .1, { jump: true }); expect(r.fight!.won).toBe(true);

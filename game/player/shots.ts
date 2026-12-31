@@ -3,11 +3,11 @@ import { DROPS, NUKE, type Gun, type Shot, type Weapon } from '../weapons'; impo
 const { sin, cos, PI, hypot, min, max } = Math; const DARK = 1, BONE = 3, TEAL = 5, LIGHT = 6;
 /** Missiles and seekers. Flames are drawn by drawFlames, the rifle's pulse by the hero himself. */
 export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
-  const L = hypot(s.vx, s.vy) || 1, x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; if (s.gun!.id === 'missile') rocket(r, X, Y, x, y, 1.25, s.t);
+  const L = hypot(s.vx, s.vy) || 1, x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; if (s.gun!.id === 'missile') rocket(r, X, Y, x, y, .62, s.t);
   else if (s.tail) {
     // Short puffs of exhaust stay behind on the way it came, so that its turns can be seen. They stand still and never join up: a line that wags makes it an animal.
-    for (let i = 2; i < s.tail.length - 1; i += 2) { const [ax, ay] = s.tail[i], [bx, by] = s.tail[i + 1], u = i / 9; r.part([ox + ax, G + ay, 48], 1.3 - u * .7, [ox + bx, G + by, 48], 1.1 - u * .7, LIGHT, 0, .75 - .7 * u); }
-    rocket(r, X, Y, x, y, .92, s.t);
+    for (let i = 2; i < s.tail.length - 1; i += 2) { const [ax, ay] = s.tail[i], [bx, by] = s.tail[i + 1], u = i / 9; r.part([ox + ax, G + ay, 48], 1 - u * .6, [ox + bx, G + by, 48], 0.8 - u * .6, LIGHT, 0, .75 - .7 * u); }
+    rocket(r, X, Y, x, y, .5, s.t);
   }
 }
 /** A rocket: pointed nose, straight body with a band of his light, fins and a hard flame. k: size. The seeker's is the small one. */
