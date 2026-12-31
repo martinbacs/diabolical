@@ -23,3 +23,6 @@ it('a swing crosses every wide wound, and nothing else crosses the first', () =>
     if (claw || b - a > 200) expect(fell, `wound at ${a}, ${claw ? 'with' : 'without'} the claw`).toBe(!claw);
   }
 });
+it('a good swing never lands in the next wound', () => { for (const [n, [rx]] of RINGS.entries()) { const own = WOUNDS.find(([a, b]) => rx > a && rx < b); if (!own) continue; const next = Math.min(...WOUNDS.filter(([a]) => a > own[1]).map(([a]) => a), 3300);
+  for (const off of [20, 32, 45, 58, 70]) { const w = new Colossus('normal', { checkpoint: 3 }), h = w.hero; h.floor = floorAt; h.x = own[0] - 40; h.vx = 105; let flew = false; for (let i = 0; i < 300 && !(flew && h.grounded); i++) { const rope = h.on === 'rope'; h.update(DT, { right: true, claw: !rope && !flew && h.x > rx - 105 && i % 12 < 3, jump: rope && h.x > rx + off && h.vx > 0 }, 300, 0); if (rope && h.on !== 'rope') flew = true; if (h.y < -8) break; }
+    expect(flew, `ring ${n}, let go ${off} past it`).toBe(true); expect(h.x, `ring ${n}, let go ${off} past it`).toBeLessThan(next - 10); expect(h.x).toBeGreaterThan(own[1]); } } });
