@@ -1,5 +1,5 @@
 // The giant's body, one shape per mesh. y is up and +z comes towards the camera.
-import { BONE, CABLE, EYE, FIRE, HEART, SINEW, STONE, TOOTH, abs, atan2, clamp, cone, cos, ell, exp, fbm, h1, hose, hypot, max, min, mix, muscle, PI, round, sign, sin, smin, smax, spine, step, turn, vn, type Blend, type P, type Shape } from './kit.ts';
+import { BONE, CABLE, EYE, FIRE, HEART, SINEW, STONE, TOOTH, abs, along, atan2, clamp, cone, cos, ell, exp, fbm, h1, hose, hypot, max, min, mix, muscle, PI, round, sign, sin, smin, smax, spine, sqrt, step, turn, vn, type Blend, type P, type Shape } from './kit.ts';
 import type { Part } from './mesh.ts'; import { ELBOW, EYES, FINGERS, FINGER, RIB, SHOULDER_AT, THROAT, TILE, WOUNDS } from '../../game/colossus/shape.ts';
 const rough = (r: Blend, x: number, y: number, z: number, f: number, a: number, near: number) => { if (r.d < near) r.d += (fbm(x * f, y * f, z * f) - .45) * a; };
 /** Several joined pieces of tube. */ const path = (x: number, y: number, z: number, pts: P[], ra: number, rb: number, n: number, amp: number) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) d = min(d, hose(x, y, z, pts[i], pts[i + 1], mix(ra, rb, i / (pts.length - 1)), mix(ra, rb, (i + 1) / (pts.length - 1)), n, amp)); return d; };
@@ -51,43 +51,76 @@ const claw: Shape = (x, y, z, r) => {
 const limb: Shape = (x, y, z, r) => { r.add(muscle(x, y, z, [0, 0, 0], [1000, 0, 0], 185, 225, 150, 17, .16), SINEW); r.add(ell(x, y, z, 225, 215, 215), BONE, 70); r.add(ell(x - 1000, y, z, 190, 175, 175), BONE, 60); for (let i = 0; i < 4; i++) { const g = i * 1.571 + .5; r.add(hose(x, y, z, [60, cos(g) * 205, sin(g) * 205], [940, cos(g + .9) * 172, sin(g + .9) * 172], 38, 27, 24, .16), CABLE, 20); } for (let i = 0; i < 6; i++) r.add(cone(x, y, z, [130 + i * 148, 190, 0], [90 + i * 148, 330 - 18 * i, -20], 34, 4), BONE, 26); rough(r, x, y, z, .016, 22, 50); };
 
 // ---------- the head. Middle of the skull at the origin
+/** An eye that is a mouth: a burning ball deep in a pit, behind two lids of bone that end in teeth. a turns the slit, open is half its height. */
+const lids = (r: Blend, x: number, y: number, z: number, a: number, R: number, open: number, wide: number, seed: number) => {
+  const c = cos(a), n = sin(a), p = x * c + y * n, q = y * c - x * n, bow = open * max(0, 1 - (p / wide) ** 2) ** .6, l = hypot(p, q * 1.05, z), lid = smax(abs(l - R - 15) - 12, bow - abs(q), 9); if (l > R + 90) return; r.add(l - R + 10, EYE); r.add(max(lid, -z - 60), BONE, 46);
+  // Skin of bone, folded round the pit again and again.
+  { const f = hypot(p / (wide + 14), q / (open + 48)); if (f < 2.1 && r.d < 30 && z > -60) r.d += 11 * (.5 + .5 * sin(f * 17)) * step(.85, 1, f) * step(2.1, 1.3, f); }
+  for (let i = -3; i <= 3; i++) for (const e of [-1, 1]) { const u = (i + .25 * e) * wide / 3.9, b = open * max(0, 1 - (u / wide) ** 2) ** .6, d = sqrt(max(0, (R + 18) ** 2 - u * u - b * b)); r.add(cone(p, q * e, z, [u, b + 7, d], [u * .92, b * (.34 + .3 * h1(i * 3 + e + seed)), d + 13], 9.5, 1.5), TOOTH, 5); }
+};
+/** A long finger of bone, knuckle by knuckle, ending in a nail. */
+const finger = (r: Blend, x: number, y: number, z: number, pts: P[], ra: number, rb: number, nail: P, k = 18) => { for (let i = 0; i + 1 < pts.length; i++) { const a = mix(ra, rb, i / (pts.length - 1)), b = mix(ra, rb, (i + 1) / (pts.length - 1)); line2(r, x, y, z, pts[i], pts[i + 1], a, b, k); const q = pts[i + 1]; r.add(ell(x - q[0], y - q[1], z - q[2], b * 1.25, b * 1.2, b * 1.25), BONE, k); } const e = pts[pts.length - 1]; r.add(cone(x, y, z, e, nail, rb * 1.05, 2), TOOTH, 6); };
+const line2 = (r: Blend, x: number, y: number, z: number, a: P, b: P, ra: number, rb: number, k: number) => { const d = cone(x, y, z, a, b, 1, 1), h = along.h; r.add(d + 1 - mix(ra, rb, h) * (.8 + .2 * (2 * h - 1) ** 2), BONE, k); };
 const skull: Shape = (x, y, z, r) => {
-  const u = abs(x), sx = sign(x) || 1; let d = ell(u, y - 90, z, 318, 400, 370); d = smin(d, ell(u - 150, y + 90, z - 165, 150, 175, 165), 90); d = smin(d, ell(u, y + 175, z - 205, 180, 150, 180), 70);
-  // Heavy brows, a split forehead for the third eye, sunken temples.
-  d = smin(d, cone(u, y, z, [30, 92, 372], [292, 190, 215], 44, 56), 52); d = smax(d, -ell(u - 330, y - 40, z - 120, 100, 170, 170), 60); for (const [ex, ey, ez] of EYES) { const k = ex ? 1 : .92; d = smax(d, -ell(x - ex, y - ey, z - ez - 55, 88 * k, (ex ? 72 : 100) * k, 150), 26); }
-  d = smax(d, -ell(u - 22, y + 92, z - 392, 24, 64, 90), 14); d = smax(d, -ell(u - 235, y + 128, z - 240, 52, 92, 110), 34);
-  // Roof of the mouth.
-  d = smax(d, -ell(u, y + 330, z - 210, 170, 130, 250), 26); r.add(d * .85, BONE);
-  r.add(ell(u, y + 60, z + 120, 250, 330, 260), SINEW, 40); for (const [ex, ey, ez] of EYES) { r.add(hypot(x - ex, y - ey, z - ez + 14) - (ex ? 62 : 70), EYE); for (let i = 0; i < 9; i++) { const g = i * .698 + ex, q = 78 + 6 * sin(i * 3); r.add(cone(x, y, z, [ex + cos(g) * q, ey + sin(g) * q, ez + 26], [ex + cos(g) * (q - 26 - 8 * h1(i + ex)), ey + sin(g) * (q - 26 - 8 * h1(i + ex)), ez + 58], 11, 1.5), TOOTH, 7); } }
-  // Upper teeth, long as spears.
-  for (let i = 0; i < 9; i++) { const g = i * .172 + .06, a: P = [sin(g) * 176, -250 + 10 * i, 205 + cos(g) * 168]; r.add(cone(u, y, z, a, [a[0] * .97, a[1] - 84 - 74 * h1(i * 3 + 2 * sx + 5), a[2] + 14], 18, 2), TOOTH, 8); }
-  // Horns: a crown that sweeps back and up, and cables that fall like braids.
-  for (let i = 0; i < 6; i++) { const k = i / 5, a: P = [40 + 250 * k, 455 - 250 * k * k, 60 - 90 * k], L = 1.15 - .35 * k + .25 * h1(i + 3), b: P = [a[0] + (60 + 150 * k) * L, a[1] + 210 * L, a[2] - 90], c: P = [b[0] + (20 + 60 * k) * L, b[1] + 290 * L * (1 - .35 * k), b[2] + 40]; r.add(hose(u, y, z, a, b, 50 - 12 * k, 33 - 8 * k, 9, .13), BONE, 40); r.add(cone(u, y, z, b, c, 33 - 8 * k, 2), BONE, 16); }
-  for (let i = 0; i < 4; i++) { const a: P = [285 + 14 * i, 60 - 70 * i, -40 - 50 * i], b: P = [400 + 18 * i, -260 - 40 * i, -20 - 60 * i]; r.add(path(u, y, z, [a, b, [330 + 30 * i, -620, -120 - 40 * i]], 32 - 3 * i, 20, 19, .17), CABLE, 22); }
-  // Seams in the bone.
-  { const s = abs(vn(x * .012 + 9, y * .012, z * .012) - .5) * 260; if (r.d < 14 && r.d > -14 && r.m === BONE && y > 120) r.d += 9 * step(9, 0, s); } rough(r, x, y, z, .014, 18, 40);
+  const u = abs(x), sx = sign(x) || 1;
+  // Tall and starved, drawn out behind.
+  let d = ell(u, y - 110, z - 10, 280, 400, 350); d = smin(d, ell(u, y - 210, z + 170, 235, 270, 250), 120); d = smin(d, ell(u, y + 178, z - 205, 128, 168, 172), 70);
+  // A brow like a blade, low in the middle. Cheekbones, and nothing under them.
+  d = smin(d, cone(u, y, z, [14, 74, 418], [300, 236, 215], 32, 60), 40); d = smin(d, cone(u, y, z, [128, -62, 356], [322, -18, 78], 34, 40), 36); d = smax(d, -ell(u - 262, y + 152, z - 190, 108, 118, 190), 40); d = smax(d, -ell(u - 325, y - 95, z - 40, 88, 120, 170), 50);
+  d = smax(d, -ell(u - 168, y - 45, z - 386, 100, 74, 104), 30); d = smax(d, -ell(u, y - 215, z - 402, 70, 112, 92), 30);
+  // The nose rotted down to two slits. A dark roof to the mouth.
+  d = smax(d, -max(cone(u, y, 0, [15, 4, 0], [43, -132, 0], 7, 25), 262 - z), 10); if (y < -150 && y > -330 && z > 120) d += 9 * abs(sin(atan2(u, z - 90) * 9.5)) * step(-150, -215, y); d = smax(d, -ell(u, y + 345, z - 190, 128, 130, 235), 24); r.add(d * .82, BONE); r.add(ell(u, y + 40, z + 120, 215, 320, 240), SINEW, 40);
+  // Grooves worn by weeping, from the eyes to the teeth, and wrinkles packed above the brow.
+  if (r.d < 30 && z > 120) { if (y < 0 && y > -260) r.d += 9 * exp(-(((u - 128 - .16 * y - 10 * sin(y * .04)) / 13) ** 2)); if (y > 120 && y < 420) r.d += 6 * abs(sin((y - .52 * u) * .062 + .8 * sin(u * .02))) * step(420, 330, y); }
+  lids(r, u - 168, y - 45, z - 296, .5, 58, 24, 84, sx * 7); lids(r, u, y - 215, z - 312, PI / 2, 62, 25, 104, 3);
+  // Needles, two rows, none like its neighbour.
+  for (let i = 0; i < 10; i++) { const g = i * .165 + .05, q = h1(i * 3 + 2 * sx + 5), long = i === 3 ? 215 : 74 + 105 * q * q, a: P = [sin(g) * 124, -226 + 7 * i, 192 + cos(g) * 162]; r.add(cone(u, y, z, a, [a[0] * (.9 + .16 * q), a[1] - long - 34, a[2] + 30 - 30 * q], i === 3 ? 19 : 14, 1.5), TOOTH, 7); } for (let i = 0; i < 6; i++) { const g = i * .25 + .14, a: P = [sin(g) * 92, -236, 170 + cos(g) * 130]; r.add(cone(u, y, z, a, [a[0], a[1] - 60 - 40 * h1(i + 31 * sx), a[2] - 30], 13, 1.5), TOOTH, 6); }
+  // Torn cheeks.
+  for (let i = 0; i < 5; i++) { const q = h1(i * 7 + sx + 3), a: P = [258 - 20 * i, -48 - 12 * i, 170 + 38 * i]; r.add(path(u, y, z, [a, [a[0] - 6, a[1] - 100, a[2] + 8], [a[0] - 30 + 24 * q, a[1] - 190 - 90 * q, a[2] - 12]], 17, 4, 7, .2), SINEW, 22); }
+  // Someone holds its head from behind. The nails go in above the brow.
+  const F: [P[], P][] = [[[[52, 260, -350], [104, 690, -230], [128, 700, 90], [98, 520, 262]], [70, 380, 312]], [[[150, 230, -350], [262, 640, -240], [286, 610, 60], [214, 452, 212]], [164, 330, 286]], [[[220, 170, -330], [408, 520, -230], [416, 460, 30], [312, 342, 160]], [246, 250, 252]], [[[250, 60, -300], [500, 330, -200], [492, 250, 20], [376, 188, 116]], [292, 140, 196]]];
+  for (const [pts, nail] of F) finger(r, u, y, z, pts, 46, 27, nail);
+  // Rays of a saint, grown of bone.
+  for (let i = 0; i < 6; i++) { const g = .07 + i * .2, L = 860 - 44 * i - (i % 2 ? 150 : 0), a: P = [sin(g) * 210, 170 + cos(g) * 210, -190], b: P = [sin(g) * L, 170 + cos(g) * L, -250]; r.add(hose(u, y, z, a, b, 30, 9, 13, .16), BONE, 14); }
+  for (let i = 0; i < 5; i++) { const a: P = [232 - 6 * i, 40 - 50 * i, -70 - 45 * i], b: P = [330 + 26 * i, -220 - 45 * i, -40 - 65 * i]; r.add(path(u, y, z, [a, b, [262 + 46 * i, -520 - 60 * h1(i), -90 - 50 * i], [250 + 50 * i, -650, -60 - 50 * i]], 27 - 2 * i, 12, 15, .18), i % 2 ? SINEW : CABLE, 18); }
+  rough(r, x, y, z, .02, 13, 30);
 };
 const jaw: Shape = (x, y, z, r) => { // hinge at the origin
-  const u = abs(x); let d = cone(u, y, z, [255, 0, 0], [215, -235, 120], 66, 62); d = smin(d, cone(u, y, z, [215, -235, 120], [70, -290, 370], 62, 66), 40); d = smin(d, ell(u, y + 300, z - 385, 110, 82, 72), 50); r.add(d * .9, BONE); r.add(muscle(u, y, z, [250, 130, 40], [218, -190, 110], 50, 74, 44, 9), SINEW, 34); r.add(ell(u, y + 262, z - 190, 165, 34, 190), SINEW, 40);
-  for (let i = 0; i < 9; i++) { const g = i * .165 + .05, a: P = [sin(g) * 190, -232 + 9 * i, 170 + cos(g) * 232]; r.add(cone(u, y, z, a, [a[0] * .96, a[1] + 92 + 70 * h1(i * 5 + 3 * (sign(x) || 1) + 7), a[2] + 10], 18, 2), TOOTH, 8); } for (let i = 0; i < 5; i++) r.add(path(u, y, z, [[30 + 42 * i, -340, 380 - 46 * i], [40 + 44 * i, -520 - 90 * h1(i + 2), 340 - 50 * i]], 15, 5, 12, .2), i % 2 ? SINEW : CABLE, 16); rough(r, x, y, z, .016, 14, 34);
+  const u = abs(x), sx = sign(x) || 1; let d = cone(u, y, z, [238, 10, 0], [204, -225, 90], 52, 50); d = smin(d, cone(u, y, z, [204, -225, 90], [58, -300, 372], 50, 46), 36);
+  // It never grew together at the chin: two tusks, tied by strings of flesh.
+  d = smin(d, cone(u, y, z, [58, -300, 372], [40, -372, 440], 48, 30), 30); d = smax(d, 13 - u + 9 * sin(y * .05), 10); r.add(d * .88, BONE); r.add(cone(u, y, z, [36, -350, 425], [30, -118, 502], 28, 2), TOOTH, 12); r.add(muscle(u, y, z, [240, 140, 30], [205, -180, 90], 42, 62, 38, 9), SINEW, 30); for (let i = 0; i < 5; i++) r.add(hose(x, y, z, [-46, -262 - 24 * i, 395 - 9 * i], [46, -272 - 22 * i, 395 - 9 * i], 8, 7, 5, .2), SINEW, 14);
+  for (let i = 0; i < 10; i++) { const g = i * .15 + .16, q = h1(i * 5 + 3 * sx + 7), a: P = [sin(g) * 176, -250 + 9 * i, 160 + cos(g) * 232]; r.add(cone(u, y, z, a, [a[0] * (.86 + .2 * q), a[1] + 80 + 112 * q * q, a[2] + 22 - 26 * q], 14, 1.5), TOOTH, 7); } for (let i = 0; i < 5; i++) { const g = i * .26 + .22, a: P = [sin(g) * 128, -262, 140 + cos(g) * 190]; r.add(cone(u, y, z, a, [a[0] * .95, a[1] + 62 + 30 * h1(i + 17 * sx), a[2] - 28], 12, 1.5), TOOTH, 6); }
+  // The tongue is a hand.
+  r.add(ell(u, y + 285, z - 170, 160, 26, 190), SINEW, 30); r.add(cone(x, y, z, [0, -250, -20], [0, -236, 120], 58, 52), SINEW, 30); r.add(ell(x, y + 222, z - 175, 84, 32, 78), SINEW, 34); for (let i = 0; i < 5; i++) { const o = (i - 2) / 2, a: P = [o * 60, -216, 215 - 30 * abs(o)], b: P = [o * 104, -128 - 14 * abs(o), 300 - 40 * abs(o)], c: P = [o * 150 + 5, -112 - 20 * abs(o), 398 - 62 * abs(o)], e: P = [o * 172 + 5, -190 - 12 * abs(o), 458 - 74 * abs(o)]; finger(r, x, y, z, [a, b, c, e], 23, 15, [o * 176 + 5, -262, 446 - 74 * abs(o)], 12); }
+  for (let i = 0; i < 6; i++) r.add(path(u, y, z, [[30 + 32 * i, -330, 360 - 46 * i], [34 + 34 * i, -470 - 60 * h1(i + 2), 330 - 50 * i], [28 + 36 * i, -540 - 100 * h1(i * 3 + sx), 350 - 50 * i]], 14, 4, 9, .22), i % 2 ? SINEW : CABLE, 16); rough(r, x, y, z, .022, 10, 26);
 };
 
 // ---------- the body, kneeling. The ground is y=0, far under the clouds
 const body: Shape = (x, y, z, r) => {
   const u = abs(x), sx = sign(x) || 1;
-  r.add(muscle(u, y, z, [420, 1050, -100], [1050, 760, 1250], 430, 520, 330, 22), SINEW); r.add(muscle(u, y, z, [1050, 700, 1200], [820, 330, -700], 310, 380, 200, 18), SINEW, 160); r.add(ell(u - 1080, y - 780, z - 1330, 340, 330, 250), BONE, 130);
+  // A robe of its own flesh, poured over folded legs and into the clouds.
+  { const k = clamp((2250 - y) / 2050, 0, 1), cz = z - 60 - 420 * k, a = atan2(cz, x * .9), l = hypot(x * .9, cz * .92), R = 400 + 1230 * k ** 1.25, fold = sin(a * 15 + 1.3 * sin(y * .0021 + a * 2)) * .075 + sin(a * 37 + y * .0016) * .032; let d = (l - R * (1 + fold * (.35 + k)) - 26 * sin(y * .021 + 3 * sin(a * 6))) * .6;
+    d = smin(d, ell(u - 760, y - 760, z - 1560, 430, 520, 430), 330); d = smax(d, y - 2250, 120); r.add(d, SINEW); for (let i = 0; i < 4; i++) r.add(path(u, y, z, [[250 + 130 * i, 2150, 420 - 60 * i], [420 + 200 * i, 1450, 960 - 60 * i], [500 + 290 * i, 700, 1790 - 230 * i], [560 + 330 * i, 210, 2050 - 260 * i]], 52, 70, 26, .16), i % 2 ? BONE : CABLE, 60); }
+  // Kneecaps, plated and crowned with thorns.
+  for (let i = 0; i < 3; i++) r.add(smax(abs(ell(u - 760, y - 800 - 110 * i, z - 1600 + 40 * i, 420 - 60 * i, 470 - 60 * i, 440 - 40 * i)) - 34, 1010 + 170 * i - y, 40), BONE, 50); for (let i = 0; i < 5; i++) r.add(cone(u, y, z, [500 + 130 * i, 1230 - 40 * abs(i - 2), 1760], [440 + 160 * i, 1620 + 160 * h1(i + sx * 3 + 5), 1900], 52, 5), BONE, 50);
   // Hip bones like cathedral wings.
-  { let g = ell(u - 520, y - 1420, z - 60, 520, 430, 330); g = smax(g, -ell(u - 470, y - 1560, z - 330, 400, 380, 330), 90); r.add(g * .9, BONE, 130); }
-  r.add(muscle(x, y, z, [0, 1150, -60], [0, 2700, -120], 440, 350, 560, 24, .16), SINEW, 160); for (let i = 0; i < 5; i++) r.add(path(u, y, z, [[120 + 95 * i, 1450, 330 - 40 * i], [150 + 80 * i, 2050, 300 - 20 * i], [260 + 150 * i, 2700, 330 - 60 * i]], 62, 44, 17, .15), i % 2 ? SINEW : CABLE, 50);
-  // The open chest: ribs around a furnace.
-  r.add(ell(x, y - 3150, z - 60, 360, 480, 300) + 40 * sin(y * .02 + 3 * vn(x * .004, y * .004, z * .004)), HEART); for (let i = 0; i < 9; i++) { const k = i / 8, cy = 2520 + 1300 * k, A = 760 + 430 * sin(.5 + 2.1 * k), B = 540 + 220 * sin(.4 + 2.2 * k), a = atan2(z + 60, u), l = hypot(u / A, (z + 60) / B), dy = y - cy + 95 * a + 60, rib = hypot((l - 1) * min(A, B), dy) - 74 * (1.15 - .32 * clamp(a, 0, 1.6)) * (.92 + .08 * abs(sin(a * 22))); r.add(smax(rib, (a - 1.22 - .1 * sin(i * 2.3 + sx)) * 420, 40) * .72, BONE, 46); }
-  r.add(spine(x, y, -(z + 560), 300) + max(0, y - 4350) + max(0, 1300 - y), BONE, 70); r.add(muscle(u, y, z, [300, 2600, -420], [980, 3900, -330], 260, 360, 320, 18), SINEW, 120);
-  // Shoulders heaped with plates and spikes; a collar of hanging cables.
-  r.add(muscle(u, y, z, [120, 4080, 140], [1500, 4120, 60], 210, 270, 300, 16), SINEW, 130); r.add(ell(u - 1700, y - 4080, z + 10, 480, 430, 440), SINEW, 160); for (let i = 0; i < 4; i++) { const g = i * .42 - .3; r.add(ell(u - 1700 - 250 * sin(g), y - 4180 - 250 * cos(g) + 30 * i, z - 20, 330 - 30 * i, 120, 400 - 40 * i), BONE, 60); } for (let i = 0; i < 6; i++) r.add(cone(u, y, z, [950 + i * 205, 4330 + 60 * sin(i), -80], [1040 + i * 265, 4900 + 330 * h1(i + sx * 2 + 4) - 60 * i, -260], 92, 6), BONE, 70);
-  r.add(muscle(x, y, z, [0, 4050, 20], [0, 4900, 300], 330, 270, 250, 18, .18), SINEW, 160); for (let i = 0; i < 7; i++) r.add(path(u, y, z, [[60 + 60 * i, 4960 - 60 * i, 520 - 90 * i], [150 + 150 * i, 4350 + 40 * i, 640 - 90 * i], [180 + 210 * i, 3700 + 120 * sin(i * 2), 640 - 80 * i]], 46, 30, 21, .18), i % 2 ? CABLE : SINEW, 26);
-  // Whole towns of ruin grown on its thighs.
-  for (let i = 0; i < 7; i++) { const tx = 640 + 90 * i, tz = 500 + 120 * i, h = 1150 + 420 * h1(i * 3 + sx + 2); r.add(max(hypot(u - tx - 20 * sin(y * .01), z - tz) - 46 * (1.3 - (y - 900) / 900), y - h) * .6, CABLE, 30); }
-  rough(r, x, y, z, .0045, 80, 160);
+  { let g = ell(u - 520, y - 2080, z - 40, 470, 400, 330); g = smax(g, -ell(u - 470, y - 2230, z - 300, 370, 360, 330), 90); r.add(g * .9, BONE, 110); }
+  r.add(muscle(x, y, z, [0, 1750, -60], [0, 3000, -160], 350, 250, 400, 20, .18), SINEW, 160); for (let i = 0; i < 5; i++) r.add(path(u, y, z, [[90 + 85 * i, 1900, 330 - 40 * i], [80 + 70 * i, 2350, 230 - 20 * i], [200 + 120 * i, 2760, 260 - 60 * i]], 50, 36, 17, .15), i % 2 ? SINEW : CABLE, 50);
+  // The furnace, and the face in it.
+  { let h = ell(x, y - 3180, z - 60, 330, 470, 290) + 34 * sin(y * .02 + 3 * vn(x * .004, y * .004, z * .004)); h = smax(h, -ell(u - 118, y - 3300 + .35 * u, z - 330, 78, 62, 130), 30); h = smax(h, -ell(u, y - 2990, z - 330, 96, 170, 130), 40); r.add(h, HEART); }
+  // Ribs that hang from the spine and end in points, bent outward: a second mouth, standing open.
+  for (let i = 0; i < 9; i++) { const k = i / 8, cy = 2700 + 1240 * k, A = 640 + 440 * sin(.4 + 2.2 * k), B = 520 + 240 * sin(.4 + 2.2 * k), a = atan2(z + 60, u), l = hypot(u / A, (z + 60) / B), end = 1.02 + .16 * sin(i * 2.3 + sx), q = clamp((a + 1.4) / (end + 1.4), 0, 1), out = 1 + .3 * step(.72, 1, q), dy = y - cy + 210 * q * q - 60, rib = hypot((l - out) * min(A, B), dy) - 82 * (1.12 - .98 * step(.55, 1.02, q)) * (.9 + .1 * abs(sin(a * 20))); r.add(max(rib, (a - end) * 420) * .62, BONE, 34); }
+  r.add(spine(x, y, -(z + 590), 300) + max(0, y - 4700) + max(0, 1700 - y), BONE, 70); r.add(muscle(u, y, z, [300, 2700, -430], [980, 3950, -360], 240, 350, 300, 18), SINEW, 120);
+  // Shoulders that slope from the neck, bowed under what grew on them.
+  r.add(muscle(u, y, z, [70, 4780, 120], [1450, 4180, -20], 190, 260, 330, 15, .2), SINEW, 130); r.add(muscle(u, y, z, [150, 4120, 330], [1540, 4080, 180], 120, 170, 250, 13, .2), SINEW, 110); r.add(cone(u, y, z, [60, 4180, 560], [1560, 4330, 330], 58, 84), BONE, 46); r.add(ell(u - 1650, y - 4050, z + 10, 430, 440, 420), SINEW, 150);
+  for (let i = 0; i < 5; i++) { const o = [u - 1610 - 55 * i, y - 4060 + 150 * i, z - 30], [q, w] = turn(o[0], o[1], .32); r.add(smax(abs(ell(q, w, o[2], 520 + 26 * i, 430, 520 - 22 * i)) - 30, 215 + 22 * abs(sin(atan2(o[2], q) * 7)) - w, 34) * .85, BONE, 40); }
+  // Towers of its own church, on the bone.
+  for (let i = 0; i < 6; i++) { const tx = 960 + 185 * i, by = 4420 - 34 * i, h = 520 + 620 * h1(i * 3 + sx * 2 + 9) - 45 * i, w = 74 - 5 * i, k = clamp((y - by) / h, 0, 1), px = u - tx - 90 * k * k, pz = z + 90 + 60 * (i % 2), a = atan2(pz, px), l = hypot(px, pz); r.add(max(l - w * (1.35 - 1.25 * k) * (.82 + .18 * abs(cos(a * 3))) - 9 * abs(sin(y * .028)) * (1 - k), max(y - by - h, by - 260 - y)) * .6, i % 3 === 1 ? CABLE : BONE, 36); }
+  // The neck, and what is left of its hair and veil.
+  r.add(muscle(x, y, z, [0, 4050, -20], [0, 4960, 300], 330, 230, 220, 14, .22), SINEW, 160); for (let i = 0; i < 7; i++) r.add(path(u, y, z, [[60 + 55 * i, 5000 - 60 * i, 500 - 90 * i], [130 + 125 * i, 4540 - 20 * i, 640 - 90 * i], [150 + 190 * i, 4080 + 60 * sin(i * 2), 650 - 70 * i], [150 + 200 * i, 3560 + 260 * h1(i + sx), 760 - 60 * i]], 42, 15, 27, .18), i % 2 ? CABLE : SINEW, 26);
+  // Ruins grown on its lap.
+  for (let i = 0; i < 7; i++) { const tx = 180 + 175 * i, tz = 1330 - 90 * i, h = 1300 + 620 * h1(i * 3 + sx + 2); r.add(max(hypot(u - tx - 20 * sin(y * .01), z - tz) - 56 * (1.3 - (y - 900) / 1300), y - h) * .6, i % 2 ? CABLE : BONE, 30); }
+  rough(r, x, y, z, .0045, 70, 160);
 };
 /** The others, far off in the haze: the whole giant in one rough piece, hands folded in prayer. */
 const idol: Shape = (x, y, z, r) => { body(x, y, z, r); const u = abs(x); r.add(muscle(u, y, z, [1700, 4080, 0], [1500, 2500, 900], 330, 360, 260, 12), SINEW, 160); r.add(muscle(u, y, z, [1500, 2500, 900], [160, 3500, 1350], 240, 270, 170, 12), SINEW, 90); r.add(ell(u - 110, y - 3900, z - 1400, 130, 480, 150), SINEW, 90); const [b, c] = turn(y - 5300, z - 560, -.35); r.add(ell(u, b, c, 340, 470, 400), BONE, 160); for (let i = 0; i < 4; i++) r.add(cone(u, b, c, [60 + 80 * i, 380 - 50 * i, 0], [140 + 190 * i, 1050 - 170 * i, -100], 60, 8), BONE, 40); };
@@ -111,7 +144,7 @@ const flap: Shape = (x, y, z, r) => { const edge = y + 34 + 12 * sin(x * .045) +
 export const PARTS: Record<string, Part> = {
   arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 }, palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 },
   claw: { shape: claw, lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 }, limb: { shape: limb, lo: [-260, -300, -270], hi: [1220, 380, 270], cell: 17 },
-  skull: { shape: skull, lo: [-640, -680, -420], hi: [640, 1060, 480], cell: 11.5 }, jaw: { shape: jaw, lo: [-350, -660, -90], hi: [350, 230, 480], cell: 10 },
-  body: { shape: body, lo: [-2650, 200, -1150], hi: [2650, 5450, 1750], cell: 33 }, idol: { shape: idol, lo: [-2650, 200, -1150], hi: [2650, 6700, 2000], cell: 88 },
+  skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 }, jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
+  body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
   halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 9 }, iris: { shape: iris, lo: [-260, -260, -60], hi: [260, 260, 70], cell: 7 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 30, 80], cell: 7 },
 };
