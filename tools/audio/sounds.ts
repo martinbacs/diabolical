@@ -57,6 +57,13 @@ export const SOUNDS: Record<string, Sound> = {
   dash: { takes: 2, level: -21, make: v => warm(all(0.24, [crunch(0.06, 6, 1150 + v * 120, v + 170), 1], [lowpass(air(0.22, path([0, 1500], [0.07, 900], [0.22, 420]), 0.6, t => min(1, t / 0.012) * exp(-t / 0.055), v + 172), 3200), 2.6], [thump(58, 0.045, 90), 0.9]), 4) },
   /** Out of breath: air dragged in through a ruined chest, then let go. */
   winded: { takes: 1, level: -25, make: () => lowpass(all(0.58, [air(0.24, 760, 0.8, swell(0.23, 1.2), 174), 1.3], [air(0.34, 430, 0.8, swell(0.33, 0.9), 175), 1.8, 0.23], [throat(0.32, t => 62 - 30 * t, [380, 820, 1700], swell(0.31, 1), { rough: 0.9, breath: 1.8, seed: 176, drive: 5 }), 0.35, 0.24]), 2000) },
+  // ---- His hook claw: a hand of bone on a length of sinew
+  clawThrow: { takes: 2, level: -21, make: v => warm(all(0.3, [crunch(0.05, 5, 1300 + v * 120, v + 810), 1.1], [air(0.28, path([0, 700], [0.06, 1700], [0.28, 900]), 0.7, t => min(1, t / 0.015) * exp(-t / 0.09), v + 812), 2.2], [creak(0.26, t => 120 - 260 * t, 760, t => exp(-t / 0.12), v + 814), 0.7, 0.02], [thump(62, 0.035, 70), 0.6]), 3) },
+  /** Fingers closing on bone, and the sinew snapping tight behind them. */
+  clawBite: { takes: 3, level: -18, make: v => warm(all(0.32, [crunch(0.05, 8, 1500 + v * 130, v + 816), 1.7], [bone(0.62 + v * 0.06, v + 819), 0.7], [thump(56 + v * 3, 0.06, 130), 1.3], [crunch(0.05, 6, 1050, v + 822), 1.2, 0.045], [creak(0.2, t => 70 + 260 * t, 520, hold(0.2, 0.01, 0.06), v + 825), 0.7, 0.06]), 5) },
+  /** It closes on nothing: a dry clack and slack sinew. */
+  clawMiss: { takes: 2, level: -24, make: v => warm(all(0.24, [bone(1.05 + v * 0.1, v + 828), 1], [bone(1.3, v + 830), 0.6, 0.028], [crunch(0.18, 7, 720, v + 832), 0.6, 0.04], [lowpass(air(0.2, 520, 0.7, fall(0.05, 0.01), v + 834), 1300), 1.1]), 3) },
+  clawLeave: { takes: 2, level: -23, make: v => warm(all(0.26, [crunch(0.06, 6, 980 + v * 100, v + 836), 1.3], [lowpass(air(0.25, path([0, 1100], [0.25, 480]), 0.7, t => min(1, t / 0.012) * exp(-t / 0.07), v + 838), 2400), 1.9, 0.01], [thump(68, 0.03, 60), 0.7]), 3) },
   // ---- What the shots meet
   hit: { takes: 4, level: -20, make: v => warm(all(0.22, [crunch(0.16, 16, 1100 + v * 120, v + 57), 1.2], [thump(64, 0.045, 100), 0.59], [blast(0.12, 2800, 300, 0.01, 0.02, v + 58), 1]), 4) },
   bone: { takes: 3, level: -19, make: v => warm(all(0.24, [crunch(0.05, 5, 1900 + v * 180, v + 61), 1.5], [bone(0.5 + v * 0.06, v + 62), 0.7], [crunch(0.14, 9, 1200, v + 63), 0.8, 0.03], [thump(70, 0.035, 90), 0.5]), 5) },
