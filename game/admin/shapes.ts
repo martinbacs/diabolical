@@ -37,7 +37,7 @@ function climb(w: Colossus): Shape[] {
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {
-  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = f.teeth.map(q => spot('Teeth', home(q.x), Crown.TEETH.r + 5, -8, Crown.TEETH.high, true)); for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
+  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = []; for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
   for (const a of f.attacks) {
     const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Eye beam', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6 && u < .14) for (const q of FINGERS) out.push(spot('Slapping hand', x + q, FINGER + 5, -80, TALL, u < 0));
     if (a.kind === 'wipe' && a.t > a.warn * .4 && (!a.hit || a.t - a.warn < Crown.WIPE.go)) { const q = x - a.dir * Crown.WIPE.wide; out.push({ name: 'Dragging hand', by: 'feet', area: box(Math.min(x, q), Math.max(x, q), -80, Crown.WIPE.back - 2), coming: !a.hit }); }

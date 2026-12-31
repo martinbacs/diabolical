@@ -59,6 +59,8 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 | Aim | Point, any direction | Up, Down and diagonals with Left / Right |
 | Fire weapon one, weapon two | Left button, right button | X or J, B or I |
 | Fire both: he stands, or jumps straight up | Both buttons | Both keys |
+| Take the weapon at his feet, and leave the one he fired last | R | R |
+| Set off a nuke | G | G |
 | Jump | Space, K or Z | Space, K or Z |
 | Sprint, while there is breath | Hold Shift | Hold Shift |
 | Slide; in the air, a dash. Uses breath, nothing hurts him for a moment | C or L | C or L |
@@ -92,6 +94,16 @@ The One Who Kneels: the church of the first zone stands in the palm of a giant. 
 - The rules are in `Climb.ts`, `CrownFight.ts` and `Fall.ts`. `Colossus.ts` joins them, moves the camera and draws.
 - The giant is made of carved meshes. `tools/colossus` holds the shapes as code, and `npm run giant` (or `npm run giant -- skull`) carves them into `assets/colossus`. `engine/renderer/Deep.ts` draws them into the same surfaces as every other place, so light, air and pixels are the same.
 - Look at it without playing: `/tests/pages/giant.html?shot=reveal` for a still camera, `/tests/pages/kneels.html?from=climb&checkpoint=2` (or `from=crown&phase=1`, `from=fall`) for the real zone. There `go(3, 'bot')` and `draw()` on the console play on.
+
+## Weapons
+
+He carries two at most and starts with the rifle alone. Enemies on the road sometimes leave another, and one waits before each boss. An empty hand takes a weapon by itself; with both hands full nothing changes until R is pressed. Dying takes everything but the rifle.
+
+- The rifle is good everywhere. The flamethrower is the strongest and reaches the least. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
+- A nuke clears the small enemies on the screen and takes 15 % of a boss phase, but never ends one. He has one at the start and carries three at most.
+- **Every number is in `game/weapons.ts`.** `game/Arsenal.ts` is what he carries, what lies around and the bomb; each zone owns one and tells it what a blast or a nuke hits there. `game/player/shots.ts` draws it all, `engine/shaders/passes/nuke.glsl` is the ring, `game/ui/arms.ts` the corner of the picture.
+- Bosses are timed for one rifle. Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.
+- In admin mode either hand can be given any weapon, and nukes can be endless.
 
 ## Admin mode
 
