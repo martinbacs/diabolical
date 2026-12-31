@@ -11,11 +11,11 @@ void paint(){
   if(b.z<.5){vec2 e=d;e+=(vec2(vn(d*1.7+s*31.),vn(d*1.7+s*57.+9.))-.5)*.75;h=1.-length(vec2(e.x>0.?e.x:e.x/L,e.y*(1.+.35*back)));
    for(int i=0;i<3;i++){float j=float(i),t=fract(T*2.2+j*.37+s*7.);h=max(h,lump(d,vec2(-1.-1.5*t*b.y-.3*j,(h11(j+s*50.)-.5)*1.5),.3*(1.-t)+.08));}h*=.62*min(thin,1.6);}
   else{ // one of the dead: a skull, upright, its jaw torn open, and the shroud it is dragged out of, as wide as itself and in rags
-   vec2 e=q/r;float gape=.5+.12*sin(T*20.+s*9.),m=abs(e.x);float skull=1.-length((e-vec2(0.,.22))/vec2(.98,.92)),jaw=1.-max(m/.6,abs(e.y+.62+gape*.3)/.5);h=max(skull,min(jaw,.4)*1.1);bool face=h>0.;
+   vec2 e=q/r;float gape=.5+.12*sin(T*20.+s*9.),m=abs(e.x);float skull=1.-length((e-vec2(0.,.22))/vec2(.98,.92)),jaw=1.-length(vec2(m/(.62+.2*(e.y+.6)),(e.y+.62+gape*.3)/.56));h=max(skull,min(jaw,.4)*1.1);bool face=h>0.;
    if(!face){float rag=vn(vec2(d.y*3.2+s*40.,back*.8+T*5.)),len=(1.+1.5*b.y)*(.35+rag);h=min((1.05-abs(d.y)-.12*back)*.8,(len-back)*.5);if(d.x>.2)h=-1.;h=h<0.?-1.:min(h+.1,.4);}
    else{float hole=min(length(vec2(m-.4,e.y-.2)/vec2(.27,.25)),min(length((e-vec2(0.,-.14))/vec2(.11,.16)),length((e-vec2(0.,-.62))/vec2(.33,.2+.1*gape))));h=hole<1.?.44:h<.07?.02:.2-.1*smoothstep(1.,1.5,hole);}}
  }else if(k==1){ // a clot: lumps under one skin. As it ripens it swells, its skin splits, and the light behind it shows
-  float swell=b.x,sit=b.y;vec2 d=q/r;d.y+=sit*.28;d/=1.+.34*swell+.05*swell*sin(T*26.+s*9.);d.y*=1.+.35*sit*(1.-swell);
+  float swell=b.x,sit=b.y>1.5?0.:b.y;vec2 d=q/r;d.y+=sit*.28;d/=1.+.34*swell+.05*swell*sin(T*26.+s*9.);d.y*=1.+.35*sit*(1.-swell);
   for(int i=0;i<6;i++){float j=float(i),w=j*2.4+s*6.28;vec2 e=vec2(cos(w),sin(w))*(.36+.12*sin(T*(1.6+3.*swell)+j*1.9+s*30.));h=join(h,lump(d,e,.5+.13*h11(j+s*40.)),.22);}
   h=join(h,lump(d,vec2(0),.78),.25);h=min(h*1.25,h*.9+.12);if(sit>.5&&q.y<-r*.72-1.5*vn(vec2(q.x*.6,s*9.)))discard;
   float split=abs(vn(d*2.6+s*50.)-.5)+.02;float w=.015+.1*swell;if(h>.34&&split<w)h=split<w*.55?.1:.22;
@@ -33,7 +33,7 @@ void paint(){
  }else{ // it shoots up out of the deep: a column that thins, with a heavy torn head
   float H=b.x,y=q.y/max(H,1.),X=q.x+(vn(vec2(q.y*.05-T*6.,s*9.))-.5)*r*.8*min(y*2.,1.);h=(1.-abs(X)/(r*(.95-.5*min(y,1.)+.5*exp(-max(q.y,0.)/9.))))*.95;h=min(h,(1.-y)*H/r);
   for(int i=0;i<5;i++){float j=float(i),t=fract(T*(1.1+.3*h11(j))+h11(j*3.+s*9.));vec2 e=vec2((h11(j*5.+s*3.)-.5)*r*3.4*t,H*(.84+.32*t-.5*t*t));h=join(h,lump(q,e,r*(.55-.3*t)),.15);}if(q.y<-3.-3.*vn(vec2(q.x*.5,s*8.)))discard;h*=b.y>0.?1.:0.;}
- f=blood(h,g,s,T);if(f.a<=0.)discard;o=vec4(f.rgb*f.a,f.a);
+ f=blood(h,g,s,T);if(k==1&&b.y>1.5){float l=dot(f.rgb,vec3(.33));f.rgb=b.y<2.5?l*vec3(2.1,.5,.12)+vec3(.05,.008,.003):l*vec3(.5,.1,.12)+vec3(.04,.004,.01);}if(f.a<=0.)discard;o=vec4(f.rgb*f.a,f.a);
 }
 // It parts round him, so that he sees where he stands.
 void main(){paint();if(texture(uH0,gl_FragCoord.xy/uRes).a>.5)o*=.2;}

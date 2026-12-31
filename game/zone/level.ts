@@ -15,17 +15,19 @@ export const CHECKPOINTS = [START, 318, 1085, 1533, 2133, 3275, 3735];
 export const SPAWNS: Spawn[] = [
   { kind: 'bearer', x: -410 }, { kind: 'bearer', x: -265, y: 50 }, { kind: 'husk', x: -95 },
   { kind: 'husk', x: 440 }, { kind: 'husk', x: 500 }, { kind: 'cocoon', x: 455, y: 158 },
-  { kind: 'moth', x: 650 }, { kind: 'throat', x: 720 }, { kind: 'husk', x: 850 }, { kind: 'throat', x: 902, y: 74 }, { kind: 'moth', x: 960, deep: true },
+  { kind: 'moth', x: 650 }, { kind: 'throat', x: 720 }, { kind: 'bearer', x: 800, y: 46 }, { kind: 'husk', x: 850 }, { kind: 'throat', x: 902, y: 74 }, { kind: 'husk', x: 940 }, { kind: 'moth', x: 960, deep: true },
   { kind: 'husk', x: 1130 },
-  { kind: 'cocoon', x: 3345, y: 160 }, { kind: 'throat', x: 3465 }, { kind: 'husk', x: 3575 }, { kind: 'moth', x: 3615, deep: true }, { kind: 'throat', x: 3650 },
-  { kind: 'bearer', x: 4560 },
+  { kind: 'husk', x: 1700 },
+  { kind: 'cocoon', x: 3345, y: 160 }, { kind: 'husk', x: 3400 }, { kind: 'throat', x: 3465 }, { kind: 'husk', x: 3535 }, { kind: 'husk', x: 3575 }, { kind: 'moth', x: 3615, deep: true }, { kind: 'throat', x: 3650 }, { kind: 'moth', x: 3700 }, { kind: 'husk', x: 3725 }, { kind: 'bearer', x: 3770 },
+  { kind: 'moth', x: 4070 },
+  { kind: 'bearer', x: 4560 }, { kind: 'husk', x: 4590 }, { kind: 'moth', x: 4600 }, { kind: 'husk', x: 4640 },
 ];
 /** The camera stops until every wave is dead. */
 export const AMBUSHES: Ambush[] = [{ x: 1828, waves: [
-  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 1623 }],
-  [{ kind: 'moth', x: 1778, deep: true }, { kind: 'moth', x: 2028 }],
+  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 1623 }, { kind: 'husk', x: 2078 }],
+  [{ kind: 'moth', x: 1778, deep: true }, { kind: 'moth', x: 2028 }, { kind: 'bearer', x: 2033 }],
   [{ kind: 'cocoon', x: 1753, y: 172 }, { kind: 'cocoon', x: 1903, y: 172 }, { kind: 'throat', x: 1986 }],
-  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 2073 }, { kind: 'husk', x: 1623 }, { kind: 'moth', x: 1868, deep: true }],
+  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 2073 }, { kind: 'husk', x: 1623 }, { kind: 'moth', x: 1868, deep: true }, { kind: 'moth', x: 1628 }],
 ] }];
 /** The choir throws burning coals out of the picture while the hero is between these. */
 export const RAINS: { from: number; to: number }[] = [{ from: 1508, to: 1648 }, { from: 2078, to: 2123 }];
@@ -35,10 +37,11 @@ export const HANDS = [3315, 3430, 3565];
 /** One over a small pit to find out what it does, three across a pit, and the bridge: two rows of four with a piece of road between. */
 export const LUNGS: Lung[] = [{ x: 236, y: 2, phase: 0 }, ...[1244, 1344, 1444].map((x, i) => ({ x, y: 2, phase: i * .16 })), ...[2250, 2362, 2474, 2586, 2845, 2957, 3069, 3181].map((x, i) => ({ x, y: 1, phase: (3 - i * .4) % 1 }))];
 /** Birds that swoop low between two lungs. They wait up in the dark until he has landed on a lung, so he always meets the lung first: one, then two, then three. On the bridge they come while the hand is behind him. low: how high each one passes over the road, late: seconds after the first. */
-export interface Flight { lung: number; speed: number; /** how far ahead of the lung the first one starts */ ahead: number; birds: { low: number; late: number }[] }
+export interface Flight { lung: number; speed: number; /** how far ahead of the lung the first one starts */ ahead: number; /** comes in low all the way, so that it is seen from the edge of the picture */ level?: true; birds: { low: number; late: number }[] }
 export const FLIGHTS: Flight[] = [
   { lung: 1, speed: 165, ahead: 250, birds: [{ low: 48, late: 0 }] }, { lung: 2, speed: 175, ahead: 250, birds: [{ low: 40, late: 0 }, { low: 66, late: .5 }] }, { lung: 3, speed: 185, ahead: 250, birds: [{ low: 62, late: 0 }, { low: 36, late: .4 }, { low: 58, late: .85 }] },
-  { lung: 5, speed: 235, ahead: 236, birds: [{ low: 84, late: 0 }] }, { lung: 9, speed: 235, ahead: 236, birds: [{ low: 84, late: 0 }, { low: 60, late: .75 }] },
+  // The first meets him at the top of his jump: shoot it, or dash through. The last one passes while he is low, on the next lung: whoever keeps his rhythm is safe.
+  { lung: 5, speed: 130, ahead: 345, level: true, birds: [{ low: 80, late: 0 }] }, { lung: 9, speed: 115, ahead: 225, level: true, birds: [{ low: 80, late: 0 }] },
 ];
 /** Iron rings on straps, for his claw. The first hangs over a pit nothing else crosses. The other two hang over the furnace, which breathes: whoever hangs low burns. */
 export const RINGS: Hook[] = [{ id: 0, x: 3900, y: 125 }, { id: 1, x: 4235, y: 138 }, { id: 2, x: 4375, y: 138 }];
