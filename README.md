@@ -109,7 +109,7 @@ He carries two at most and starts with the rifle alone. Enemies on the road some
 - The rifle is a machine gun: many small shots, all of them where he aims, good everywhere. The scattergun fires a wide cone that reaches across the picture: for swarms, weak against bosses. The flamethrower is the strongest and reaches the least. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
 - A nuke clears the small enemies on the screen and takes 15 % of a boss phase, but never ends one. He has one at the start and carries three at most.
 - **Every number is in `game/weapons.ts`.** `game/Arsenal.ts` is what he carries, what lies around and the bomb; each zone owns one and tells it what a blast or a nuke hits there. `game/player/shots.ts` draws it all, `engine/shaders/passes/nuke.glsl` is the ring, `game/ui/arms.ts` the corner of the picture.
-- Bosses are timed for one rifle, 7.5 a second. If its rate changes, its `power` has to change with it. Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.
+- Bosses are timed for one rifle, which does 9 a second. If its rate changes, its `power` has to change with it. Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.
 - In admin mode either hand can be given any weapon, and nukes can be endless.
 
 ## Admin mode

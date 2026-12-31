@@ -1,5 +1,5 @@
 // The five weapons, the nuke, and how he comes by them. Every number that can be tuned is in this file. No drawing, no clock.
-// Damage is counted so that the standard rifle does 7.5 a second: every boss is timed for that. It fires twelve, so one of them does five eighths.
+// The standard rifle does 9 a second: twelve shots of three quarters. What has a health of 1, 2 or 3 takes two, three or four of them.
 export type Gun = 'rifle' | 'fan' | 'flame' | 'missile' | 'seeker';
 /** What a hand can hold. gap: seconds between shots. power: what one shot does. */
 export interface Weapon {
@@ -7,7 +7,7 @@ export interface Weapon {
   /** How far beside a target a shot still counts, at first and at the end of its life. */ wide?: [number, number]; /** It bursts: how far, and what that does to whatever stands beside the target. */ blast?: [number, number]; /** How fast it turns after a target, radians a second. */ turn?: number; /** It fires several at once: how many, and how far to each side of the aim the outermost go, radians. */ fan?: [number, number]; /** For so many seconds its shots are still too close together to do more than this share: right at the muzzle the flames are stronger. */ tight?: [number, number]; /** What is left of its power in a boss fight. */ boss?: number; /** The sound it leaves with, and how close together those may be. */ sound: string; every?: number; /** How loud it still is in a long burst: the ear has it by then. */ hush?: number;
 }
 export const WEAPONS: Record<Gun, Weapon> = {
-  /** A machine gun: small shots, close together, all of them where he aims. Good everywhere, best nowhere but in precision. 7.5 a second. */ rifle: { id: 'rifle', name: 'Rifle', gap: 5 / 60, speed: 400, power: .625, sound: 'shot', hush: .6 },
+  /** A machine gun: small shots, close together, all of them where he aims. Good everywhere, best nowhere but in precision. 9 a second. */ rifle: { id: 'rifle', name: 'Rifle', gap: 5 / 60, speed: 400, power: .75, sound: 'shot', hush: .6 },
   /** A wide cone that reaches across the picture. Each shot does little, so it is for many weak things at once. Of what stands alone most of it goes past, and a boss is too big to mind splinters. */ fan: { id: 'fan', name: 'Scattergun', gap: .3, speed: 310, power: .5, wide: [1, 8], fan: [9, .46], tight: [.1, .75], boss: .4, sound: 'scatter', hush: .7 },
   /** Brutal, and only close by: 12 a second within 105. */ flame: { id: 'flame', name: 'Flamethrower', gap: .08, speed: 300, power: 1, life: .35, wide: [1, 10], sound: 'flame', every: .12 },
   /** A little slower, and it hurts: the hardest single blow there is, 10 a second, and it bursts. For what is big and slow. */ missile: { id: 'missile', name: 'Missile', gap: .35, speed: 255, power: 3.6, wide: [3, 3], blast: [34, 1.6], sound: 'rocket' },
