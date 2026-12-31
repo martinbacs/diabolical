@@ -1,5 +1,5 @@
 // The giant's body, one shape per mesh. y is up and +z comes towards the camera.
-import { BONE, CABLE, EYE, FIRE, HEART, SINEW, STONE, TOOTH, abs, along, atan2, clamp, cone, cos, ell, exp, fbm, floor, h1, hose, hypot, max, min, mix, muscle, PI, round, sign, sin, smin, smax, spine, sqrt, step, turn, vn, type Blend, type P, type Shape } from './kit.ts';
+import { BONE, CABLE, EYE, FIRE, HEART, SINEW, STONE, TOOTH, abs, along, atan2, clamp, cone, cos, ell, exp, fbm, floor, h1, hose, hypot, max, min, mix, muscle, PI, pow, round, sign, sin, smin, smax, spine, sqrt, step, turn, vn, type Blend, type P, type Shape } from './kit.ts';
 import type { Part } from './mesh.ts'; import { CHEST, ELBOW, EYES, FINGERS, FINGER, HOOPS, RIB, SHOULDER_AT, THROAT, TILE, WOUNDS } from '../../game/colossus/shape.ts';
 const rough = (r: Blend, x: number, y: number, z: number, f: number, a: number, near: number) => { if (r.d < near) r.d += (fbm(x * f, y * f, z * f) - .45) * a; };
 /** Several joined pieces of tube. */ const path = (x: number, y: number, z: number, pts: P[], ra: number, rb: number, n: number, amp: number) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) d = min(d, hose(x, y, z, pts[i], pts[i + 1], mix(ra, rb, i / (pts.length - 1)), mix(ra, rb, (i + 1) / (pts.length - 1)), n, amp)); return d; };
@@ -113,8 +113,6 @@ const skull: Shape = (x, y, z, r) => {
   // Grooves worn by weeping, from the eyes to the teeth, and wrinkles packed above the brow.
   if (r.d < 30 && z > 120) { if (y < 0 && y > -260) r.d += 9 * exp(-(((u - 128 - .16 * y - 10 * sin(y * .04)) / 13) ** 2)); if (y > 120 && y < 420) r.d += 6 * abs(sin((y - .52 * u) * .062 + .8 * sin(u * .02))) * step(420, 330, y); }
   pit(r, u - 168, y - 45, z - 296, .5, 58, 24, 84); pit(r, u, y - 215, z - 312, PI / 2, 66, 28, 104);
-  // Needles, two rows, none like its neighbour.
-  for (let i = 0; i < 10; i++) { const g = i * .165 + .05, q = h1(i * 3 + 2 * sx + 5), long = i === 3 ? 215 : 74 + 105 * q * q, a: P = [sin(g) * 124, -226 + 7 * i, 192 + cos(g) * 162]; r.add(cone(u, y, z, a, [a[0] * (.9 + .16 * q), a[1] - long - 34, a[2] + 30 - 30 * q], i === 3 ? 19 : 14, 1.5), TOOTH, 7); } for (let i = 0; i < 6; i++) { const g = i * .25 + .14, a: P = [sin(g) * 92, -236, 170 + cos(g) * 130]; r.add(cone(u, y, z, a, [a[0], a[1] - 60 - 40 * h1(i + 31 * sx), a[2] - 30], 13, 1.5), TOOTH, 6); }
   // Torn cheeks.
   for (let i = 0; i < 5; i++) { const q = h1(i * 7 + sx + 3), a: P = [258 - 20 * i, -48 - 12 * i, 170 + 38 * i]; r.add(path(u, y, z, [a, [a[0] - 6, a[1] - 100, a[2] + 8], [a[0] - 30 + 24 * q, a[1] - 190 - 90 * q, a[2] - 12]], 17, 4, 7, .2), SINEW, 22); }
   // Someone holds its head from behind. The nails go in above the brow.
@@ -125,11 +123,28 @@ const skull: Shape = (x, y, z, r) => {
   for (let i = 0; i < 5; i++) { const a: P = [232 - 6 * i, 40 - 50 * i, -70 - 45 * i], b: P = [330 + 26 * i, -220 - 45 * i, -40 - 65 * i]; r.add(path(u, y, z, [a, b, [262 + 46 * i, -520 - 60 * h1(i), -90 - 50 * i], [250 + 50 * i, -650, -60 - 50 * i]], 27 - 2 * i, 12, 15, .18), i % 2 ? SINEW : CABLE, 18); }
   rough(r, x, y, z, .02, 13, 30);
 };
+/** One tooth: grown out of its root, bent, a little flat, with worn grooves down its length. in: which way it bends, over its whole length. */
+const tooth = (r: Blend, x: number, y: number, z: number, a: P, b: P, R: number, inward: P, seed: number) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = hypot(dx, dy, dz), px = x - a[0], py = y - a[1], pz = z - a[2]; if (hypot(px, py, pz) > L + 60) { r.add(hypot(px, py, pz) - L - 30, TOOTH); return; } const h = clamp((px * dx + py * dy + pz * dz) / (L * L), -.22, 1), q = max(h, 0), c = q * (1 - q) * 4, ox = px - dx * h + inward[0] * c, oz = pz - dz * h + inward[2] * c, oy = py - dy * h + inward[1] * c, l = hypot(ox, oy, oz), an = atan2(ox, oz);
+  const rad = R * pow(max(0, 1 - q), .72) * (1 - .1 * exp(-(((h - .03) / .07) ** 2))) * (1 - .055 * abs(sin(an * 3.5 + seed + h * 1.7))) * (1 + .14 * cos(an * 2)) + .8; r.add((l - rad) * .78, TOOTH, 2.5);
+};
+/** A row of them in its gum. at: middle of a root, n: how many on one side. The gum swells round each root and is torn between them. */
+const row = (r: Blend, x: number, y: number, z: number, n: number, at: (i: number) => P, tip: (i: number, q: number) => P, R: (i: number) => number, up: number, salt: number) => {
+  const u = abs(x), sx = sign(x) || 1; for (let i = 0; i < n; i++) { const a = at(i), b = at(min(n - 1, i + 1)), rr = R(i); if (i + 1 < n) r.add(cone(u, y, z, [a[0], a[1] + up * 15, a[2]], [b[0], b[1] + up * 15, b[2]], 19, 19), SINEW, 14); r.add(ell(u - a[0], y - a[1] - up * 3, z - a[2], rr * 1.4, 21 + 6 * h1(i + salt), rr * 1.45), SINEW, 9); if (!i) r.add(cone(u, y, z, [0, a[1] + up * 15, a[2] + 2], [a[0], a[1] + up * 15, a[2]], 18, 19), SINEW, 14); }
+  if (r.d < 14) r.d += 2.4 * abs(sin(atan2(u, z - 170) * 46 + 2 * sin(y * .07))); for (let i = 0; i < n; i++) { const a = at(i), q = h1(i * 3 + 2 * sx + salt); tooth(r, u, y, z, a, tip(i, q), R(i), [a[0] * .05, 0, -9 - 8 * q], i * 2.1 + sx); }
+};
+/** Its teeth, finer than the rest of it, in pieces of their own: fangs belongs to the skull, tusks to the jaw. */
+const fangs: Shape = (x, y, z, r) => {
+  const at = (i: number): P => { const g = i * .232 + .115; return [sin(g) * 124, -222 + 9 * i, 192 + cos(g) * 162]; }; row(r, x, y, z, 7, at, (i, q) => { const a = at(i), l = i === 2 ? 205 : 78 + 62 * q; return [a[0] * (.92 + .1 * q), a[1] - l, a[2] + (i === 2 ? 14 : 20 - 26 * q)]; }, i => i === 2 ? 22 : 16.5 - .6 * i, 1, 5);
+};
+const tusks: Shape = (x, y, z, r) => {
+  const at = (i: number): P => { const g = i * .2 + .3; return [sin(g) * 176, -256 + 11 * i, 160 + cos(g) * 232]; }; row(r, x, y, z, 6, at, (i, q) => { const a = at(i); return [a[0] * (.88 + .16 * q), a[1] + 84 + 78 * q, a[2] + 16 - 24 * q]; }, i => 16 - .5 * i, -1, 7);
+  r.add(ell(abs(x) - 37, y + 338, z - 427, 38, 34, 38), SINEW, 14); tooth(r, abs(x), y, z, [36, -330, 430], [30, -112, 500], 25, [0, 0, 16], 1);
+};
 const jaw: Shape = (x, y, z, r) => { // hinge at the origin
   const u = abs(x), sx = sign(x) || 1; let d = cone(u, y, z, [238, 10, 0], [204, -225, 90], 52, 50); d = smin(d, cone(u, y, z, [204, -225, 90], [58, -300, 372], 50, 46), 36);
   // It never grew together at the chin: two tusks, tied by strings of flesh.
-  d = smin(d, cone(u, y, z, [58, -300, 372], [40, -372, 440], 48, 30), 30); d = smax(d, 13 - u + 9 * sin(y * .05), 10); r.add(d * .88, BONE); r.add(cone(u, y, z, [36, -350, 425], [30, -118, 502], 28, 2), TOOTH, 12); r.add(muscle(u, y, z, [240, 140, 30], [205, -180, 90], 42, 62, 38, 9), SINEW, 30); for (let i = 0; i < 5; i++) r.add(hose(x, y, z, [-46, -262 - 24 * i, 395 - 9 * i], [46, -272 - 22 * i, 395 - 9 * i], 8, 7, 5, .2), SINEW, 14);
-  for (let i = 0; i < 10; i++) { const g = i * .15 + .16, q = h1(i * 5 + 3 * sx + 7), a: P = [sin(g) * 176, -250 + 9 * i, 160 + cos(g) * 232]; r.add(cone(u, y, z, a, [a[0] * (.86 + .2 * q), a[1] + 80 + 112 * q * q, a[2] + 22 - 26 * q], 14, 1.5), TOOTH, 7); } for (let i = 0; i < 5; i++) { const g = i * .26 + .22, a: P = [sin(g) * 128, -262, 140 + cos(g) * 190]; r.add(cone(u, y, z, a, [a[0] * .95, a[1] + 62 + 30 * h1(i + 17 * sx), a[2] - 28], 12, 1.5), TOOTH, 6); }
+  d = smin(d, cone(u, y, z, [58, -300, 372], [40, -372, 440], 48, 30), 30); d = smax(d, 13 - u + 9 * sin(y * .05), 10); r.add(d * .88, BONE); r.add(muscle(u, y, z, [240, 140, 30], [205, -180, 90], 42, 62, 38, 9), SINEW, 30); for (let i = 0; i < 5; i++) r.add(hose(x, y, z, [-46, -262 - 24 * i, 395 - 9 * i], [46, -272 - 22 * i, 395 - 9 * i], 8, 7, 5, .2), SINEW, 14);
   // The tongue is a hand.
   r.add(ell(u, y + 285, z - 170, 160, 26, 190), SINEW, 30); r.add(cone(x, y, z, [0, -250, -20], [0, -236, 120], 58, 52), SINEW, 30); r.add(ell(x, y + 222, z - 175, 84, 32, 78), SINEW, 34); for (let i = 0; i < 5; i++) { const o = (i - 2) / 2, a: P = [o * 60, -216, 215 - 30 * abs(o)], b: P = [o * 104, -128 - 14 * abs(o), 300 - 40 * abs(o)], c: P = [o * 150 + 5, -112 - 20 * abs(o), 398 - 62 * abs(o)], e: P = [o * 172 + 5, -190 - 12 * abs(o), 458 - 74 * abs(o)]; finger(r, x, y, z, [a, b, c, e], 23, 15, [o * 176 + 5, -262, 446 - 74 * abs(o)], 12); }
   for (let i = 0; i < 6; i++) r.add(path(u, y, z, [[30 + 32 * i, -330, 360 - 46 * i], [34 + 34 * i, -470 - 60 * h1(i + 2), 330 - 50 * i], [28 + 36 * i, -540 - 100 * h1(i * 3 + sx), 350 - 50 * i]], 14, 4, 9, .22), i % 2 ? SINEW : CABLE, 16); rough(r, x, y, z, .022, 10, 26);
@@ -276,6 +291,7 @@ export const PARTS: Record<string, Part> = {
   arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 }, palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 }, grip: { shape: grip, lo: [-1500, -420, -520], hi: [130, 640, 720], cell: 12 },
   claw: { shape: claw, lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 }, limb: { shape: limb, lo: [-260, -300, -270], hi: [1220, 380, 270], cell: 17 },
   drag: { shape: drag, lo: [-780, -520, -470], hi: [34, 170, 150], cell: 5.4 },
+  fangs: { shape: fangs, lo: [-160, -460, 150], hi: [160, -160, 400], cell: 4.6 }, tusks: { shape: tusks, lo: [-215, -390, 130], hi: [215, -60, 530], cell: 4.8 },
   skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 }, jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
   ball: { shape: ball, lo: [-56, -56, -20], hi: [56, 56, 56], cell: 4.6 }, lid: { shape: lid, lo: [-84, -16, -34], hi: [84, 74, 84], cell: 3 },
   wound: { shape: wound, lo: [-84, -180, -30], hi: [84, 78, 76], cell: 3.4 },

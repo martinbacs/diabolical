@@ -7,7 +7,7 @@ function ahead(w: Colossus): Keys {
   const moves: Keys[] = [{}, { left: true }, { right: true }, { jump: true }, { left: true, jump: true }, { right: true, jump: true }]; let top = -1e9, pick = moves[0];
   for (const a of moves) for (const b of moves) { const q = structuredClone(w.fight!), h = copy(w.hero); let i = 0, hit = false; h.shots = []; h.safe = 0; const t = target(h, () => { hit = true; }); for (; i < 66 && !hit; i++) { both(q, h, t, i < 14 ? a : b); if (h.y < -8) hit = true; } const v = i * 100 - (a === moves[0] ? 0 : 1); if (v > top) { top = v; pick = a; } } return pick;
 }
-function reader(w: Colossus, i: number): Keys { const f = w.fight!, h = w.hero; if (i % 6 === 0) held = ahead(w); const o = Crown.targets(f, w.ear)[0] ?? [h.x, 200]; return { ...held, aim: [o[0] - h.x, o[1] - h.y - 24], strike: true }; }
+function reader(w: Colossus, i: number): Keys { const f = w.fight!, h = w.hero; if (i % 6 === 0) held = ahead(w); const o = Crown.targets(f)[0] ?? [h.x, 200]; return { ...held, aim: [o[0] - h.x, o[1] - h.y - 24], strike: true }; }
 /** The same for the fight in its chest. */
 function deeper(w: Colossus): Keys {
   const f0 = w.heart!, moves: Keys[] = [{}, { left: true }, { right: true }, { jump: true }, { left: true, jump: true }, { right: true, jump: true }, { left: true, sprint: true }, { right: true, sprint: true }], still: Keys[] = [{}, { left: true }, { right: true }, { right: true, jump: true }, { left: true, jump: true }]; let top = -1e9, pick = moves[0];
