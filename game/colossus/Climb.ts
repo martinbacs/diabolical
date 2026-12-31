@@ -47,7 +47,7 @@ export class Climb {
     const s = this.slap; if (s) {
       s.t += dt; const u = s.t - s.warn; if (u < -SWAT.lock) s.x = h.x - s.side * FINGERS[2];
       if (u >= 0 && !s.hit) { s.hit = true; say('handSlap', h.x); say('rubble', h.x); for (const f of FINGERS) say('dust', s.x + f); for (const f of y.foes) if (!f.gone && FINGERS.some(q => Math.abs(f.x - s.x - q) < FINGER + 6) && f.y < 60) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); } }
-      if (u >= 0 && u < .12) { for (const f of FINGERS) if (Math.abs(h.x - s.x - f) < FINGER + 4) h.blow(s.x + f); } if (u > SWAT.down + .75) { this.slap = null; this.rest = (SWAT.every - 1.6) * L.rest; }
+      if (u >= 0 && u < .12) { for (const f of FINGERS) if (Math.abs(h.x - s.x - f) < FINGER + 4) h.blow(s.x + f, 'Slapping hand'); } if (u > SWAT.down + .75) { this.slap = null; this.rest = (SWAT.every - 1.6) * L.rest; }
     }
     // The arm rises under him. He fights on, level; the world goes over.
     if (this.wave < 0 && alive && this.slaps >= SWAT.slaps && !this.slap && h.x > ARENA.from) { this.wave = 0; this.pause = .5; say('warn'); }
@@ -58,10 +58,10 @@ export class Climb {
     if (this.rake === null && alive && !this.locked && this.wave > 0 && h.x > RAKE.from) { this.rake = h.x - RAKE.behind; this.rasp = 0; say('giantRoar'); }
     if (this.rake !== null && alive && !this.done) {
       const gap = h.x - this.rake, pace = (RAKE.speed + (this.level === 'normal' ? 0 : 4)) * (gap < 70 ? .86 : 1) + clamp((gap - 190) * .7, 0, 190); this.rake += pace * dt; this.raked += pace * dt; if ((this.rasp -= dt) <= 0) { this.rasp = 1.5; say('handScrape'); }
-      if (h.x - this.rake < 9 && h.blow(this.rake)) this.rake -= 170; for (const f of y.foes) if (!f.gone && !f.depth && f.x < this.rake + 4 && f.y < 150) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); }
+      if (h.x - this.rake < 9 && h.blow(this.rake, 'Hand that chases')) this.rake -= 170; for (const f of y.foes) if (!f.gone && !f.depth && f.x < this.rake + 4 && f.y < 150) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); }
     }
     for (const f of [...y.foes]) if (!f.gone) live(f, h, y, dt); y.foes = y.foes.filter(f => !f.gone && f.x > h.x - 700);
-    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -50 && b.y < 320);
+    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x, 'Throat spit'); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -50 && b.y < 320);
     if (h.x > TOP && alive) this.done = true;
   }
   /** Out of a wound: ahead of it when the hand is coming, so one mistake costs one hit. */

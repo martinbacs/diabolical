@@ -2,7 +2,7 @@
 export type Level = 'normal' | 'hard' | 'nightmare';
 export interface Event { kind: string; x: number; y: number }
 /** What the rules need to know about the hero. blow returns true when it landed. */
-export interface Target { x: number; y: number; vx: number; box: [number, number, number, number]; shots: { x: number; y: number; dead?: boolean }[]; blow(from: number): boolean }
+export interface Target { x: number; y: number; vx: number; box: [number, number, number, number]; shots: { x: number; y: number; dead?: boolean }[]; blow(from: number, /** what it was, for admin mode */ what?: string): boolean; /** How much one of his shots takes, normally 1. */ power?: number }
 /** Everything difficulty changes. warn scales warnings; pause is beats of the music between two bars and almsGap beats between two coals; the others change what an attack does. */
 export const LEVELS = {
   normal: { name: 'Normal', warn: 1, rest: .9, pause: 2, lives: 3, spit: 3, restream: false, alms: 3, almsGap: 1, wave: false, slams: 1, rings: 1, rolls: 1, sweep: 1 },
