@@ -77,3 +77,15 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 **The hook's contract.** The world sets `hero.hooks = [{ id, x, y }]`, the places the claw can bite, in flat road units, and null where he has no claw. The hero needs nothing else. `Colossus.flatten` already puts limbs, pieces and marks on the bent road, so the cable is an ordinary limb in flat units.
 
 **The creatures' contract.** They live in the same `Yard` as `Brood` (`foes`, `bolts`, `events`, `floor`), in flat units, one step each frame, no clock and no chance. `hatch`, `live`, `heart` and a draw function with the same shape as `drawFoe`. The throat's creature works with `x, y, z` like the moths in `Fall.ts`.
+
+### The vermin, as built (`vermin/`)
+
+| Creature | What it does | What gives it away | The answer | Asked again at the head by |
+|---|---|---|---|---|
+| Tick | Tunnels to where he will be and bursts out | The lump stops, clenches, swells | Be somewhere else, then shoot it while it is out | The slap |
+| Sty | Whatever its eye looks at burns, from its foot outwards | Lids peel open, the eye rolls to the ground | Jump the flames. Only an open eye can be hurt | The gaze, the burning eyes |
+| Lash | One long whip, high or low | High: reared up tall behind it. Low: folded up in front of it | Lie flat, or jump | The teeth |
+| Molar | Leaps to where he stood | Squats until its roots splay | Run underneath. The crown turns shots away, the roots don't | The slap |
+| Blister | Floats over him and drips; popped, it lets everything go | It swells and a drop grows below it | Change pace, and pop it when it isn't overhead | The weeping |
+
+`whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.
