@@ -15,7 +15,7 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 | 6. The Crown | The fight, face to face. Its face hangs at one end of six pieces of halo, now left, now right. | Nearly still: his whole ground is in the picture. |
 | 7. Swallowed | The halo breaks, he falls into the open mouth and down the throat. | Looks straight down the throat behind him. |
 
-**Look:** a black sun with an amber crown over a violet-black storm; other giants kneel far away in the haze. Its blood is danger: black, with cold stars in it and a sick green rim (`THEMES.giant.blood`, `Blood.ts`, `blood.frag.glsl`). No fire in this zone. Orange is only its eyes, cyan is only the hero.
+**Look:** a black sun with an amber crown over a violet-black storm; other giants kneel far away in the haze. Its blood is danger: molten, with a rim that is almost white (`THEMES.giant.blood`, `Blood.ts`, `blood.frag.glsl`). Orange is only its eyes, cyan is only the hero.
 
 **Rules that stand:** no markers anywhere. Body, light and sound give attacks away. Only the part that attacks can be hurt. Every attack must have an escape a player would try on seeing it. Same input, same result: no clock, no Math.random in rules.
 
@@ -109,7 +109,7 @@ Rules in Fall.ts and Heart.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Co
 
 ## Third pass: the giant's blood
 
-Fire belongs to act 1. What burned here is now what the giant bleeds: black and deep, with cold stars in it, and a thin, cold, bone-white skin (`blood` in themes.ts; it was yellow-green, which looked alien) that nothing else in the zone has. That colour means it hurts, or is about to. The shared look is `common/blood.glsl`; `Blood.ts` draws it flat (drops, clots, streams, waves, pools, spouts), `mesh.frag.glsl` draws it on meshes (material FIRE, and `Mesh.glow` on a creature). The creatures themselves stand in cold white light from above, which the giant never gets, and burst into drops when they are slain (`Keeper.burst`).
+The user wanted the fire back (2026-12-31), so the giant's blood is molten (`blood` in themes.ts, `#ff6a14`). Fire here always comes from inside him: flames grow out of the outline of whatever burns (`paint` in `blood.frag.glsl`), so none lies loose or ends in a straight line. **What hurts** has a black line and then a rim that is almost white; burning scenery is dimmer, softer and slower and never has that rim. His dragging hands only scratch: `Blood.scar`, dust and a few sparks, no flames; the hand is the danger and has the light. The shared look is `common/blood.glsl`; `Blood.ts` draws it flat (drops, clots, streams, waves, pools, spouts, scratches), `mesh.frag.glsl` draws it on meshes (material FIRE, and `Mesh.glow` on a creature). The creatures have a dim, pale rim and burst into drops when they are slain (`Keeper.burst`). The air carries dark ash, never embers.
 
 The hand on the climb is its own size, `HAND` (.62) in Climb.ts, with `FINGERTIPS` and `WIDE`; spread like the head's `CLAWS`. Three creatures that drink the blood have their rules in `vermin/Stars.ts`.
 
