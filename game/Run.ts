@@ -17,7 +17,7 @@ export class Run implements World {
   private target: Target;
   constructor(readonly level: Level = 'normal', from: { checkpoint?: number; saint?: boolean; phase?: number } = {}) {
     this.health = LEVELS[level].lives; const h = this.hero, run = this;
-    this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: (x, what) => run.blow(x, what), get power() { return run.cheats.power; } };
+    this.target = { feet: h, get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: (x, what) => run.blow(x, what), get power() { return run.cheats.power; } };
     this.yard = { foes: [], bolts: [], events: this.events, level, floor: (x, y) => Zone.floorAt(x, y, this.time), next: () => this.born++ };
     this.restart(from.checkpoint ?? 0); if (from.saint) this.enter(from.phase ?? 0);
   }
