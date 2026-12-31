@@ -1,3 +1,0 @@
-import { it } from 'vitest'; import { PHASES } from '../../game/colossus/CrownFight'; import { solve } from '../crown.solve';
-const lv = (process.env.LV ?? 'normal') as any, only = process.env.P;
-PHASES.forEach((p, i) => { if (only && +only !== i) return; p.bars.forEach((b, j) => it(`${lv} ${p.name} ${b.name}`, () => { const o: string[] = []; for (const tw of [false, true]) for (const sh of [true, false]) o.push(`${tw ? 'twist' : 'plain'}${sh ? '' : ' unarmed'}: ` + [-250, 0, 330, 900].map(x => { let a = solve(lv, i, j, x, lv !== 'normal', 24, 2, tw, sh); if (a && sh) a = solve(lv, i, j, x, lv !== 'normal', 90, 2, tw, sh); return a; }).join(' ')); console.log(`${lv} ${b.name} | ${o.join(' | ')}`); }, 600000)); });

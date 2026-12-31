@@ -9,6 +9,8 @@ void paint(){
  if(k==0){ // a drop in flight: a heavy head, a tail that thins out and lets go of a smaller one
   vec2 d=rot(b.x)*q/r;float L=.9+1.5*b.y,back=max(0.,-d.x);d.y+=(vn(vec2(d.x*.8+T*5.,s*17.))-.5)*.5*min(back,1.5);
   h=d.x>0.?1.-length(d):1.-length(vec2(d.x/(L*1.4),d.y*(1.+back*(1.9/L)*1.6)));h=join(h,lump(d,vec2(-L*1.35-.3*sin(T*9.+s*20.),0.),.34),.12);h*=.62*min(thin,1.6);
+  // one of the dead: two holes and a mouth pulled open, turned the way it flies
+  if(b.z>.5){vec2 e=vec2(d.x-.18,abs(d.y)-.36);float hole=min(length(e/vec2(.3,.24)),length((d-vec2(.72+.04*sin(T*20.+s*9.),0.))/vec2(.2,.3)));if(length(d)<.98)h=hole<1.?.4:.2-.11*smoothstep(1.,1.6,hole);}
  }else if(k==1){ // a clot: lumps under one skin. As it ripens it swells, its skin splits, and the light behind it shows
   float swell=b.x,sit=b.y;vec2 d=q/r;d.y+=sit*.28;d/=1.+.34*swell+.05*swell*sin(T*26.+s*9.);d.y*=1.+.35*sit*(1.-swell);
   for(int i=0;i<6;i++){float j=float(i),w=j*2.4+s*6.28;vec2 e=vec2(cos(w),sin(w))*(.36+.12*sin(T*(1.6+3.*swell)+j*1.9+s*30.));h=join(h,lump(d,e,.5+.13*h11(j+s*40.)),.22);}

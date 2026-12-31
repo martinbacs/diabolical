@@ -54,8 +54,9 @@ function fall(f: Down.Fall): Shape[] {
 function chest(f: Heart.Fight, at: number): Shape[] {
   if (f.won || f.change !== null) return []; const out: Shape[] = [], home = (x: number) => at + Heart.way(x, at);
   for (const q of f.waves) out.push(spot('Wave of blood', home(q.x), Heart.WAVE.r + 5, -8, Heart.WAVE.high)); for (const s of f.spears) { const u = s.t - s.warn; if (u > -Heart.SPEAR.lock && u < .14) out.push(spot('Its claws', home(s.x), Heart.SPEAR.r + 5, -8, TALL, u < 0)); } for (const s of f.souls) { const [x, y] = Heart.ground(s.X, s.Y); out.push(ball('Screaming dead', home(x), y, Heart.SOULS.r - 2)); }
+  for (const q of f.drops) out.push(ball('Spat blood', home(q.x), q.y, Heart.SPIT.r - 1));
   for (const a of f.attacks) {
-    const u = a.t - a.warn; if (a.kind === 'jet' && u < a.long) out.push(spot('Its fire', home(a.x), Heart.JET.r + 5, -8, TALL, u < 0)); if (a.kind === 'wave' && u < .14) out.push(spot('Its fist', home(a.x), Heart.WAVE.hand + 5, -8, TALL, u < 0)); if (a.kind === 'bite' && u > -Heart.BITE.lock && u < Heart.BITE.stuck) out.push(spot('Its jaws', home(a.x), Heart.BITE.r + 5, -8, Heart.BITE.high, u < -.05));
+    const u = a.t - a.warn; if (a.kind === 'jet' && u < a.long) out.push(spot('Its artery', home(a.x), Heart.JET.r + 5, -8, TALL, u < 0)); if (a.kind === 'wave' && u < .14) out.push(spot('Its fist', home(a.x), Heart.WAVE.hand + 5, -8, TALL, u < 0)); if (a.kind === 'bite' && u > -Heart.BITE.lock && u < Heart.BITE.stuck) out.push(spot('Its jaws', home(a.x), Heart.BITE.r + 5, -8, Heart.BITE.high, u < -.05));
     if (a.kind === 'clench') { const c = Heart.clench(a); if (c) for (let i = -5; i <= 5; i++) { const p = Math.floor(at / Heart.PLATE) + i; if (((p % 2) + 2) % 2 === c.odd) out.push({ name: 'Stabbing ribs', by: 'feet', area: box(p * Heart.PLATE, (p + 1) * Heart.PLATE, -8, Heart.CLENCH.high), coming: !c.hurts }); } }
   } return out;
 }

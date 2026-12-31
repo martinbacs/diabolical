@@ -5,6 +5,7 @@ export class Blood {
   clear() { this.n = 0; }
   private add(kind: number, x: number, y: number, r: number, a = 0, b = 0, c = 0, d = Math.abs(this.n * .618) % 1) { if (this.n < this.cap) this.data.set([kind, x, y, r, a, b, c, d], this.n++ * 8); }
   /** In flight, with a tail along its speed. seed stays with the thing. */ drop(x: number, y: number, vx: number, vy: number, r: number, seed = 0) { this.add(0, x, y, r, Math.atan2(vy, vx), Math.min(1, Math.hypot(vx, vy) / 320), 0, seed * .618 % 1); }
+  /** The same with a face, screaming. */ soul(x: number, y: number, vx: number, vy: number, r: number, seed = 0) { this.add(0, x, y, r, Math.atan2(vy, vx), Math.min(1, Math.hypot(vx, vy) / 220), 1, seed * .618 % 1); }
   /** A lump. swell: 0 fresh, 1 about to burst. sits: on the ground. */ clot(x: number, y: number, r: number, swell: number, sits: boolean, seed = 0) { this.add(1, x, y, r, swell, sits ? 1 : 0, 0, seed * .618 % 1); }
   /** Pouring from one point to another. rough: 0 a thread, 1 full of lumps. */ stream(x0: number, y0: number, x1: number, y1: number, r: number, rough = 1, seed = 0) { this.add(2, x0, y0, r, x1, y1, rough, seed * .618 % 1); }
   /** A breaking wave that runs along the ground to dir. */ wave(x: number, floor: number, half: number, high: number, dir: number, seed = 0) { this.add(3, x, floor, half, high, dir, 0, seed * .618 % 1); }
