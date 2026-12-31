@@ -64,6 +64,14 @@ const lid: Shape = (x, y, z, r) => {
   { const q = max(-1, min(1, x / 80)), b = 27 * max(0, 1 - (q * 80 / 84) ** 2) ** .6, d = sqrt(max(0, 58 ** 2 - (q * 80) ** 2 - b * b)); if (l < 90) r.add(hypot(x - q * 80, y - b + .5, z - d + 3) - 4.2, SINEW, 4); }
   for (let i = -4; i <= 4; i++) { const u = (i + .25) * 14.6, h = h1(i + 21); if (abs(u) > 58) continue; const b = 27 * (1 - (u / 84) ** 2) ** .6, d = sqrt(max(0, 63 ** 2 - u * u - b * b)), t = 11 + 13 * h * (1 - abs(u) / 90); r.add(cone(x, y, z, [u, b + 7, d], [u * .96, b - t * .55, d + 6], 5.2, 2.6), TOOTH, 3); r.add(cone(x, y, z, [u * .96, b - t * .55, d + 6], [u * .93, b - t, d + 4], 2.6, .5), TOOTH, 1); }
 };
+/** What is left of a burst eye: an empty hole, rags of lid hanging over it, and something running out. Down is down. */
+const wound: Shape = (x, y, z, r) => {
+  const l = hypot(x, y, z), a = atan2(y, x), rim = 9 * sin(a * 5 + 1) + 6 * sin(a * 11) + 4 * sin(a * 17 + 2), f = hypot(x, y); r.add(max(abs(l - 62) - 6, z - 22 - rim), CABLE); r.add((hypot(f - 57 - rim * .3, z - 24 - rim * .8) - 7 - 3 * sin(a * 9)) * .7, SINEW, 9);
+  // Rags: broad where they are still held, thin where they tore.
+  for (let i = 0; i < 6; i++) { const u = -46 + 18.5 * i, h = h1(i + 71), top = sqrt(max(0, 58 ** 2 - u * u)), len = 34 + 62 * h, k = clamp((top - y) / len, 0, 1), w = (11 - 9 * k) * (1 + .25 * sin(y * .3 + i)); r.add(max(ell(x - u - 7 * sin(k * 3 + i), 0, z - 34 - 22 * sin(k * 2.4), w, 1e4, 4.5), y - top, top - len - y) * .6, TOOTH, 2); }
+  // It runs over the edge and hangs in ropes, each with a drop at its end.
+  for (let i = 0; i < 5; i++) { const u = -34 + 17 * i, h = h1(i + 33), low = -sqrt(max(0, 60 ** 2 - u * u)), end = low - 26 - 80 * h, e: P = [u + 4, end, 46]; r.add(cone(x, y, z, [u, low + 12, 24], [u + 2, low - 8, 44], 8, 6), TOOTH, 4); r.add(cone(x, y, z, [u + 2, low - 8, 44], e, 6, 2.8), TOOTH, 3); r.add(ell(x - e[0], y - end, z - 46, 6.5, 11, 6), TOOTH, 3); }
+};
 /** A long finger of bone, knuckle by knuckle, ending in a nail. */
 const finger = (r: Blend, x: number, y: number, z: number, pts: P[], ra: number, rb: number, nail: P, k = 18) => { for (let i = 0; i + 1 < pts.length; i++) { const a = mix(ra, rb, i / (pts.length - 1)), b = mix(ra, rb, (i + 1) / (pts.length - 1)); line2(r, x, y, z, pts[i], pts[i + 1], a, b, k); const q = pts[i + 1]; r.add(ell(x - q[0], y - q[1], z - q[2], b * 1.25, b * 1.2, b * 1.25), BONE, k); } const e = pts[pts.length - 1]; r.add(cone(x, y, z, e, nail, rb * 1.05, 2), TOOTH, 6); };
 const line2 = (r: Blend, x: number, y: number, z: number, a: P, b: P, ra: number, rb: number, k: number) => { const d = cone(x, y, z, a, b, 1, 1), h = along.h; r.add(d + 1 - mix(ra, rb, h) * (.8 + .2 * (2 * h - 1) ** 2), BONE, k); };
@@ -170,6 +178,9 @@ export const PARTS: Record<string, Part> = {
   claw: { shape: claw, lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 }, limb: { shape: limb, lo: [-260, -300, -270], hi: [1220, 380, 270], cell: 17 },
   skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 }, jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
   ball: { shape: ball, lo: [-56, -56, -20], hi: [56, 56, 56], cell: 4.6 }, lid: { shape: lid, lo: [-84, -16, -34], hi: [84, 74, 84], cell: 3 },
+  wound: { shape: wound, lo: [-84, -180, -30], hi: [84, 78, 76], cell: 3.4 },
   body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
   halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
 };
+// Rougher copies for far away: in the great look back a face is still smaller than a pixel. Deep.ts picks them by itself.
+for (const [name, cell] of Object.entries({ arm: 20, palm: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };

@@ -7,7 +7,7 @@ export const START = 60, /** Where the arm throws him off. */ TOP = 3300;
 export const CHECKPOINTS = [START, 905, 1345, 1735];
 /** The very edge still holds him. */ export const floorAt = (s: number) => WOUNDS.some(([a, b]) => s > a + 4 && s < b - 4) ? -Infinity : 0;
 /** The great look back: when it begins, when the eyes open, when it roars, when he is back in play. */ export const REVEAL = { at: 590, eyes: [3, 3.4, 3.8], roar: 4.6, hold: 6.3, end: 8.4 };
-/** The slaps come between these two, and nobody leaves before the third. */ export const SWAT = { from: 900, to: 1295, slaps: 3, every: 2.5, warn: 1.25, lock: .6, down: .55 };
+/** The slaps come between these two, and nobody leaves before the third. */ export const SWAT = { from: 900, to: 1295, slaps: 3, every: 2.5, warn: 1.8, lock: .85, down: .55 };
 export const ARENA = { x: 1515, half: 178, from: 1420, turn: 9, /** Seconds of the turn in which nothing attacks, so that he can look. */ still: 5 };
 export const RAKE = { from: 1790, behind: 330, speed: 94, reach: FINGERS[3] + FINGER };
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }), A = ARENA.x;
@@ -17,6 +17,11 @@ export const WAVES: Spawn[][] = [[at('husk', A + 330), at('husk', A - 330), at('
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
 const REST: Pose = { fore: 0, elbow: .82 }, STEEP: Pose = { fore: 1.5, elbow: -.5 }, BENDS: [number, Pose][] = [[1700, STEEP], [2150, { fore: 1.2, elbow: -.75 }], [2650, { fore: .8, elbow: .1 }], [3150, { fore: .45, elbow: .55 }]];
 const mix = (a: Pose, b: Pose, k: number): Pose => ({ fore: a.fore + (b.fore - a.fore) * k, elbow: a.elbow + (b.elbow - a.elbow) * k });
+/** How high the hand is u seconds after the blow (before it, under 0). It comes down over him and follows him, stops low enough to show between which fingers he stands, rears straight up from there, and strikes the same places. */
+export function reach(t: number, warn: number): number {
+  const u = t - warn; if (u >= 0) return u < SWAT.down ? 0 : 900 * ease((u - SWAT.down) / .8);
+  return 640 * (1 - ease(t / (warn - SWAT.lock))) + 98 + 112 * ease((u + .5) / .3) - 210 * clamp((u + .1) / .1, 0, 1) ** 2;
+}
 export interface Slap { x: number; t: number; warn: number; hit: boolean; side: number }
 export class Climb {
   /** Seconds into the great look back, -1 before it. */ reveal = -1; slap: Slap | null = null; slaps = 0; private rest = 0;
