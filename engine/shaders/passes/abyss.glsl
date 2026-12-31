@@ -1,6 +1,7 @@
 // The sky over the giants: a black sun, a storm that turns around it, and a sea of cloud with no ground under it. d: which way we look, in the world.
 #include "rift.glsl"
-uniform mat3 uSkyCam;uniform vec4 uSkyLens;uniform vec3 uSun;
+#include "gaze.glsl"
+uniform mat3 uSkyCam;uniform vec4 uSkyLens;uniform vec3 uSun;/* How far the black sun has opened its eye, and how much it burns. */uniform vec2 uLook;
 vec3 ahead(vec2 p){vec2 s=(p-uView.xy)/uView.zw;return normalize(uSkyCam*vec3(s*uSkyLens.xy,-1.));}
 // Inside him there is no sun: only what glows at the bottom, a sick green nothing else in the game has. A sun of no size means inside.
 const vec3 BILE=vec3(.42,.72,.05);
@@ -21,7 +22,7 @@ vec3 abyss(vec2 p){
  // Crown of fire: a white-hot thread round the black, and long tongues that lean with the storm.
  float lean=g+x*1.4,ray=fbm(vec2(lean*2.6,t*.06))+.5*fbm(vec2(lean*9.,t*.11-ang*2.)),tongue=smoothstep(.62,1.12,ray);float X=max(x,0.);
  c+=vec3(1.,.09,.03)*exp(-X*mix(17.,4.6,tongue))*(.1+.75*ray*ray)+uHazeIn*exp(-X*mix(48.,15.,tongue))*(.25+1.2*ray*ray)+vec3(1.,.86,.62)*exp(-X*210.)*3.4;
- c*=smoothstep(-.005,.003,x);
+ c*=smoothstep(-.005,.003,x);if(uLook.x>0.&&ang<R)c+=gaze(q/max(sin(min(R,1.57)),.05),uLook,uHazeIn,t);
  // The sea of cloud: black, with the burning road of the sun over it and lightning far below.
  float low=smoothstep(.05,-.1,up);if(low>0.){float D=1./max(.06,-up+.06);vec2 w=vec2(dot(d,sx),dot(d,cross(sx,vec3(0,1,0))))*D;w+=uSkyLens.z*.0004;float e=fbm(w*.8+t*.012),f=fbm(w*2.3+e*2.-t*.02),glint=pow(max(0.,dot(normalize(vec2(d.x,d.z)),normalize(uSun.xz))),14.);
   vec3 k=uHazeOut*.05+uHazeOut*.5*smoothstep(.42,.85,f*.7+e*.4);k+=(vec3(.5,.03,.02)+uHazeIn*.55*smoothstep(.62,.8,f))*glint*smoothstep(.42,.72,f)*exp(up*3.4);float fl=step(.965,vn(vec2(floor(t*7.),3.)))*smoothstep(.5,.9,fbm(w*.35+floor(t*.7)*5.));k+=uVeinB*fl*.6;c=mix(c,k,low*smoothstep(R*.9,R*1.2,ang));}

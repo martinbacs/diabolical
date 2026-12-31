@@ -7,8 +7,11 @@ const { sin, cos, PI, abs, hypot, max, min } = Math, { R, r } = CHEST;
 export const SHOTS: Record<Heart.Side, Shot> = { wall: { half: 176, x: 0, y: 126, yaw: 0, pitch: 0, roll: 0 }, heart: { half: 178, x: 0, y: 34, yaw: 0, pitch: 0, roll: 0 } };
 const WHOLE: Shot = { half: 345, x: 0, y: 90, yaw: 0, pitch: 0, roll: 0 };
 /** Seconds: falling in, and thrown across from wall to heart or back. */ export const FALL_IN = 3.3, HANG = .75, ACROSS = 2.1;
-/** Out of the throat, past the heart, down to the ribs under it. The camera comes from above and swings down to the side: what was the depth of the throat becomes a wheel. */
-export function fallIn(t: number): { spot: Spot; shot: Shot } { const k = min(1, t / FALL_IN), q = k * k * (1.6 - .6 * k), a = PI * (1 - q), L = 235 - 45 * sin(PI * q) + 15 * q; return { spot: stand(sin(a) * L, -cos(a) * L, PI / 2), shot: mixShot(mixShot({ half: 210, x: 0, y: 0, yaw: 0, pitch: 1.35, roll: 0 }, { ...WHOLE, y: 40 }, ease((k - .05) / .55)), SHOTS.wall, ease((k - .62) / .38)) }; }
+/** Still falling the way he fell all along, into the picture: the wheel comes up at the bottom of the throat with the heart in the middle, looking at him. Then down is down again, and he drops past it on to the ribs. */
+export function fallIn(t: number): { spot: Spot; shot: Shot; deep: boolean } {
+  const k = min(1, t / FALL_IN), z = 2300 * (1 - min(1, k / .7)) ** 1.35, q = ease((k - .5) / .5), a = PI * .62 * (1 - q), L = 175 * ease((k - .3) / .35) + 75 * ease((k - .7) / .3); return { spot: { ...stand(sin(a) * L, -cos(a) * L, PI / 2), p: [sin(a) * L, -cos(a) * L, z] }, deep: k < .6, shot: mixShot(mixShot({ half: 150, x: 0, y: 0, yaw: 0, pitch: 0, roll: 0 }, { ...WHOLE, half: 300, x: -60, y: 60, roll: .5 }, ease((k - .3) / .4)), SHOTS.wall, ease((k - .66) / .34)) };
+}
+/** The end of the throat, as long as he is still in it. */ const neck = (from: number): Mesh[] => Array.from({ length: 9 }, (_, i) => { const z = 330 + (i + 1) * 320, a = i * 1.1, c = cos(a), s = sin(a); return { mesh: 'gullet', model: place([0, 0, z], [c, s, 0], [-s, c, 0]), tile: 150, dim: .6 }; }).filter((_, i) => 330 + (i + 1) * 320 < from + 300);
 /** Thrown across. from: his x on the ground he leaves. The world rolls half round, because up is the other way there. */
 export function across(side: Heart.Side, from: number, t: number): { spot: Spot; shot: Shot } {
   const k = ease((t - HANG) / ACROSS), a = Heart.facing(side, from), wall = side === 'wall', far = wall ? 'heart' : 'wall', L = (wall ? R : r) + ((wall ? r : R) - (wall ? R : r)) * k; return { spot: stand(cos(a) * L, sin(a) * L, a + (wall ? PI : 0) + PI * k), shot: mixShot(mixShot(SHOTS[side], { ...WHOLE, y: 0, half: 330 }, ease((t - HANG * .4) / 1)), SHOTS[far], ease((t - HANG - ACROSS + .8) / .8)) };
@@ -24,8 +27,8 @@ export class Straight {
   }
 }
 /** Everything carved: the wheel, the heart, its valves and vessels, and what stabs. face: the direction its chin points. torn: 0..1, how far it has come apart. */
-export function chest(f: Heart.Fight | null, time: number, face: number, x: number, torn = 0): Mesh[] {
-  const out: Mesh[] = [], mad = f ? f.phase / 2 : 0, thump = f?.thump ?? max(0, sin(time * 6)) ** 6, skin = 120; for (let i = 0; i < 12; i++) { const c = cos(i * PI / 6), s = sin(i * PI / 6); out.push({ mesh: 'chest', model: place([0, 0, 0], [c, s, 0], [-s, c, 0]), tile: 150, dim: 1 }); }
+export function chest(f: Heart.Fight | null, time: number, face: number, x: number, torn = 0, deep = -1): Mesh[] {
+  const out: Mesh[] = [], mad = f ? f.phase / 2 : 0, thump = f?.thump ?? max(0, sin(time * 6)) ** 6, skin = 120; for (let i = 0; i < 12; i++) { const c = cos(i * PI / 6), s = sin(i * PI / 6); out.push({ mesh: 'chest', model: place([0, 0, 0], [c, s, 0], [-s, c, 0]), tile: 150, dim: 1 }, { mesh: 'flank', model: place([0, 0, 0], [c, s, 0], [-s, c, 0]), tile: 210, dim: .7 }); } if (deep > 0) out.push(...neck(deep));
   const heat: Mesh['heat'] = [1, 1, 1, clamp((.5 + .7 * thump + .5 * mad) * (1 - torn * .2) + torn * 2, 0, 2.6)], k = 1 + .035 * thump, c = cos(face + PI / 2), s = sin(face + PI / 2); if (torn < 1) out.push({ mesh: 'core', model: place([0, 0, 0], [c, s, 0], [-s, c, 0], [0, 0, 1], [k, k, k]), heat, tile: skin, dim: 1 });
   const rod = (mesh: string, a: number, from: number, long: number, wide: number, z = 0, more: Partial<Mesh> = {}): Mesh => { const C = cos(a), S = sin(a); return { mesh, model: place([C * from, S * from, z], [S, -C, 0], [C, S, 0], [0, 0, 1], [wide, long, wide]), tile: 60, dim: 1.2, heat, ...more }; };
   // Four vessels from behind the heart to the feet of the waves, and the lump that runs down one before it breaks out.
@@ -53,4 +56,4 @@ export function burning(f: Heart.Fight, x: number, m: Marks, l: Light[], show: (
   for (const s of f.spears) { const u = s.t - s.warn; if (u > 0 && u < .25) for (const d of [-9, 0, 9]) m.fire(home(s.x) + d, -2, 6, 16 * (1 - u * 4), d); }
 }
 /** The light in there: the heart itself, a cold rim from above, and a little of its violet everywhere. */
-export function glowing(cam: Camera, thump: number, mad: number, torn = 0): Light[] { const p = cam.see([0, 0, 60]), k = cam.see([0, 0, 0]).k; return [{ at: [p.x, p.y, 70], range: 330 * k * (1 + .12 * thump), color: lin('#ff5a1c'), k: 2 + 1.6 * thump + .5 * mad + 5 * torn, air: .1 + .12 * thump + torn * .5 }, { at: [-170, 230, 110], range: 420, color: lin('#8f7bff'), k: 1.5, air: .0001 }, { at: [190, -10, 90], range: 330, color: lin(mad > .9 ? '#ff2f2a' : '#a23cff'), k: 1.4, air: .0001 }]; }
+export function glowing(cam: Camera, thump: number, mad: number, torn = 0): Light[] { const p = cam.see([0, 0, 60]), k = cam.see([0, 0, 0]).k; return [{ at: [p.x, p.y, 70], range: 330 * k * (1 + .12 * thump), color: lin('#ff5a1c'), k: 2 + 1.6 * thump + .5 * mad + 5 * torn, air: .1 + .12 * thump + torn * .5 }, { at: [-170, 230, 110], range: 420, color: lin('#8f7bff'), k: 1.5, air: .0001 }, { at: [0, 24, 105], range: 210, color: lin('#cbb8ff'), k: 1.5, air: .0001 }, { at: [190, -10, 90], range: 330, color: lin(mad > .9 ? '#ff2f2a' : '#a23cff'), k: 1.4, air: .0001 }]; }

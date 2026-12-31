@@ -71,13 +71,14 @@ export function clench(a: Act): { odd: number; out: number; hurts: boolean } | n
 export function clotAt(f: Fight, c: Clot): [number, number] { if (c.hop) return plane(f.side, c.x, c.y); const [X, Y] = plane(f.side, c.x, CLOT.r), k = clamp(c.t / (CLOT.fly * LEVELS[f.level].warn), 0, 1), q = k * k; return [c.from[0] + (X - c.from[0]) * q, c.from[1] + (Y - c.from[1]) * q]; }
 /** How far down a rib has come: 1 is on the heart. */ export const plunge = (s: { t: number; warn: number }) => { const u = s.t - s.warn; return u < -.12 ? .22 + .08 * ease(s.t / .3) - .16 * ease((u + SPEAR.lock) / .3) : u < 0 ? .14 + .86 * ((u + .12) / .12) ** 2 : 1 - ease((u - SPEAR.stay) / .35); };
 
+/** What each build-up is called in the sound list. */ const CUES: Record<Attack, string> = { wave: 'warnWave', clot: 'warnClot', jet: 'warnJet', clench: 'warnClench', tide: 'warnFlood', spear: 'warnSpear', gush: 'warnGush' };
 function strike(f: Fight, c: Cue, h: Target, L: Rules) {
   f.turn = -f.turn; const a: Act = { kind: c.kind, t: 0, warn: WARN[c.kind] * L.warn, n: 0, done: false, x: h.x, dir: f.turn, valve: nearest(f, h.x), long: c.kind === 'clench' ? c.long! : (c.long ?? 0) * BEAT, both: !!c.both, hit: false };
   // A beat comes down the vessel whose foot is near him, but never under him.
   if (c.kind === 'wave') { const feet = f.side === 'wall' ? FEET : [0, 1, 2, 3].map(i => valveX(f, i)), least = f.side === 'wall' ? 95 : 60; a.x = [...feet].sort((p, q) => { const v = (x: number) => { const d = abs(way(x, h.x, f.side)); return d < least ? 1e4 - d : d; }; return v(p) - v(q); })[0]; }
   if (c.kind === 'clench') a.x = plateOf(h.x) % 2; if (c.kind === 'jet') { a.x = h.x - a.dir * JET.from; a.valve = nearest(f, a.x); }
   if (c.kind === 'gush') { const d = (i: number) => { const v = abs(way(valveX(f, i), h.x, 'heart')); return v < 45 ? 1e4 : v; }; a.valve = [0, 1, 2, 3].sort((p, q) => d(p) - d(q))[0]; }
-  f.attacks.push(a); say(f, 'warn' + c.kind[0].toUpperCase() + c.kind.slice(1), h.x);
+  f.attacks.push(a); say(f, CUES[c.kind], h.x);
 }
 const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) => void> = {
   // The heart pumps a lump down a vessel; where it reaches the ground a wave of burning blood runs out both ways. Jump.
@@ -92,7 +93,7 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
   // Its ribs clench on the beat: every other plate of the floor, then the ones between.
   clench(f, a, _L, h) { const c = clench(a), i = Math.floor((a.t - a.warn) / (2 * BEAT)); if (a.t >= a.warn && i >= a.n && i < a.long) { a.n = i + 1; say(f, 'clench', h.x); f.thump = 1; } if (c?.hurts && plateOf(h.x) % 2 === c.odd && h.y < CLENCH.high) h.blow(h.x - h.vx, 'Stabbing ribs'); a.done = a.t > a.warn + (a.long - 1) * 2 * BEAT + CLENCH.out + .1; },
   // Everything swells, then the whole floor is under burning blood. Hang.
-  tide(f, a, _L, h) { const u = a.t - a.warn; if (u >= 0 && !a.hit) { a.hit = true; say(f, 'tide', h.x); f.thump = 1; } if (u >= .04 && u < TIDE.long && h.y < TIDE.high) h.blow(h.x, 'Tide of blood'); a.done = u > TIDE.long + .4; },
+  tide(f, a, _L, h) { const u = a.t - a.warn; if (u >= 0 && !a.hit) { a.hit = true; say(f, 'flood', h.x); f.thump = 1; } if (u >= .04 && u < TIDE.long && h.y < TIDE.high) h.blow(h.x, 'Tide of blood'); a.done = u > TIDE.long + .4; },
   // On the heart: ribs come down out of the wall, one after another, each at where he stands.
   spear(f, a, L, h) { const n = 2 + L.slams; if (a.t >= a.n * SPEAR.gap * L.warn && a.n < n) { a.n++; f.spears.push({ x: h.x, t: 0, warn: a.warn }); if (a.n > 1) say(f, 'warnSpear', h.x); } a.done = a.n >= n && !f.spears.length; },
   // A valve tears open under him and stands as a pillar of fire. It can't be jumped, only shot shut.
@@ -107,13 +108,14 @@ function play(f: Fight, h: Target, L: Rules, dt: number) {
   if (f.bar < 0 || f.clock >= (PHASES[f.phase].bars[f.bar].beats + (f.hp < f.full / 3 ? 0 : L.pause * .5)) * BEAT) { if (f.bar < 0 && (f.wait -= dt) > 0) return; if (f.pulse !== null && f.pulse > .12 && f.pulse < .97 && (f.held += dt) < BEAT) return; f.held = 0; f.bar = next(f); f.clock = f.cued = 0; }
   f.clock += dt; PHASES[f.phase].bars[f.bar].cues.forEach((c, i) => { if (f.cued >> i & 1 || f.clock < c.at * BEAT - lead(c.kind, L)) return; f.cued |= 1 << i; if (RANK[f.level] >= RANK[c.from ?? 'normal']) strike(f, c, h, L); });
 }
+/** The spoke and the open vein roar until the last one is out. */ function hush(f: Fight, x: number, left: Act[]) { for (const k of ['jet', 'gush'] as const) if (f.attacks.some(a => a.kind === k && a.hit) && !left.some(a => a.kind === k && a.hit)) say(f, k + 'End', x); f.attacks = left; }
 /** One step. He has already moved. */
 export function step(f: Fight, h: Target, dt: number) {
   f.events = []; f.t += dt; f.thump = max(0, f.thump - dt * 3.2); for (let i = 0; i < 4; i++) f.heat[i] = max(0, f.heat[i] - dt * 4); if (f.won) return; if (f.change !== null) { f.change += dt; return; }
   const L = LEVELS[f.level], side = f.side, near = (x: number, w: number) => abs(way(h.x, x, side)) < w + 5; play(f, h, L, dt);
   // It beats by itself, too: quicker the worse it gets.
   f.ticks += dt; if (f.ticks > BEAT * (f.phase === 2 ? 1 : 2)) { f.ticks = 0; f.thump = max(f.thump, .45); say(f, 'giantHeart', h.x); }
-  for (const a of [...f.attacks]) { a.t += dt; RUN[a.kind](f, a, L, h, dt); } f.attacks = f.attacks.filter(a => !a.done);
+  for (const a of [...f.attacks]) { a.t += dt; RUN[a.kind](f, a, L, h, dt); } hush(f, h.x, f.attacks.filter(a => !a.done));
   // The heart rolls: with the jet when there is one, otherwise it turns a valve towards him. On the heart it holds still under his feet.
   const j = f.attacks.find(a => a.kind === 'jet'); if (side === 'wall') { const i = j ? j.valve : nearest(f, h.x), goal = facing(side, j ? j.x : h.x) - i * PI / 2, off = mod(goal - f.spin + PI, 2 * PI) - PI; if (j && j.t >= j.warn - .3) f.spin += off; else f.spin += clamp(off, -(j ? 4 : .9) * dt, (j ? 4 : .9) * dt); }
   for (const a of f.attacks) { const k = ease(a.t / (a.warn * .8)), i = a.kind === 'jet' || a.kind === 'gush' || a.kind === 'clot' ? a.valve : nearest(f, h.x); f.heat[i] = max(f.heat[i], k); if (a.both) { const o = (i + 2) % 4; f.heat[o] = max(f.heat[o], k); } }
@@ -129,5 +131,5 @@ export function step(f: Fight, h: Target, dt: number) {
     if (!b.dead && side === 'wall' && hypot(X, Y) < r - 2) { b.dead = true; say(f, 'blocked', b.x, b.y); }
   } f.clots = f.clots.filter(c => !c.dead); if (f.hp <= 0) tear(f, h);
 }
-function tear(f: Fight, h: Target) { f.hp = 0; f.attacks = []; f.waves = []; f.clots = []; f.spears = []; f.heat = [0, 0, 0, 0]; f.thump = 1; if (f.phase === 2) { f.won = true; say(f, 'heartDie', h.x, 60); } else { f.change = 0; say(f, 'heartBreak', h.x, 60); } }
+function tear(f: Fight, h: Target) { f.hp = 0; hush(f, h.x, []); f.waves = []; f.clots = []; f.spears = []; f.heat = [0, 0, 0, 0]; f.thump = 1; if (f.phase === 2) { f.won = true; say(f, 'heartDie', h.x, 60); } else { f.change = 0; say(f, 'heartBreak', h.x, 60); } }
 /** He has come down on the other side: the next phase. */ export function land(f: Fight) { f.phase++; f.side = PHASES[f.phase].side; f.hp = f.full = PHASES[f.phase].hp; f.change = null; f.bar = -1; f.deck = []; f.round = 0; f.wait = .9; f.events.push({ kind: 'phase', x: f.phase, y: 0 }); }

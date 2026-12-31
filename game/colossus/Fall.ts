@@ -9,7 +9,7 @@ const TURN = Math.PI / 2, g = (at: number, kind: Gate['kind'], turns = 0, more: 
 /** A skin with these knots; it tears when all are burst. */ const caul = (at: number, ...knots: [number, number][]) => g(at, 'caul', 0, { parts: knots.map(([x, y]) => ({ x, y, hp: 7 - knots.length, pain: 0 })) });
 /** Teeth shut across the way; each that breaks leaves a gap. */ const clench = (at: number, turns: number) => g(at, 'clench', turns, { parts: Array.from({ length: FANGS }, (_, i) => ({ x: fangAt(i), y: 0, hp: 5, pain: 0 })) });
 /** Seconds, and what he has to pass. An iris leaves its middle open, a flap one half. Each new thing comes alone first. */
-const COURSE: Gate[] = [g(3.2, 'iris'), g(5, 'flap'), caul(7.6, [0, 0]), g(9.2, 'flap', 2), clench(11.8, 0), g(13.4, 'iris'), caul(15.8, [-70, 30], [70, -30]), g(17.2, 'flap', 1), clench(19.4, 1), g(20.8, 'flap', 3), g(22, 'iris'), caul(24.2, [0, 82], [-74, -44], [74, -44]), g(25.5, 'flap', .5), clench(27.4, .5), caul(29.7, [0, 0])];
+const COURSE: Gate[] = [g(3.2, 'iris'), g(5, 'flap'), caul(7.6, [40, 52]), g(9.2, 'flap', 2), clench(11.8, 0), g(13.4, 'iris'), caul(15.8, [-70, 30], [70, -30]), g(17.2, 'flap', 1), clench(19.4, 1), g(20.8, 'flap', 3), g(22, 'iris'), caul(24.2, [0, 82], [-74, -44], [74, -44]), g(25.5, 'flap', .5), clench(27.4, .5), caul(29.7, [-46, 50])];
 export interface Dart { x: number; y: number; z: number; dx: number; dy: number; gone?: boolean }
 export interface Fall { t: number; level: Level; gates: Gate[]; passed: number; darts: Dart[]; events: Event[]; heat: number; done: boolean; rush: number }
 /** Harder levels grow tougher knots and teeth. */ const tough: Record<Level, number> = { normal: 1, hard: 1.35, nightmare: 1.7 };

@@ -202,11 +202,13 @@ const chest: Shape = (x, y, z, r) => {
   // One great rib, from the rim up over the back to where they all meet.
   { const e = hypot((l - wall) , v * (1 + q)) - 23 * (1 - .5 * q) * (.88 + .12 * abs(sin(deep * .045))); r.add(max(e * .7, z + 30), BONE, 16); const s = hypot(l - wall + 4, abs(v) - 40 * (1 - q * .8)) - 8 * (1 - q * .6); r.add(max(s * .7, z + 40), CABLE, 9); }
   // The floor: worn plates of bone, level where he runs.
-  const u = (a / (PI / 12) + 40) % 1 - .5, id = floor(a / (PI / 12) + 40), top = R + 1.2 + 6 * step(.44, .5, abs(u)); r.add(max(top - l, l - R - 17, abs(z) - 40 + 4 * h1(id)) * .85, BONE, 5);
+  const u = (a / (PI / 12) + 40) % 1 - .5, id = floor(a / (PI / 12) + 40), top = R + 1.2 + 5 * step(.45, .5, abs(u)); r.add(max(top - l, l - R - 17, abs(z) - 40 + 4 * h1(id)) * .85, BONE, 5);
   // Its rim hangs in roots and knuckles, like something torn out of a jaw.
   r.add(ell(l - R - 24, u * 65, z - 36, 19, 25, 14) * .8, BONE, 9); r.add((hypot(l - R - 50, z - 30) - 12 * (.8 + .2 * abs(sin(a * 60)))) * .7, CABLE, 12); for (const i of [-1, 0, 1]) { const g = i * .17 + .05; r.add(cone(l - R, (a - g) * R, z, [30, 0, 40], [78 + 22 * h1(i + 7), 9 * i, 52], 10, 1), TOOTH, 8); }
   r.d = max(r.d, (abs(a) - PI / 12 - .012) * l * .9, l - R - 125); rough(r, x, y, z, .035 * min(1, deep / 30), 5, 16);
 };
+/** What the wheel is grown into, one twelfth: folds of flesh all round it, further than the picture. */
+const flank: Shape = (x, y, z, r) => { const l = hypot(x, y), a = atan2(x, -y), k = clamp((l - CHEST.R - 100) / 500, 0, 1), f = abs(sin(l * .021 + 1.4 * sin(a * 12) + .7 * sin(a * 36))), g = abs(sin(a * 30 + l * .008 + sin(l * .02))); r.add((z - 26 - 120 * k * k + 34 * (1 - f) + 14 * (1 - g)) * .6, SINEW); r.d = max(r.d, -z - 90, CHEST.R + 96 - l, (abs(a) - PI / 12 - .008) * l * .9); for (const i of [-1, 0, 1]) { const q = i * .19 + .06, w = q + .06 * sin(l * .013 + i * 2); r.add(max((hypot((a - w) * l, z - 34 - 120 * k * k) - 13 - 5 * abs(sin(l * .05))) * .7, CHEST.R + 96 - l), i ? CABLE : BONE, 14); } };
 /** The heart. Round where he runs on it, with the face of something that never got out. */
 const core: Shape = (x, y, z, r) => {
   const R = CHEST.r, a = atan2(y, x), l = hypot(x, y), flat = min(1, abs(z) / 46), fib = abs(sin(a * 13 + z * .055 + 1.2 * sin(z * .03 + a * 3))); let d = ell(x, y, z, R, R, R * .92) + flat * (5 * fib - 2) - 1; const u = abs(x), sx = sign(x) || 1;
@@ -220,7 +222,7 @@ const core: Shape = (x, y, z, r) => {
 };
 /** A valve of the heart, pointing up from y=0. Shut it is a knot of lips; open it burns inside. */
 const valve = (open: boolean): Shape => (x, y, z, r) => {
-  const l = hypot(x, z), a = atan2(z, x), k = clamp((y + 12) / 34, 0, 1), R = open ? 17 + 7 * k * k : 17 - 8 * k * k, lip = 2.2 * abs(sin(a * 5)); if (open) { r.add(max(abs(l - R) - 4 - lip, abs(y - 5) - 18) * .7, SINEW); r.add(max(l - R + 2, abs(y - 5) - 9) * .8, FIRE); r.add((hypot(l - 24, y - 23) - 5 - lip) * .7, SINEW, 5); for (let i = 0; i < 7; i++) { const g = i * .8976; r.add(cone(x, y, z, [cos(g) * 25, 24, sin(g) * 25], [cos(g) * 20, 38 + 5 * h1(i), sin(g) * 20], 4, .6), TOOTH, 2); } }
+  const l = hypot(x, z), a = atan2(z, x), k = clamp((y + 12) / 34, 0, 1), R = open ? 17 + 7 * k * k : 17 - 8 * k * k, lip = 2.2 * abs(sin(a * 5)); if (open) { r.add(max(abs(l - R) - 4 - lip, abs(y - 5) - 18) * .7, lip < .75 && y > -7 && y < 21 ? FIRE : SINEW); r.add(max(l - R + 2, abs(y - 5) - 9) * .8, FIRE); r.add((hypot(l - 24, y - 23) - 5 - lip) * .7, SINEW, 5); for (let i = 0; i < 7; i++) { const g = i * .8976; r.add(cone(x, y, z, [cos(g) * 25, 24, sin(g) * 25], [cos(g) * 20, 38 + 5 * h1(i), sin(g) * 20], 4, .6), TOOTH, 2); } }
   else { r.add(max(l - R - lip, abs(y - 3) - 15) * .7, SINEW); r.add((ell(x, y - 18, z, 12, 7, 12) + 3 * abs(sin(a * 4))) * .7, SINEW, 6); } r.add((hypot(l - 20, y + 6) - 8 - lip) * .7, CABLE, 9);
 };
 /** A rib that has learnt to stab. Root at y=0, point at y=100. */
@@ -239,8 +241,8 @@ export const PARTS: Record<string, Part> = {
   body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
   halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
   caul: { shape: skin(false), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 }, torn: { shape: skin(true), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 }, knot: { shape: knot, lo: [-56, -56, -28], hi: [56, 56, 44], cell: 3.2 }, fang: { shape: fang, lo: [-48, -56, -48], hi: [48, 304, 76], cell: 4.6 },
-  chest: { shape: chest, lo: [-110, -380, -540], hi: [110, 0, 64], cell: 6 }, core: { shape: core, lo: [-122, -122, -150], hi: [122, 122, 112], cell: 4.2 }, valve: { shape: valve(false), lo: [-34, -20, -34], hi: [34, 34, 34], cell: 2.4 }, gape: { shape: valve(true), lo: [-38, -20, -38], hi: [38, 48, 38], cell: 2.4 },
+  chest: { shape: chest, lo: [-110, -380, -540], hi: [110, 0, 64], cell: 6 }, core: { shape: core, lo: [-122, -122, -150], hi: [122, 122, 112], cell: 4.2 }, flank: { shape: flank, lo: [-280, -960, -100], hi: [280, -320, 190], cell: 14 }, valve: { shape: valve(false), lo: [-34, -20, -34], hi: [34, 34, 34], cell: 2.4 }, gape: { shape: valve(true), lo: [-38, -20, -38], hi: [38, 48, 38], cell: 2.4 },
   thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 }, vessel: { shape: vessel, lo: [-8, -30, -30], hi: [1008, 30, 30], cell: 4.4 }, clot: { shape: clot, lo: [-24, -24, -24], hi: [24, 24, 24], cell: 2.4 },
 };
 // Rougher copies for far away: in the great look back a face is still smaller than a pixel. Deep.ts picks them by itself.
-for (const [name, cell] of Object.entries({ arm: 20, palm: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };
+for (const [name, cell] of Object.entries({ arm: 20, palm: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6, chest: 13, flank: 24, core: 9, vessel: 11, limb: 24 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };
