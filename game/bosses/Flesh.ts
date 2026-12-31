@@ -3,7 +3,7 @@
 import MASKS from './masks.json';
 import type { Wound } from '../../engine/renderer/Wounds';
 import type { Event } from '../combat'; import type { Limbs } from '../player/Limbs';
-import { SAINT, type Pose } from './PelvicSaint'; import { HEART, MOUTH, type Fight } from './SaintFight';
+import { SAINT, type Pose } from './PelvicSaint'; import { HEART, MOUTH, height, type Fight } from './SaintFight';
 /** Texels along each side of a wound map. */ export const SIZE = 128;
 /** How deep plain shots can go. Past .93 there is a hole. A hand is a weapon, so it is stripped but never loses its shape. */ const DEEPEST = 204, HAND = 150;
 /** Bits lying about at once. */ const BITS = 60, FALL = 420;
@@ -25,7 +25,8 @@ export function solid(p: Pose, x: number, y: number) { const [a, b] = inward(p, 
 export function partsAt(f: Fight, x: number, y: number): { keys: string[]; x: number; y: number } | null {
   let best = 1e9, out: { keys: string[]; x: number; y: number } | null = null; const at = (cx: number, cy: number, r: number, keys: string[]) => { const d = Math.hypot(x - cx, y - cy) - r; if (d < best) { best = d; out = { keys, x: cx, y: cy }; } };
   const hand = (d: number) => at(f.hands[d].x, f.hands[d].y + 8, 20, [`fore${-d}`, `upper${-d}`]);
-  for (const a of f.attacks) { if (a.kind === 'spit') at(...MOUTH, 17, ['jaw', 'skull']); if (a.kind === 'alms' || a.kind === 'litany' || a.kind === 'offering') at(...HEART, 22, ['body']); if (a.kind === 'bite') at(a.gap, 66, 34, ['skull', 'jaw']); if (a.kind === 'hand' || a.kind === 'toll' || a.kind === 'tide') hand(a.side); if (a.kind === 'sweep') { hand(-1); hand(1); } } return out;
+  const low = height(f); at(HEART[0], HEART[1] + low, 22, ['body']); if (!f.attacks.some(a => a.kind === 'bite')) at(MOUTH[0], MOUTH[1] + low, 17, ['jaw', 'skull']);
+  for (const a of f.attacks) { if (a.kind === 'bite') at(a.gap, 66, 34, ['skull', 'jaw']); if (a.kind === 'hand' || a.kind === 'toll' || a.kind === 'tide') hand(a.side); if (a.kind === 'sweep') { hand(-1); hand(1); } } return out;
 }
 export class Flesh {
   wounds: Record<string, Wound> = {}; bits: Bit[] = []; shards: Shard[] = []; private seed = 7; private kept: Record<string, Uint8Array> = {};
