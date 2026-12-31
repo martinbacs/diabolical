@@ -55,3 +55,25 @@ export function step(f: Fight, hero: Target, dt: number, cam: number): void   //
 - When an eye bursts, the others fill again and the next phase begins. A burst eye clears the air.
 - Falling through a gap belongs to the zone: `firm(s)` says where to put him back.
 - Bars, beats and `pulse` work as in `SaintFight.ts`.
+
+## Second pass: the hook and its own vermin
+
+The user's rule: every level has its own enemies, with abilities you learn to avoid, and the road teaches what the boss then demands. And every attack must be readable from the picture alone: what you see is where it hurts. Draw on his plane, or it lies (perspective moves things that stand nearer the camera).
+
+What the zone teaches, in order. Each thing is met alone first, then under pressure, then at the head:
+
+| Where | s | What happens |
+|---|---|---|
+| Offering | 440..560 | A wound too wide to jump, with a rib arching over it. Nothing attacks. He learns the hook. |
+| Offering | 60..590 | The first new creature, alone, then two. |
+| Swat | 900..1295 | Slaps one and two: four fingers, stand between them. Slap three: the flat palm, no gaps. It shows its palm while it hovers. Hang from the rib above and it passes under him. |
+| Turning | 1337..1693 | Waves of the new creatures. The second kind comes in here. |
+| Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. The third kind sits on the ribs. |
+| Crown | halo | The same flat palm comes back, and hooks hang from the fingers of the crown. |
+| Swallowed | throat | A creature of its own in place of the moths. |
+
+**Who owns what.** The hook, its cable, poses and movement: `game/player` (hero). The creatures: `game/colossus/vermin/` (enemies). `CrownFight.ts` and the places of its hooks: boss fights. Everything else here, and where all of it stands on the road: the zone.
+
+**The hook's contract.** The world sets `hero.hooks: () => [x, y][]`, the places the claw can bite, in flat road units. Only those in reach. The hero needs nothing else. `Colossus.flatten` already puts limbs, pieces and marks on the bent road, so the cable is an ordinary limb in flat units.
+
+**The creatures' contract.** They live in the same `Yard` as `Brood` (`foes`, `bolts`, `events`, `floor`), in flat units, one step each frame, no clock and no chance. `hatch`, `live`, `heart` and a draw function with the same shape as `drawFoe`. The throat's creature works with `x, y, z` like the moths in `Fall.ts`.
