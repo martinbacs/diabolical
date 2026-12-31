@@ -1,6 +1,6 @@
 // What the zone and the boss share: difficulty, things in flight, events for sound and splashes.
 export type Level = 'normal' | 'hard' | 'nightmare';
-export interface Event { kind: string; x: number; y: number; /** Which way the shot was flying, for a hit. */ vx?: number; vy?: number; /** A hit where it hurts most. */ deep?: boolean }
+export interface Event { kind: string; x: number; y: number; /** Which way the shot was flying, for a hit. */ vx?: number; vy?: number; /** A hit where it hurts most. */ deep?: boolean; /** How loud, 1 if left out. */ level?: number }
 /** What the rules need to know about the hero. blow returns true when it landed. */
 export interface Target { x: number; y: number; vx: number; box: [number, number, number, number]; shots: { x: number; y: number; vx?: number; vy?: number; dead?: boolean; /** what it does, in shots of the rifle */ power?: number; /** how far beside a target it still counts */ wide?: number }[]; blow(from: number, /** what it was, for admin mode */ what?: string): boolean; /** How much one of his shots takes, normally 1. */ power?: number; /** Himself, for ground that throws him. */ feet?: Jumper }
 /** What this shot takes. */ export const harm = (h: { power?: number }, b: { power?: number }) => (h.power ?? 1) * (b.power ?? 1);
