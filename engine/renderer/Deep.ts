@@ -8,6 +8,16 @@ export interface Scene { meshes: Mesh[]; pv: Float32Array; turn: number[]; eye: 
 interface Loaded { vao: WebGLVertexArrayObject; n: number; lo: number[]; size: number[]; big: boolean }
 /** Undoes tools/colossus/mesh.ts: gzip, then differences, then planes. */
 async function load(url: string): Promise<Uint8Array> { const r = await fetch(url).catch(() => null); if (!r?.ok || !r.body) throw new Error('A sculpture file did not load. Check the connection and start again.'); const raw = new Uint8Array(await r.arrayBuffer()); return raw[0] === 31 && raw[1] === 139 ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : raw; }
+/** True when a stiff mesh or a piece of the ring lies wholly beside the picture. The arm and the throat are always drawn. */
+export function unseen(m: Mesh, g: { lo: number[]; size: number[] }, pv: ArrayLike<number>): boolean {
+  const bend = m.bend?.[0] ?? 0; if (bend === 1 || bend === 3) return false; let out = 63; const M = m.model;
+  for (let i = 0; i < 8 && out; i++) {
+    const a = g.lo[0] + (i & 1 ? g.size[0] : 0), b = g.lo[1] + (i & 2 ? g.size[1] : 0), c = g.lo[2] + (i & 4 ? g.size[2] : 0); let x = M[0] * a + M[4] * b + M[8] * c + M[12], z = M[2] * a + M[6] * b + M[10] * c + M[14]; const y = M[1] * a + M[5] * b + M[9] * c + M[13];
+    if (bend === 2) { const [, R, X, Z] = m.bend!, q = x / R, r = R + z; x = Math.sin(q) * r + X; z = Math.cos(q) * r + Z; }
+    const X = pv[0] * x + pv[4] * y + pv[8] * z + pv[12], Y = pv[1] * x + pv[5] * y + pv[9] * z + pv[13], F = pv[2] * x + pv[6] * y + pv[10] * z + pv[14], W = pv[3] * x + pv[7] * y + pv[11] * z + pv[15];
+    out &= (X < -W ? 1 : 0) | (X > W ? 2 : 0) | (Y < -W ? 4 : 0) | (Y > W ? 8 : 0) | (F < -W ? 16 : 0) | (F > W ? 32 : 0);
+  } return out !== 0;
+}
 export class Deep {
   private mesh: Program; private pixel: Program; private made = new Map<string, Loaded>(); private asked = new Map<string, { data?: Uint8Array; error?: Error }>(); private hide: WebGLTexture[] = []; private t: Target;
   constructor(private gl: GL) { this.mesh = new Program(gl, 'mesh', meshF, meshV); this.pixel = new Program(gl, 'pixel', pixelF); this.t = new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8], true); }
@@ -31,7 +41,7 @@ export class Deep {
   }
   draw(s: Scene, to: Target, T: number, look: Look, asp: number, half: number) {
     const { gl, t } = this; void asp; void half; t.size(to.w, to.h).clear(); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    for (const m of s.meshes) { const g = this.made.get(m.mesh); if (!g) continue; gl.bindVertexArray(g.vao); this.mesh.use({ uModel: m.model as Float32Array, uPV: s.pv, uLo: g.lo, uSize: g.size, uEye: s.eye, uBend: m.bend ?? [0, 0, 0, 0], uHA: this.hide[0], uHB: this.hide[1], uHC: this.hide[2], uCamera: s.turn, uEyes: s.eyes, uHeat: m.heat ?? [0, 0, 0, 1], uFog: s.fog, uT: T, uFar: s.far, uUnit: s.unit, uTile: m.tile ?? 210, uDim: m.dim ?? 1 }); gl.drawElements(gl.TRIANGLES, g.n, g.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0); }
+    for (const m of s.meshes) { const g = this.made.get(m.mesh); if (!g || unseen(m, g, s.pv)) continue; gl.bindVertexArray(g.vao); this.mesh.use({ uModel: m.model as Float32Array, uPV: s.pv, uLo: g.lo, uSize: g.size, uEye: s.eye, uBend: m.bend ?? [0, 0, 0, 0], uHA: this.hide[0], uHB: this.hide[1], uHC: this.hide[2], uCamera: s.turn, uEyes: s.eyes, uHeat: m.heat ?? [0, 0, 0, 1], uFog: s.fog, uT: T, uFar: s.far, uUnit: s.unit, uTile: m.tile ?? 210, uDim: m.dim ?? 1 }); gl.drawElements(gl.TRIANGLES, g.n, g.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0); }
     gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); to.bind(); gl.bindVertexArray(this.flat ??= gl.createVertexArray()!); this.pixel.use({ uA: t.tex[0], uB: t.tex[1], uC: t.tex[2], uRes: t.res, uGrid: look.worldRes, uInner: look.inner }); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   private flat: WebGLVertexArrayObject | null = null;

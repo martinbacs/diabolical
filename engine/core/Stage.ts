@@ -13,7 +13,7 @@ const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', K
 export interface World {
   time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number) => void;
   step(dt: number, keys: Keys, half: number): void; frame(look: Look, half: number): Frame;
-  /** Every place this world visits. Without it, the one the look names. */ places?: string[];
+  /** Every place this world visits. Without it, the one the look names. */ places?: string[]; /** Files of the 3D scenery it needs. */ meshes?: Record<string, string>;
   /** Direction from the hero to a point on the stage, for the mouse. */ aim(point: [number, number]): [number, number];
 }
 export class Stage {
@@ -71,7 +71,7 @@ export class Stage {
     // Never draw more pixels than a 1080p screen has, however large or dense the display is.
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
-    let done: number; try { done = r.prepare(this.world.places ?? look.theme); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
+    let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
     if (done < 1) { this.shown = done; this.onProgress(done); this.settle = 0; return; }
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     this.ms += (Math.min(gap, 200) - this.ms) * .05; this.adapt(Math.min(gap, 200));
