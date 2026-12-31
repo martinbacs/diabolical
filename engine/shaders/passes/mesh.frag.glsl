@@ -44,7 +44,7 @@ void surface(){
  n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);float edge=uOwn*.42*q*q*smoothstep(-.3,.7,e.y);/* On the giant they stand in cold light from above, which nothing else there has. */if(uBloody>.5){edge=uOwn*.62*pow(q,1.6)*smoothstep(-.45,.6,e.y);fl=edge>em?1.:0.;if(m!=5)c=min(c*(m==2?.62:1.45),vec3(1.));}em=max(em,edge);if(uGlow>0.&&uBloody>.5){vec2 g=V*mat2x3(uCamera[0],uCamera[1])/max(w,1.)*uFar*uUnit;float st=stars(g,uT),rim=smoothstep(.22,.5,q);em=mix(em,max(rim,max(.44,st*.9)),min(uGlow*1.6,1.));if(st>rim)fl=1.;else fl=0.;c*=1.-.96*min(uGlow*1.6,1.);gl*=1.-.8*min(uGlow,1.);}else if(uGlow>0.){em=max(em,uGlow*(.8+.2*q)*mix(.45,1.,smoothstep(.1,.6,ao)));c=mix(c,vec3(1.,.8,.55),.7*min(uGlow,1.));}}if(e.z<.03)e.z=.03;e=normalize(e);
  // Depth is squeezed the further away it is, so light still reaches the giant. Clouds swallow what is low.
  float z=(uFar-w)*uUnit;z=z<0.?-170.*log(1.-z/170.):min(z,95.);z-=1100.*smoothstep(uFog.x,uFog.y,vW.y+260.*(fbm(vW.xz*.0011+uT*.02)-.5));
- o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&uOwn>0.&&em>0.?5:m)/8.,fl);}
+ o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&(uOwn>0.&&em>0.||gate&&m==8)?5:m)/8.,fl);}
 void main(){
 #ifdef GHOST
  float f=torn();if(f<=.1||uCopy.w>0.)ghost(f);else

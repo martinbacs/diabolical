@@ -23,8 +23,9 @@ const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn =>
 const SPAWNS: Spawn[] = [at('tick', 235), at('tick', 372), at('tick', 60, { y: 0, behind: true }), at('cantor', 500, { y: 170 }),
   at('sty', 1880), at('tick', 1925), at('cantor', 2120, { y: 170 }), at('blister', 2075, { y: 135 }), at('molar', 2380), at('tick', 2415), at('sty', 2700), at('blister', 2770, { y: 135 }), at('tick', 2815), at('cantor', 3060, { y: 170 }), at('tick', 3085), at('tick', 3140)];
 /** Who comes when the hand has struck so many times. It strikes them too, so he can lead them under it. */
-export const CROWD: Spawn[][] = [[], [at('tick', -150), at('tick', 165)], [at('cantor', 170, { y: 190 }), at('tick', -160)], [at('twin', 0)], [at('tick', 190), at('blister', -120, { y: 190 })]];
+export const CROWD: Spawn[][] = [[], [at('tick', -150), at('tick', 165)], [at('cantor', 170, { y: 190 }), at('tick', -160)], [at('twin', 0)], [at('tick', 190), at('molar', -170), at('tick', -120)]];
 export const WAVES: Spawn[][] = [[at('sty', A + 90), at('tick', A - 170)], [at('molar', A - 330), at('molar', A + 330), at('blister', A + 60, { y: 200 })], [at('lash', A + 300), at('twin', A)], [at('glutton', A + 165), at('tick', A - 165)], [at('sty', A - 110), at('cantor', A + 150, { y: 190 }), at('tick', A + 160)], [at('glutton', A - 165), at('molar', A + 330), at('blister', A, { y: 190 }), at('tick', A + 120)]];
+/** Half of the fight on the raised arm is won when this wave comes. */ export const HALF = 3;
 /** A wave comes when only so many of the last are left: at first one by one, then they overlap. */ const LEFT = [0, 0, 0, 1, 1, 1];
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
 const REST: Pose = { fore: 0, elbow: .82 }, STEEP: Pose = { fore: 1.5, elbow: -.5 }, BENDS: [number, Pose][] = [[1700, STEEP], [2150, { fore: 1.2, elbow: -.75 }], [2650, { fore: .8, elbow: .1 }], [3150, { fore: .45, elbow: .55 }]];
@@ -39,7 +40,7 @@ export interface Slap { x: number; t: number; warn: number; hit: boolean; side: 
 export class Climb {
   /** Seconds into the great look back, -1 before it. */ reveal = -1; slap: Slap | null = null; wipe: Wipe | null = null; slaps = 0; private rest = 0;
   /** Seconds since the arm began to rise, -1 before. */ turn = -1; wave = -1; private pause = 0;
-  /** The front finger of the hand that ploughs after him, or null. */ rake: number | null = null; raked = 0; /** Seconds the wells have run. */ tide = 0; private crowd = 0; private rasp = 0; done = false; pose: Pose = REST;
+  /** The front finger of the hand that ploughs after him, or null. */ rake: number | null = null; raked = 0; /** Seconds the wells have run. */ tide = 0; /** The wave the fight on the raised arm starts with: who dies in its second half begins there. */ since = 0; private crowd = 0; private rasp = 0; done = false; pose: Pose = REST;
   private coming: Spawn[];
   constructor(readonly level: Level, readonly checkpoint = 0) {
     const x = CHECKPOINTS[checkpoint]; this.coming = SPAWNS.filter(s => s.x > x + 60); if (checkpoint > 0) this.reveal = REVEAL.end; if (checkpoint > 1) this.crowd = this.slaps = SWAT.slaps; if (checkpoint > 2) { this.wave = WAVES.length; this.turn = ARENA.turn; } this.pose = this.held(x);
@@ -73,7 +74,7 @@ export class Climb {
       if (p.landed && !p.hit && over(h.x) && h.y < WIPE.low && p.x > RINGS[1][0] - 420 && h.blow(p.x, 'Wiping hand')) p.hit = true; for (const f of y.foes) if (p.landed && !f.gone && over(f.x) && f.y < WIPE.low) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); } if (p.x < RINGS[1][0] - WIPE.gone) this.wipe = null;
     }
     // The arm rises under him. He fights on, level; the world goes over.
-    if (this.wave < 0 && alive && this.slaps >= SWAT.slaps && !this.slap && !this.wipe && h.x > ARENA.from) { this.wave = 0; this.pause = .5; say('warn'); }
+    if (this.wave < 0 && alive && this.slaps >= SWAT.slaps && !this.slap && !this.wipe && h.x > ARENA.from) { this.wave = this.since; this.pause = .5; say('warn'); }
     if (this.locked) { if (this.wave > 0 && this.turn < 0) { this.turn = 0; say('worldTurn'); say('giantGroan'); } if (y.foes.length <= (this.pause > -50 ? LEFT[this.wave] : LEFT[this.wave + 1] ?? 0) && !(this.turn >= 0 && this.turn < ARENA.still) && (this.pause -= dt) <= 0) { const w = WAVES[this.wave]; if (this.pause > -50) { w.forEach(spawn); this.pause = -100; } else { this.wave++; this.pause = .3; if (!this.locked) say('clear'); } } }
     if (this.turn >= 0 && this.turn < ARENA.turn) { const b = this.turn; this.turn += dt * (this.locked ? 1 : 1.6); if (b < 5 && this.turn >= 5) say('rubble'); }
     this.pose = this.held(h.x);

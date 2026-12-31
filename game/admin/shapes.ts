@@ -48,6 +48,7 @@ function crown(w: Colossus): Shape[] {
 function fall(f: Down.Fall): Shape[] {
   const now = Down.travel(f.t), g = f.gates.find(q => q.at > now); if (!g || g.at - now > 1500) return []; const coming = g.at - now > 60, name = Down.WHAT[g.kind], c = Math.cos(g.angle), s = Math.sin(g.angle), L = 260, turn = ([x, y]: Point): Point => [x * c - y * s, x * s + y * c], area = (a: Point[]): Shape => ({ name, by: 'feet', area: a.map(turn), coming });
   if (g.kind === 'iris') return [{ name, by: 'feet', circle: [0, 0, 84], outside: true, coming }]; if (g.kind === 'flap') return [area([[-L, -7], [L, -7], [L, -L], [-L, -L]])];
+  if (g.kind === 'clots') return g.parts!.filter(p => p.hp > 0).map(p => { const [x, y] = turn([p.x, p.y]); return { name, by: 'feet', circle: [x, y, Down.CLOT], coming } as Shape; });
   if (g.kind === 'caul') return Down.solid(g, 0, 0) ? [area(box(-L, L, -L, L))] : []; return g.parts!.filter(p => p.hp > 0).map(p => area(box(p.x - Down.FANG / 2 + 3, p.x + Down.FANG / 2 - 3, -L, L)));
 }
 /** The last fight: everything on the ground he stands on. */

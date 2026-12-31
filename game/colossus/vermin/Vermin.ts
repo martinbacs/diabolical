@@ -53,8 +53,10 @@ export function stir(f: Foe, h: Target, w: Yard, dt: number) {
       if (f.mode === 'crawl') {
         f.y = 0; f.dir = d > 6 ? sign(dx) : f.dir; const go1 = d > 46 && firm(f.x + f.dir * 22); f.vx += clamp((go1 ? f.dir * TICK.speed : 0) - f.vx, -420 * dt, 420 * dt); if (!firm(f.x + sign(f.vx) * 20)) f.vx = 0; f.x += f.vx * dt; f.from[0] += abs(f.vx) * dt;
         if ((f.aim[1] -= dt) <= 0) { f.aim[1] = .24; if (abs(f.vx) > 30) say('tickDig'); }
+        // A narrow wound he leaps over, and goes on.
+        if (!go1 && d > 60 && f.cool <= 0 && f.t > .5) { const to = [70, 85, 100].map(q => f.x + f.dir * q).find(firm); if (to !== undefined) { f.aim[0] = to; f.vx = (to - f.x) / TICK.dive; f.n = 1; go('dive'); say('leap'); break; } }
         if (f.cool <= 0 && f.t > .7 && d < TICK.near && h.y < 70) { const to = clamp(h.x - f.dir * 34, f.x - 74, f.x + 74); f.aim[0] = firm(to) ? to : f.x; f.vx = (f.aim[0] - f.x) / TICK.dive; go('dive'); say('leap'); }
-      } else if (f.mode === 'dive') { const k = f.t / TICK.dive; f.x += f.vx * dt; f.y = 44 * 4 * k * (1 - k); if (k >= 1) { f.y = 0; f.vx = 0; go('under'); say('tickStop'); say('dust'); } }
+      } else if (f.mode === 'dive') { const k = f.t / TICK.dive; f.x += f.vx * dt; f.y = 44 * 4 * k * (1 - k); if (k >= 1 && f.n) { f.n = 0; f.y = 0; f.cool = .4; go('crawl'); } else if (k >= 1) { f.y = 0; f.vx = 0; go('under'); say('tickStop'); say('dust'); } }
       else if (f.mode === 'under') { if (f.t > TICK.under) { const to = h.x + h.vx * TICK.lead; let x = clamp(to, f.x - 95, f.x + 95); while (!firm(x) && abs(x - f.x) > 4) x += sign(f.x - x) * 4; f.x = x; go('clench'); } }
       else if (f.mode === 'clench') { if (f.t > TICK.clench * L.warn) { go('burst'); say('tickBurst'); } }
       else if (f.mode === 'burst') { if (f.t > .03 && f.t < TICK.strike - .05 && d < TICK.half + 5 && h.box[1] - h.box[3] < f.y + TICK.high) h.blow(f.x, 'Bursting tick'); if (f.t > TICK.strike) go('out'); }

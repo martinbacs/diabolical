@@ -9,7 +9,7 @@ import { LEVELS, clamp, ease, touches, type Level, type Target } from '../../com
 const { sin, cos, abs, sign, hypot, PI } = Math;
 export const CANTOR = { high: 100, away: 108, sing: 1.7, /** seconds between two throws; the last part of it the drop is drawn back */ gap: .62, back: .38, moons: 3, ring: 29, size: 7.5, speed: 175, drink: .7, low: 60 };
 export const TWIN = { half: 80, follow: 55, speed: 112, /** seconds of the first turn, how much shorter each is, and the shortest */ turn: 1.9, faster: .93, least: 1.12, hand: 27, high: 78, deep: 26, wide: 46, r: 4, stun: 1.6, rush: 96 };
-export const GLUTTON = { walk: 24, rest: 1.5, gape: .65, inhale: 2.5, full: .45, pull: 62, reach: 270, mouth: 24, spits: 5, blast: 170 };
+export const GLUTTON = { walk: 24, rest: 1.5, gape: .65, inhale: 2.5, full: .45, pull: 62, reach: 270, mouth: 24, spits: 4, blast: 170 };
 export const STARS_HP = { cantor: 9, twin: 7, glutton: 18 };
 export type Star = keyof typeof STARS_HP; export const isStar = (k: string): k is Star => k in STARS_HP;
 export const STARS_FIRST: Record<Star, string> = { cantor: 'sing', twin: 'walk', glutton: 'waddle' };
@@ -32,19 +32,19 @@ export function implode(f: Foe, w: Yard) { w.events.push({ kind: 'implode', x: f
 export function shine(f: Foe, h: Target, w: Yard, dt: number) {
   const L = LEVELS[w.level as Level], say = (kind: string, x = f.x, y = f.y) => w.events.push({ kind, x, y }), go = (m: string) => { f.mode = m; f.t = 0; }, dx = h.x - f.x, d = abs(dx), firm = (x: number) => w.floor(x, 1) !== -Infinity;
   if (f.kind === 'cantor') {
-    if (!f.ground) { f.ground = true; f.n = FULL; f.cool = -sign(dx) || 1; } // cool: the side of him he hangs on
-    const low = f.mode === 'drink', tx = h.x + f.cool * CANTOR.away, ty = low ? CANTOR.low : CANTOR.high + 9 * sin(f.from[0] * .7); f.vx += clamp((tx - f.x) * 1.7 - f.vx, -210 * dt, 210 * dt); f.vx = clamp(f.vx, -120, 120); if (low) f.vx *= 1 - 5 * dt; f.x += f.vx * dt; f.y += (ty - f.y) * dt * 2.6; f.dir = sign(dx) || f.dir; f.from[0] += dt * 2.3;
+    if (!f.ground) { f.ground = true; f.n = FULL; f.vy = -sign(dx) || 1; } // vy: the side of him he hangs on
+    const low = f.mode === 'drink', tx = h.x + f.vy * CANTOR.away, ty = low ? CANTOR.low : CANTOR.high + 9 * sin(f.from[0] * .7); f.vx += clamp((tx - f.x) * 1.7 - f.vx, -210 * dt, 210 * dt); f.vx = clamp(f.vx, -120, 120); if (low) f.vx *= 1 - 5 * dt; f.x += f.vx * dt; f.y += (ty - f.y) * dt * 2.6; f.dir = sign(dx) || f.dir; f.from[0] += dt * 2.3;
     if (f.mode === 'sing') { if (f.t > CANTOR.sing * (.4 + .65 * L.rest) && d < 190) go('throw'); }
     else if (f.mode === 'throw') { const q = moons(f)[0]; if (!q) go('drink'); else { if (f.t > CANTOR.gap - CANTOR.back && f.t - dt <= CANTOR.gap - CANTOR.back) say('moonDraw', q.x, q.y); if (f.t > CANTOR.gap * (w.level === 'normal' ? 1 : .85)) { const X = h.x - q.x, Y = h.y + 16 - q.y, l = hypot(X, Y) || 1; w.bolts.push({ x: q.x, y: q.y, vx: X / l * CANTOR.speed, vy: Y / l * CANTOR.speed, r: 5.5, hp: 1, what: 'Thrown drop' }); f.n &= ~(3 << q.i * 2); f.t = 0; say('moonThrow', q.x, q.y); } } }
-    else { const got = Math.floor((f.t - .5) / CANTOR.drink); for (let i = 0; i < CANTOR.moons; i++) if (got > i && !left(f.n, i) && f.t - dt <= .5 + (i + 1) * CANTOR.drink) { f.n |= 2 << i * 2; say('moonFill'); } if (got >= CANTOR.moons) { f.n = FULL; f.cool = -f.cool; go('sing'); } }
+    else { const got = Math.floor((f.t - .5) / CANTOR.drink); for (let i = 0; i < CANTOR.moons; i++) if (got > i && !left(f.n, i) && f.t - dt <= .5 + (i + 1) * CANTOR.drink) { f.n |= 2 << i * 2; say('moonFill'); } if (got >= CANTOR.moons) { f.n = FULL; f.vy = -f.vy; go('sing'); } }
     for (const q of moons(f)) { if (touches(h, q.x, q.y, CANTOR.size - 1.5)) h.blow(q.x, 'Circling drop'); for (const b of h.shots) if (!b.dead && hypot(b.x - q.x, b.y - q.y) < CANTOR.size + 3) { b.dead = true; f.n -= 1 << q.i * 2; say(left(f.n, q.i) ? 'hit' : 'moonPop', q.x, q.y); break; } }
     if (touches(h, f.x, f.y, 10)) h.blow(f.x, 'Cantor');
   } else if (f.kind === 'twin') {
     f.y = 0; const m = mate(f, w.foes); if (!m) { if (f.mode === 'walk') { go('pulled'); f.vx = f.aim[0] * -70; } if (f.mode === 'pulled') { f.vx *= 1 - 3 * dt; if (firm(f.x + sign(f.vx) * 16)) f.x += f.vx * dt; if (f.t > TWIN.stun) go('rush'); return; } f.dir = d > 8 ? sign(dx) : f.dir; f.vx += clamp(f.dir * TWIN.rush - f.vx, -230 * dt, 230 * dt); if (firm(f.x + sign(f.vx) * 16)) f.x += f.vx * dt; else f.vx = 0; f.from[1] += abs(f.vx) * dt; if (touches(h, f.x, f.y + 16, 9)) h.blow(f.x, 'Twin'); return; }
-    // The left one leads. aim[1]: the middle between them; cool: the length of this turn.
-    const lead = f.x < m.x || f.x === m.x && f.id < m.id, a = lead ? f : m, side = lead ? -1 : 1; if (lead) { if (!f.ground) { f.ground = m.ground = true; f.from[0] = m.from[0] = .1; f.cool = m.cool = TWIN.turn * (.6 + .4 * L.warn); f.aim[1] = m.aim[1] = (f.x + m.x) / 2; } f.aim[1] += clamp(h.x - f.aim[1], -TWIN.follow * dt, TWIN.follow * dt); m.aim[1] = f.aim[1]; }
+    // The left one leads. aim[1]: the middle between them; vy: the length of this turn.
+    const lead = f.x < m.x || f.x === m.x && f.id < m.id, a = lead ? f : m, side = lead ? -1 : 1; if (lead) { if (!f.ground) { f.ground = m.ground = true; f.from[0] = m.from[0] = .1; f.vy = m.vy = TWIN.turn * (.6 + .4 * L.warn); f.aim[1] = m.aim[1] = (f.x + m.x) / 2; } f.aim[1] += clamp(h.x - f.aim[1], -TWIN.follow * dt, TWIN.follow * dt); m.aim[1] = f.aim[1]; }
     f.aim[0] = side; const goal = a.aim[1] + side * TWIN.half, step = clamp(goal - f.x, -TWIN.speed * dt, TWIN.speed * dt); if (firm(f.x + step + sign(step) * 12)) { f.x += step; f.from[1] += abs(step); } f.dir = -side;
-    if (lead && m.x - f.x > TWIN.half * 1.55 && m.x - f.x < TWIN.half * 2.6) { const was = f.from[0]; f.from[0] += dt / f.cool; if (was < .22 && f.from[0] >= .22) say('ropeSwing', (f.x + m.x) / 2, 20); if (f.from[0] >= 1) { f.from[0] -= 1; f.cool = Math.max(TWIN.least * (.55 + .45 * L.warn), f.cool * TWIN.faster); } m.from[0] = f.from[0]; m.cool = f.cool;
+    if (lead && m.x - f.x > TWIN.half * 1.55 && m.x - f.x < TWIN.half * 2.6) { const was = f.from[0]; f.from[0] += dt / f.vy; if (was < .22 && f.from[0] >= .22) say('ropeSwing', (f.x + m.x) / 2, 20); if (f.from[0] >= 1) { f.from[0] -= 1; f.vy = Math.max(TWIN.least * (.55 + .45 * L.warn), f.vy * TWIN.faster); } m.from[0] = f.from[0]; m.vy = f.vy;
       const r = rope(f, m); if (r.bites) for (const [x, y] of r.points.slice(1, -1)) if (touches(h, x, y, TWIN.r)) { h.blow(x - h.vx, 'Skipping rope'); break; } }
     if (touches(h, f.x, f.y + 16, 9)) h.blow(f.x, 'Twin');
   } else {
@@ -56,7 +56,7 @@ export function shine(f: Foe, h: Target, w: Yard, dt: number) {
       for (const b of w.bolts) { const X = mx - b.x, Y = my - b.y, l = hypot(X, Y); if (l < 12) b.dead = true; else if (l < 200) { b.vx += X / l * 620 * dt; b.vy += Y / l * 620 * dt; } }
       for (const b of h.shots) { const X = mx - b.x, Y = my - b.y, l = hypot(X, Y); if (b.dead || b.vx === undefined || b.vy === undefined || l > 130 || l < 1) continue; const v = hypot(b.vx, b.vy), q = Math.min(1, 9 * dt * (1.4 - l / 130)); b.vx += (X / l * v - b.vx) * q; b.vy += (Y / l * v - b.vy) * q; }
       if (f.t > GLUTTON.inhale) { go('full'); say('gluttonFull'); }
-    } else if (f.mode === 'full') { if (f.t > GLUTTON.full * L.warn) { go('belch'); say('gluttonSpit'); const n = GLUTTON.spits + (w.level === 'normal' ? 0 : 2); for (let i = 0; i < n; i++) w.bolts.push({ x: mx, y: my + 4, vx: f.dir * (34 + i * 190 / (n - 1)), vy: 265 - i * 14, g: 430, r: 5.5, hp: 1, what: 'Vomited blood' }); } }
+    } else if (f.mode === 'full') { if (f.t > GLUTTON.full * L.warn) { go('belch'); say('gluttonSpit'); const n = GLUTTON.spits + (w.level === 'normal' ? 0 : 1); for (let i = 0; i < n; i++) w.bolts.push({ x: mx, y: my + 4, vx: f.dir * (62 + i * 170 / (n - 1)), vy: 265 - i * 14, g: 430, r: 5.5, hp: 1, what: 'Vomited blood' }); } }
     else if (f.t > .5) go('waddle');
     if (touches(h, f.x, f.y + 18, 17)) h.blow(f.x, 'Glutton');
   }
