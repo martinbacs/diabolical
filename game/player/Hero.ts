@@ -35,6 +35,7 @@ export class Hero {
   hit(from: number): boolean { if (this.safe > 0 || this.immune || this.state === 'dead') return false; this.go('hurt'); this.safe = 1.6; this.vx = (sign(this.x - from) || -this.dir) * 90; this.vy = 120; this.grounded = false; this.open = true; this.prone = this.leap = this.edge = this.sprinting = false; return true; }
   die() { if (this.state !== 'dead') { this.go('dead'); this.vx = -this.dir * 60; this.prone = false; this.open = true; } }
   /** Back on his feet, for a moment beyond harm. */ rise(x = this.x, y = this.y) { this.go('free'); this.safe = 2; this.stamina = 1; this.winded = this.dashed = this.leap = this.edge = this.swift = this.sprinting = false; this.x = x; this.y = y; this.vx = this.vy = 0; }
+  /** Thrown up by whatever he landed on. He somersaults, and may dash again. */ bounce(up: number) { if (this.state === 'slide' || this.state === 'dash') this.go('free'); this.vy = up; this.grounded = this.leap = this.edge = this.dashed = this.prone = this.open = false; this.air = 0; if (abs(this.vx) > 20) this.roll = sign(this.vx); this.puff(0, 3); }
   private go(s: State) { this.state = s; this.since = 0; }
   update(dt: number, k: Keys, half: number, t: number) {
     const was = this.held, way = (k.right ? 1 : 0) - (k.left ? 1 : 0), both = this.state === 'free' && !!k.strike && !!k.strike2 && !!this.weapons[1], w = both ? 0 : way, v = (k.up ? 1 : 0) - (k.down ? 1 : 0), ground = this.grounded, free = this.state === 'free', tap = (n: keyof Keys) => !!k[n] && !was[n];
