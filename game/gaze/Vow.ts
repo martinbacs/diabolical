@@ -52,7 +52,7 @@ export function step(v: Vow, h: Target, gaze: Gaze, dt: number, level: Level = '
   const b = blow(v), next = (s: Vow['state']) => { v.state = s; v.t = 0; }, wind = PACT.wind * L.warn, far = h.x - v.x, free = v.state === 'rest' || v.state === 'wind' && v.t < wind - .5;
   // They keep him between them, and stand still from half a second before the blow.
   if (free) v.x = clamp(v.x + clamp(far * 3, -1, 1) * min(abs(far) * 4, abs(far) > APART - 20 ? 170 : 62) * dt, bounds[0] + 40, bounds[1] - 40);
-  if (v.state === 'rest') { v.told = 0; v.early = false; if (v.t > PACT.rest * L.rest + .25) { next('wind'); say('enemyWake', v.x, 40); } }
+  if (v.state === 'rest') { v.told = 0; v.early = false; if (v.t > PACT.rest * L.rest + .5) { next('wind'); say('enemyWake', v.x, 40); } }
   else if (v.state === 'wind') { const p = pose(v, level), look = !!gaze && [0, 1].some(i => { const q = heart(p, i); return abs(gaze[0] - q[0]) < LOOK + 6 && gaze[1] > v.y - 10 && gaze[1] < v.y + 84; }); if (look && v.t > .25) v.early = true; if (v.early || v.t > wind - PACT.settle * L.warn) { if (!v.told) say('collapse', v.x, 40); v.told = min(1, v.told + dt / .1); } if (v.t > wind) { next('strike'); say(b === 'fall' ? 'enemyDive' : 'enemyOpen', v.x, 30); } }
   else if (v.state === 'strike') { const was = v.t - dt; if (b === 'fall' && was < PACT.strike.fall * .35 && v.t >= PACT.strike.fall * .35) say('boneLand', v.x, 0); for (const [x, y, r] of hurts(pose(v, level))) if (touches(h, x, y, r)) { h.blow(x, 'The Vow'); break; } if (v.t > PACT.strike[b]) next('ease'); }
   else if (v.t > PACT.ease) { v.n++; next('rest'); v.told = 0; }
