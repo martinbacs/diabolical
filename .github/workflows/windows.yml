@@ -1,0 +1,40 @@
+name: Starts on Windows
+
+# Browsers on Windows translate shaders to Direct3D, which refuses things that the Linux tests take.
+# This starts every zone in Chrome on Windows, drawn without a graphics card, and fails when anything is refused.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: every zone starts on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright-core
+      - shell: bash
+        run: |
+          cp tools/windows/start.mjs "start.mjs"
+          npx vite build
+          npx vite preview --port 4173 --strictPort &
+          sleep 5
+          node start.mjs http://localhost:4173/ stills
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stills
+          path: stills

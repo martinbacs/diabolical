@@ -50,7 +50,7 @@ const sack: Shape = (x, y, z, r) => { r.add(ell(x, y + 2, z, 11, 11.4, 10.4), HE
 /** Its head: round and bald and far too old, with a cap of thorns. */
 const babe: Shape = (x, y, z, r) => { const s = abs(z); r.add(ell(x, y - 6.6, z, 7.6, 7.2, 7.4), TOOTH); r.add(ell(x - 4, y - 3, z, 4.6, 3.6, 5.2), TOOTH, 1.6); r.cut(ell(x - 7, y - 6.2, s - 3.2, 2.3, 2.5, 2.4), .5); r.cut(ell(x - 8.4, y - 1.9, z, 1.6, 1.2, 2.2), .3); r.add(ell(s - 7.4, y - 6, x + 1, 1.2, 2.4, 1.9), TOOTH, .6); for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; r.add(cone(x, y, z, [5.6 * cos(a) - .6, 11.4, 5.6 * sin(a)], [9.4 * cos(a) - 1, 16 + (i % 2) * 2, 9.4 * sin(a)], .85, .08), CABLE, .5); } r.add(max(abs(hypot(x + .6, z) - 5.8) - .8, abs(y - 11.4) - .8), CABLE, .5); r.add(cone(x, y, z, [0, -3, 0], [0, 2, 0], 2, 2.6), SINEW, .8); rough(r, x, y, z, .5, .25); };
 /** A wing that is a hand with skin between its fingers. Root at the origin, reaching up to 26. */
-const wing: Shape = (x, y, z, r) => { const tips: P[] = [[3, 26, 0], [-7, 23, 0], [-14, 16, 0], [-16, 8, 0]]; let web = 1e9; const l = hypot(x, y), a = atan2(y, x), edge = 23 - 3.2 * abs(sin((a - 1.2) * 5.6)); web = max(abs(z + .6) - .55, l - edge, 1.42 - a, a - 2.72); r.add(web * .7, SINEW); for (const t of tips) { r.add(cone(x, y, z, [0, 0, 0], [t[0] * .5 + 1, t[1] * .55, .5], 1.3, .9), BONE, .5); r.add(cone(x, y, z, [t[0] * .5 + 1, t[1] * .55, .5], t, .9, .08), TOOTH, .4); } };
+const wing: Shape = (x, y, z, r) => { const tips: P[] = [[3, 26, 0], [-7, 23, 0], [-14, 16, 0], [-16, 8, 0]]; let web = 1e9; const l = hypot(x, y), a = atan2(y, x), edge = 23 - 2.4 * max(0, a - 1.42) - 4.6 * abs(sin((a - 1.2) * 5.6)); web = max(abs(z + .6) - .55, l - edge, 1.42 - a, a - 2.72); r.add(web * .7, SINEW); for (const t of tips) { r.add(cone(x, y, z, [0, 0, 0], [t[0] * .5 + 1, t[1] * .55, .5], 1.3, .9), BONE, .5); r.add(cone(x, y, z, [t[0] * .5 + 1, t[1] * .55, .5], t, .9, .08), TOOTH, .4); } };
 
 export const VERMIN: Record<string, Part> = {
   'p-eye': box(eye, [-2, -3, -3.2], [2, 3, 3.2], .5), 'p-bone': box(bone, [-3, -12, -3], [3, 2, 3], .55), 'p-hand': box(hand, [-3, -11, -4.4], [4, 1.6, 5], .5),
@@ -58,5 +58,5 @@ export const VERMIN: Record<string, Part> = {
   'p-nun-body': box(nunBody, [-15, -9, -15.4], [16.4, 18.6, 15.4], .8), 'p-nun-head': box(nunHead, [-13, -5.4, -13], [9.4, 20, 13], .62), 'p-nun-orb': box(orb, [-18, -11.4, -11.4], [12, 11.4, 11.4], .8),
   'p-bow-body': box(bowBody, [-17, -5, -8], [15, 14, 8], .62), 'p-bow-head': box(bowHead, [-9, -5.4, -17], [10, 27, 17], .62), 'p-vert': box(vert, [-6.4, -2, -4], [7.6, 12, 4], .62),
   'p-crown': box(crown, [-21, -6, -17], [21, 38, 17], .92), 'p-grub': box(grub, [-12, -8.6, -10.4], [15, 9, 10.4], .72),
-  'p-sack': box(sack, [-13, -20, -13], [13, 16, 13], .82), 'p-babe': box(babe, [-11.6, -4.4, -11], [10.6, 20, 11], .62), 'p-wing': box(wing, [-18.6, -3, -2.6], [5.6, 28, 2.6], .6),
+  'p-sack': box(sack, [-13, -20, -13], [13, 16, 13], .82), 'p-babe': box(babe, [-11.6, -4.4, -11], [10.6, 20, 11], .62), 'p-wing': box(wing, [-23, -3, -2.6], [5.6, 28, 2.6], .6),
 };
