@@ -15,3 +15,4 @@ nav{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;padding:6px 16px
 @media(prefers-reduced-motion:reduce){#say,#boss-bar i,#breath{transition:none}#life i:not(.gone){animation:none}#life i.gone{animation-duration:1ms}}
 /* The white he comes through on the way to the third zone. It covers the picture alone. */
 #white { pointer-events: none; background: #edfbff; width: min(100cqw, 177.78cqh); height: min(100cqh, 56.25cqw); margin: auto; position: absolute; inset: 0; }
+.version{position:absolute;top:12px;right:12px;padding:4px 12px;background:#050307d0;border-radius:4px;font-size:16px}

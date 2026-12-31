@@ -1,5 +1,5 @@
 // The Pelvic Saint: a pelvis worn as a skull, hung by its own spine over the furnace in its ribs.
-import type { Sculpture } from '../../engine/renderer/Carvings';
+import type { Sculpture } from '../../engine/renderer/Carvings'; import type { Piece } from '../../engine/renderer/Renderer';
 export const SAINT: Record<string, Sculpture> = {
   body: { program: 'boss', piece: 0, box: [0, .35, 3, 3.3], range: [-2, 2], zScale: 34, lines: 1100 },
   skull: { program: 'boss', piece: 1, box: [0, .45, 1.75, 1.85], range: [-1.5, 1.5], zScale: 34, lines: 760 },
@@ -7,7 +7,7 @@ export const SAINT: Record<string, Sculpture> = {
   upper: { program: 'boss', piece: 3, box: [0, -.7, .75, 1.1], range: [-1, 1], zScale: 34, lines: 420 },
   fore: { program: 'boss', piece: 4, box: [0, -1.1, .9, 1.35], range: [-1, 1], zScale: 34, lines: 520 },
 };
-export interface Pose { piece: string; x: number; y: number; angle: number; scale: number; mirror: number; z: number; flail: number }
+export type Pose = Piece;
 const { sin, cos, atan2, hypot, min, max } = Math, smooth = (x: number) => { x = max(0, min(1, x)); return x * x * (3 - 2 * x); };
 /** What a fight asks of the body. hands: palm positions, from the Saint's centre and the floor. jaw 0..1. bite: the skull leaves the body, hangs over x, comes down on it (down) and cracks its jaws (open). sunk 0..1: still below the floor. lift: how far his body is above where it belongs; his hands stay. */
 export interface Doing { hands?: Record<number, { x: number; y: number; front: number }>; jaw?: number; bite?: { x: number; rise: number; down: number; open: number }; sunk?: number; lift?: number }

@@ -1,5 +1,6 @@
 // Loads finished sculptures. Each file holds four pictures (see tools/bake/bake.ts); one cheap pass sorts them into the
 // three surface buffers the renderer reads. Files arrive one at a time, so no frame has to do much.
+import { load } from '../core/load';
 import { Program, Target, type GL, type Uniforms } from './gl';
 export interface Sculpture { program: string; piece: number; box: [number, number, number, number]; range: [number, number]; persp?: number; zScale: number; lines: number; params?: Uniforms }
 
@@ -7,7 +8,7 @@ export interface Sculpture { program: string; piece: number; box: [number, numbe
 let turn: Promise<unknown> = Promise.resolve();
 export async function picture(url: string | undefined): Promise<ImageBitmap> {
   if (!url) throw new Error('A sculpture has not been carved yet. Open tools/bake/ on the dev server.');
-  const r = await fetch(url).catch(() => null); if (!r?.ok) throw new Error('A sculpture file did not load. Check the connection and start again.');
+  const r = await load(url);
   const blob = await r.blob(), decode = () => createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const mine = turn.then(decode).catch(decode); turn = mine.catch(() => {}); return mine;
 }
