@@ -6,7 +6,7 @@ float bone(vec2 q,vec2 a,vec2 b,float r,float s){vec2 d=b-a;float h=clamp(dot(q-
 vec3 col;float cov;float px;
 void lay(float d,vec3 c){float k=clamp(.5-d/px,0.,1.);col=mix(col,c,k);cov=max(cov,k);}
 void body(float d,vec3 c){float k=clamp(.5-(d-.6)/px,0.,1.);col=mix(col,vec3(.004,.004,.006),k);cov=max(cov,k);lay(d,c);}
-vec3 pale(float l){l=clamp(l,0.,1.);return mix(vec3(.022,.022,.03),vec3(.92,.90,.86),l*l*(1.6-.6*l));}
+vec3 pale(float l){l=clamp(l,0.,1.);return mix(vec3(.030,.012,.018),vec3(.92,.90,.86),l*l*(1.6-.6*l));}
 void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  float run=B.x,act=B.y,rise=B.z,hot=C.y;
  if(k==5){float d=length(p);o=vec4(0.,0.,0.,smoothstep(1.05,.35,d)*B.x);return;}
@@ -16,7 +16,7 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  if(k==3){float d=ell(q,vec2(7.,2.9)),e=ell(q-vec2(2.,0.),vec2(3.6,1.5));vec3 c=uRose*exp(-max(d,0.)*.6)*.5;c=mix(c,uRose*1.9,clamp(.5-d/px,0.,1.));c=mix(c,vec3(1.,.9,.93)*1.6,clamp(.5-e/px,0.,1.));float s=clamp(.5-d/px,0.,1.);o=vec4(c*smoothstep(7.,3.5,abs(p.y))*smoothstep(11.,7.,abs(p.x)),s);return;}
  float tall=k==0?22.:k==1?42.:k==2?30.:44.,loose=1.-rise,grain=0.;vec2 cell=vec2(0.);
  if(loose>.01){vec2 m=vec2(0.,tall*.42);float g=max(px*2.,mix(1.7,3.1,loose));cell=floor(p/g);vec2 r=fract(sin(vec2(dot(cell,vec2(12.99,78.23)),dot(cell,vec2(39.35,11.14))))*43758.5);if(r.x>1.12-loose*.75)discard;vec2 at=(cell+.5+(r-.5)*.5)*g;grain=step(length(p-at),max(px*.75,g*mix(.62,.27,min(1.,loose*1.6))));if(grain<.5)discard;q=m+(at-m)/(1.+loose*1.05)+(r-.5)*loose*5.;}
- float s=abs(q.x),sg=q.x<0.?-1.:1.;vec3 dark=vec3(.030,.028,.036);
+ float s=abs(q.x),sg=q.x<0.?-1.:1.;vec3 dark=vec3(.034,.014,.020);
  if(k==0){float up=C.z,st=sin(run*6.283+(sg>0.?0.:3.14159)),bob=abs(cos(run*6.283))*1.3;q.y/=1.-.26*act*(1.-up);q.y-=bob*.4;s=abs(q.x);vec2 z=vec2(s,q.y);
   // A long horned skull carried low between arms that are far too long. Its brow is the widest, its eyes are slits, and there is no jaw until it opens.
   vec2 el=mix(vec2(9.2+st*.8,11.2+st*1.6),vec2(10.,15.),up),ha=mix(vec2(11.4-st*2.4,.2+max(0.,st)*3.4),vec2(6.,-1.5),up);
@@ -38,7 +38,7 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  else{
   // A crown of long ribs bent round a light that never holds still. The more it is hurt the wider they stand apart.
   float open=act*3.5;for(int i=0;i<4;i++){float f=float(i),w=sin(run*6.283+f*1.7)*.7;vec2 a=vec2(3.+f*3.4,0.),b=vec2(9.+f*4.4+open+w,13.-f*2.2),c=vec2(6.4+f*3.6+open*1.4+w,29.-f*5.);vec2 z=vec2(s,q.y);float back=f*.05;body(bone(z,a,b,2.3-f*.2,1.8-f*.2),pale(.34+back));body(bone(z,b,c,1.8-f*.2,1.2-f*.1),pale(.50+back));body(bone(z,c,c+vec2(-4.4+f*.5,8.-f),1.2-f*.1,.15),pale(.72));}
-  vec2 m=q-vec2(0.,14.);float d=length(m*vec2(1.,.8)),ring=.5+.5*cos(d*2.1+run*37.7);lay(d-6.4-act*1.5,vec3(.004));vec3 light=vec3(.72,.86,1.)*(ring*1.25*exp(-d*.16)+1.5*exp(-d*d*.16));lay(d-5.4-act*1.5,light);
+  vec2 m=q-vec2(0.,14.);float d=length(m*vec2(1.,.8)),ring=.5+.5*cos(d*2.1+run*37.7);lay(d-6.4-act*1.5,vec3(.004));vec3 light=vec3(.72,.86,1.)*(ring*1.25*exp(-d*.16)+1.5*exp(-d*d*.16));lay(d-5.4-act*1.5,light);lay(ell(m,vec2(1.05+.35*sin(run*12.566),6.4)),vec3(.004,.0,.002));
  }
  float hs=fract(sin(dot(floor(q*1.4),vec2(12.9898,78.233)))*43758.5453);if(max(col.r-col.g,0.)<.12&&(k!=7||length(q-vec2(0.,14.))>7.5))col*=(.80+.28*hs)*mix(.5,1.,smoothstep(0.,tall*.6,q.y));
  // The same net of light as the field: they are made of nothing else.
