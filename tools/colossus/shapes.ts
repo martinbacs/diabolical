@@ -161,7 +161,7 @@ const iris: Shape = (x, y, z, r) => { // a wall of muscle drawn together round a
 const flap: Shape = (x, y, z, r) => {
   const lip = -20 - 9 * abs(sin(x * .03)) - 5 * sin(x * .083 + 1), dep = max(0, lip - y), strand = abs(sin(x * .075 + .9 * sin(y * .02))), thick = 26 + 30 * sin(min(1, dep / 150) * PI * .5) - 11 * (1 - strand) * min(1, dep / 40) + 4 * sin(dep * .13); r.add(smax(max(abs(z - 14 * cos(x * .012)) - thick, hypot(x, y) - THROAT - 45), y - lip, 26) * .7, SINEW);
   // The edge is a swollen lip with a row of teeth standing on it.
-  r.add((hypot(y - lip + 12, z - 6 - 14 * cos(x * .012)) - 21 - 4 * strand) * .75, SINEW, 14); const n = round(x / 27), h = h1(n + 40); if (abs(n) < 9) { r.add(cone(x, y, z, [n * 27, lip - 8, 16], [n * 27 + 9 * (h - .5), -8 - 5 * h, 30 + 8 * h], 11, 1.2), TOOTH, 6); const m = round(x / 27 - .5) + .5; r.add(cone(x, y, z, [m * 27, lip - 30, 34], [m * 27, lip - 10 + 6 * h1(m + 9), 62], 10, 1.2), TOOTH, 6); }
+  r.add((hypot(y - lip + 12, z - 6 - 14 * cos(x * .012)) - 21 - 4 * strand) * .75, SINEW, 14); const n = round(x / 27), h = h1(n + 40); if (abs(n) < 9) { r.add(cone(x, y, z, [n * 27, lip - 8, 16], [n * 27 + 9 * (h - .5), -8 - 5 * h, 30 + 8 * h], 12.5, 1.6), TOOTH, 3); }
   for (let i = 0; i < 5; i++) r.add(path(x, y, z, [[-210 + 105 * i, -250, 60], [-150 + 74 * i, -150, 66], [-170 + 84 * i, -56, 44]], 15, 7, 9, .12), i % 2 ? SINEW : CABLE, 14); rough(r, x, y, z, .03, 6, 14);
 };
 
@@ -171,5 +171,5 @@ export const PARTS: Record<string, Part> = {
   skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 }, jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
   ball: { shape: ball, lo: [-56, -56, -20], hi: [56, 56, 56], cell: 4.6 }, lid: { shape: lid, lo: [-84, -16, -34], hi: [84, 74, 84], cell: 3 },
   body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
-  halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 9 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
+  halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
 };
