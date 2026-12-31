@@ -13,6 +13,8 @@ export const RING = 600, TILES = 52, TILE = 2 * Math.PI * RING / TILES;
 export const HALO_Y = -110;
 /** Fingers of the slapping hand: how far each is from the middle, and half its width. */
 export const FINGERS = [-198, -66, 66, 198], FINGER = 34;
+/** The same at the head, where it spreads them and they are thinner: the room between two is what he has to find. */
+export const CLAWS = FINGERS.map(f => f * 1.2), CLAW = 26;
 /** The throat. */
 export const THROAT = 250, RIB = 320;
 /** Eyes, from the middle of the head. */
