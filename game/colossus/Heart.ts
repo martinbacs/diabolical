@@ -56,11 +56,11 @@ export interface Fight {
   /** Where its face is: along the ground, and how high. */ x: number; y: number; /** How hard mouth and eyes burn, 0..1. Only what burns can be hurt. */ heat: [number, number];
   /** 0..1, jumps up with each beat. */ thump: number; attacks: Act[]; waves: { x: number; dir: number; t: number }[]; spears: Spear[]; souls: Soul[];
   /** Seconds since a phase ended, while he is thrown across. Null in the fight. The zone calls land(). */ change: number | null;
-  /** Seconds until it begins; it wakes, or finds him, in this time. */ wait: number; bar: number; clock: number; cued: number; /** How many times it has been through all its patterns. */ round: number; /** He was hurt in this pattern. The zone says so. */ marred: boolean; /** Seconds that it is still spent. */ spent: number; turn: number; hits: number; /** How far the music is into its beat. */ pulse: number | null; held: number; /** Plays one bar for ever, for testing. */ solo: number; ticks: number;
+  /** Seconds until it begins; it wakes, or finds him, in this time. */ wait: number; bar: number; clock: number; cued: number; /** How many times it has been through all its patterns. */ round: number; /** He was hurt in this pattern. The zone says so. */ marred: boolean; /** Seconds that it is still spent. */ spent: number; turn: number; hits: number; /** How far the music is into its beat. */ pulse: number | null; held: number; /** Plays one bar for ever, for testing. */ solo: number; ticks: number; /** Seconds the picture has stood still, which the pattern has to catch up with. */ late: number;
 }
 /** Seconds before its end at which it opens its eyes, and roars. */ export const WAKE = 3.9, OPENS = 2.2, ROARS = 1.5;
 /** wake: it still hangs in the middle, dead to look at. */
-export const begin = (level: Level = 'normal', phase = 0, solo = -1, wake = false): Fight => ({ t: 0, level, phase, hp: PHASES[phase].hp, full: PHASES[phase].hp, won: false, events: [], x: 0, y: wake ? R : FACE.high, heat: [0, 0], thump: 0, attacks: [], waves: [], spears: [], souls: [], change: null, wait: wake ? WAKE : 1.4, bar: -1, clock: 0, cued: 0, round: 0, marred: false, spent: 0, turn: 1, hits: 0, pulse: null, held: 0, solo, ticks: 0 });
+export const begin = (level: Level = 'normal', phase = 0, solo = -1, wake = false): Fight => ({ t: 0, level, phase, hp: PHASES[phase].hp, full: PHASES[phase].hp, won: false, events: [], x: 0, y: wake ? R : FACE.high, heat: [0, 0], thump: 0, attacks: [], waves: [], spears: [], souls: [], change: null, wait: wake ? WAKE : 1.4, bar: -1, clock: 0, cued: 0, round: 0, marred: false, spent: 0, turn: 1, hits: 0, pulse: null, held: 0, solo, ticks: 0, late: 0 });
 const say = (f: Fight, kind: string, x = 0, y = 0) => { f.events.push({ kind, x, y }); };
 type Rules = typeof LEVELS.normal; 
 /** Before the first bar of the first phase: 0 dead, 1 awake. */ export const awake = (f: Fight) => f.phase || f.bar >= 0 ? 1 : ease((OPENS - f.wait) / .5);
@@ -99,7 +99,7 @@ function play(f: Fight, h: Target, L: Rules, dt: number) {
   const { bars } = PHASES[f.phase], now = bars[f.bar]; if (f.spent > 0) { if ((f.spent -= dt) > 0) return; say(f, 'spentEnd', f.x, f.y); f.clock = 1e9; f.marred = true; }
   if (now && f.clock < 1e8 && f.clock >= beats(f, now) * BEAT && !f.marred && !f.attacks.length) { f.spent = SPENT.beats * BEAT; say(f, 'spent', f.x, f.y); return; }
   if (!now || f.clock >= (beats(f, now) + (f.clock > 1e8 ? 0 : L.pause)) * BEAT) { if (!now && (f.wait -= dt) > 0) return; if (f.pulse !== null && f.pulse > .12 && f.pulse < .97 && (f.held += dt) < BEAT) return; f.held = 0; if (f.solo >= 0) f.bar = f.solo; else if (++f.bar >= bars.length) { f.bar = 0; f.round++; } f.clock = f.cued = 0; f.marred = false; }
-  f.clock += dt; bars[f.bar].cues.forEach((c, i) => { if (f.cued >> i & 1 || c.twist && !f.round || f.clock < c.at * BEAT - WARN[c.kind] * L.warn) return; f.cued |= 1 << i; strike(f, c, h, L); });
+  const soon = min(f.late, dt * .3); f.late -= soon; f.clock += dt + soon; bars[f.bar].cues.forEach((c, i) => { if (f.cued >> i & 1 || c.twist && !f.round || f.clock < c.at * BEAT - WARN[c.kind] * L.warn) return; f.cued |= 1 << i; strike(f, c, h, L); });
 }
 /** The fire roars until it is out. */ function hush(f: Fight, x: number, left: Act[]) { if (f.attacks.some(a => a.kind === 'jet' && a.hit) && !left.some(a => a.kind === 'jet' && a.hit)) say(f, 'jetEnd', x); f.attacks = left; }
 /** Where its face goes. Its hands work on their own; its mouth has one job at a time. */
@@ -125,7 +125,7 @@ export function step(f: Fight, h: Target, dt: number) {
   for (const s of f.spears) { const was = s.t - s.warn; s.t += dt; const u = s.t - s.warn; if (u < -SPEAR.lock) s.x = h.x; if (was < 0 && u >= 0) { say(f, 'spear', s.x); f.thump = .7; } if (u >= -.03 && u < .1 && near(s.x, SPEAR.r)) h.blow(s.x, 'Its claws'); } f.spears = f.spears.filter(s => s.t < s.warn + SPEAR.stay + .35);
   for (const s of f.souls) { s.t += dt; s.X += s.vx * dt; s.Y += s.vy * dt; const [x, y] = ground(s.X, s.Y); if (touches(h, h.x + way(x, h.x), y, SOULS.r - 2)) h.blow(x, 'Screaming dead'); if (y < 4) { s.t = 99; say(f, 'soulLand', x, 2); } } f.souls = f.souls.filter(s => s.t < 6);
   const open = targets(f), brow = onFace(f, 0, FACE.brow.y); for (const b of h.shots) if (!b.dead) {
-    const [X, Y] = plane(b.x, b.y); for (const [vx, vy, vr, i] of open) if (hypot(X - vx, Y - vy) < vr) { b.dead = true; f.hits++; f.hp -= (h.power ?? 1) * (f.spent > 0 ? SPENT.power : 1); f.heat[i] = 1; say(f, 'hit', b.x, b.y); break; } if (f.hp <= 0) break; if (b.dead) continue;
+    const [X, Y] = plane(b.x, b.y); for (const [vx, vy, vr, i] of open) if (hypot(X - vx, Y - vy) < vr) { b.dead = true; f.hits++; f.hp -= (h.power ?? 1) * (f.spent > 0 ? SPENT.power : 1); f.heat[i] = 1; f.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: f.spent > 0 }); break; } if (f.hp <= 0) break; if (b.dead) continue;
     if (!b.dead && hypot(X - brow[0], Y - brow[1]) < FACE.brow.r) { b.dead = true; say(f, 'blocked', b.x, b.y); }
   } if (f.hp <= 0) tear(f, h);
 }
