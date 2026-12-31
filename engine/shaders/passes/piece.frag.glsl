@@ -18,10 +18,10 @@ void main(){
  if(a.a<.5||any(lessThan(s,vec2(0)))||any(greaterThan(s,vec2(1)))||uTorn>0.&&torn1(uBox.xy+(s*2.-1.)*uBox.zw)>.93)discard;
  vec4 b=textureLod(uA,k,0.);if(b.a<.9)b=a,k=s; b/=b.a;
  vec2 n=b.xy*vec2(uMirror,1);float c=cos(uPose.z),q=sin(uPose.z);n=mat2(c,q,-q,c)*n;float z=a.z/a.a+uZ;
- gl_FragDepth=clamp(.5-z/1200.,0.,1.);vec2 l=uBox.xy+(k*2.-1.)*uBox.zw,t=texel(l,uPose.w),kt=(t-uBox.xy)/uBox.zw*.5+.5;if(textureLod(uA,kt,0.).a<.9)kt=k;o0=vec4(n,z,1);o1=textureLod(uB,kt,0.);o2=textureLod(uC,k,0.);living(t,o0,o1,o2);if(uTorn>0.)wounds(t,mat2(c,q,-q,c)*mat2(uMirror,0,0,1),o0,o1,o2);
+ gl_FragDepth=clamp(.5-z/1200.,0.,1.);vec2 l=uBox.xy+(k*2.-1.)*uBox.zw,t=texel(l,uPose.w),kt=(t-uBox.xy)/uBox.zw*.5+.5;if(textureLod(uA,kt,0.).a<.9)kt=k;o0=vec4(n,z,1);o1=textureLod(uB,kt,0.);o2=textureLod(uC,k,0.);if(uKeen<.5)living(t,o0,o1,o2);if(uTorn>0.)wounds(t,mat2(c,q,-q,c)*mat2(uMirror,0,0,1),o0,o1,o2);
  if(uKeen>0.){ // calm, pale, and hot along its edge, most where the edge looks up
   float g=lum(o1.rgb*o1.rgb),up=smoothstep(-.6,.7,n.y),rim=1.-min(min(here(S+gx),here(S-gx)),min(here(S+gy),here(S-gy)));o0.xy*=1.-.3*uKeen;o0.w=1.+uKeen;
-  o1.rgb=mix(o1.rgb,sqrt(clamp(vec3(1.,.86,.68)*(.11+1.6*g*o2.y),0.,1.)),.75*uKeen);
+  o1.rgb=mix(o1.rgb,sqrt(clamp(vec3(1.,.86,.68)*(.035+1.8*g*o2.y),0.,1.)),.75*uKeen);
   if(o2.x<.3&&rim*uKeen>.5&&up>.4){o2.x=.3+.42*up;o2.w=1.;}
  }
 }
