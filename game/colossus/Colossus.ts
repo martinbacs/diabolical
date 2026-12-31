@@ -106,10 +106,10 @@ export class Colossus implements World {
   frame(look: Look, _half: number): Frame {
     const T = THEMES.giant, C = colours('giant'), t = this.time, at = Math.floor(t * look.animFps) / look.animFps, h = this.hero, cam = this.camera, m = this.marks, F = this.foeLimbs, l: Light[] = [], c = lin, flick = .85 + .15 * Math.sin(t * 9) * Math.sin(t * 5.3), pieces: Piece[] = [], put = putter(pieces), fell = this.scene === 'fall' || this.scene === 'won', k0 = 108 / this.shot.half; m.clear(); F.n = 0;
     const g = h.build(this.limbs, 0, 0), sprites = h.sprites(t, 0, 0), meshes: Mesh[] = []; let win: [number, number];
-    if (fell) win = this.under(l, m, F, put, meshes, sprites, flick);
+    if (fell) win = this.under(l, m, put, meshes, sprites, flick);
     else {
       win = Giant.sunAt(cam); const head = this.head(), beat = Math.max(0, Math.sin(t * 2.2)) ** 6; meshes.push(Giant.body(.7 + .5 * beat), ...Giant.head(head, .6 + .4 * beat), ...Giant.arm(this.climb.pose), ...Giant.OTHERS); const lit = this.scene === 'climb' ? .55 : 1;
-      l.push({ at: [clamp(win[0], -190, 190), clamp(win[1], 40, 260), -200], range: 640, color: c(T.key), k: 5, air: .0001 }, { at: [-210, 215, 85], range: 430, color: c(T.key), k: 2.6 * lit, air: .0001 }, { at: [240, 40, -10], range: 360, color: c(T.fill), k: 2.8, air: .04 });
+      l.push({ at: [clamp(win[0], -190, 190), clamp(win[1], 40, 260), -200], range: 640, color: c(T.key), k: 2.4, air: .0001 }, { at: [-210, 215, 85], range: 430, color: c(T.key), k: 1.1 * lit, air: .0001 }, { at: [240, 40, -10], range: 360, color: c(T.fill), k: 1.9, air: .04 });
       if (this.scene === 'climb') this.arm(l, m, F, put, meshes, at, flick); else if (this.scene === 'crown') this.crown(l, m, meshes, flick); else this.between(l, meshes, m, flick);
       this.flatten(pieces, F, m); this.flatten([], this.limbs, null); for (const s of sprites) { const q = this.show(s.x, s.y), sp = this.at(s.x); s.x = q.x; s.y = q.y; s.scale *= q.k; s.z *= Math.min(1.4, q.k); s.angle = cam.lean(sp); }
       const eye = this.show(g.slit[0] + h.dir * 9, g.slit[1]), shot = h.shots[h.shots.length - 1]; l.splice(3, 0, { at: [eye.x, eye.y, 66], range: Math.max(30, 62 * k0), color: c('#59e6ff'), k: (.8 + h.fire * 1.5) * (k0 < .2 ? 2.4 : 1), air: k0 < .2 ? 1.2 : .18 }); if (shot) { const q = this.show(shot.x, shot.y); l.splice(4, 0, { at: [q.x, q.y, 58], range: 80 * Math.max(.5, k0), color: c('#59e6ff'), k: 1.6, air: .35 }); }
@@ -135,7 +135,7 @@ export class Colossus implements World {
     const f = this.fight!, cs = this.camS, h = this.hero, t = this.time, fire = lin(THEMES.giant.fire), home = (x: number) => h.x + Crown.way(x, h.x), eye = (i: number) => { const p = this.camera.see(Giant.onHead(this.head(), [EYES[i][0], EYES[i][1], EYES[i][2] + 30])); return p; };
     meshes.push(...Giant.halo(i => Crown.GAPS.includes(i)));
     const hot = f.heat.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]); for (const [v, i] of hot.slice(0, 2)) if (v > .05) { const p = eye(i); l.push({ at: [p.x, p.y, 30], range: 120, color: fire, k: 3.4 * v * flick, air: .5 * v }); }
-    if (f.jaw > .1) { const p = this.camera.see(Giant.onHead(this.head(), [0, -150, 330])); l.push({ at: [p.x, p.y, 30], range: 190, color: fire, k: 3.2 * f.jaw * flick, air: .5 }); }
+    if (f.jaw > .1) l.push(Giant.breath(this.camera, this.head(), 1, t));
     for (const a of f.attacks) {
       const u = a.t - a.warn; if (a.kind === 'gaze' && u >= 0) { const e = eyeOnPlane(a.eye, cs + Crown.way(f.face, cs), cs), x = home(a.x); if (e) { m.beam(e[0], e[1], x, 2, 9, 1); for (let i = 0; i < 4; i++) m.fire(x - a.dir * i * 11, -2, 9, 30 - i * 6, i * 3); const q = this.show(x, 8); l.push({ at: [q.x, q.y, 62], range: 95, color: fire, k: 3.4 * flick, air: .5 }); } }
       if (a.kind === 'slap') { const up = u < 0 ? 620 * (1 - ease(a.t / Math.max(.2, a.warn - .5))) + 175 * (1 - ease((u + .16) / .15)) : u < .3 ? 0 : 500 * ease((u - .3) / .4); meshes.push(...Giant.slap(this.at(home(a.x)), up, -120, -.35)); }
@@ -148,14 +148,14 @@ export class Colossus implements World {
     const fire = lin(THEMES.giant.fire), t = this.since, p = this.camera.see(this.maw()); void m; if (p.k > 0 && this.scene === 'swallow') l.push({ at: [clamp(p.x, -200, 200), clamp(p.y, 0, 216), 40], range: 260, color: fire, k: 5 * ease(t / 1.4) * flick, air: .6 });
     if (this.scene === 'throw') meshes.push(...Giant.halo(i => Crown.GAPS.includes(i))); else { const mine = ((this.flat / TILE | 0) % TILES + TILES) % TILES; meshes.push(...Giant.halo(i => Crown.GAPS.includes(i), i => { const far = Math.abs((i - mine + TILES * 1.5) % TILES - TILES / 2), u = Math.max(0, t - Math.max(.95, 0) + (far > 0 ? Math.min(.85, .035 * far) : 0)); return 900 * u * u; })); }
   }
-  private under(l: Light[], m: Marks, F: Limbs, put: ReturnType<typeof putter>, meshes: Mesh[], sprites: Sprite[], flick: number): [number, number] {
+  private under(l: Light[], m: Marks, put: ReturnType<typeof putter>, meshes: Mesh[], sprites: Sprite[], flick: number): [number, number] {
     const f = this.fall!, h = this.hero, T = THEMES.giant, far = Down.travel(f.t), cam = this.camera, fire = lin(T.fire), cy = lin('#59e6ff'), at = (x: number, y: number, z: number) => { const [a, b] = winding(far, z); return cam.see([x + a, y + b, -z]); }; meshes.push(...gullet(far, f.gates)); this.limbs.n = 0;
     const me = cam.see([h.x, h.y, 0]), end = at(0, 0, 2600); for (const s of sprites) { const q = cam.see([s.x, s.y, 0]); s.x = q.x; s.y = q.y; s.scale *= q.k; }
-    l.push({ at: [end.x, end.y, -160], range: 420, color: fire, k: 3 + 6 * f.heat, air: .25 + .7 * f.heat }, { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: .0001 }, { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: .0001 }, { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: .05 });
+    l.push({ at: [end.x, end.y, -160], range: 420, color: fire, k: 1.2 + 5 * f.heat, air: .1 + .6 * f.heat }, { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: .0001 }, { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: .0001 }, { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: .05 });
     const flyers = [...f.moths].sort((a, b) => b.z - a.z); for (const q of flyers) { const p = at(q.x, q.y, q.z), S = 17 * p.k, flap = Math.sin(this.time * 17 + q.id) * .7, z = 40 * p.k - q.z * .02; if (S < .7) continue; put('wing', p.x, p.y + 2 * p.k, flap, z - 6, 1, S * 1.35); put('wing', p.x, p.y + 2 * p.k, -flap, z - 6, -1, S * 1.35); put('moth', p.x, p.y, Math.sin(this.time * 3 + q.id) * .3, z, 1, S * 1.1); }
     const close = flyers[flyers.length - 1]; if (close) { const p = at(close.x, close.y, close.z); l.push({ at: [p.x, p.y, 50], range: 60 + 60 * p.k, color: lin('#ff7a4a'), k: 2 * flick + close.pain * 2, air: .3 }); }
     for (const e of f.embers) { const p = at(e.x, e.y, e.z); m.coal(p.x, p.y, Math.max(1.2, 15 * p.k), 0, e.dx * 900); } const e0 = f.embers[0]; if (e0) { const p = at(e0.x, e0.y, e0.z); l.push({ at: [p.x, p.y, 60], range: 60 + 90 * p.k, color: fire, k: 2.6 * flick, air: .4 }); }
-    for (const d of f.darts) { const p = at(d.x, d.y, d.z), q = at(d.x - d.dx * 150, d.y - d.dy * 150, Math.max(0, d.z - 150)); F.part([p.x, p.y, 58], Math.max(.5, 3 * p.k), [q.x, q.y, 58], Math.max(.3, 1.2 * q.k), 6, 0, 1); } const d0 = f.darts[f.darts.length - 1]; if (d0) { const p = at(d0.x, d0.y, d0.z); l.push({ at: [p.x, p.y, 58], range: 40 + 60 * p.k, color: cy, k: 1.8, air: .35 }); }
+    for (const d of f.darts) { const p = at(d.x, d.y, d.z), q = at(d.x - d.dx * 150, d.y - d.dy * 150, Math.max(0, d.z - 150)); this.limbs.part([p.x, p.y, 58], Math.max(.5, 3 * p.k), [q.x, q.y, 58], Math.max(.3, 1.2 * q.k), 6, 0, 1); } const d0 = f.darts[f.darts.length - 1]; if (d0) { const p = at(d0.x, d0.y, d0.z); l.push({ at: [p.x, p.y, 58], range: 40 + 60 * p.k, color: cy, k: 1.8, air: .35 }); }
     return [end.x, end.y];
   }
 }
