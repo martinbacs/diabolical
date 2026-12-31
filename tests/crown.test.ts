@@ -1,0 +1,27 @@
+// The fight on the halo: its ground, its rhythm, and that it is neither harmless nor beaten by mashing.
+import { expect, it } from 'vitest'; import type { Keys } from '../game/player/Hero'; import { BEAT, BREATH, GAPS, PHASES, ROUND, begin, firm, floorAt, step, targets, way, type Fight } from '../game/colossus/CrownFight'; import { TILE } from '../game/colossus/shape'; import { target } from './bot'; import { LEVELS, type Level } from '../game/combat'; import { both, solve, stand } from './crown.solve';
+const DT = 1 / 60, levels = Object.keys(LEVELS) as Level[], bar = (phase: number, name: string) => PHASES[phase].bars.findIndex(b => b.name === name);
+/** Hits with the game's 1.6 s of mercy; a fall is a hit and puts him back. */
+function play(f: Fight, seconds: number, keys: (f: Fight, x: number, i: number) => Keys, each: (f: Fight, x: number) => void = () => {}, x = 0) {
+  const h = stand(x); let hits = 0, safe = 0; const t = target(h, () => {}); t.blow = () => { if (safe > 0 || h.immune) return false; hits++; safe = 1.6; return true; }; f.wait = .5;
+  for (let i = 0; i < seconds * 60 && !f.won; i++) { both(f, h, t, keys(f, h.x, i)); safe -= DT; if (h.y < -75) { if (safe <= 0) hits++; h.rise(firm(h.x), 30); h.grounded = false; safe = 1.6; } each(f, h.x); } return { hits, h };
+}
+it('the halo closes, starts on firm ground and has only gaps one piece wide', () => { expect(floorAt(0)).toBe(0); for (const g of GAPS) { expect(floorAt((g + .5) * TILE)).toBe(-Infinity); expect(floorAt((g + .5) * TILE - 3 * ROUND)).toBe(-Infinity); expect(GAPS).not.toContain((g + 1) % 52); expect(floorAt(firm((g + .5) * TILE))).toBe(0); } expect(Math.abs(way(ROUND - 10, 10))).toBeCloseTo(20); });
+it('an eye can only be hurt while it burns, and three burst eyes end it', () => { const f = begin('normal'), h = stand(0), t = target(h, () => {}); step(f, t, DT, 0); expect(targets(f, 0)).toEqual([]); let i = 0; for (; i < 60 * 400 && !f.won; i++) { const o = targets(f, h.x)[0]; h.x = 0; h.y = 0; h.shots = o ? [{ x: o[0], y: o[1], vx: 0, vy: 0, t: 0 }] : []; step(f, t, DT, h.x); } expect(f.won).toBe(true); expect(f.phase).toBe(2); expect(f.hp).toEqual([0, 0, 0]); });
+it('the same input gives the same fight', () => { const go = () => { const f = begin('hard'); play(f, 40, (_, __, i) => ({ right: i % 200 < 120, left: i % 200 > 150, jump: i % 70 < 9 })); return JSON.stringify(f); }; expect(go()).toBe(go()); });
+for (const level of levels) {
+  it(`${level}: blows land on the beat`, () => { const off: number[] = []; for (let p = 0; p < 3; p++) play(begin(level, p), 45, () => ({}), f => { if (f.bar >= 0) for (const e of f.events) if (['slam', 'breath'].includes(e.kind)) { const b = f.clock / BEAT; off.push(Math.abs(b - Math.round(b)) * BEAT); } }); expect(off.length).toBeGreaterThan(4); expect(Math.max(...off)).toBeLessThan(.04); });
+  it(`${level}: every bar hits a player who stands still`, () => { PHASES.forEach((p, i) => p.bars.forEach((b, j) => { for (const x of [-250, 0, 900]) { const f = begin(level, i, j); f.face = x; expect(play(f, (b.beats + 4) * BEAT, () => ({}), undefined, x).hits, `${b.name} from ${x}`).toBeGreaterThan(0); } })); });
+  it(`${level}: mashing the dash is not enough`, () => { for (let p = 0; p < 3; p++) expect(play(begin(level, p), 40, (_, __, i) => ({ right: i % 240 < 120, left: i % 240 >= 120, dash: i % 20 < 2, jump: i % 90 < 12 })).hits).toBeGreaterThanOrEqual(3); });
+}
+// The picture people should remember: running away from the mouth, all the way round, jumping the gaps as they come. He ignores the tears, which may cost him something, but never all three lives. No plan and no dash.
+it('normal: the Breath is answered by running round the head and jumping the gaps', () => {
+  for (const x of [-150, 0, 150, 900]) for (const d of [-1, 1]) { const f = begin('normal', 2, bar(2, 'Round the Head')); f.face = x; let from = 0, far = 0; const { hits } = play(f, 40 * BEAT, (f, X) => { const a = f.attacks.find(a => a.kind === 'breath'); if (!a) return {}; const go = a.t < a.warn ? d : a.dir; return { left: go < 0, right: go > 0, jump: [14, 24, 34].some(q => floorAt(X + go * q) !== 0) }; }, (f, X) => { const a = f.attacks.find(a => a.kind === 'breath'); if (a && a.t < a.warn) from = X; if (a) far = Math.max(far, Math.abs(X - from)); }, x); expect(far).toBeGreaterThan(ROUND * .85); expect(hits, `from ${x} going ${d}`).toBeLessThanOrEqual(2); }
+});
+it('the Breath catches whoever does not run', () => { for (const level of levels) expect(BREATH.speed[level]).toBeGreaterThan(BREATH.wind + 60); });
+
+it('the wiping hand asks for the claw: without it no run, jump or dash helps, on any level', () => { for (const level of levels) for (const x of [0, 900]) expect(solve(level, 1, bar(1, 'Swept'), x, true, 40, 1, false), `${level} from ${x}`).toBeGreaterThan(0); }, 60000);
+// What the climb teaches: throw the claw when the hand has lain down, keep W held, let go when it has passed.
+it('the wiping hand is answered as on the climb, from anywhere on the halo', () => {
+  for (const level of levels) for (let x = 0; x < ROUND; x += 97) { if (floorAt(x) !== 0 || floorAt(x - 12) !== 0 || floorAt(x + 12) !== 0) continue; const f = begin(level, 1, bar(1, 'Swept')); f.face = x; const { hits } = play(f, 9 * BEAT, f => { const a = f.attacks.find(a => a.kind === 'wipe'), up = !!a && a.hit && (way(a.x, x) * a.dir < 470 || a.t < a.warn); return { claw: up, up }; }, undefined, x); expect(hits, `${level} from ${x}`).toBe(0); }
+});

@@ -1,0 +1,12 @@
+// A carved mesh in a real 3D place. uBend.x: 0 stiff, 1 the bent arm (start, length, angle), 2 the ring (radius), 3 the winding throat (how far down).
+layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(location=2) in vec2 aM;
+uniform mat4 uModel,uPV;uniform vec3 uLo,uSize,uEye;uniform vec4 uBend;
+out vec3 vO,vW,vN,vON;out float vAO;flat out int vM;
+vec2 wind(float z){return vec2(sin(z*.00115)*330.+sin(z*.0031+1.)*70.,cos(z*.00093+.6)*300.+sin(z*.0027)*80.);}
+void main(){
+ vec3 p=uLo+aP*uSize,n=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.);n=normalize(n);vO=p;vON=n;vM=int(aM.x*255.+.5);vAO=aM.y;
+ if(uBend.x==1.&&p.x>uBend.y){float l=min(p.x-uBend.y,uBend.z),a=uBend.w*l/uBend.z,o=max(0.,p.x-uBend.y-uBend.z);vec2 c=abs(a)<1e-3?vec2(l,l*a*.5):l*vec2(sin(a),1.-cos(a))/a;float cs=cos(a),sn=sin(a);p.xy=vec2(uBend.y,0)+c+vec2(cs,sn)*o+vec2(-sn,cs)*p.y;n.xy=mat2(cs,sn,-sn,cs)*n.xy;}
+ vec4 w=uModel*vec4(p,1);vec3 m=normalize(mat3(uModel)*n);
+ if(uBend.x==2.){float a=w.x/uBend.y,R=uBend.y+w.z,s=sin(a),c=cos(a);w.xyz=vec3(s*R,w.y,c*R)+vec3(uBend.z,0.,uBend.w);m=vec3(c*m.x+s*m.z,m.y,c*m.z-s*m.x);}
+ if(uBend.x==3.){float t=uBend.y;vec2 a=wind(t),b=(wind(t+1.)-a);float d=-w.z;w.xy+=wind(t+d)-a-b*d;}
+ vW=w.xyz;vN=m;gl_Position=uPV*w;}

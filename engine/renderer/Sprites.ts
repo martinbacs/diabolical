@@ -4,7 +4,7 @@ import { picture } from './Carvings';
 import vert from '../shaders/passes/sprite.vert.glsl'; import frag from '../shaders/passes/sprite.frag.glsl';
 /** A frame is [u, v, width, height, left, bottom, hip x, hip y, muzzle x, muzzle y]: first texels, then the character's own units. */
 export interface Sheet { url: string; texel: number; size: number[]; clips: Record<string, number[]>; frames: number[][] }
-export interface Sprite { frame: number; x: number; y: number; z: number; scale: number; mirror: number; /** brightness of the parts that glow */ glow: number }
+export interface Sprite { frame: number; x: number; y: number; z: number; scale: number; mirror: number; /** brightness of the parts that glow */ glow: number; /** Turned to the left, in radians. */ angle?: number }
 export class Sprites {
   program: Program; private tex: WebGLTexture | null = null; private img: ImageBitmap | null = null; private error: Error | null = null; private asked = false;
   constructor(private gl: GL, private sheet: Sheet) { this.program = new Program(gl, 'sprite', frag, vert); }
@@ -18,6 +18,6 @@ export class Sprites {
   }
   draw(list: Sprite[], view: number[], res: [number, number], grid: number, inner: number) {
     const { gl, sheet } = this;
-    for (const s of list) { const f = sheet.frames[s.frame]; this.program.use({ uS: this.tex, uView: view, uRes: res, uGrid: grid, uInner: inner, uRect: f.slice(0, 4), uAt: [s.x, s.y, s.z, s.scale], uOrigin: [f[4], f[5], s.mirror, sheet.texel], uWide: sheet.size[0], uGlow: s.glow }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    for (const s of list) { const f = sheet.frames[s.frame]; this.program.use({ uS: this.tex, uView: view, uRes: res, uGrid: grid, uInner: inner, uRect: f.slice(0, 4), uAt: [s.x, s.y, s.z, s.scale], uOrigin: [f[4], f[5], s.mirror, sheet.texel], uWide: sheet.size[0], uGlow: s.glow, uAngle: s.angle ?? 0 }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
 }

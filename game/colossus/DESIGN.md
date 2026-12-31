@@ -1,0 +1,92 @@
+# The One Who Kneels
+
+The second zone. You climb a living giant, 130 times as tall as the hero, and it notices. About four minutes.
+
+**Its idea:** the road is a body part, so the world moves while you stay level. You always play on one line, flat, on `(s, y)`; that line bends through a real 3D world (`space.ts`). The camera belongs to the stage, not to the hero: he keeps full control while it travels.
+
+| Part | What happens | The camera |
+| --- | --- | --- |
+| 1. The Offering | He leaves the church of the first zone and runs along a bony ridge. Husks. | Close and dark. Then it pulls back, and back: the church stands in the palm of a giant, the ridge is its arm. Its three eyes open. |
+| 2. The Swat | It slaps at him like at a fly. Four fingers as thick as towers land across the road: stand between them, or run. | Widens for each slap. |
+| 3. The Turning | Locked fight on the forearm while the arm is raised. | He stays level and the world rolls ninety degrees behind him. |
+| 4. The Scraping | The other hand ploughs along the arm behind him. Burning wounds to jump, throats to shoot. | Swings round to look back at the hand. The elbow bends under him. |
+| 5. The Throw | It shrugs. He is flung up past the face. | One full turn around him, slowly. |
+| 6. The Crown | The fight. He runs round its halo, and its head turns after him. Three eyes to burst. | Always faces the head, so it orbits as he runs. |
+| 7. Swallowed | The halo breaks, he falls into the open mouth and down the throat. | Looks straight down the throat behind him. |
+
+**Look:** a black sun with an amber crown over a violet-black storm; other giants kneel far away in the haze. Hot orange is danger and the eyes, cyan is only the hero.
+
+**Rules that stand:** no markers anywhere. Body, light and sound give attacks away. Only the part that attacks can be hurt. Every attack must have an escape a player would try on seeing it. Same input, same result: no clock, no Math.random in rules.
+
+## Files
+
+| File | What |
+| --- | --- |
+| `shape.ts` | Measurements that the sculpture, the rules and the drawing share |
+| `space.ts` | The bent road and the camera |
+| `Climb.ts` | Rules for parts 1 to 5 |
+| `CrownFight.ts` | Rules for part 6 |
+| `Fall.ts` | Rules for part 7 |
+| `Colossus.ts` | The zone as a `World`: joins the parts, camera moves, drawing |
+| `tools/colossus` | The sculptures. `npm run giant -- skull` carves one again |
+
+## CrownFight.ts, the contract
+
+```ts
+export interface Fight { hp: [number, number, number]; face: number; jaw: number; phase: number; won: boolean; events: Event[]; /* what is drawn: */ beams, coals, breath, slaps ... }
+export const GAPS: number[]            // which halo pieces (0..TILES-1) are missing
+export function floorAt(s: number): number   // 0, or -Infinity over a gap. s is any number; the halo repeats every 2 * PI * RING
+export function begin(level: Level, phase?: number): Fight
+export function step(f: Fight, hero: Target, dt: number, cam: number): void   // Target is from game/combat.ts, its x is s
+```
+
+- The zone sets `fight.eyes` before each step: where the eyes are seen, with the head as it sways, so that what he aims at is what he hits. Without it:
+- The hero's shots fly in the flat plane. `eyeOnPlane(eye, face, cam)` says where an eye seems to be there; a shot near that point hits it.
+- `face` is where on the halo the head looks. It follows the hero with limited speed, so he can outrun its gaze.
+- The view is about 610 wide and 344 high there, so he is smaller than in the first zone and there is more room.
+- Every step: he moves, then add `fight.wind * dt` to his x, then `step()`. The Breath draws him in and then drives him along the halo.
+- `heat` is how bright each eye burns, and only a burning eye can be hurt (`targets()`). `jaw` 0..1, `nod` and `lean` -1..1.
+- The attacks, all in `attacks` with `t` and the moment they strike, `warn`:
+  - **Gaze:** `x` is where the beam of `eye` touches the halo, from `warn` on. Jump it.
+  - **Weeping:** `coals` fall from `eye`, which is a burst socket once there is one. Change pace.
+  - **Teeth:** a row of `teeth` over the edge of the halo, landing together. Jump them.
+  - **Slap:** four fingers at `x + FINGERS`, down at `warn`. One is always above him; step beside it.
+  - **Wipe:** the flat hand of the climb, from `x` back over `WIPE.wide`, `WIPE.low` high, burning along its whole width. The crown's fingers let rings down (`rings` 0..1, `hooks()` for his claw) and take them back when it has passed. Hang from one.
+  - **Breath:** `x` is where the mouth points, `edge` the front of the fire, `dir` its way round. Behind the edge everything burns for `BREATH.tail`. It is a little slower than a man running with its wind behind him. Run round the head and jump the gaps.
+- When an eye bursts, the others fill again and the next phase begins. A burst eye clears the air.
+- Falling through a gap belongs to the zone: `firm(s)` says where to put him back.
+- Bars, beats and `pulse` work as in `SaintFight.ts`.
+
+## Second pass: the hook and its own vermin
+
+The user's rule: every level has its own enemies, with abilities you learn to avoid, and the road teaches what the boss then demands. And every attack must be readable from the picture alone: what you see is where it hurts. Draw on his plane, or it lies (perspective moves things that stand nearer the camera).
+
+What the zone teaches, in order. Each thing is met alone first, then under pressure, then at the head:
+
+| Where | s | What happens |
+|---|---|---|
+| After the reveal | 665..885 | A wound too wide to jump, with a rib arching over it. Nothing attacks. He learns the hook. |
+| Offering | 60..590 | The first new creature, alone, then two. |
+| Swat | 900..1295 | Slaps one and two: four fingers, stand between them. Then the hand lies down flat ahead of him and wipes the road clean, no gaps (`WIPE`). He hangs from the ring above, wound up short with W, and it passes under him. |
+| Turning | 1337..1693 | Waves of the new creatures. The second kind comes in here. |
+| Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. The third kind sits on the ribs. |
+| Crown | halo | The same flat palm comes back, and hooks hang from the fingers of the crown. |
+| Swallowed | throat | No creatures: they made it hard to tell what to dodge. |
+
+**Who owns what.** The hook, its cable, poses and movement: `game/player` (hero). The creatures: `game/colossus/vermin/` (enemies). `CrownFight.ts` and the places of its hooks: boss fights. Everything else here, and where all of it stands on the road: the zone.
+
+**The hook's contract.** The world sets `hero.hooks = [{ id, x, y }]`, the places the claw can bite, in flat road units, and null where he has no claw. The hero needs nothing else. `Colossus.flatten` already puts limbs, pieces and marks on the bent road, so the cable is an ordinary limb in flat units.
+
+**The creatures' contract.** They live in the same `Yard` as `Brood` (`foes`, `bolts`, `events`, `floor`), in flat units, one step each frame, no clock and no chance. `hatch`, `live`, `heart` and a draw function with the same shape as `drawFoe`. The throat's creature works with `x, y, z` like the moths in `Fall.ts`.
+
+### The vermin, as built (`vermin/`)
+
+| Creature | What it does | What gives it away | The answer | Asked again at the head by |
+|---|---|---|---|---|
+| Tick | Tunnels to where he will be and bursts out | The lump stops, clenches, swells | Be somewhere else, then shoot it while it is out | The slap |
+| Sty | Whatever its eye looks at burns, from its foot outwards | Lids peel open, the eye rolls to the ground | Jump the flames. Only an open eye can be hurt | The gaze, the burning eyes |
+| Lash | One long whip, high or low | High: reared up tall behind it. Low: folded up in front of it | Lie flat, or jump | The teeth |
+| Molar | Leaps to where he stood | Squats until its roots splay | Run underneath. The crown turns shots away, the roots don't | The slap |
+| Blister | Floats over him and drips; popped, it lets everything go | It swells and a drop grows below it | Change pace, and pop it when it isn't overhead | The weeping |
+
+`whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.

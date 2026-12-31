@@ -1,6 +1,6 @@
 #include "../common/noise.glsl"
 // Shadows for eight lights, and light hanging in the air, at the lighting resolution.
-in vec2 uv;uniform sampler2D uW,uS;uniform vec4 uView,uLP[8],uLC[8];uniform vec2 uWin;uniform float uT,uShadow,uGround,uFogAmt;
+in vec2 uv;uniform sampler2D uW,uS;uniform vec4 uView,uLP[8],uLC[8];uniform vec2 uWin;uniform float uDisc;uniform float uT,uShadow,uGround,uFogAmt;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 float hz(vec2 p){vec2 u=(p-uView.xy)/uView.zw*.5+.5;vec4 s=textureLod(uS,u,0.);if(s.a>.5)return s.z/s.a;vec4 w=textureLod(uW,u,0.);return w.a>.5?w.z/w.a:-900.;}
 void main(){
@@ -11,5 +11,5 @@ void main(){
  // shafts from the great window
  float o=0.;for(int k=0;k<20;k++){vec2 q=mix(p,uWin,(float(k)+j)/20.*.95);o+=step(hz(q),-480.);}o/=20.;float dw=length((p-uWin)*vec2(1,.8));
  float an=atan(p.y-uWin.y,p.x-uWin.x);float ray=.55+.45*vn(vec2(an*9.,uT*.12))+.35*vn(vec2(an*23.,-uT*.2));
- o0=vec4(sh[0],sh[1],sh[2],sh[3]);o1=vec4(sh[4],sh[5],sh[6],sh[7]);o2=vec4(sc,o*ray*exp(-dw*.0105));
+ o0=vec4(sh[0],sh[1],sh[2],sh[3]);o1=vec4(sh[4],sh[5],sh[6],sh[7]);/* A black sun stays black. */if(uDisc>0.)o*=smoothstep(uDisc*1.1,uDisc*1.17,length(p-uWin));o2=vec4(sc,o*ray*exp(-dw*.0105));
 }

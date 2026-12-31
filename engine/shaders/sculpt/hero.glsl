@@ -3,6 +3,8 @@
 #include "kit.glsl"
 in vec2 uv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 uniform vec4 J[32],M[12],uBox;uniform float uLegs,uTorso;
+// Which way the viewer looks at him: columns are right, up and away. Depth is pressed flat by uDeep where he stretches far into the picture.
+uniform vec3 uRight,uUp,uAway;uniform float uDeep;
 const float STEEL=1.,IVORY=2.,FLESH=3.,GLOW=4.,GUN=5.;
 vec3 loc(vec3 p,int o,int m){p-=J[o].xyz;return vec3(dot(p,M[m].xyz),dot(p,M[m+1].xyz),dot(p,M[m+2].xyz));}
 float rbox(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
@@ -62,18 +64,19 @@ vec2 gun(vec3 p,int o){vec3 q=loc(p,o,9);float bd=rbox(q-vec3(6,1,0),vec3(18,4.5
  for(int k=0;k<3;k++){float x=5.2+float(k)*3.;r=U(r,vec2(rbox(q-vec3(x,1.85,-1.05+float(k)*.12),vec3(1.05,.32,.35),.12),GLOW));}
  for(int k=0;k<2;k++){float s=k==0?1.:-1.;vec3 m=vec3(14.2,1.9,0);r=U(r,vec2(min(cone(q,m+vec3(-.6,s*.6,0),m+vec3(2.6,s*(1.45+open*.8),0),.8,.6),cone(q,m+vec3(2.6,s*(1.45+open*.8),0),m+vec3(5.6,s*(.5+open*1.5),0),.6,.08)),GUN));}
  return U(r,vec2(length(q-vec3(16.6,1.9,0))-.95-open*.7,GLOW));}
-vec2 map(vec3 p){vec2 r=vec2(1e3,0);PD=1e3;
+vec2 body(vec3 p){vec2 r=vec2(1e3,0);PD=1e3;
  if(uLegs>0.){r=U(r,leg(p,4,-1.));r=U(r,leg(p,8,1.));r=U(r,pelvis(p));}
  // uTorso: 1 everything above the hips, 2 without the near arm, 3 only the near arm and the rifle
  if(uTorso>0.&&uTorso<2.5){r=U(r,torso(p));r=U(r,arm(p,15,1.,.86));r=U(r,head(p));}
  if(uTorso==1.||uTorso>2.5){r=U(r,arm(p,12,-1.,1.));if(J[25].z>0.)r=U(r,gun(p,3));if(J[25].z>1.)r=U(r,gun(p,18));}
  return r;}
+vec2 map(vec3 p){p.y-=24.;return body(p.x*uRight+p.y*uUp+p.z*uAway+vec3(0,24,0));}
 vec3 nrm(vec3 p,float e){vec2 k=vec2(1,-1);return normalize(k.xyy*map(p+k.xyy*e).x+k.yyx*map(p+k.yyx*e).x+k.yxy*map(p+k.yxy*e).x+k.xxx*map(p+k.xxx*e).x);}
 // Black steel: each plane gets one flat tone, light on top, dark below, so a plate reads as a single shape.
 vec3 metal(vec3 n){vec3 a=mix(hex(0x0d1017),hex(0x2e3a4a),smoothstep(-.35,-.05,n.y));a=mix(a,hex(0x4a5a6d),smoothstep(.15,.4,n.y));a=mix(a,hex(0x9db2c2),smoothstep(.62,.8,n.y));return a*(1.-.35*smoothstep(.2,.7,-n.x));}
 void main(){
- vec3 ro=vec3(uBox.xy+(uv*2.-1.)*uBox.zw,-24.);float t=0.;vec2 h=vec2(1);bool hit=false;
- for(int i=0;i<110;i++){h=map(ro+vec3(0,0,t));if(h.x<.04){hit=true;break;}t+=h.x*.85;if(t>48.)break;}
+ vec3 ro=vec3(uBox.xy+(uv*2.-1.)*uBox.zw,-24./uDeep);float t=0.;vec2 h=vec2(1);bool hit=false;
+ for(int i=0;i<150;i++){h=map(ro+vec3(0,0,t));if(h.x<.04){hit=true;break;}t+=h.x*.85;if(t>48./uDeep)break;}
  if(!hit){o0=vec4(0);o1=vec4(0);o2=vec4(0);return;}
  vec3 p=ro+vec3(0,0,t),n=nrm(p,.12);float m=h.y;
  float ao=0.,s=1.;for(int i=1;i<=5;i++){float d=.16*float(i*i);ao+=s*max(0.,d-map(p+n*d).x)/d;s*=.74;}ao=clamp(1.-ao/2.9,0.,1.);
@@ -90,5 +93,5 @@ void main(){
  else if(m<4.5){a=hex(0x5ff2ff);g=.4;e=(.72+.28*f2-.1*n.z)*(1.-J[25].w);}
  else {a=metal(n)*.5;a=mix(a,hex(0x9aa8b4),edge*.8);g=1.;}
  a*=mix(.38,1.,smoothstep(.1,.75,ao))*(1.-.35*max(0.,cav));if(m>3.5&&m<4.5||e>.3)a=mix(m<4.5?hex(0x5ff2ff):a,hex(0x141a22),J[25].w);
- o0=vec4(n.x,n.y,-p.z,1);o1=vec4(sqrt(clamp(a,0.,1.)),g);o2=vec4(clamp(e,0.,1.),ao*ao,m/8.,1);
+ o0=vec4(n.x,n.y,-p.z*uDeep,1);o1=vec4(sqrt(clamp(a,0.,1.)),g);o2=vec4(clamp(e,0.,1.),ao*ao,m/8.,1);
 }

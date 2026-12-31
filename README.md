@@ -50,6 +50,7 @@ Pull requests are tested and built, but not published. This needs one setting, o
 | Jump | Space, K or Z | Space, K or Z |
 | Sprint, while there is breath | Hold Shift | Hold Shift |
 | Slide; in the air, a dash. Uses breath, nothing hurts him for a moment | C or L | C or L |
+| Hook claw: throw it, throw it at the next hook, let go. On the cable A/D swing, W/S wind, Space leaps off | E | U |
 | Lie flat; with left or right, crawl | S | Down |
 | Stand still and aim | | Q or V |
 | Pause, volumes | P | P |
@@ -60,13 +61,33 @@ Pull requests are tested and built, but not published. This needs one setting, o
 
 - `game/Run.ts` is the whole run: road, gate, fight, end. It holds no graphics, sound or clock. What happened in a step is listed in `run.heard` as `{ kind, x }`, for the page to show and play.
 - `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there.
-- `game/zone/lungs.ts` is the zone's own strange thing: lungs that breathe once every four beats of the road's music. Landing on one bounces him, landing while it fills throws him higher, shooting one makes it cough burning ash. `CHASE` in `level.ts` is the hand that crushes the last row behind him. `tests/lungs.test.ts` crosses every pit from 24 moments of the breath.
+- `game/zone/lungs.ts` is the zone's own strange thing: lungs that breathe once every four beats of the road's music. Landing on one while it fills throws him high; at any other time it bounces him just high enough to come down when it fills again. Shooting one makes it cough burning ash. `FLOCKS` in `level.ts` are the swarms that sweep over them on their breath: too long to dash through, too high to jump. `CHASE` is the hand on the bridge. The lungs there are afraid of it and never throw; holding sprint while he bounces carries him further for some of his breath, and without it nobody gets across. `tests/lungs.test.ts` proves both.
 - `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
 - `game/bosses/SaintFight.ts` holds the fight. Only the part that is attacking can be hurt, and it glows from within. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound.
 - The Saint's phases are written like music. A phase is a list of bars, a bar is a list of cues, and a cue says on which beat of the boss track a blow lands. Mouth, heart and hands are three parts that can play at once, and no part ever gets two things to do. A phase plays its bars in teaching order first and shuffled after that, without a pause between them in its last third. A new tempo in `game/audio/tracks.json` moves every blow with it, so run the tests again.
+- Two of his attacks ask for what the road teaches. In the Tide he pushes a wall of ash across the hall, and the lungs that break up through his floor throw him over it. In the Offering he lifts himself and falls, and only the space under the hand he holds out is safe, first at one wall and then at the other: sprint.
 - `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare.
 
 `npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
+
+## The second zone
+
+The One Who Kneels: the church of the first zone stands in the palm of a giant. He climbs its arm, fights round its head and falls down its throat. `game/colossus/DESIGN.md` has the whole design and what each file does.
+
+- **He still plays on one flat line.** The rules only know `(s, y)`: how far along the road, how high above it. `space.ts` bends that line through a real 3D world, along the arm and round the head, and its camera says where each point lands on the stage. That is why the camera may go anywhere without changing how he moves.
+- The rules are in `Climb.ts`, `CrownFight.ts` and `Fall.ts`. `Colossus.ts` joins them, moves the camera and draws.
+- The giant is made of carved meshes. `tools/colossus` holds the shapes as code, and `npm run giant` (or `npm run giant -- skull`) carves them into `assets/colossus`. `engine/renderer/Deep.ts` draws them into the same surfaces as every other place, so light, air and pixels are the same.
+- Look at it without playing: `/tests/pages/giant.html?shot=reveal` for a still camera, `/tests/pages/kneels.html?from=climb&checkpoint=2` (or `from=crown&phase=1`, `from=fall`) for the real zone. There `go(3, 'bot')` and `draw()` on the console play on.
+
+## Admin mode
+
+For testing. **F2** turns it on and off while playing. Nothing on the page mentions it, it is off on every visit, and off means the game exactly as designed. While it is on, the number keys work the panel:
+
+- **1** immune: attacks still land, flash and are counted by name, but take no health and don't throw him. **2** damage x1, x5 or x25. **3** endless stamina.
+- **4** hitboxes. Red shapes must touch his white box, amber ones the dot he stands on. Dashed means about to strike, green can be hurt.
+- **5** slow motion, **6** freeze, **7** one step (1/60 s), **8** copies a report, **9** hides the panel. "Jump to" starts from any checkpoint, boss phase or the fall.
+
+`game/admin` holds it. The rules only know `game/admin/cheats.ts`. A new attack gives `blow()` its name and gets a shape with the same name in `shapes.ts`; `tests/admin.test.ts` fails when a hit lands where no such shape is.
 
 ## The studio intros
 

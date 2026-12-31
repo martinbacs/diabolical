@@ -1,0 +1,32 @@
+// A simple player for the second zone, for proving it can be finished and for filming it.
+import type { Colossus } from '../game/colossus/Colossus'; import type { Keys } from '../game/player/Hero'; import { heart } from '../game/enemies/Brood'; import * as Up from '../game/colossus/Climb'; import * as Crown from '../game/colossus/CrownFight'; import * as Down from '../game/colossus/Fall'; import { RINGS, WOUNDS } from '../game/colossus/shape'; import { FINGERS } from '../game/colossus/shape';
+import { copy, target } from './bot'; import { both } from './crown.solve';
+let held: Keys = {};
+/** Looks a second ahead at a few ways to move, twice, and takes the one that stays unhurt longest. */
+function ahead(w: Colossus): Keys {
+  const moves: Keys[] = [{}, { left: true }, { right: true }, { jump: true }, { left: true, jump: true }, { right: true, jump: true }]; let top = -1e9, pick = moves[0];
+  for (const a of moves) for (const b of moves) { const q = structuredClone(w.fight!), h = copy(w.hero); let i = 0, hit = false; h.shots = []; h.safe = 0; const t = target(h, () => { hit = true; }); for (; i < 66 && !hit; i++) { both(q, h, t, i < 14 ? a : b); if (h.y < -8) hit = true; } const v = i * 100 - (a === moves[0] ? 0 : 1); if (v > top) { top = v; pick = a; } } return pick;
+}
+function reader(w: Colossus, i: number): Keys { const f = w.fight!, h = w.hero; if (i % 6 === 0) held = ahead(w); const o = Crown.targets(f, w.ear)[0] ?? [h.x, 200]; return { ...held, aim: [o[0] - h.x, o[1] - h.y - 24], strike: true }; }
+export function climber(w: Colossus, i: number): Keys {
+  const h = w.hero, k: Keys = {};
+  if (w.scene === 'climb') {
+    const c = w.climb, near = w.foes.map(f => ({ f, o: heart(f) })).filter(q => q.o && Math.abs(q.o[0] - h.x) < 240).sort((a, b) => Math.abs(a.f.x - h.x) - Math.abs(b.f.x - h.x))[0], chased = c.rake !== null, pit = h.grounded && Up.floorAt(h.x + (chased ? 12 : 16)) === -Infinity;
+    const threat = w.foes.some(f => f.kind !== 'moth' && Math.abs(f.x - h.x) < 34 && Math.abs(f.y - h.y) < 25) || w.bolts.some(b => Math.abs(b.x - h.x) < 45 && Math.abs(b.y - h.y - 12) < 30);
+    // The claw: over a wound too wide to jump, and above the hand that wipes the road.
+    const ring = RINGS.find(([x]) => x > h.x - 40 && x - h.x < 130 && WOUNDS.some(([p, q]) => q - p > 100 && x > p && x < q)), p = c.wipe;
+    if (p) { const over = RINGS[1]; if (h.on === 'rope') { k.up = true; if (p.x < over[0] - 520 && p.x + Up.WIPE.wide < over[0] - 60) k.jump = i % 8 < 4; return k; } if (Math.abs(h.x - over[0]) > 30 && h.grounded) k[h.x < over[0] ? 'right' : 'left'] = true; else if (p.x + Up.WIPE.wide > h.x) k.claw = i % 12 < 6; return k; }
+    if (h.on === 'rope') { k.right = true; const r = RINGS.find((_, n) => n === h.claw!.id)!; k.claw = false; k.jump = h.x > r[0] + 45 && h.vx > 0 && i % 8 < 4; return k; }
+    if (ring && h.x < ring[0]) { k.right = true; k.claw = h.x > ring[0] - 105 && i % 12 < 3; k.jump = false; return k; }
+    if (near?.o) { k.aim = [near.o[0] - h.x, near.o[1] - h.y - 24]; k.strike = near.o[3]; } const s = c.slap;
+    if (s && s.t > s.warn - Up.SWAT.lock && s.t < s.warn + .15) { const off = FINGERS.map(f => h.x - s.x - f).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(off) < 46) k[off >= 0 ? 'right' : 'left'] = true; k.jump = h.grounded ? Up.floorAt(h.x + Math.sign(off || 1) * 16) === -Infinity && i % 8 < 5 : h.vy > 0; return k; }
+    if (c.locked) { if (h.x < Up.ARENA.x - 70) k.right = true; else if (h.x > Up.ARENA.x + 70) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; }
+    else if (!(near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 78) || !h.grounded || chased) k.right = true;
+    k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0; if (chased && h.grounded && h.x - c.rake! < 130) k.sprint = true;
+  } else if (w.scene === 'crown' && w.fight) return reader(w, i);
+  else if (w.scene === 'fall' && w.fall) {
+    const f = w.fall, far = Down.travel(f.t), gate = f.gates.find(g => g.at > far); let gx = 0, gy = 0; if (gate && gate.kind === 'flap') { gx = -Math.sin(gate.angle) * 62; gy = Math.cos(gate.angle) * 62; }
+    const soon = gate ? (gate.at - far) / 900 : 9; for (const q of [...f.moths, ...f.embers]) if (q.z < 700) { const X = 'tx' in q ? q.tx : q.x + q.dx * q.z, Y = 'ty' in q ? q.ty : q.y + q.dy * q.z, dx = h.x - X, dy = h.y - Y, d = Math.hypot(dx, dy) || 1; if (d < 32) { gx += dx / d * 60 * (soon < .4 ? .3 : 1) + 8; gy += dy / d * 60 * (soon < .4 ? .3 : 1); } }
+    if (gx - h.x > 5) k.right = true; else if (gx - h.x < -5) k.left = true; if (gy - h.y > 5) k.up = true; else if (gy - h.y < -5) k.down = true; k.strike = f.moths.length > 0;
+  } return k;
+}

@@ -7,17 +7,17 @@ import { Encounter } from '../../game/Encounter';
 import type { Keys } from '../../game/player/Hero';
 
 const STEP = 1 / 60;
-const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold' };
+const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold', KeyE: 'claw', KeyU: 'claw' };
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
 export interface World {
   time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number) => void;
   step(dt: number, keys: Keys, half: number): void; frame(look: Look, half: number): Frame;
-  /** Every place this world visits. Without it, the one the look names. */ places?: string[];
+  /** Every place this world visits. Without it, the one the look names. */ places?: string[]; /** Files of the 3D scenery it needs. */ meshes?: Record<string, string>;
   /** Direction from the hero to a point on the stage, for the mouse. */ aim(point: [number, number]): [number, number];
 }
 export class Stage {
-  renderer: Renderer; keys: Keys = {}; paused = false;
+  renderer: Renderer; keys: Keys = {}; paused = false; /** Stands still, but nudge steps still run one by one. Separate from paused, which belongs to the page's menus. */ frozen = false; nudge = 0;
   /** Runs just before each frame is drawn. */ beforeDraw: () => void = () => {};
   /** Smoothed milliseconds between drawn frames. */ ms = 16.7;
   /** Share of the chosen detail resolution in use. Starts low, climbs while the machine is comfortable, and drops for good when it is not. */ quality = .5;
@@ -71,12 +71,13 @@ export class Stage {
     // Never draw more pixels than a 1080p screen has, however large or dense the display is.
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
-    let done: number; try { done = r.prepare(this.world.places ?? look.theme); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
+    let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
     if (done < 1) { this.shown = done; this.onProgress(done); this.settle = 0; return; }
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
-    this.ms += (Math.min(gap, 200) - this.ms) * .05; this.adapt(Math.min(gap, 200));
+    // One long frame (a scene change, another program) must not cost a fast machine its detail, so it counts as 40 ms at most; a machine that is slow all the time still shows.
+    this.ms += (Math.min(gap, 40) - this.ms) * .05; this.adapt(Math.min(gap, 200));
     const w0 = this.world, at = w0.pointer = this.spot && this.toWorld(this.spot); this.keys.aim = at && this.mouse ? w0.aim(at) : null;
-    if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
+    if (!this.paused && this.frozen) { this.debt = 0; for (; this.nudge > 0; this.nudge--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; } } else if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
     this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality);
   };
   /** Allows the full chosen resolution again and climbs towards it. */

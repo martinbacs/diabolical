@@ -42,7 +42,7 @@ export class Program {
       else if (x === undefined) throw new Error(`${this.name}: missing uniform ${key}`);
       else if (type === gl.FLOAT) typeof x === 'number' ? gl.uniform1f(loc, x) : gl.uniform1fv(loc, x);
       else if (type === gl.INT) gl.uniform1i(loc, x);
-      else if (type === gl.FLOAT_VEC2) gl.uniform2fv(loc, x); else if (type === gl.FLOAT_VEC3) gl.uniform3fv(loc, x); else if (type === gl.FLOAT_VEC4) gl.uniform4fv(loc, x);
+      else if (type === gl.FLOAT_VEC2) gl.uniform2fv(loc, x); else if (type === gl.FLOAT_VEC3) gl.uniform3fv(loc, x); else if (type === gl.FLOAT_VEC4) gl.uniform4fv(loc, x); else if (type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(loc, false, x); else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(loc, false, x);
     }
   }
 }
