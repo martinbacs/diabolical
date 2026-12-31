@@ -9,7 +9,7 @@ export function onHead(h: Head, [x, y, z]: V3): V3 { const cr = Math.cos(h.roll)
 export const HINGE: V3 = [0, -130, -20];
 export function head(h: Head, heart = 1): Mesh[] {
   const o = onHead(h, [0, 0, 0]), axes = (q: Head, from: V3) => ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map(a => sub(onHead(q, a), from)) as [V3, V3, V3], heat: [number, number, number, number] = [...h.eyes, heart], low = { ...h, pitch: h.pitch + h.jaw * .62 };
-  return [{ mesh: 'skull', model: place(o, ...axes(h, o)), heat }, { mesh: 'jaw', model: place(onHead(h, HINGE), ...axes(low, onHead(low, [0, 0, 0]))), heat }, ...h.eyes.flatMap((v, i) => eye(h, i, v, heart))];
+  return [...['skull', 'fangs'].map(mesh => ({ mesh, model: place(o, ...axes(h, o)), heat })), ...['jaw', 'tusks'].map(mesh => ({ mesh, model: place(onHead(h, HINGE), ...axes(low, onHead(low, [0, 0, 0]))), heat })), ...h.eyes.flatMap((v, i) => eye(h, i, v, heart))];
 }
 /** Where each eye lies, how far its slit is turned, and its size. */ const PITS: [V3, number, number][] = [[[-168, 45, 296], -.5, 1], [[168, 45, 296], .5, 1], [[0, 215, 312], Math.PI / 2, 1.16]];
 /** A ball and two lids that roll over it. The hotter an eye burns, the wider it is torn open; a burst one hangs. */
