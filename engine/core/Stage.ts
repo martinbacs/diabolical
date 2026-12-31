@@ -46,7 +46,7 @@ export class Stage {
     addEventListener('contextmenu', e => { if (e.target === canvas || this.fired) e.preventDefault(); this.fired = false; }, o); canvas.addEventListener('pointerdown', () => { this.fired = true; }, o); addEventListener('pointerdown', e => { if (e.target !== canvas) this.fired = false; }, o);
   }
   /** Puts another world on the stage. The graphics card keeps what it has loaded. */
-  run(world: World) { this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y, cold) => this.renderer.splash(x, y, cold === 1 ? 9 : cold ? 20 : 26, world.time, cold === 2 ? 120 : 70, !!cold); }
+  run(world: World) { if (world !== this.world) this.renderer.settle(); this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y, cold) => this.renderer.splash(x, y, cold === 1 ? 9 : cold ? 20 : 26, world.time, cold === 2 ? 120 : 70, !!cold); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */

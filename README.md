@@ -89,6 +89,8 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 
 ## The second zone
 
+The way there: when the Saint is dead, something outside closes round his hall. The hall breaks into slabs (`engine/renderer/shards.ts`: any picture can be broken like this, with `Frame.shards`) and the hero is thrown out into the second zone without a cut: `game/bosses/Fist.ts`, then `game/colossus/Cast.ts`. `tests/pages/way-out.html` plays it by hand. Every zone ends with a scene of its own after its boss.
+
 The One Who Kneels: the church of the first zone stands in the palm of a giant. He climbs its arm, fights round its head and falls down its throat. `game/colossus/DESIGN.md` has the whole design and what each file does.
 
 - **He still plays on one flat line.** The rules only know `(s, y)`: how far along the road, how high above it. `space.ts` bends that line through a real 3D world, along the arm and round the head, and its camera says where each point lands on the stage. That is why the camera may go anywhere without changing how he moves.

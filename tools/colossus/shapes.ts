@@ -23,20 +23,27 @@ const arm: Shape = (x, y, z, r) => {
   rough(r, x, y, z, .03, y > -8 && abs(z) < w ? 2 : 9, 20);
 };
 
-// ---------- the offering hand, palm up, with the church of the first zone standing in it. The wrist is x=0
+// ---------- the offering hand, palm up, with what is left of the church of the first zone standing in it: he was blown out through its roof (game/colossus/Cast.ts). The wrist is x=0
 const church = (x: number, y: number, z: number, r: Blend) => {
   // Towers of twisted pipe and rib.
-  const T: [number, number, number, number][] = [[-250, -150, 700, 62], [-250, 120, 520, 50], [-420, -20, 980, 84], [-560, -190, 640, 56], [-590, 150, 560, 54], [-720, -10, 720, 64], [-140, -200, 380, 40], [-850, -130, 400, 44]];
-  for (const [tx, tz, h, w] of T) { const px = x - tx - 10 * sin(y * .012 + tx), pz = z - tz, k = clamp(y / h, 0, 1), R = w * (1.25 - .95 * k ** 1.6) + w * .16 * abs(sin(y * .021 + tx)) * (1 - k), a = atan2(pz, px) + y * .003, n = round(a / .785), q = a - n * .785, l = hypot(px, pz), d = max(hypot(l * cos(q) - R * .68, l * sin(q)) - R * .36, l - R); r.add(max(d, y - h - 40 * h1(n + tx)) * .62, abs(n) % 3 === 0 ? CABLE : BONE, 14); r.add(cone(px, y, pz, [0, h * .9, 0], [0, h * 1.24, 0], w * .22, 1), BONE, 12); for (const s of [-1, 1]) r.add(cone(px * s, y, pz, [R * .5, h * .55, 0], [w * 1.5, h * .8, 10], w * .16, 1), BONE, 8); }
+  const T: [number, number, number, number][] = [[-250, -150, 700, 62], [-250, 120, 520, 50], [-420, -20, 980, 84], [-560, -190, 640, 56], [-590, 150, 560, 54], [-720, -10, 720, 64], [-140, -200, 380, 40], [-850, -130, 400, 44]], SNAP = [330, 0, 0, 270, 0, 380, 0, 210];
+  for (const [i, [tx, tz, h, w]] of T.entries()) { const snap = SNAP[i] && SNAP[i] + 70 * (vn((x - tx) * .05, z * .05, i) - .5), px = x - tx - 10 * sin(y * .012 + tx), pz = z - tz, k = clamp(y / h, 0, 1), R = w * (1.25 - .95 * k ** 1.6) + w * .16 * abs(sin(y * .021 + tx)) * (1 - k), a = atan2(pz, px) + y * .003, n = round(a / .785), q = a - n * .785, l = hypot(px, pz), d = max(hypot(l * cos(q) - R * .68, l * sin(q)) - R * .36, l - R); r.add(max(d, y - (snap || h + 40 * h1(n + tx))) * .62, abs(n) % 3 === 0 ? CABLE : BONE, 14); if (snap) continue; r.add(cone(px, y, pz, [0, h * .9, 0], [0, h * 1.24, 0], w * .22, 1), BONE, 12); for (const s of [-1, 1]) r.add(cone(px * s, y, pz, [R * .5, h * .55, 0], [w * 1.5, h * .8, 10], w * .16, 1), BONE, 8); }
   // Ribs that buttress the nave, a lit wheel in its side.
-  for (let i = 0; i < 6; i++) { const cx = -190 - i * 118, l = hypot(y - 20, z), R = 300 - 12 * i; r.add(max(hypot(l - R, x - cx) - 13 - 3 * abs(sin(atan2(z, y) * 20)), -y) * .8, BONE, 12); } r.add(max(ell(x + 480, y - 20, z, 430, 330, 215), -y) * .8, STONE, 20); { const l = hypot(x + 480, y - 190), g = atan2(y - 190, x + 480), q = g - round(g / .52) * .52; if (z > 0) { r.add(max(l - 104, abs(z - 205) - 26), STONE, 10); r.cut(max(l - 86, 190 - z), 4); r.add(max(l - 92, abs(z - 178) - 10), FIRE); r.add(min(hypot(l - 88, z - 214) - 12, max(hypot(l * sin(q), z - 210) - 6, l - 88)), BONE, 5); } }
+  for (let i = 0; i < 6; i++) { const cx = -190 - i * 118, l = hypot(y - 20, z), R = 300 - 12 * i; r.add(max(hypot(l - R, x - cx) - 13 - 3 * abs(sin(atan2(z, y) * 20)), -y) * .8, BONE, 12); } r.add(max(ell(x + 480, y - 20, z, 430, 330, 215), -y) * .8, STONE, 20);
+  // Its roof is gone, and it still burns inside.
+  r.cut(ell(x + 500, y - 330, z + 90, 250, 230, 190) + 46 * (vn(x * .03, y * .03, z * .03) - .5), 8); r.add(max(ell(x + 490, y - 40, z + 20, 330, 150 + 60 * vn(x * .02, 0, z * .02), 165), -y), FIRE); { const l = hypot(x + 480, y - 190), g = atan2(y - 190, x + 480), q = g - round(g / .52) * .52; if (z > 0) { r.add(max(l - 104, abs(z - 205) - 26), STONE, 10); r.cut(max(l - 86, 190 - z), 4); r.add(max(l - 92, abs(z - 178) - 10), FIRE); r.add(min(hypot(l - 88, z - 214) - 12, max(hypot(l * sin(q), z - 210) - 6, l - 88)), BONE, 5); } }
 };
 const palm: Shape = (x, y, z, r) => {
   r.add(ell(x + 470, y + 150, z, 500, 135, 390) * .85, SINEW); r.add(muscle(x, y, z, [60, -125, 0], [-330, -150, 0], 128, 170, 230, 18), SINEW, 90);
+  church(x, y, z, r); r.add(max(max(abs(z) - 60, abs(y + 14) - 12), max(x - 70, -x - 220)), BONE, 8); rough(r, x, y, z, .02, 14, 40);
+};
+
+/** Its fingers, apart from the hand, because they close when the church bursts. */
+const grip: Shape = (x, y, z, r) => {
   // Four fingers and a thumb that curl up around the church like a cage.
   const F: [number, number, number][] = [[-255, 1, 0], [-90, 1.12, .1], [85, 1.08, .2], [255, .92, .3]]; for (const [fz, L, o] of F) { const a: P = [-830, -165, fz], b: P = [-1130 * (.93 + .07 * L), -120 + 40 * o, fz * 1.15], c: P = [-1330 * (.9 + .1 * L), 90 * L, fz * 1.2], e: P = [-1335 * (.9 + .1 * L), 330 * L, fz * 1.18]; for (const [p, q, m, n] of [[a, b, 86, 66], [b, c, 64, 52], [c, e, 50, 34]] as [P, P, number, number][]) { r.add(muscle(x, y, z, p, q, m, m * .92, n, 9), SINEW, 34); r.add(ell(x - q[0], y - q[1], z - q[2], n * 1.25, n * 1.2, n * 1.15), BONE, 26); } r.add(cone(x, y, z, e, [e[0] + 90, e[1] + 170 * L, e[2]], 32, 3), TOOTH, 14); r.add(path(x, y, z, [[-400, -120 - 60 * o, fz], [b[0], b[1] - 62, b[2]], [c[0] - 58, c[1], c[2]]], 17, 12, 34, .16), CABLE, 10); }
   { const a: P = [-250, -170, 300], b: P = [-430, -110, 560], c: P = [-640, 60, 620], e: P = [-760, 260, 560]; for (const [p, q, m, n] of [[a, b, 110, 80], [b, c, 78, 60], [c, e, 56, 38]] as [P, P, number, number][]) { r.add(muscle(x, y, z, p, q, m, m * .95, n, 9), SINEW, 40); r.add(ell(x - q[0], y - q[1], z - q[2], n * 1.2, n * 1.2, n * 1.2), BONE, 26); } r.add(cone(x, y, z, e, [-770, 420, 480], 34, 3), TOOTH, 14); }
-  church(x, y, z, r); r.add(max(max(abs(z) - 60, abs(y + 14) - 12), max(x - 70, -x - 220)), BONE, 8); rough(r, x, y, z, .02, 14, 40);
+  rough(r, x, y, z, .02, 14, 40);
 };
 
 // ---------- the slapping hand. Its fingers lie across the road along z; their undersides rest on y=0
@@ -266,7 +273,7 @@ const vessel: Shape = (x, y, z, r) => { const a = atan2(z, y), k = x * .012; r.a
 /** Clotted blood with something alight in it. */
 
 export const PARTS: Record<string, Part> = {
-  arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 }, palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 },
+  arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 }, palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 }, grip: { shape: grip, lo: [-1500, -420, -520], hi: [130, 640, 720], cell: 12 },
   claw: { shape: claw, lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 }, limb: { shape: limb, lo: [-260, -300, -270], hi: [1220, 380, 270], cell: 17 },
   drag: { shape: drag, lo: [-780, -520, -470], hi: [34, 170, 150], cell: 5.4 },
   skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 }, jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
@@ -279,4 +286,4 @@ export const PARTS: Record<string, Part> = {
   thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 }, vessel: { shape: vessel, lo: [-8, -30, -30], hi: [1008, 30, 30], cell: 4.4 }, 
 };
 // Rougher copies for far away: in the great look back a face is still smaller than a pixel. Deep.ts picks them by itself.
-for (const [name, cell] of Object.entries({ arm: 20, palm: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6, chest: 18, flank: 32, fiend: 8, maw: 7, shade: 8.5, vessel: 11, limb: 24 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };
+for (const [name, cell] of Object.entries({ arm: 20, palm: 21, grip: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6, chest: 18, flank: 32, fiend: 8, maw: 7, shade: 8.5, vessel: 11, limb: 24 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };

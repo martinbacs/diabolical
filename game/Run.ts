@@ -1,11 +1,11 @@
 // One playable run: the Procession, its enemies, the gate, and the Pelvic Saint. Fixed steps; drawing only reads it.
 import type { Frame, Light, Piece } from '../engine/renderer/Renderer';
 import { Arsenal, type Field } from './Arsenal'; import { NUKE, nuked } from './weapons'; import { bombLook, drawKit, kitLights } from './player/shots';
-import type { Look } from '../engine/renderer/settings'; import type { World } from '../engine/core/Stage';
+import type { Look } from '../engine/renderer/settings'; import type { Sprite } from '../engine/renderer/Sprites'; import type { World } from '../engine/core/Stage';
 import { colours } from './Encounter'; import { THEMES, lin } from './levels/themes'; import { Limbs } from './player/Limbs'; import { Hero, SHOULDER, type Keys } from './player/Hero'; import { Marks } from './Marks'; import { Halt } from './halt';
 import { FAIR, type Cheats } from './admin/cheats'; import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level'; import { CAUL, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood'; import { arm, drawFoe, putter } from './enemies/draw'; import { BROOD } from './enemies/carvings';
-import * as Lungs from './zone/lungs'; import * as Saint from './bosses/SaintFight'; import { poseSaint, type Doing } from './bosses/PelvicSaint'; import { Flesh, partsAt } from './bosses/Flesh'; import { LastShot } from './bosses/LastShot';
+import * as Lungs from './zone/lungs'; import * as Saint from './bosses/SaintFight'; import { poseSaint, type Doing } from './bosses/PelvicSaint'; import { Flesh, partsAt } from './bosses/Flesh'; import { LastShot } from './bosses/LastShot'; import { Fist } from './bosses/Fist';
 /** Great blows make everything stand still for a few steps, so that they are felt. */ const HALT: Record<string, number> = { slam: 3, bite: 5, weight: 6, hurt: 7, slump: 9, break: 16, bossDie: 26, nuke: NUKE.hold };
 type Slam = { x: number; at: number; t: number; hx: number; hy: number; hit: boolean; /** part of the chase over the bridge: which blow, and the lung it lands on, if any */ nth?: number; lung?: number };
 export class Run implements World {
@@ -14,7 +14,7 @@ export class Run implements World {
   /** No shaking or flashing. */ still = false; /** Admin mode. */ cheats: Cheats = FAIR;
   private events: Event[] = []; private yard: Yard; private coming = [...Zone.SPAWNS]; private ambush: { at: number; wave: number; pause: number } | null = null; private fought = 0; private rain = 0; coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = []; fires: { x: number; t: number }[] = []; slam: Slam | null = null; private slams = 0;
   /** What has been shot off the Saint. */ readonly flesh = new Flesh(); /** Great blows still running through the picture. */ private waves: { x: number; y: number; t: number; k: number }[] = []; private fps = 15;
-  /** The killing hit, while the picture is about nothing else. */ last: LastShot | null = null; private struckAt: Event = { kind: 'hit', x: 0, y: Saint.HEART[1] };
+  /** The killing hit, while the picture is about nothing else. */ last: LastShot | null = null; /** What comes for him when the Saint is gone. */ grasp: Fist | null = null; /** The next place is loaded; set by the page. */ ready = true; private struckAt: Event = { kind: 'hit', x: 0, y: Saint.HEART[1] };
   private born = 0; private safe = Zone.START; private fall = 0; private dark = 1; private wait = 0; private jolt = 0; private halt = new Halt(); private rise = 0; private hurt = 0; private was = { shots: 0, ground: true, stride: 0, dash: false, winded: false };
   lungs = Zone.LUNGS.map(Lungs.rest); private chase = -1; private struck = 0; /** where it last let go */ private fist: [number, number] | null = null;
   private awake = Lungs.rest(); private limbs = new Limbs(); private foeLimbs = new Limbs(); private marks = new Marks(400); private segs = new Float32Array(16);
@@ -26,7 +26,7 @@ export class Run implements World {
     this.yard = { foes: [], bolts: [], events: this.events, level, floor: (x, y) => Zone.floorAt(x, y, this.time), next: () => this.born++ };
     this.restart(from.checkpoint ?? 0); if (from.saint) { for (let i = 0; i < (from.phase ?? 0); i++) this.flesh.part(i); this.flesh.keep(); this.enter(from.phase ?? 0); }
   }
-  /** The Saint has gone under and the last of it has settled. */ get finished() { return this.scene === 'won' && this.wait > 4.5; }
+  /** The Saint has gone under, and the hall with him. */ get finished() { return this.scene === 'won' && (this.grasp ? this.grasp.over : this.wait > 4.5); }
   get max() { return LEVELS[this.level].lives; }
   get boss() { const f = this.fight; return f && { name: 'The Pelvic Saint', phase: f.won ? 'Emptied' : Saint.PHASES[f.phase].name, share: f.won ? 0 : Math.max(0, f.hp) / Saint.PHASES[f.phase].hp, index: f.phase }; }
   get foes(): readonly Foe[] { return this.yard.foes; } get bolts(): readonly Bolt[] { return this.yard.bolts; } get dying() { return this.hero.state === 'dead'; } get locked() { return !!this.ambush; }
@@ -45,14 +45,14 @@ export class Run implements World {
   }
   /** The end of the road, or the first place where it has grown shut. */ private get shut() { let x = Zone.END - 80; for (const f of this.yard.foes) if (f.mode === 'caul' && !f.gone) x = Math.min(x, f.x - CAUL); return x; }
   private calm() { this.lungs = Zone.LUNGS.map(Lungs.rest); this.chase = -1; this.struck = 0; this.fist = null; if (this.slam?.nth !== undefined) this.slam = null; }
-  private enter(phase: number, again = false) { const h = this.hero; this.kit.clear(); this.last = null; this.ended = false; this.flesh.back(); this.waves = []; this.scene = 'saint'; this.fight = Saint.begin(this.level, phase); this.fight.wait = again ? 1.5 : 3.2; this.health = this.max; this.rise = again ? .7 : 0; h.floor = () => 0; h.shots = []; h.rise(-150, 0); h.grounded = true; h.dir = 1; this.dark = 1; this.kit.lay(-116, 0); this.say('bossRise', 0); }
+  private enter(phase: number, again = false) { const h = this.hero; this.kit.clear(); this.last = null; this.grasp = null; this.ended = false; this.flesh.back(); this.waves = []; this.scene = 'saint'; this.fight = Saint.begin(this.level, phase); this.fight.wait = again ? 1.5 : 3.2; this.health = this.max; this.rise = again ? .7 : 0; h.floor = () => 0; h.shots = []; h.rise(-150, 0); h.grounded = true; h.dir = 1; this.dark = 1; this.kit.lay(-116, 0); this.say('bossRise', 0); }
 
   step(dt: number, keys: Keys, half: number) {
     const last = this.last; if (last) { const heard = last.step(dt, keys); this.heard.push(...heard); if (last.still) return; if (this.fight?.last) { this.events.length = 0; this.fell(this.fight); this.heard.push(...this.events); this.halt.free(); } if (last.over) this.last = null; else if (!last.runs()) return; }
     const go = this.halt.pass(keys); if (!go) return; keys = go;
     if (this.cheats.breath) this.hero.stamina = 1; this.events.length = 0; this.time += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, T = this.target, road = this.scene === 'road' || this.scene === 'gate';
     const held = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : 0; h.bounds = road ? held ? [held - 178, held + 178] : [Zone.START - 28, this.shut] : [-176, 176];
-    h.prey = this.fight ? Saint.targets(this.fight) : this.yard.foes.map(heart).filter(o => o?.[3]) as number[][]; h.update(dt, this.scene === 'gate' ? { right: true } : keys, half, this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 7 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
+    h.prey = this.fight ? Saint.targets(this.fight) : this.yard.foes.map(heart).filter(o => o?.[3]) as number[][]; h.update(dt, this.scene === 'gate' ? { right: true } : this.grasp?.grips ? {} : keys, half, this.time); if (this.grasp && !this.grasp.over) this.crush(dt, keys); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 7 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
     for (const w of this.waves) w.t += dt; this.waves = this.waves.filter(w => w.t < 1.1); if (road) this.walk(dt, T); else { this.stand(dt, T); this.flesh.step(dt, this.ground); }
     const w = this.was; this.kit.step(dt, keys, this.field); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && Math.abs(h.vx) > 40) { w.stride += Math.abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded;
     for (const e of this.events) this.react(e); if (this.fight?.last && this.dying) this.fell(this.fight); /* they killed each other */ else if (this.fight?.last && !this.last) { const p = this.pose(this.time), skull = p.pose.find(q => q.piece === 'skull')!; this.last = new LastShot([h.x, this.ground + h.y + 24], this.struckAt, this.ground, p.core, [skull.x, skull.y]); this.ended = true; } this.heard.push(...this.events); if (this.heard.length > 200) this.heard.splice(0, 100);
@@ -98,7 +98,13 @@ export class Run implements World {
   vent = (x: number) => (this.time + (x + 2700) * .37) % 2.7;
   private stand(dt: number, T: Target) {
     const f = this.fight!; this.cam = 0; this.rise = Math.min(1, this.rise + dt / 2.4); if (this.dying) { f.attacks = f.attacks.filter(a => a.kind !== 'bite'); return; } const phase = f.phase;
-    Saint.step(f, T, dt, !this.still && !this.dying); this.events.push(...f.events); if (f.phase !== phase) this.say('phase', f.phase); if (f.won) { if (this.scene !== 'won') this.wait = 0; this.scene = 'won'; this.wait += dt; }
+    Saint.step(f, T, dt, !this.still && !this.dying); this.events.push(...f.events); if (f.phase !== phase) this.say('phase', f.phase); if (f.won) { if (this.scene !== 'won') this.wait = 0; this.scene = 'won'; this.wait += dt; if (this.wait > 2.3 && !this.grasp && !this.still) this.grasp = new Fist(); }
+  }
+
+  /** The hall is closed on. He slides, and is taken. */
+  private crush(dt: number, keys: Keys) {
+    const q = this.grasp!, h = this.hero; q.ready = this.ready; h.x = clamp(h.x - q.slide * dt, -176, 176); if (q.grips && !h.flung) { h.flung = true; h.shots = []; this.kit.clear(); }
+    this.events.push(...q.step(dt, keys, h, this.ground)); for (const e of this.events) if (e.kind === 'rubble' || e.kind === 'blastCrack') for (let i = 0; i < 5; i++) this.onHit(-150 + 75 * i + 20 * Math.sin(this.time * 9 + i), 190 + 9 * Math.sin(i * 2.4));
   }
 
   /** Two halves around one windpipe. They spread as they fill. */
@@ -174,6 +180,8 @@ export class Run implements World {
     let big = 0, danger = -1; for (let i = 0; i < m.n; i++) if (m.data[i * 8] < 2 && m.data[i * 8 + 3] > big) { big = m.data[i * 8 + 3]; danger = i; } if (danger >= 0 && l.length < 8) l.push({ at: [m.data[danger * 8 + 1], m.data[danger * 8 + 2], 62], range: 70 + big * 6, color: c(T.fire), k: 1.6, air: .35 });
     const busy = !!this.fight?.attacks.some(a => a.kind !== 'spit' && a.kind !== 'alms' && a.kind !== 'litany'), j = this.still ? 0 : this.jolt;
     l.unshift(...kitLights(this.kit, h).map(([x, y, range, k, air]): Light => ({ at: [x + ox, G + y, 60], range, color: c(cy), k, air })));
-    const out: Frame = { marks: m, ...bombLook(this.kit, h, (x, y) => this.place(x, y), this.still), time: t, cam: 0, ground: G, pieces, limbs: this.limbs, foes: F, sprites: h.sprites(t, G, ox), lights: l, colours: C, hurt: Math.min(1, this.hurt), beat, focus: [h.x + ox, G + h.y + 24], fade: Math.min(1, Math.max(ease(this.dark), this.dying ? ease((this.wait - (this.fight ? .7 : 1.2)) / .45) : 0)), calm: road ? 0 : busy ? .2 : .6, room: road ? 'choir' : 'ossuary', open: road ? 1 : .35, waves: !this.cheats.torn ? [] : this.waves.filter(w => w.t >= 0).map(w => { const u = w.t / 1.1; return { x: w.x, y: w.y, radius: 6 + 330 * w.t, push: 8.5 * w.k * (1 - u) ** 1.6 * Math.min(1, w.t / .05) }; }), shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * .6], ...(road ? { road: { x: this.cam, far: 'choir', near: 'columns', segs: this.segs, n: segs } } : {}) }; return this.last ? this.last.dress(out) : out;
+    const out: Frame = { marks: m, ...bombLook(this.kit, h, (x, y) => this.place(x, y), this.still), time: t, cam: 0, ground: G, pieces, limbs: this.limbs, foes: F, sprites: this.taken(h.sprites(t, G, ox)), lights: l, colours: C, hurt: Math.min(1, this.hurt), beat, focus: [h.x + ox, G + h.y + 24], fade: Math.min(1, Math.max(ease(this.dark), this.dying ? ease((this.wait - (this.fight ? .7 : 1.2)) / .45) : 0)), calm: road ? 0 : busy ? .2 : .6, room: road ? 'choir' : 'ossuary', open: road ? 1 : .35, waves: !this.cheats.torn ? [] : this.waves.filter(w => w.t >= 0).map(w => { const u = w.t / 1.1; return { x: w.x, y: w.y, radius: 6 + 330 * w.t, push: 8.5 * w.k * (1 - u) ** 1.6 * Math.min(1, w.t / .05) }; }), shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * .6], ...(road ? { road: { x: this.cam, far: 'choir', near: 'columns', segs: this.segs, n: segs } } : {}) }; return this.last ? this.last.dress(out) : this.grasp ? this.grasp.dress(out) : out;
   }
+  /** Drawn away into the wall he grows small, and in the last picture he is no longer in the hall. */
+  private taken(s: Sprite[]): Sprite[] { const q = this.grasp; if (!q?.grips) return s; if (q.over) { this.limbs.n = 0; return []; } const k = q.size, x = this.hero.x, y = this.ground + this.hero.y + 24, d = this.limbs.data; for (const o of s) { o.x = x + (o.x - x) * k; o.y = y + (o.y - y) * k; o.scale *= k; } for (let i = 0; i < this.limbs.n * 12; i += 4) { if (i % 12 === 8) continue; d[i] = x + (d[i] - x) * k; d[i + 1] = y + (d[i + 1] - y) * k; d[i + 3] *= k; } return s; }
 }
