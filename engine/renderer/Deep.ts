@@ -1,8 +1,8 @@
 // Real 3D scenery: carved meshes seen by a free camera, drawn into the same surface buffers as every other place, so the same light, air and pixels apply.
 import { Program, Target, type GL } from './gl'; import type { Carvings } from './Carvings'; import type { Look } from './settings';
 import meshV from '../shaders/passes/mesh.vert.glsl'; import meshF from '../shaders/passes/mesh.frag.glsl'; import pixelF from '../shaders/passes/pixel.glsl';
-/** model: where it stands, column by column. bend: see mesh.vert.glsl. heat: how much each of three eyes and the furnace burn; an eye under 0 has burst. tile: size of the skin's pattern. */
-export interface Mesh { mesh: string; model: ArrayLike<number>; bend?: [number, number, number, number]; heat?: [number, number, number, number]; tile?: number; dim?: number }
+/** model: where it stands, column by column. bend: see mesh.vert.glsl. heat: how much each of three eyes and the furnace burn; an eye under 0 has burst. tile: size of the skin's pattern. pale: 1 is a thing that is not real yet, ash-coloured and cold. */
+export interface Mesh { mesh: string; model: ArrayLike<number>; bend?: [number, number, number, number]; heat?: [number, number, number, number]; tile?: number; dim?: number; pale?: number }
 /** pv: world to picture. turn: the camera's right, up and back. far: from the eye to what it looks at; unit: stage units per world unit there. lens: tangent of half the view's height. fog: clouds begin and close, as heights. */
 export interface Scene { meshes: Mesh[]; pv: Float32Array; turn: number[]; eye: number[]; far: number; unit: number; lens: number; sun: number[]; sunSize: number; fog: [number, number]; eyes: number[] }
 interface Loaded extends Box { vao: WebGLVertexArrayObject; big: boolean; /** length of a face's side */ cell: number; parts: (Box & { from: number; n: number })[] }
@@ -60,7 +60,7 @@ export class Deep {
     const seen: { m: Mesh; g: Loaded; near: number; parts: Loaded['parts'] }[] = [], view = (m: Mesh, g: Loaded) => { let near = Infinity; const parts = g.parts.filter(p => { const d = sight(m, p, s.pv); if (d !== null && d < near) near = d; return d !== null; }); return { m, g, near, parts }; };
     for (const m of s.meshes) { const g = this.made.get(m.mesh); if (!g || sight(m, g, s.pv) === null) continue; const one = view(m, g), far = this.made.get(m.mesh + FAR), line = 2 * s.lens * one.near / 360; if (one.parts.length) seen.push(far && far.cell < line * (ROUGH[m.bend?.[0] ?? 0]) ? view(m, far) : one); }
     seen.sort((a, b) => a.near - b.near); this.drawn = 0; for (const { m, g, parts } of seen) {
-      gl.bindVertexArray(g.vao); this.mesh.use({ uModel: m.model as Float32Array, uPV: s.pv, uLo: g.lo, uSize: g.size, uEye: s.eye, uBend: m.bend ?? [0, 0, 0, 0], uHA: this.hide[0], uHB: this.hide[1], uHC: this.hide[2], uCamera: s.turn, uEyes: s.eyes, uHeat: m.heat ?? [0, 0, 0, 1], uFog: s.fog, uT: T, uFar: s.far, uUnit: s.unit, uTile: m.tile ?? 210, uDim: m.dim ?? 1 });
+      gl.bindVertexArray(g.vao); this.mesh.use({ uModel: m.model as Float32Array, uPV: s.pv, uLo: g.lo, uSize: g.size, uEye: s.eye, uBend: m.bend ?? [0, 0, 0, 0], uHA: this.hide[0], uHB: this.hide[1], uHC: this.hide[2], uCamera: s.turn, uEyes: s.eyes, uHeat: m.heat ?? [0, 0, 0, 1], uFog: s.fog, uT: T, uFar: s.far, uUnit: s.unit, uTile: m.tile ?? 210, uDim: m.dim ?? 1, uPale: m.pale ?? 0 });
       for (let i = 0; i < parts.length;) { const from = parts[i].from; let n = parts[i++].n; while (i < parts.length && parts[i].from === from + n) n += parts[i++].n; gl.drawElements(gl.TRIANGLES, n, g.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, from * (g.big ? 4 : 2)); this.drawn += n / 3; }
     }
     gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); to.bind(); gl.bindVertexArray(this.flat ??= gl.createVertexArray()!); this.pixel.use({ uA: t.tex[0], uB: t.tex[1], uC: t.tex[2], uRes: t.res, uGrid: look.worldRes, uInner: look.inner }); gl.drawArrays(gl.TRIANGLES, 0, 3);
