@@ -2,7 +2,7 @@
 
 A 2D action game for the browser by MARBAC GAMES. 16-bit soul, 32-bit detail, modern GPU rendering. It runs on its own WebGL 2 renderer, written in TypeScript and GLSL, with no runtime libraries.
 
-**Now:** one playable run on three difficulties: the Procession, a short road with three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and four checkpoints, and at its end the fight with the Pelvic Saint. Behind it stands the second zone, The One Who Kneels, and after that the first rooms of the third, The Unseen, an early test: nothing there is settled until it is looked at, and the mouse is the look (`game/gaze/DESIGN.md`). All of them can be chosen on the start screen. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
+**Now:** one playable run on three difficulties: the Procession, a road that first teaches running, jumping, shooting and dodging one at a time, then three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and five checkpoints, and at its end the fight with the Pelvic Saint. Behind it stands the second zone, The One Who Kneels, and after that the first rooms of the third, The Unseen, an early test: nothing there is settled until it is looked at, and the mouse is the look (`game/gaze/DESIGN.md`). All of them can be chosen on the start screen. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
 
 ## Run it
 
@@ -29,7 +29,7 @@ Some development pages need `npm run dev`. Restart it after the hero's sheet cha
 
 ## Publish it
 
-Every change to `main` is tested, built and published to GitHub Pages by `.github/workflows/pages.yml`:
+Every change to `main` is tested by `.github/workflows/pages.yml` and then published to GitHub Pages by `publish.yml` beside it:
 
 - The game: https://martinbacs.github.io/diabolical/
 - The scene: https://martinbacs.github.io/diabolical/scene.html
@@ -39,6 +39,15 @@ Every change to `main` is tested, built and published to GitHub Pages by `.githu
 Pull requests are tested and built, but not published. GitHub runs the tests in 8 groups side by side, so the slowest single test file sets how long publishing takes: split a file that grows long. This needs one setting, once: in the repository's Settings, Pages, set Source to **GitHub Actions**. A failed first publish can be started again from the Actions tab.
 
 Every published version has a number, shown in the top right corner of the start screen and while paused. It counts the changes merged into `main`, so it goes up by itself. `git rev-list --count --first-parent origin/main` gives the newest one. A build made on your own computer says "Unpublished version".
+
+### The preview
+
+https://martinbacs.github.io/diabolical/preview/ shows the newest work before it is merged and tested. The branch `preview` collects it, and every push there publishes it without waiting for the tests. Its start screen says "Preview" and a number that grows with every push.
+
+- To show your work, merge your own branch into `preview` and push `preview`, never with force. Your pull request still goes from your own branch to `main`. Never merge `preview` into your branch: that would bring unfinished work of others into your pull request.
+- The preview includes the newest public game by itself. If the two don't fit together, the run says so: merge `main` into `preview`.
+- The public game can't be changed from the preview. `tools/publish/site.sh` builds both every time, because GitHub Pages replaces the whole site at once, and it takes the public game only from a commit on `main` whose tests have passed. Work that doesn't build is left out, and an older preview is shown instead.
+- The preview keeps its own saved settings.
 
 `dist/` is plain static files with relative paths, so it also works from any other folder or host. The whole build is about 45 MB, and a visit only downloads the places it shows.
 
@@ -63,7 +72,7 @@ Every published version has a number, shown in the top right corner of the start
 ## The run
 
 - `game/Run.ts` is the whole run: road, gate, fight, end. It holds no graphics, sound or clock. What happened in a step is listed in `run.heard` as `{ kind, x }`, for the page to show and play.
-- `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there.
+- `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there. Everything left of x = 292 is the opening: a small gap, a higher step, a cocoon grown shut across the road (`caul`, straight ahead), one that hangs higher (aim up), a single husk, a flame to wait for, a pit only a sprint or a dash crosses, and one lung alone. No text, and falling costs nothing until the first checkpoint after it. `tests/run.test.ts` plays it on every level.
 - `game/zone/lungs.ts` is the zone's own strange thing: lungs that breathe once every four beats of the road's music. Landing on one while it fills throws him high; at any other time it bounces him just high enough to come down when it fills again. Shooting one makes it cough burning ash. `FLOCKS` in `level.ts` are the swarms that sweep over them on their breath: too long to dash through, too high to jump. `CHASE` is the hand on the bridge. The lungs there are afraid of it and never throw; holding sprint while he bounces carries him further for some of his breath, and without it nobody gets across. `tests/lungs.test.ts` proves both.
 - `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
 - `game/bosses/SaintFight.ts` holds the fight. His face and heart can always be shot, his hands while they strike. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound. Fire colour is only for what hurts; the hero's own hits throw cold sparks.

@@ -28,12 +28,12 @@ function look(r: Run): Keys {
 export function bot(r: Run, i: number): Keys {
   const h = r.hero, k: Keys = {}, road = r.scene === 'road';
   if (road) {
-    const near = r.foes.map(f => ({ f, o: heart(f) })).filter(q => q.o && Math.abs(q.o[0] - h.x) < 190).sort((a, b) => Math.abs(a.f.x - h.x) - Math.abs(b.f.x - h.x))[0], pit = h.grounded && floorAt(h.x + 16, h.y + 1, r.time) === -Infinity;
+    const near = r.foes.map(f => ({ f, o: heart(f) })).filter(q => q.o && Math.abs(q.o[0] - h.x) < 190).sort((a, b) => Math.abs(a.f.x - h.x) - Math.abs(b.f.x - h.x))[0], wide = h.x > -110 && h.x < 90, pit = h.grounded && floorAt(h.x + (wide ? 7 : 16), h.y + 1, r.time) === -Infinity;
     const threat = r.foes.some(f => f.kind !== 'moth' && f.kind !== 'cocoon' && Math.abs(f.x - h.x) < 34 && Math.abs(f.y - h.y) < 25) || r.bolts.some(b => Math.abs(b.x - h.x) < 45 && Math.abs(b.y - h.y - 12) < 30);
     if (near?.o) { k.aim = [near.o[0] - h.x, near.o[1] - h.y - 24]; k.strike = near.o[3]; } const blocked = near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 70 && Math.abs(near.f.y - h.y) < 30;
-    if (r.locked) { if (h.x < 1768) k.right = true; else if (h.x > 1888) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; } else if (!blocked || !h.grounded) k.right = true; k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0;
+    if (r.locked) { if (h.x < 1768) k.right = true; else if (h.x > 1888) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; } else if (!blocked || !h.grounded) k.right = true; k.jump = h.grounded ? pit && wide || (pit || threat) && i % 8 < 5 : h.vy > 0; k.sprint = wide;
     // Over the lungs, and along the bridge.
-    if (i === 0) crosser = new Crosser(); const c = crosser.keys(h); if (!h.grounded && floorAt(h.x, h.y, r.time) === -Infinity || h.x > BRIDGE && h.x < CHASE.at.at(-1)!) Object.assign(k, c);
+    if (i === 0) crosser = new Crosser(); const c = crosser.keys(h); if (!h.grounded && floorAt(h.x, h.y, r.time) === -Infinity && PIT.some(l => Math.abs(l.x - h.x) < 100) || h.x > BRIDGE && h.x < CHASE.at.at(-1)!) Object.assign(k, c);
   } else if (r.fight) {
     const f = r.fight, o = targets(f)[0] ?? [...MOUTH, 1]; if (i % 6 === 0) held = look(r); Object.assign(k, held); k.aim = [o[0] - h.x, o[1] - h.y - 24]; k.strike = true;
   } return k;
