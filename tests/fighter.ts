@@ -1,0 +1,17 @@
+// Test players for the level seen from above. They see only what a player sees, a few steps late.
+import type { Swarm } from '../game/swarm/Swarm'; import type { Keys } from '../game/player/Hero'; import { CREST, KINDS } from '../game/swarm/Horde';
+export type Skill = 'still' | 'circle' | 'poor' | 'fair' | 'good'; const { hypot, cos, sin, PI, abs, atan2 } = Math;
+const memory = new WeakMap<Swarm, { n: number; keys: Keys; dash: number; jump: number; way: [number, number] }>();
+/** still: stands and fires. circle: runs round and round and fires at the nearest. poor, fair, good: weigh sixteen ways to go, look at danger, and are slow, less slow or quick about it. */
+export function fighter(w: Swarm, skill: Skill): Keys {
+  let m = memory.get(w); if (!m) memory.set(w, m = { n: 0, keys: {}, dash: 0, jump: 0, way: [0, 0] }); m.n++; m.dash--; m.jump--; const H = w.horde, late = skill === 'poor' ? 34 : skill === 'fair' ? 16 : 7, k: Keys = { strike: true };
+  const seen = H.foes.map(f => ({ f, d: hypot(f.x - w.x, f.z - w.z) })).filter(q => q.d < 195 && !(skill === 'good' && q.f.state === 'under' && q.d > 150)).sort((a, b) => a.d - b.d), up = seen.filter(q => q.f.state !== 'under'), t = skill === 'good' ? up.find(q => q.f.act === 'coil' && q.d < 90) ?? up[0] ?? seen[0] : seen[0];
+  if (t) { const p = w.see(t.f.x + t.f.vx * .12, t.f.z + t.f.vz * .12, 9), wob = skill === 'poor' ? 14 * sin(m.n * .09) : skill === 'fair' ? 5 * sin(m.n * .11) : 0; k.aim = w.aim([p.x + wob, p.y - wob * .6]); } else k.strike = false;
+  if (skill === 'still') return k; const steer = (x: number, z: number) => { if (x > .38) k.right = true; if (x < -.38) k.left = true; if (z > .38) k.down = true; if (z < -.38) k.up = true; };
+  if (skill === 'circle') { const a = m.n / 60 * 1.1; steer(cos(a), sin(a)); return k; }
+  if (m.n % late === 0) {
+    let best = -1e9; for (let i = 0; i <= 16; i++) { const a = i / 16 * 2 * PI, X = i < 16 ? cos(a) : 0, Z = i < 16 ? sin(a) : 0; let v = 0; for (const T of [.18, .42]) { const x = w.x + X * 116 * T, z = w.z + Z * 116 * T; for (const { f, d } of seen) { if (d > (skill === 'poor' ? 75 : 130)) continue; const D = hypot(f.x + f.vx * T - x, f.z + f.vz * T - z), r = KINDS[f.kind].r + 8; v -= (f.state === 'under' ? .35 : 1) * 40 / (D + 6); if (skill !== 'poor' && (f.act === 'strike' || f.act === 'coil')) { const along = (x - f.x) * f.dx + (z - f.z) * f.dz, off = abs((x - f.x) * f.dz - (z - f.z) * f.dx), far = f.kind === 'ram' ? 300 : 75; if (f.kind !== 'stilt' && along > -5 && along < far && off < r + 7) v -= 30; } } for (const b of H.bolts) { const D = hypot(b.x + b.vx * T - x, b.z + b.vz * T - z); if (D < 17) v -= 26; } for (const s of H.spires(x, z, 30)) if (hypot(s.x - x, s.z - z) < s.r + 12) v -= 8; } v += (X * m.way[0] + Z * m.way[1]) * .7; if (v > best) { best = v; m.keys = {}; m.way = [X, Z]; } }
+  }
+  steer(...m.way); if (skill !== 'poor' || m.n % 3 === 0) { const soon = up.some(({ f, d }) => f.act === 'strike' && d < (f.kind === 'ram' ? 70 : 34) && (w.x - f.x) * f.dx + (w.z - f.z) * f.dz > 0 && abs((w.x - f.x) * f.dz - (w.z - f.z) * f.dx) < KINDS[f.kind].r + 7) || H.bolts.some(b => hypot(b.x + b.vx * .12 - w.x, b.z + b.vz * .12 - w.z) < 14); if (soon && m.dash < 0) { k.dash = true; m.dash = skill === 'good' ? 20 : 45; } const crest = H.crests.some(c => { const o = w.x * c.nx + w.z * c.nz - c.d; return o > 0 && o < CREST.half + CREST.speed * (skill === 'good' ? .2 : .24) ; }); if (crest) { k.jump = true; } }
+  void atan2; return k;
+}
