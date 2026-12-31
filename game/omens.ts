@@ -25,6 +25,7 @@ export class Omen {
   start(kind: Kind, long = kind === 'quench' ? 1 : LASTS[kind]) { this.now = { kind, t: 0, long }; }
   stop() { this.now = null; }
   /** Runs on while a great blow holds everything else. */ step(dt: number) { const n = this.now; if (n && (n.t += dt) > n.long && n.kind !== 'quench') this.now = null; }
+  /** The flood is on its way but hides nothing yet: what changes under it still has its old form. */ get before() { const n = this.now; return n?.kind === 'flood' && n.t < n.long * (COVER[0] + COVER[1]) / 2; }
   get kind() { return this.now?.kind; }
   /** at: the heart it comes from or goes to, on the stage. hot: what hurts in this zone. */
   dress(at: [number, number], hot: number[], still: boolean): { omen?: Drawn } { const n = this.now; if (!n) return {}; const k = look(n.kind, n.t, n.long); if (still && n.kind !== 'kindle') k[3] = 1; return { omen: { kind: n.kind, at, k, hot } }; }
