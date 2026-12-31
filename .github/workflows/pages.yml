@@ -16,6 +16,24 @@ permissions:
   contents: read
 
 jobs:
+  # Every test runs once, in 8 groups side by side. Vitest deals the test files out itself, new ones too.
+  # The slowest single test file sets the time, so split a file that grows long.
+  test:
+    name: test ${{ matrix.part }}/8
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/8
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +43,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -33,7 +50,7 @@ jobs:
           path: dist
 
   publish:
-    needs: build
+    needs: [test, build]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

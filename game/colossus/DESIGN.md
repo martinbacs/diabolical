@@ -51,6 +51,7 @@ export function step(f: Fight, hero: Target, dt: number, cam: number): void   //
   - **Weeping:** `coals` fall from `eye`, which is a burst socket once there is one. Change pace.
   - **Teeth:** a row of `teeth` over the edge of the halo, landing together. Jump them.
   - **Slap:** four fingers at `x + FINGERS`, down at `warn`. One is always above him; step beside it.
+  - **Wipe:** the flat hand of the climb, from `x` back over `WIPE.wide`, `WIPE.low` high, burning along its whole width. The crown's fingers let rings down (`rings` 0..1, `hooks()` for his claw) and take them back when it has passed. Hang from one.
   - **Breath:** `x` is where the mouth points, `edge` the front of the fire, `dir` its way round. Behind the edge everything burns for `BREATH.tail`. It is a little slower than a man running with its wind behind him. Run round the head and jump the gaps.
 - When an eye bursts, the others fill again and the next phase begins. A burst eye clears the air.
 - Falling through a gap belongs to the zone: `firm(s)` says where to put him back.
@@ -89,3 +90,13 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 | Blister | Floats over him and drips; popped, it lets everything go | It swells and a drop grows below it | Change pace, and pop it when it isn't overhead | The weeping |
 
 `whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.
+
+## The end of it (parts 7 to 10)
+
+Rules in Fall.ts, Heart.ts and Sun.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Colossus.ts joins them.
+
+- **7, the fall.** No creatures. What has a hole is steered through (iris, flap), what has none is shot open: a skin tears when its knots are burst, clenched teeth break one by one. `Fall.COURSE` is the list, in seconds.
+- **8, its heart.** The throat runs on into its chest, and gravity swings round. He runs on the inside of a wheel of ribs with the heart in the middle, is thrown on to the heart itself, and back. Each phase is a deck of fixed bars on the beat of the boss track. Only an open valve can be hurt, and only the valve that attacks is open. `x` is the distance along the ground, `Heart.plane` turns it into the picture. Every bar has a way through without a dash on every level: tests/heart-ways-*. A new bar must pass them.
+- **9, it bursts.** Seconds, no rules: `Beyond.blast`, `blaze`, `flung`, `look`. A new press of jump skips it after a second. The black sun is a shut eye (engine/shaders/passes/gaze.glsl, `scene.look`). It opens, tightens when it sees him, and he falls in through the pupil. Zone three uses the same eye.
+- **10, through the black sun.** The fall's controls. What is left of the giant is in the way (`Sun.COURSE`), up and down change sides (`TURNS`), and he shrinks while everything grows. One ring is in two places until he looks at it: the first hint of zone three's rule, never explained. Last comes its dead head: burst the eye on its forehead and the jaws fall open. Then dark, one dot, white and silence. `finished` turns true on the white, where zone three begins.
+- `fade` in a frame goes from -1 (white, over everything) through 0 to 1 (black).

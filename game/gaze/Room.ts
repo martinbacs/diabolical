@@ -1,5 +1,5 @@
 // The rules of the third zone's first rooms: nothing is settled until it is looked at. No drawing, no clock; chance comes from a seed.
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided'; import { step as tick, wake, type Vigil } from './Vigil'; import { step as bind, wed, type Vow } from './Vow';
+import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided'; import { pose as clock, step as tick, wake, weight, type Vigil } from './Vigil'; import { heart, pose as pair, step as bind, wed, type Vow } from './Vow';
 const { max, min, abs, hypot, sign, cos, PI, floor, exp } = Math;
 /** Something that is only real while it is watched. solid 0..1; keep: seconds until it starts to forget itself. */
 export interface Thing { solid: number; keep: number }
@@ -62,6 +62,9 @@ export class Room {
   }
   /** How it holds itself now. The drawing and the rules read the same body, so it cuts where it is seen. */
   pose(f: Stray): Pose { const L = LEVELS[this.level], long = { ghost: 9, wake: WAKE * L.warn, wind: WIND * L.warn, leap: LEAP, down: OPEN * L.rest + .35, dead: .8 }[f.state]; return { x: f.x, y: f.y, dir: f.dir, state: f.state, k: min(1, f.t / long), aim: f.aim, pain: f.pain, solid: f.solid, time: f.t + f.id }; }
+  /** For admin mode: where the leapers cut, and what can be shot. */
+  edges(): [number, number, number, boolean][] { return this.strays.filter(f => f.state === 'leap' || f.state === 'wind').flatMap(f => { const p = this.pose(f), soon = f.state === 'wind'; return [[...chest(p), 8, soon], ...blades(p).flatMap(([a, b]) => [.45, .72, 1].map(k => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 3, soon]))] as [number, number, number, boolean][]; }); }
+  soft(): [number, number, number][] { const c = this.choir, v = this.vow, out: [number, number, number][] = []; for (const f of this.strays) if (f.state !== 'ghost' && f.state !== 'dead') out.push([...chest(this.pose(f)), 17]); for (const q of this.vigils) if (!q.dead && q.run >= .5) out.push([...weight(clock(q)), 14]); if (v && !v.dead) for (const i of [0, 1]) if (v.ribs[i] >= .5) out.push([...heart(pair(v, this.level), i), 14]); if (c.on && !c.over && song(c, LEVELS[this.level].warn).open > .5) out.push([CHOIR.x, CHOIR.high, 24]); return out; }
   private cuts(f: Stray, h: Target) { const p = this.pose(f); if (touches(h, ...chest(p), 8)) return true; for (const [a, b] of blades(p)) for (const k of [.45, .72, 1]) if (touches(h, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 3)) return true; return false; }
   /** Where it will strike. Set when it winds up, never after. */ private lock(f: Stray, h: Target) { f.dir = sign(h.x - f.x) || f.dir; f.aim = [f.high ? h.x : f.x + clamp(h.x - f.x, -190, 190), 0]; if (!f.high && abs(f.aim[0] - f.x) < 30) f.aim[0] = f.x + f.dir * 30; }
   /** Nobody looked: it is in three places again. */

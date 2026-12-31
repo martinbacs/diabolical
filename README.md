@@ -35,7 +35,7 @@ Every change to `main` is tested, built and published to GitHub Pages by `.githu
 - The Visual Laboratory: https://martinbacs.github.io/diabolical/lab.html
 - The listening room: https://martinbacs.github.io/diabolical/sound.html
 
-Pull requests are tested and built, but not published. This needs one setting, once: in the repository's Settings, Pages, set Source to **GitHub Actions**. A failed first publish can be started again from the Actions tab.
+Pull requests are tested and built, but not published. GitHub runs the tests in 8 groups side by side, so the slowest single test file sets how long publishing takes: split a file that grows long. This needs one setting, once: in the repository's Settings, Pages, set Source to **GitHub Actions**. A failed first publish can be started again from the Actions tab.
 
 `dist/` is plain static files with relative paths, so it also works from any other folder or host. The whole build is about 45 MB, and a visit only downloads the places it shows.
 
@@ -65,6 +65,7 @@ Pull requests are tested and built, but not published. This needs one setting, o
 - `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
 - `game/bosses/SaintFight.ts` holds the fight. Only the part that is attacking can be hurt, and it glows from within. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound.
 - The Saint's phases are written like music. A phase is a list of bars, a bar is a list of cues, and a cue says on which beat of the boss track a blow lands. Mouth, heart and hands are three parts that can play at once, and no part ever gets two things to do. A phase plays its bars in teaching order first and shuffled after that, without a pause between them in its last third. A new tempo in `game/audio/tracks.json` moves every blow with it, so run the tests again.
+- Two of his attacks ask for what the road teaches. In the Tide he pushes a wall of ash across the hall, and the lungs that break up through his floor throw him over it. In the Offering he lifts himself and falls, and only the space under the hand he holds out is safe, first at one wall and then at the other: sprint.
 - `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare.
 
 `npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.

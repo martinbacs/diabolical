@@ -1,8 +1,8 @@
 // What can hurt him, and what he can hurt, as shapes on the flat road. Read from the state of a run; it changes nothing.
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
-import { touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import type { Colossus } from '../colossus/Colossus';
-import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
+import { LEVELS, touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import { Unseen } from '../gaze/Unseen'; import { SONG, fire, song } from '../gaze/Room'; import { CHOIR } from '../gaze/shape'; import * as Vigil from '../gaze/Vigil'; import * as Vow from '../gaze/Vow'; import type { Colossus } from '../colossus/Colossus';
+import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import * as Heart from '../colossus/Heart'; import * as Sun from '../colossus/Sun'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string; /** 'body': must touch his box. 'feet': the point he stands on must be inside. */ by: 'body' | 'feet';
@@ -40,18 +40,42 @@ function crown(w: Colossus): Shape[] {
   const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = f.teeth.map(q => spot('Teeth', home(q.x), Crown.TEETH.r + 5, -8, Crown.TEETH.high, true)); for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
   for (const a of f.attacks) {
     const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Eye beam', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6 && u < .14) for (const q of FINGERS) out.push(spot('Slapping hand', x + q, FINGER + 5, -80, TALL, u < 0));
+    if (a.kind === 'wipe' && a.t > a.warn * .4 && (!a.hit || Crown.wiped(a) < 30)) { const q = x - a.dir * Crown.WIPE.wide; out.push({ name: 'Wiping hand', by: 'feet', area: box(Math.min(x, q), Math.max(x, q), -80, Crown.WIPE.low), coming: !a.hit }); }
     if (a.kind === 'breath' && u < a.long) { const e = u < 0 ? x + a.dir * Crown.BREATH.mouth : home(a.edge), [p, q] = [e + a.dir * 5, e - a.dir * Crown.BREATH.tail]; if (u >= 0 || u > -1) out.push({ name: 'The Breath', by: 'feet', area: box(Math.min(p, q), Math.max(p, q), -80, Crown.BREATH.high), coming: u < 0 }); }
   } return out;
 }
-// Everything flies past him, so it is shown where it will be when it reaches him.
+// The next thing across the throat, drawn where he is.
 function fall(f: Down.Fall): Shape[] {
-  const now = Down.travel(f.t), out: Shape[] = []; for (const m of f.moths) if (m.z < 700) out.push({ name: 'Moth', by: 'feet', circle: [m.tx, m.ty, 19], coming: m.z > 60 }); for (const e of f.embers) if (e.z < 1100) out.push({ name: 'Ember', by: 'feet', circle: [e.x + e.dx * e.z, e.y + e.dy * e.z, 17], coming: e.z > 60 });
-  const g = f.gates.find(q => q.at > now); if (g && g.at - now < 1500) { const coming = g.at - now > 60, c = Math.cos(g.angle), s = Math.sin(g.angle), L = 260, turn = (x: number, y: number): Point => [x * c - y * s, x * s + y * c]; out.push(g.kind === 'iris' ? { name: 'Wall of the throat', by: 'feet', circle: [0, 0, 84], outside: true, coming } : { name: 'Wall of the throat', by: 'feet', area: [turn(-L, -7), turn(L, -7), turn(L, -L), turn(-L, -L)], coming }); } return out;
+  const now = Down.travel(f.t), g = f.gates.find(q => q.at > now); if (!g || g.at - now > 1500) return []; const coming = g.at - now > 60, name = Down.WHAT[g.kind], c = Math.cos(g.angle), s = Math.sin(g.angle), L = 260, turn = ([x, y]: Point): Point => [x * c - y * s, x * s + y * c], area = (a: Point[]): Shape => ({ name, by: 'feet', area: a.map(turn), coming });
+  if (g.kind === 'iris') return [{ name, by: 'feet', circle: [0, 0, 84], outside: true, coming }]; if (g.kind === 'flap') return [area([[-L, -7], [L, -7], [L, -L], [-L, -L]])];
+  if (g.kind === 'caul') return Down.solid(g, 0, 0) ? [area(box(-L, L, -L, L))] : []; return g.parts!.filter(p => p.hp > 0).map(p => area(box(p.x - Down.FANG / 2 + 3, p.x + Down.FANG / 2 - 3, -L, L)));
 }
-export type World = Run | Colossus;
-export function dangers(w: World): Shape[] { if (w instanceof Run) return w.fight ? w.fight.won ? [] : saint(w.fight) : w.scene === 'road' ? road(w) : []; return w.scene === 'climb' ? climb(w) : w.scene === 'crown' && !w.fight!.won ? crown(w) : w.scene === 'fall' ? fall(w.fall!) : []; }
+/** The last fight: everything on the ground he stands on. */
+function chest(f: Heart.Fight, at: number): Shape[] {
+  if (f.won || f.change !== null) return []; const out: Shape[] = [], home = (x: number) => at + Heart.way(x, at, f.side), half = Heart.round(f.side) / 2;
+  for (const q of f.waves) out.push(spot('Wave of blood', home(q.x), Heart.WAVE.r + 5, -8, Heart.WAVE.high)); for (const c of f.clots) out.push(c.hop ? ball('Clot', home(c.x), c.y, Heart.CLOT.r) : spot('Clot', home(c.x), Heart.CLOT.r + 5, -8, 26, true)); for (const s of f.spears) { const u = s.t - s.warn; if (u > -Heart.SPEAR.lock && u < .14) out.push(spot('Stabbing rib', home(s.x), Heart.SPEAR.r + 5, -8, TALL, u < 0)); }
+  for (const a of f.attacks) {
+    const u = a.t - a.warn; if (a.kind === 'jet' && u < a.long) for (const o of a.both ? [0, half] : [0]) out.push(spot('Spoke of blood', home(a.x + o), Heart.JET.r + 5, -8, TALL, u < 0)); if (a.kind === 'tide' && u > -.3 && u < Heart.TIDE.long + .05) out.push(spot('Tide of blood', at, 200, -8, Heart.TIDE.high, u < 0)); if (a.kind === 'gush' && u < a.long + .02) out.push(spot('Open vein', home(Heart.valveX(f, a.valve)), Heart.GUSH.r + 5, -8, Heart.GUSH.high, u < 0));
+    if (a.kind === 'clench') { const c = Heart.clench(a); if (c) for (let i = -4; i <= 4; i++) { const p = Math.floor(at / Heart.PLATE) + i; if (((p % 2) + 2) % 2 === c.odd) out.push({ name: 'Stabbing ribs', by: 'feet', area: box(p * Heart.PLATE, (p + 1) * Heart.PLATE, -8, Heart.CLENCH.high), coming: !c.hurts }); } }
+  } return out;
+}
+/** What he falls past inside the black sun: the next piece, where it is now. */
+function sun(f: Sun.Trip): Shape[] {
+  const now = Sun.travel(f.t), g = f.wrecks.find(q => q.at > now - 30); if (!g || g.at - now > 1500) return []; const coming = g.at - now > 60, a = Sun.angleOf(g, f.t), c = Math.cos(a), s = Math.sin(a), L = 260, area = (p: Point[]): Shape => ({ name: g.kind === 'head' ? 'Its dead jaws' : 'Wreckage', by: 'feet', area: p.map(([x, y]) => [x * c - y * s, x * s + y * c]), coming }), wide = (h: number) => area(box(-L, L, -h, h)), tall = (h: number) => area(box(-h, h, -L, L));
+  if (g.kind === 'bar') return [wide(Sun.BAR)]; if (g.kind === 'cross') return [wide(Sun.ARM), tall(Sun.ARM)]; if (g.kind === 'hand') return [area(box(-Sun.HAND, Sun.HAND, -L, Sun.TIPS))]; if (g.kind === 'head') return f.open === null ? [area(box(-L, L, -L, L))] : [{ name: 'Its dead jaws', by: 'feet', circle: [0, 0, Sun.MOUTH + 20], outside: true, coming }];
+  const [x, y] = Sun.holeOf(g, f.t), n = 12, m = (r: number, i: number): Point => [x + Math.cos(i * 2 * Math.PI / n) * r, y + Math.sin(i * 2 * Math.PI / n) * r]; return Array.from({ length: n }, (_, i) => ({ name: 'Wreckage', by: 'feet' as const, area: [m(Sun.HOLE, i), m(Sun.HOLE + Sun.RIM, i), m(Sun.HOLE + Sun.RIM, i + 1), m(Sun.HOLE, i + 1)], coming }));
+}
+function unseen(w: Unseen): Shape[] {
+  const r = w.room, out: Shape[] = []; if (r.choir.over) return out;
+  for (const v of r.vigils) if (!v.dead) { const [x, y] = Vigil.weight(Vigil.pose(v)); out.push(ball('The Vigil', x, y, Vigil.SIZE, { coming: v.run <= .3 || v.come < 1 })); }
+  if (r.vow) for (const [x, y, d] of Vow.hurts(Vow.pose(r.vow, w.level))) out.push(ball('The Vow', x, y, d));
+  for (const [x, y, d, coming] of r.edges()) out.push(ball('The Undecided', x, y, d, { coming }));
+  if (r.choir.on) { const c = r.choir, burn = song(c, LEVELS[w.level].warn).burn; if (burn > 0) { let from: number | null = null; for (let x = CHOIR.x - 260; x <= CHOIR.x + 260; x += 2) { const on = fire(c, x) > SONG.deep; if (on && from === null) from = x; if (!on && from !== null) { out.push({ name: 'The Choir', by: 'feet', area: box(from, x, -80, 46), coming: burn <= .9 }); from = null; } } } } return out;
+}
+export type World = Run | Colossus | Unseen;
+export function dangers(w: World): Shape[] { if (w instanceof Unseen) return unseen(w); if (w instanceof Run) return w.fight ? w.fight.won ? [] : saint(w.fight) : w.scene === 'road' ? road(w) : []; return w.scene === 'climb' ? climb(w) : w.scene === 'crown' && !w.fight!.won ? crown(w) : w.scene === 'fall' ? fall(w.fall!) : w.scene === 'chest' ? chest(w.heart!, w.hero.x) : w.scene === 'sun' && w.sun!.out === null ? sun(w.sun!) : []; }
 /** Circles his shots hurt right now. */
-export function weak(w: World): [number, number, number][] { const foes = w.foes.map(heart).filter(o => o?.[3]).map(o => [o![0], o![1], o![2]] as [number, number, number]); return w instanceof Run ? w.fight ? Saint.targets(w.fight) : foes : w.scene === 'crown' ? Crown.targets(w.fight!, w.eye).map(([x, y, r]) => [x, y, r]) : w.scene === 'climb' ? foes : []; }
+export function weak(w: World): [number, number, number][] { if (w instanceof Unseen) return w.room.soft(); const foes = w.foes.map(heart).filter(o => o?.[3]).map(o => [o![0], o![1], o![2]] as [number, number, number]); return w instanceof Run ? w.fight ? Saint.targets(w.fight) : foes : w.scene === 'crown' ? Crown.targets(w.fight!, w.eye).map(([x, y, r]) => [x, y, r]) : w.scene === 'climb' ? foes : w.scene === 'chest' ? Heart.targets(w.heart!).map(([X, Y, r]) => { const [x, y] = Heart.ground(w.heart!.side, X, Y); return [w.hero.x + Heart.way(x, w.hero.x, w.heart!.side), y, r]; }) : []; }
 /** Would this shape hit him? slack widens it, for things that moved since. */
 export function hits(s: Shape, h: Pick<Target, 'x' | 'y' | 'box'>, slack = 0): boolean {
   if (s.circle) { const [x, y, r] = s.circle, d = s.by === 'body' ? 0 : Math.hypot(h.x - x, h.y - y); return s.outside ? d > r - slack : s.by === 'body' ? touches(h as Target, x, y, r + slack) : d < r + slack; }

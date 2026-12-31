@@ -112,7 +112,7 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
   // His hand pushes a wall of ash through the hall, from the wall that is further away. The lungs come up through the floor and fill: be on one.
   tide(s, a, _L, h) {
     const u = a.t - a.warn, m = s.hands[a.side]; if (!a.quick) { a.quick = true; for (const l of s.lungs) l.phase = 1 - (s.t + a.warn + (TIDE.from + a.side * -l.x) / TIDE.speed - LUNG.before) / l.every! % 1; }
-    a.x = a.side * (TIDE.from - TIDE.speed * Math.max(0, u)); if (u < 0) { m.x += (a.side * 178 - m.x) * .14; m.y += (12 - m.y) * .12; } else if (a.x * a.side > -TIDE.from) { m.x = clamp(a.x + a.side * TIDE.half * .6, -200, 200); m.y = 12; if (!a.hit) { a.hit = true; say(s, 'tide', m.x, 10); } }
+    a.x = a.side * (TIDE.from - TIDE.speed * Math.max(0, u)); if (u < 0) { m.x += (a.side * 178 - m.x) * .14; m.y += (12 - m.y) * .12; } else if (a.x * a.side > -TIDE.from) { m.x = clamp(a.x + a.side * TIDE.half * .6, -200, 200); m.y = 12; if (!a.hit) { a.hit = true; say(s, 'tide', 0, 10); } }
     if (u >= 0 && Math.abs(h.x - a.x) < TIDE.half && h.y < TIDE.high) h.blow(a.x, 'Wall of ash'); a.done = a.x * a.side <= -TIDE.from;
   },
   offering(s, a, _L, h) {

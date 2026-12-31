@@ -25,6 +25,7 @@ export class Unseen implements World {
   private lose(what: string) { const h = this.hero; this.cheats.struck?.(what, h.x, h.y); if (!this.cheats.immune) this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', h.x, h.y + 16); if (this.health <= 0) { h.die(); this.wait = 0; this.deaths++; this.say('death', h.x, h.y + 16); } }
   aim(p: [number, number]): [number, number] { const h = this.hero, [x, y] = this.camera.pick(p, spot(h.x)); return [x, y - h.y - SHOULDER]; }
   private aimCamera() { this.camera.aim(spot(this.camS), this.shot, ASP); }
+  /** Where a point of the road is on the stage. */ place(x: number, y: number): [number, number] { const p = this.see(x, y); return [p.x, p.y]; }
   private see(x: number, y: number, z = 0) { return this.camera.see(lift(spot(x), y, z)); }
   step(dt: number, keys: Keys, _half: number) {
     const h = this.hero, r = this.room, arriving = this.since < ARRIVE && this.checkpoint === 0 && this.deaths === 0; if (this.cheats.breath) h.stamina = 1; this.time += dt; this.since += dt; if (!this.ending) this.seconds += dt;
