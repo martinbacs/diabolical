@@ -1,6 +1,6 @@
 // Admin mode, for testing. F2 turns it on and off; nothing on the page mentions it. It is off on every visit, and off means the game as designed.
 // Hits are counted all the time, so a report is also worth something for a fair run.
-import './admin.css'; import type { Stage } from '../../engine/core/Stage'; import { LEVELS } from '../combat'; import type { Cheats } from './cheats'; import { dangers, weak, type Point, type World } from './shapes'; import { SPOTS, ZONES, type Spot } from './spots';
+import './admin.css'; import type { Stage } from '../../engine/core/Stage'; import { LEVELS } from '../combat'; import type { Cheats } from './cheats'; import { dangers, weak, type Point, type World } from './shapes'; import { GUNS, WEAPONS, type Gun } from '../weapons'; import { SPOTS, ZONES, type Spot } from './spots';
 export interface Host { view: HTMLElement; stage: () => Stage | null; world: () => World | undefined; jump: (to: Spot) => void }
 interface Hit { what: string; where: string; at: number; x: number; y: number; t: number; free: boolean }
 const POWER = [1, 5, 25], SLOW = [1, .5, .25, .1], KEY = 'diabolical-admin';
@@ -8,6 +8,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 export class Admin {
   on = false; /** The runs read this one object. */ readonly cheats: Cheats = { immune: false, power: 1, breath: false, struck: (what, x, y) => this.struck(what, x, y) };
   // What F2 switches on: the user's own last choice, at first immune and five times the damage.
+  /** Nukes never run out. */ nukes = false;
   private want = { immune: true, power: 5, breath: false, boxes: false, torn: false }; private slow = 1; private bare = false;
   private hits: Hit[] = []; private flash = 0; private gaps: number[] = []; private last = 0; private drawn = 0; private total = 0; private worst = 0; private stutters = 0; private quietUntil = 0; private shown = 0;
   private panel = document.createElement('div'); private tag = document.createElement('div'); private canvas = document.createElement('canvas'); private pen = this.canvas.getContext('2d')!; private buttons: Record<string, HTMLButtonElement> = {}; private info = document.createElement('p'); private list = document.createElement('p'); private text = document.createElement('textarea');
@@ -18,7 +19,10 @@ export class Admin {
     const button = (id: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.onclick = () => { b.blur(); act(); }; this.buttons[id] = b; this.panel.append(b); };
     this.panel.append(this.info, this.list); for (const [id, act] of Object.entries(this.acts)) button(id, act);
     const pick = document.createElement('select'); pick.setAttribute('aria-label', 'Jump to'); pick.append(new Option('Jump to...', '')); for (const zone of ZONES.keys()) { const g = document.createElement('optgroup'); g.label = ZONES[zone]; SPOTS.forEach((s, i) => { if (s.zone === zone) g.append(new Option(s.name, String(i))); }); pick.append(g); }
-    pick.onchange = () => { const s = SPOTS[+pick.value]; pick.value = ''; pick.blur(); if (s) this.go(s); }; this.panel.append(pick, this.text); host.view.querySelector('canvas')!.after(this.canvas); host.view.append(this.panel, this.tag);
+    pick.onchange = () => { const s = SPOTS[+pick.value]; pick.value = ''; pick.blur(); if (s) this.go(s); }; this.panel.append(pick);
+    // Any weapon in either hand, and nukes without end.
+    for (const hand of [0, 1] as const) { const arm = document.createElement('select'); arm.setAttribute('aria-label', hand ? 'Second weapon' : 'First weapon'); arm.append(new Option(hand ? 'Right button...' : 'Left button...', '')); for (const g of GUNS) arm.append(new Option(WEAPONS[g].name, g)); if (hand) arm.append(new Option('Empty hand', 'none')); arm.onchange = () => { const g = arm.value; arm.value = ''; arm.blur(); if (g) host.world()?.kit.give(hand, g === 'none' ? null : g as Gun); }; this.panel.append(arm); }
+    const bombs = document.createElement('button'); bombs.type = 'button'; bombs.textContent = 'G  Endless nukes'; bombs.setAttribute('aria-pressed', 'false'); bombs.onclick = () => { bombs.blur(); this.nukes = !this.nukes; bombs.classList.toggle('on', this.nukes); bombs.setAttribute('aria-pressed', String(this.nukes)); }; this.panel.append(bombs, this.text); host.view.querySelector('canvas')!.after(this.canvas); host.view.append(this.panel, this.tag);
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.toggle(); return; } if (!this.on || (e.target as HTMLElement).closest?.('textarea,select')) return;
       const digit = /^Digit(\d)$/.exec(e.code)?.[1], id = digit && Object.keys(this.acts)[(+digit + 9) % 10]; if (id && (!e.repeat || id === 'step')) { e.preventDefault(); this.acts[id](); }

@@ -40,6 +40,7 @@ draw();
 
 const BOARD: [string, [SoundName, string][]][] = [
   ['Hero', [['shot', 'Shot'], ['jump', 'Jump'], ['land', 'Land'], ['dash', 'Dash'], ['winded', 'Out of breath'], ['clawThrow', 'Throws the claw'], ['clawBite', 'Claw bites'], ['clawMiss', 'Claw misses'], ['clawLeave', 'Lets go'], ['step', 'Step'], ['hurt', 'Hurt'], ['death', 'Death'], ['respawn', 'Return'], ['pickup', 'Pickup']]],
+  ['Weapons', [['flame', 'Flame, one breath'], ['rocket', 'Big missile leaves'], ['rocketBoom', 'Big missile bursts'], ['seeker', 'Tracking missile leaves'], ['seekerHit', 'Tracking missile lands'], ['nukeDraw', 'Nuke draws in'], ['nuke', 'Nuke'], ['weaponDrop', 'Weapon falls'], ['weaponTake', 'Weapon taken'], ['nukeTake', 'Nuke taken'], ['dry', 'Nothing left']]],
   ['What shots hit', [['hit', 'Flesh'], ['bone', 'Bone'], ['blocked', 'Blocked']]],
   ['Zone enemies', [['enemyWake', 'Wakes'], ['scrabble', 'Scrabbles'], ['enemyOpen', 'Opens'], ['enemyShot', 'Shoots'], ['enemyDive', 'Dives'], ['enemyDie', 'Dies'], ['warn', 'Ambush stirs'], ['cocoon', 'Cocoon tears']]],
   ['The place', [['vent', 'Fire vent'], ['lung', 'Lung bounces'], ['lungThrow', 'Lung throws'], ['lungHurt', 'Lung is shot'], ['lungCough', 'Lung coughs ash'], ['lungCrushed', 'Lung is crushed'], ['checkpoint', 'Checkpoint'], ['gate', 'Bone gate']]],

@@ -29,7 +29,7 @@ export class Arsenal {
     const lie = (w: Thing) => this.has(w) || this.drops.some(d => d.what === w), guns = GUNS.filter(w => !lie(w)); this.leave(this.chance() < DROPS.nuke && this.nukes < NUKE.most || !guns.length ? 'nuke' : guns[Math.floor(this.chance() * guns.length)], x, y); return true;
   }
   step(dt: number, keys: Keys, f: Field) {
-    const h = this.hero, tap = (k: 'swap' | 'nuke') => !!keys[k] && !this.was[k], say = (kind: string, x = h.x, y = h.y) => f.events.push({ kind, x, y }), swap = tap('swap'), nuke = tap('nuke'), alive = h.state !== 'dead'; this.was = { swap: keys.swap, nuke: keys.nuke }; this.pause -= dt; if (this.endless) this.nukes = NUKE.most;
+    const h = this.hero, tap = (k: 'swap' | 'nuke') => !!keys[k] && !this.was[k], say = (kind: string, x = h.x, y = h.y) => f.events.push({ kind, x, y }), swap = tap('swap'), nuke = tap('nuke'), alive = h.state !== 'dead'; this.was = { swap: keys.swap, nuke: keys.nuke }; this.pause -= dt; if (this.endless) this.nukes = NUKE.most; 
     for (const k in this.quiet) this.quiet[k] -= dt; for (const q of h.fired) if (!(this.quiet[q.gun.sound] > 0)) { say(q.gun.sound); this.quiet[q.gun.sound] = q.gun.every ?? .02; }
     if (f.drops && alive) for (const e of [...f.events]) if (e.kind === 'enemyDie' && this.fell(e.x, e.y)) say('weaponDrop', e.x, e.y);
     // Missiles that struck something burst there, and hurt what stands beside it.
