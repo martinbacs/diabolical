@@ -1,7 +1,7 @@
 #include "../common/noise.glsl"
 #include "../common/blood.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
-in vec3 vO,vW,vN,vON;in float vAO;flat in int vM;
+in vec3 vO,vW,vN,vON;in float vAO,vTooth;flat in int vM;
 uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody,uKeen,uCastLight;uniform vec4 uCast[4],uCastUp;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 #ifdef GHOST
@@ -12,7 +12,7 @@ Skin at(vec2 u){vec4 a=texture(uHA,u),b=texture(uHB,u),c=texture(uHC,u);return S
 // Laid on from the side the surface faces most; the edges between sides are torn by noise.
 vec3 lay(float size,float k,vec3 n,inout float ao,inout vec3 al,inout float gl,out float fl){vec3 w=abs(vON);w.x*=.9;vec3 q=vO/size;w+=.16*(vn3(q*5.)-.5);vec3 t,b;vec2 u;if(w.z>w.x&&w.z>w.y){u=q.xy;t=vec3(1,0,0);b=vec3(0,1,0);}else if(w.y>w.x){u=q.xz;t=vec3(1,0,0);b=vec3(0,0,1);}else{u=q.zy;t=vec3(0,0,1);b=vec3(0,1,0);}Skin s=at(u);ao*=mix(1.,s.ao,k);al=mix(al,al*(.12+4.6*s.c),k);gl=mix(gl,s.g,k*.6);fl=s.f;return n+(t*s.n.x+b*s.n.y)*k;}
 void surface(){
- vec3 n=normalize(vN),on=vec3(0),V=vW-uEye;float w=-dot(V,uCamera[2]),px=w/uFar/max(uUnit,1e-4)*.6;int m=vM;
+ vec3 n=normalize(vN),on=vec3(0),V=vW-uEye;float w=-dot(V,uCamera[2]),px=w/uFar/max(uUnit,1e-4)*.6;int m=vM;if(vTooth>.5)m=4;else if(m==4)m=2;/* A tooth ends along a clean line, not along the edges of the triangles. */
  vec3 al=vec3(1);float ao=vAO*vAO,gl=.6,em=0.,fl=0.,f1,f2,f3;bool plain=m==5||m==7||m==8;// A gate in the throat is bare muscle, so that its shape reads at once.
  bool gate=uDim>1.;float kt=(m==4?.25:m==3?.4:1.)*(gate?.3:1.);
  // Each size fades in as its details become larger than a pixel.
@@ -22,7 +22,7 @@ void surface(){
  else if(gate&&m==2)c=mix(vec3(.17,.026,.065),vec3(.42,.12,.17),r2),gl=.95;
  else if(m==2){c=mix(vec3(.03,.016,.026),vec3(.14,.045,.05),r2);c=mix(c,vec3(.2,.13,.12),smoothstep(.6,.8,r)*.35);gl=.85;}
  else if(m==3){c=mix(vec3(.02,.02,.028),vec3(.09,.085,.1),r);gl=.95;}
- else if(m==4){c=mix(vec3(.28,.2,.13),vec3(.8,.72,.55),r);gl=.9;}
+ else if(m==4){float age=smoothstep(.55,1.,vTooth)*smoothstep(.25,.9,vAO);c=mix(vec3(.17,.1,.065),mix(vec3(.4,.31,.2),vec3(.72,.63,.47),r),age);gl=.8;}
  else if(m==5&&uBloody>.5){ // Its blood, open to the air: black, with stars that stand still while it moves, and a shining skin where it meets the flesh and along its far edge.
   vec3 v=normalize(-V);vec2 q=V*mat2x3(uCamera[0],uCamera[1])/max(w,1.)*uFar*uUnit;float e=1.-clamp(dot(n,v),0.,1.),rip=vn(vO.xz*.035+vec2(uT*.45,-uT*.3))*.65+vn(vO.xz*.09-vec2(uT*.6,uT*.2))*.35,slow=nebula(q,uT);
   float skin=max(smoothstep(.86,.97,e+(rip-.5)*.1),smoothstep(.55,.3,vAO+(rip-.5)*.2)),crest=smoothstep(.028,.0,abs(rip-.6))*smoothstep(.35,.8,e)*.62;float st=stars(q,uT);em=max(max(st*.95,skin),crest);fl=st>max(skin,crest)?1.:0.;c=mix(vec3(.0),vec3(.02,.006,.05),slow);al=vec3(1);ao=.12+.25*slow;gl=.05;}
@@ -42,7 +42,7 @@ void surface(){
  // Small creatures keep clean, clear colours of their own: ivory, linen and near-black, with only a little of the giant's skin on them.
  if(uOwn>0.&&m!=8&&m!=5){vec3 w=m==4?mix(vec3(.27,.17,.13),vec3(.6,.5,.37),smoothstep(.25,.85,ao))*(.62+.5*smoothstep(.3,.62,r)):m==6?mix(vec3(.22,.17,.23),vec3(.66,.6,.6),smoothstep(.3,.9,ao)):m==1?vec3(.42,.31,.42):m==2?mix(vec3(.2,.08,.33),vec3(.5,.24,.62),r2):vec3(.022,.018,.026);/* On the giant: cold bone, wet dark flesh, and black between them. */if(uBloody>.5)w=m==4?mix(vec3(.09,.06,.05),vec3(.98,.76,.36),smoothstep(.3,.95,ao))*(.72+.4*smoothstep(.3,.62,r)):m==2?mix(vec3(.07,.008,.012),vec3(.24,.035,.035),r2):m==1?vec3(.34,.28,.2):vec3(.012,.008,.012);c=mix(c,w,uOwn);al=mix(al,vec3(1),uOwn*.75);on*=1.-.6*uOwn;gl=mix(gl,m==4?.75:m==6?.2:.95,uOwn);}
  // What is where he is and can hurt has a calm surface, pale nails and a cold edge. Nothing else has all three.
- if(uKeen>0.){float grey=dot(al,vec3(.33));al=mix(al,vec3(max(grey,.55)),.6*uKeen);on*=1.-.55*uKeen;if(m==4)c=mix(c,vec3(.95,.93,.88),uKeen),ao=mix(ao,1.,.6*uKeen);float q=1.-max((n*uCamera).z,0.),edge=uKeen*(m==4?.22+.6*smoothstep(.5,.8,q):.8*smoothstep(.62,.86,q)*smoothstep(.1,.45,ao));if(edge>em)em=edge,fl=1.;}
+ if(uKeen>0.){float grey=dot(al,vec3(.33));al=mix(al,vec3(max(grey,.55)),.6*uKeen);on*=1.-.55*uKeen;if(m==4)c=mix(c,mix(vec3(.16,.085,.06),vec3(.7,.62,.48),smoothstep(.5,1.,vTooth)*smoothstep(.25,.95,ao)),uKeen);/* A tooth keeps its own light and shadow: brown at the root, bone at the point. */float q=1.-max((n*uCamera).z,0.),edge=uKeen*(m==4?.62*smoothstep(.62,.9,q)*smoothstep(.2,.6,ao):.8*smoothstep(.62,.86,q)*smoothstep(.1,.45,ao));if(edge>em)em=edge,fl=1.;}
  // The hand between the sky and the ground: what light comes past the fingers lies on the ground, and under each finger it is dark.
  else if(uCastLight>0.&&dot(n,uCastUp.xyz)>.25){float near=1e3,dark=0.;for(int i=0;i<4;i++){vec3 d=vW-uCast[i].xyz;float y=dot(d,uCastUp.xyz);if(y>14.||y<-14.)continue;d-=uCastUp.xyz*y;float l=length(vec2(dot(d,uCamera[0]),.4*dot(d,uCamera[2])));near=min(near,l);dark=max(dark,uCast[i].w*smoothstep(uCastUp.w*1.25,uCastUp.w*.7,l+7.*(r2-.5)));}float day=uCastLight*smoothstep(190.,60.,near);al=mix(al,al*3.2+vec3(.9,.9,1.1),day);ao=mix(ao,1.,.5*day);al*=1.-.96*dark;ao*=1.-dark;gl*=1.-dark;}
  n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);float edge=uOwn*.42*q*q*smoothstep(-.3,.7,e.y);/* On the giant they stand in cold light from above, which nothing else there has. */if(uBloody>.5){edge=uOwn*.4*pow(q,1.6)*smoothstep(-.45,.6,e.y);fl=edge>em?1.:0.;if(m!=5)c=min(c*1.25,vec3(1.));}em=max(em,edge);if(uGlow>0.&&uBloody>.5){vec2 g=V*mat2x3(uCamera[0],uCamera[1])/max(w,1.)*uFar*uUnit;float st=stars(g,uT),rim=smoothstep(.22,.5,q);em=mix(em,max(rim,max(.44,st*.9)),min(uGlow*1.6,1.));if(st>rim)fl=1.;else fl=0.;c*=1.-.96*min(uGlow*1.6,1.);gl*=1.-.8*min(uGlow,1.);}else if(uGlow>0.){em=max(em,uGlow*(.8+.2*q)*mix(.45,1.,smoothstep(.1,.6,ao)));c=mix(c,vec3(1.,.8,.55),.7*min(uGlow,1.));}}if(e.z<.03)e.z=.03;e=normalize(e);

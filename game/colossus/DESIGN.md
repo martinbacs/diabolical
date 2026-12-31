@@ -12,7 +12,7 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 | 3. The Turning | Locked fight on the forearm while the arm is raised. | He stays level and the world rolls ninety degrees behind him. |
 | 4. The Scraping | The other hand ploughs along the arm behind him. Burning wounds to jump, throats to shoot. | Swings round to look back at the hand. The elbow bends under him. |
 | 5. The Throw | It shrugs. He is flung up past the face. | One full turn around him, slowly. |
-| 6. The Crown | The fight. He runs round its halo, and its head turns after him. Three eyes to burst. | Always faces the head, so it orbits as he runs. |
+| 6. The Crown | The fight, face to face. Its face hangs at one end of six pieces of halo, now left, now right. | Nearly still: his whole ground is in the picture. |
 | 7. Swallowed | The halo breaks, he falls into the open mouth and down the throat. | Looks straight down the throat behind him. |
 
 **Look:** a black sun with an amber crown over a violet-black storm; other giants kneel far away in the haze. Its blood is danger: black, with cold stars in it and a sick green rim (`THEMES.giant.blood`, `Blood.ts`, `blood.frag.glsl`). No fire in this zone. Orange is only its eyes, cyan is only the hero.
@@ -27,43 +27,22 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 | `space.ts` | The bent road and the camera |
 | `Cast.ts` | Part 0, drawn: his path, the camera's keys, the claws, the debris |
 | `Climb.ts` | Rules for parts 1 to 5 |
-| `CrownFight.ts` | Rules for part 6 |
+| `CrownFight.ts` | Rules for part 6; `Face.ts` draws them |
 | `Fall.ts` | Rules for part 7 |
 | `Colossus.ts` | The zone as a `World`: joins the parts, camera moves, drawing |
 | `tools/colossus` | The sculptures. `npm run giant -- skull` carves one again |
 
 ## CrownFight.ts, the contract
 
-```ts
-export interface Fight { hp: [number, number, number]; face: number; jaw: number; phase: number; won: boolean; events: Event[]; /* what is drawn: */ attacks, globs, clots, drops ... }
-export const GAPS: number[]            // which halo pieces (0..TILES-1) are missing
-export function floorAt(s: number): number   // 0, or -Infinity over a gap. s is any number; the halo repeats every 2 * PI * RING
-export function begin(level: Level, phase?: number): Fight
-export function step(f: Fight, hero: Target, dt: number, cam: number): void   // Target is from game/combat.ts, its x is s
-```
+Everything that hurts is in his own plane and comes at him from its mouth, its fingers or what lived behind its eye. He takes it to pieces and it takes his ground to pieces, and both last.
 
-- The zone sets `fight.eyes` before each step: where the eyes are seen, with the head as it sways, so that what he aims at is what he hits. Without it:
-- The hero's shots fly in the flat plane. `eyeOnPlane(eye, face, cam)` says where an eye seems to be there; a shot near that point hits it.
-- `face` is where on the halo the head looks. It follows the hero with limited speed, so he can outrun its gaze.
-- The view is about 610 wide and 344 high there, so he is smaller than in the first zone and there is more room.
-- Every living eye he can see can always be hurt (`targets()`), and the living ones suffer together (`wound()`), so there is always something steady to shoot at. `heat` is how bright each one burns when it attacks.
-- **Its idea: it is sick, and what it brings up stays.** Three patterns a phase, always in the same order, each with a `twist` from the second time round. The first phase has one thing at a time. The second leaves lumps lying in the way of the next blow. In the third he meets on the way back what he left on the way there. So he decides early what to shoot: the eye, or the way he will need.
-- A pattern that never touched him leaves it open (`SLUMP`, `slumped()`): the air clears, the head sinks and a shot does three times as much. The lumps stay but do not ripen meanwhile. The zone clears `clean` when he falls through a gap.
-- `late`: when a great blow makes the picture stand still (`HALT` in `Colossus.ts`), the pattern catches up with the music afterwards.
-- Health is for one rifle: about 32, 40 and 55 seconds for a player who dodges nearly everything.
-- `jaw` 0..1, `nod` and `lean` -1..1.
-- The attacks, all in `attacks` with `t` and the moment they strike, `warn`:
-  - **Gaze:** an eye presses out a jet; `x` is where it cuts along the halo, from `warn` on. Jump it.
-  - **Weeping:** tears (`globs`, `flight()`) come down from the burst socket and lie there as lumps. Change pace, or shoot them in the air.
-  - **Retch:** a cough: rows of small lumps, each row into the gaps of the last (`COUGH`).
-  - **Lumps** (`clots`): three shots of the rifle. Left alone they swell, burst after `CLOT.ripe` beats and spray `CLOT.spray` drops. A blow of its own hand bursts them too.
-  - **Slap:** four fingers at `x + FINGERS`, down at `warn`, and again every `DRUM.gap` beats, moved over by `DRUM.move` into the gap he stood in. Step beside it, then step back.
-  - **Ride** (`wipe`): the flat hand lies down beside him and is dragged along the halo, nails first (`x` is their tip, `WIPE.wide` back to the wrist). Its front is solid and hurts; its back, `WIPE.back` high, is ground that carries him (`ground()`, `carry()`). Hop over the nails, ride it, shoot the open eye; when it stops it flings him up. The way out is the hand itself: nothing is hung in the air to save him.
-  - **Spew:** `x` is where the mouth points, `edge` the front of the flood, `dir` its way round, `back` when it comes from in front of him. Behind the edge everything is under it for `FLOOD.tail`, `depth()` high. It is faster than he runs and slower than he sprints, and it comes on harder the further away he is (`haste`, `rush`), so a head start is no rest and a stumble is not the end. Run round the head, save the breath, jump the gaps and the lumps or shoot them out of the way.
-- Nothing pushes him. He moves only where he wants to, except on the back of the hand.
-- When they have had enough, the eye that was hit bursts, the others fill again and the next phase begins. That clears the air.
-- Falling through a gap belongs to the zone: `firm(s)` says where to put him back.
-- Bars, beats and `pulse` work as in `SaintFight.ts`.
+- `x` is flat, 0 in the middle, `LANES` = 6 pieces, `middle(i)` the middle of one. `gone[i]`: bitten off. `floorAt(f, x)`, `firm(f, x)`. `GAPS` are far round the halo, for the picture and the scene after.
+- `side` -1 or 1: where its face is. `cross` in a bar sends it over (`CROSS` seconds, harmless).
+- **Fingers**, one per piece: they lift, follow him within their piece until `STAB.lock` before the blow, stab, and stay stuck for `STAB.stuck` beats. Harmless then, and can be shot off (`STAB.hp`); that also hurts it. A cut finger never comes back, in any phase. `stab`: the one over him. `roll`: all in turn. `chord`: every other, then the rest. Where the finger is gone, `stab` becomes a spit.
+- **Mouth:** `spit`, clods at him, can be shot. `wave`, along the halo from its side: jump; a gap stops it. `bite`: draws back, the place is settled `BITE.lock` seconds before the blow, everything from its side up to there hurts. Run away from it. Then its teeth are stuck for `BITE.stuck` beats and a shot into the mouth does `BITE.harm` times as much; then the piece is torn off, unless its neighbour is gone or `BITE.most` are.
+- **Demon** (phase 2): walks harmlessly; crouches with its claws back and leaps, or with its claws down and rakes; then stands spent for `DEMON.rest` beats and takes double.
+- What he shoots at all the time: the nearest eye in phase 1, the one in its forehead later (half harm while the demon lives). The zone sets `eye` before each step, so that what he aims at is what he hits.
+- Tests: `crown.test.ts` (rules), `crown.solve.ts` and `crown-ways-*` (a search that finds a way through every bar without shooting).
 
 ## Second pass: the hook and its own vermin
 
