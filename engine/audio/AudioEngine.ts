@@ -4,7 +4,7 @@ import { findTick, nextBar, place, position, type Section } from './timing';
 
 export type Bus = 'music' | 'effects' | 'ambience';
 export interface Song { url: string; bpm: number; sections: Section[] }
-export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** How far the music steps back, 0 to 1. */ duck?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
+export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** How far the music steps back, 0 to 1. */ duck?: number; /** Seconds it stays back. Left out, it follows the length of the sound. */ hold?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
 interface Playing { id: string; song: Song; buffer: AudioBuffer; start: number; source: AudioBufferSourceNode; gain: GainNode; began: number; offset: number; section: number }
 
 export class AudioEngine {
@@ -47,7 +47,7 @@ export class AudioEngine {
     s.buffer = take.buffer; s.playbackRate.value = spec.centre ? 1 : 0.97 + Math.random() * 0.06; g.gain.value = at.gain * level; p.pan.value = at.pan; s.connect(g); g.connect(p); p.connect(this.buses[spec.bus ?? 'effects']);
     e.live.set(s, g); s.onended = () => { e.live.delete(s); p.disconnect(); }; s.start(t, take.skip); if (spec.loop) { s.loop = true; s.loopStart = spec.loop[0]; s.loopEnd = spec.loop[1]; s.stop(t + spec.loop[2]); }
     for (const n of spec.stops ?? []) this.stop(n);
-    if (spec.duck) { const d = this.ducker.gain, hold = Math.min(1.2, take.buffer.duration * 0.4); d.cancelScheduledValues(t); d.setTargetAtTime(1 - spec.duck, t, 0.012); d.setTargetAtTime(1, t + hold, 0.28); }
+    if (spec.duck) { const d = this.ducker.gain, hold = spec.hold ?? Math.min(1.2, take.buffer.duration * 0.4); d.cancelScheduledValues(t); d.setTargetAtTime(1 - spec.duck, t, 0.012); d.setTargetAtTime(1, t + hold, 0.28); }
     return true;
   }
 

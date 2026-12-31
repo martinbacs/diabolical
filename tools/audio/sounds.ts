@@ -259,6 +259,8 @@ export const SOUNDS: Record<string, Sound> = {
   // ---- Menus and endings
   select: { takes: 1, level: -25, make: () => all(0.1, [crunch(0.05, 4, 1300, 150), 1], [thump(78, 0.02, 50), 0.5]) },
   confirm: { takes: 1, level: -18, make: () => room(warm(all(0.5, [crunch(0.18, 18, 950, 151), 1.2], [thump(46, 0.12, 130), 1.6], [iron(0.7, 152, 0.5), 0.4]), 4), 0.25, 1, 0.4, 1100) },
+  /** The Saint has missed with all his strength: he drops, his ribs fall open one after another, and the breath is pressed out of him. */
+  slump: { takes: 2, level: -14.5, deep: true, soft: 0.25, make: v => room(warm(all(2, [thump(38, 0.24, 90), 2.2], [crunch(0.4, 34, 560, v + 1520), 1.2], [bone(0.2 + v * 0.02, v + 1522), 1], ...[0.16, 0.27, 0.36, 0.5].map((d, i): [Mono, number, number] => [bone(0.3 - i * 0.03, v * 4 + i + 1524), 0.6 - i * 0.09, d]), [thump(46, 0.1, 60), 0.9, 0.36], [lowpass(air(1.7, path([0, 520], [0.5, 380], [1.7, 170]), 0.6, t => min(1, t / 0.12) * exp(-max(0, t - 0.35) / 0.42), v + 1532), 1000), 2.8, 0.22], [demon(1.2, 36 + v * 3, v + 1534, 0.35), 0.5, 0.24]), 3), 0.2, 1.4, 0.4, 800) },
   /** The Saint is empty: four blows, each heavier, and then its last breath. */
   won: { takes: 1, level: -12, deep: true, make: () => room(warm(all(4, ...[0, 0.49, 0.98, 1.72].flatMap((t, i): [Mono, number, number][] => [[thump(46 - i * 4, 0.13 + i * 0.07, 130), 1.2 + i * 0.35, t], [crunch(0.25 + i * 0.25, 20 + i * 34, 900 - i * 80, 153 + i), 0.9 + i * 0.2, t], [iron(0.7 - i * 0.12, 158 + i, 0.8 + i * 0.3), 0.3 + i * 0.12, t]]), [lowpass(air(2, 300, 0.6, swell(2, 1.2), 163), 800), 1, 1.95]), 4), 0.45, 2.6, 1.3, 1000) },
   /** The hero stays down: a body dropped, a weight set on it, and something breathing close by. */
