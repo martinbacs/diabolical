@@ -1,14 +1,13 @@
-// The giant's blood. It is a window more than a liquid: black, very deep, and the cold stars in it stand still in the picture while the blood moves over them.
-// Only its skin shines, in the danger colour of the place, thin and hard, so that its outline can be read against any sky.
+// The giant's blood. It is molten: it burns where the air gets to it, and it was burning before it left him.
+// What can hurt is told by its skin alone: a black line, then a rim that is almost white. Nothing that only burns in the background has that rim.
 uniform vec3 uBlood;
-// Stars seen through it. p is a place in the picture, in stage units. 0..1, already in hard dots.
-float stars(vec2 p,float T){float s=0.;for(int i=0;i<2;i++){float c=i==0?9.:5.;vec2 q=p/c+float(i)*37.3,g=floor(q);vec2 r=h22(g+3.1);if(r.x<(i==0?.4:.72))continue;vec2 d=abs((fract(q)-.2-.6*h22(g+9.7))*c);float w=i==0?.5:.34,m=.55+.45*sin(T*(.7+2.*r.y)+r.y*40.);float dotted=step(max(d.x,d.y),w),ray=i==0&&r.x>.86?step(min(d.x,d.y),.34)*step(max(d.x,d.y),1.9)*.55:0.;s=max(s,max(dotted,ray)*m*(i==0?1.:.55));}return s;}
-// Slow light far down in it.
-float nebula(vec2 p,float T){float n=fbm(p*.021+vec2(T*.03,-T*.02)),m=fbm(p*.05+n*2.);return smoothstep(.45,.85,n*.6+m*.5);}
-// h: how deep inside the shape. Below 0 nothing, 0 to .3 the edge that glows, above that black with cold stars. p: in pixels of the sprite grid. T: seconds, already stepped.
+// Cracks in the crust that floats on it. 0..1, thin and hard. They run slowly, and join up like cracks do.
+float cracks(vec2 p,float T){p+=1.1*vec2(vn(p*1.3+3.),vn(p.yx*1.3+11.));float a=abs(vn(p+vec2(T*.12,-T*.3))-.5),b=abs(vn(p*2.3-vec2(T*.2,T*.35)+7.)-.5);return max(smoothstep(.07,.02,a),.6*smoothstep(.05,.015,b));}
+// How hot it is under the crust. 0..1, slow.
+float heat(vec2 p,float T){float n=fbm(p*.6+vec2(T*.12,-T*.3)),m=fbm(p*1.4+n*2.);return smoothstep(.35,.8,n*.6+m*.5);}
+// h: how deep inside the shape. Below 0 nothing, 0 to .13 the skin, then flame-coloured, and a dark crust with cracks further in. p: in pixels of the sprite grid. T: seconds, already stepped.
 vec4 blood(float h,vec2 p,float seed,float T){
- if(h<0.)return vec4(0);vec2 q=floor(p);float dz=bayer(q)-.5,n=vn(q*.07+vec2(seed*31.,T*.25)),wet=vn(q*.13+vec2(-T*.9,seed*17.+T*.4)),k=h+dz*.07;vec3 pale=mix(uBlood,vec3(1.),.35);
- if(h<.045)return vec4(uBlood*.03,.9);if(h<.13)return vec4(mix(uBlood*.55,pale*1.5,smoothstep(.35,.75,wet)),1.);if(k<.24)return vec4(uBlood*(.2+.35*wet),1.);if(k<.42)return vec4(uBlood*(.05+.09*wet),1.);
- // the light of its skin runs over it in slow folds; under that there is nothing, very far down
- float s=h21(q+floor(seed*97.)),fold=abs(vn(q*.055+vec2(T*.5,seed*9.-T*.35))-.5);vec3 c=vec3(.003,.003,.008)+mix(vec3(.06,.014,.11),uBlood*.05,n)*smoothstep(.42,.85,n);if(fold<.03)c+=uBlood*(.16+.3*step(fold,.012));
- if(s>.976)c+=mix(vec3(.45,.6,1.),vec3(1.,.95,.85),fract(s*91.))*(.25+1.5*fract(s*373.))*(.55+.45*sin(T*(2.+5.*fract(s*57.))+s*80.));return vec4(c,1.);}
+ if(h<0.)return vec4(0);vec2 q=floor(p);float dz=bayer(q)-.5,wet=vn(q*.13+vec2(-T*.9,seed*17.+T*.4)),k=h+dz*.07;vec3 white=vec3(1.7,1.25,.55);
+ if(h<.045)return vec4(.02,.002,0.,.92);if(h<.06+.1*wet)return vec4(mix(vec3(1.5,.62,.13),white,smoothstep(.35,.6,wet)),1.);
+ // Then flame that darkens inwards, and only in the middle of something large the crust, with a few cracks in it.
+ float hot=heat(q*.07+seed*31.,T),dark=smoothstep(.2,1.05,k+(hot-.5)*-.5),c=cracks(q*.05+seed*13.,T);vec3 body=mix(uBlood*(1.15+.4*wet),uBlood*vec3(.62,.36,.3),smoothstep(0.,.45,dark));body=mix(body,vec3(.075,.01,.006),smoothstep(.4,.95,dark));return vec4(body+uBlood*c*(.1+.7*hot)*dark*dark,1.);}
