@@ -1,6 +1,8 @@
 // Plays the third zone's first rooms by itself, the way someone would who has understood it: look at the ground ahead, look away from walls, look at what creeps up, shoot what is real and step out of its way.
 import type { Unseen } from '../game/gaze/Unseen'; import type { Keys } from '../game/player/Hero'; import { CHOIR, SLABS, SOLID, WALLS } from '../game/gaze/shape'; import { SONG, fire, song } from '../game/gaze/Room'; import { pose, weight } from '../game/gaze/Vigil'; import { blow, heart, hurts, pose as pair } from '../game/gaze/Vow';
+import { wise } from './watcher'; const clever = new WeakMap<object, { who: ReturnType<typeof wise>; i: number }>();
 export function seer(w: Unseen): Keys {
+  const eye = w.room.watcher; if (eye && !eye.won && !w.dying) { let c = clever.get(eye); if (!c) clever.set(eye, c = { who: wise(), i: 0 }); const { gaze, ...k } = c.who(eye, w.hero, c.i++); return gaze ? { ...k, aim: [gaze[0] - w.hero.x, gaze[1] - w.hero.y - 24] } : k; }
   const h = w.hero, r = w.room, k: Keys = {}, x = h.x, look = (a: number, y: number) => { k.aim = [a - x, y - h.y - 24]; }, go = (d: number) => { k.right = d > 0; k.left = d < 0; }, held = r.hall.on || r.choir.on && !r.choir.over, [lo, hi] = r.bounds;
   look(x + 60, 60); if (!held) go(1);
   // Ground: what is under him, and what comes next.

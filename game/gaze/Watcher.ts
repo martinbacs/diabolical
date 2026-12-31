@@ -3,7 +3,7 @@
 // Built like the other bosses: one idea for each phase, three patterns in the same order, a twist from the second time round, never more than two dangers at once,
 // something to shoot at whenever he looks for it, and a pattern dodged without a scratch leaves it open.
 import sheet from '../audio/tracks.json';
-import { LEVELS, clamp, ease, harm, type Event, type Level, type Target } from '../combat'; import { nuked } from '../weapons'; import { LOOK, WATCH } from './shape'; import type { Gaze, Thing } from './Room';
+import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat'; import { nuked } from '../weapons'; import { LOOK, WATCH } from './shape'; import type { Gaze, Thing } from './Room';
 const { abs, cos, floor, hypot, max, min, sign, PI } = Math, X = WATCH.x;
 export const BEAT = 60 / sheet.tracks.gates.bpm, HALL = WATCH.half;
 /** Seconds a look takes to settle something, how long the thing stays settled after, and how long it takes to forget itself. */ export const SETTLE = .12, HOLD = 1.35, FADE = .55;
@@ -15,7 +15,7 @@ export const BEAT = 60 / sheet.tracks.gates.bpm, HALL = WATCH.half;
 export type Attack = 'face' | 'nail' | 'ash' | 'fire' | 'walk' | 'shut';
 /** Seconds of build-up at Normal. */ export const WARN: Record<Attack, number> = { face: 1.5, nail: .95, ash: .8, fire: 1.3, walk: .5, shut: .6 };
 /** The two faces: how far from the middle, how high, how big. Unwatched, they settle themselves so long before the blow, and this long before it nothing can be changed any more. */ export const FACE = { x: 104, y: 122, r: 30, late: .75, lock: .45 };
-/** The living face burns where he stood and follows him, a little slower than he runs. */ export const STARE = { r: 17, speed: 88, lasts: 1.1 };
+/** The living face burns where he stood and follows him, a little slower than he runs. */ export const STARE = { r: 17, speed: 88, lasts: 1.1, thin: 5 };
 /** Ash: how fast, how thick, how high. */ export const ASH = { speed: 165, r: 8, high: 15 };
 /** The great eye, and its look on the floor: how wide, how fast it follows him, how fast it walks away. */ export const EYE = { y: 140, r: 32, wide: 40, speed: 70, walk: 84 };
 /** A nail: half its width, how long it hurts, how long it sticks, and how long the floor it broke is gone. */ export const NAIL = { r: 15, hurts: .16, stays: .5, gone: 2.6 };
@@ -64,6 +64,8 @@ type Rules = typeof LEVELS.normal; const say = (f: Fight, kind: string, x: numbe
 /** How far it hangs open, 0 to 1. */ export const slumped = (f: Fight) => f.open <= 0 ? 0 : min(ease((SLUMP.beats[f.level] * BEAT - f.open) / .25), ease(f.open / .35));
 export const twisted = (f: Fight) => f.level === 'nightmare' || f.round > PHASES[f.phase].bars.length;
 /** Where a face hangs. */ export const place = (i: number): [number, number] => [X + (i ? 1 : -1) * FACE.x, FACE.y];
+/** Where the living face looks from, and the points of its look that are low enough to reach him. */ export const brow = (f: Fight): [number, number] => f.phase ? [X - 156, 152] : [X - FACE.x, FACE.y + 2];
+export function glance(f: Fight, to: number): [number, number][] { const [x, y] = brow(f), out: [number, number][] = []; for (let v = 6; v < 110; v += 8) out.push([to + (x - to) * v / y, v]); return out; }
 export const pupil = (i: number): [number, number] => [X + (i ? 1 : -1) * FIRE.x, FIRE.y];
 export const piece = (x: number) => clamp(floor((x - X + HALL) / TILE), 0, TILES - 1), middle = (i: number) => X + (i + .5) * TILE - HALL;
 /** The floor under a point: -Infinity where nobody looks. */ export const floorAt = (f: Fight, x: number): number => f.phase === 1 && abs(x - X) < HALL && f.floor[piece(x)].solid < .5 ? -Infinity : 0;
@@ -74,7 +76,7 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
   face(f, a, _L, h, dt) {
     const u = a.t - a.warn; if (u < -STARE.r / 100 - .2) a.x = clamp(h.x, X - HALL + 14, X + HALL - 14); if (!a.both && f.phase === 0 && f.real === null && u > -FACE.late) settle(f, f.hp[f.side > 0 ? 1 : 0] > 0 ? f.side > 0 ? 1 : 0 : f.side > 0 ? 0 : 1);
     if (u >= 0 && !a.n) { a.n = 1; const lives = a.both ? 2 : f.real; if (lives !== DEAD) { a.stare = a.x; say(f, 'gaze', a.x); } if (lives !== LIVING) { for (const d of [-1, 1]) f.ash.push({ x: X - d * (HALL + 14), d }); say(f, 'slam', X); } }
-    if (a.stare !== null) { a.stare += clamp(h.x - a.stare, -STARE.speed * dt, STARE.speed * dt); if (near(h, a.stare, STARE.r)) h.blow(a.stare, 'Its burning look'); } a.done = u > (a.stare === null ? .4 : STARE.lasts);
+    if (a.stare !== null) { a.stare += clamp(h.x - a.stare, -STARE.speed * dt, STARE.speed * dt); if (near(h, a.stare, STARE.r) || glance(f, a.stare).some(([x, y]) => touches(h, x, y, STARE.thin))) h.blow(a.stare, 'Its burning look'); } a.done = u > (a.stare === null ? .4 : STARE.lasts);
   },
   nail(f, a, _L, h) {
     const u = a.t - a.warn; if (u >= 0 && !a.n) { a.n = 1; say(f, 'spear', a.x); if (f.phase === 1) { const i = piece(a.x); f.broken[i] = NAIL.gone; f.floor[i].solid = f.floor[i].keep = 0; say(f, 'smear', middle(i)); } }
