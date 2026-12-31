@@ -8,11 +8,21 @@ vec3 film(float x){return .5+.5*cos(6.283*(x+vec3(0.,.33,.67)));}
 vec2 swirl(vec2 p,float t){for(int i=0;i<3;i++){float f=float(i)+1.;p+=vec2(sin(p.y*1.3/f+t*.7+f*1.7),cos(p.x*1.1/f-t*.6+f*2.3))*.55/f;}return p;}
 vec3 trip(float x){return mix(uVeinA,uVeinB,.5+.5*sin(x*6.283))+.35*film(x*.5+uT*.03)*length(uVeinA);}
 #include "abyss.glsl"
+// Four fingers as thick as towers, and a thumb, close over the window. Only their skin shows, where the light still finds it.
+float shutOut=0.;
+float bone(vec2 p,vec2 a,vec2 b,float r,float q,out float h){vec2 pa=p-a,ba=b-a;h=clamp(dot(pa,ba)/max(dot(ba,ba),1.),0.,1.);return length(pa-ba*h)-mix(r,q,h);}
+vec3 fingers(vec2 p,vec3 c){float cr=cos(uOutside.y),sr=sin(uOutside.y);p=mat2(cr,-sr,sr,cr)*(p-vec2(0,uOutside.z))+vec2(0,uOutside.z);p=floor(p/.6)*.6;float k=uOutside.x,D=1e3;vec2 at=vec2(0);
+ for(int i=0;i<5;i++){float f=float(i),late=clamp(k*1.45-(i<4?abs(f-1.)*.13:.16),0.,1.),up=late*late*(3.-2.*late),g=sin(uT*.8+f*1.7)*1.5;vec2 A,B,C,E;
+  if(i<4){float Y=170.-f*29.;A=vec2(135.,Y-4.);B=vec2(mix(150.,26.-5.*f,up),Y+9.+g);C=vec2(mix(140.,-42.+8.*abs(f-1.),up),Y-3.+g);E=C+vec2(-17.,-13.);}else{A=vec2(-140.,20.);B=vec2(mix(-150.,-62.,up),44.);C=vec2(mix(-140.,-30.,up),72.+g);E=C+vec2(15.,15.);}
+  float h1,h2,h3,d1=bone(p,A,B,12.,12.5,h1),d2=bone(p,B,C,12.5,10.,h2),d3=bone(p,C,E,8.,.6,h3),m=min(min(d1,d2),min(d3,min(length(p-B)-15.,length(p-C)-11.8)));
+  if(m<D){D=m;vec2 n=normalize(C-B+1e-3);at=vec2(dot(p-B,vec2(-n.y,n.x))/14.,dot(p-B,n)/16.+f*7.);if(d3<min(d1,d2))at.y=-90.;}}
+ shutOut=smoothstep(1.,-.4,D);if(D>0.)return c*(1.-.4*k*exp(-D*.12));float crease=pow(1.-abs(vn(vec2(at.x*.7,at.y*2.6))*2.-1.),5.),n=fbm(vec2(at.x*2.,at.y*4.)),lip=smoothstep(-3.5,-.3,D)*smoothstep(-.2,.9,at.x),round1=smoothstep(-.9,.9,at.x);if(at.y<-80.)return uHazeIn*.01;
+ return (uHazeIn*(.014+.13*round1*n)*(1.-.75*crease)+uHazeIn*lip*(.35+.65*n)*.8)*(1.-.6*smoothstep(.75,1.,k));}
 vec3 skyc(vec2 p){ // the light beyond, slowly marbling
  if(uSkyLens.x>0.)return abyss(p);
  float r=length((p-uWin)*vec2(1.,.85));vec3 c=mix(uHazeIn,uHazeOut,smoothstep(0.,mix(105.,220.,uSky),r));
  vec2 q=swirl(p*mix(.012,.0085,uSky),uT*.09);float m=fbm(q*1.6+vec2(uT*.015,0)),b=.5+.5*sin(m*22.+uT*.35);
- c*=.1+.62*m;c+=uSky*(mix(uVeinA,uVeinB,m)*pow(b,3.)*.3*smoothstep(20.,150.,p.y)+uHazeOut*b*.35);c*=1.-.35*(1.-uSky)*b*smoothstep(10.,70.,r);return c;}
+ c*=.1+.62*m;c+=uSky*(mix(uVeinA,uVeinB,m)*pow(b,3.)*.3*smoothstep(20.,150.,p.y)+uHazeOut*b*.35);c*=1.-.35*(1.-uSky)*b*smoothstep(10.,70.,r);if(uOutside.x>0.)c=fingers(p,c);return c;}
 vec3 shade(vec4 g0,vec4 g1,vec4 g2,vec2 p,float live,float k0){
  vec3 n=vec3(g0.xy*uRelief,0.);float l=length(n.xy);if(l>.985)n.xy*=.985/l;n.z=sqrt(max(.03,1.-dot(n.xy,n.xy)));vec3 P=vec3(p,g0.z),al=g1.rgb*g1.rgb,V=vec3(0,0,1);float ao=g2.y,gl=g1.a*uWet;
  vec4 s0=texture(uL0,uv),s1=texture(uL1,uv);float sh[8]=float[8](s0.x,s0.y,s0.z,s0.w,s1.x,s1.y,s1.z,s1.w);
@@ -42,7 +52,7 @@ void main(){
  vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);c=c*.8+heroLight(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0));
   // a hard rim keeps the player readable against anything
   float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.3,.46,.56)*(1.-min(1.,lum(c)*2.))*(.25+.75*smoothstep(-.2,.5,h0.y));cov=1.;}
- c+=l2.rgb*uScat*.32*(1.-.72*cov);if(uTrip.x>=0.||uMind.w>0.);else if(uSkyLens.x>0.){float a=sunAngle(p),R=uSkyLens.w;c+=mix(uHazeOut,uHazeIn,.75)*uHazeIn*l2.a*uShafts*(1.-.8*cov)*(w0.a>.5?.03*exp(-a*2.):.5*smoothstep(R*.98,R*1.05,a)*exp(-a*1.5));}else c+=uHazeIn*l2.a*uShafts*(1.-.7*cov);
+ c+=l2.rgb*uScat*.32*(1.-.72*cov);if(uTrip.x>=0.||uMind.w>0.);else if(uSkyLens.x>0.){float a=sunAngle(p),R=uSkyLens.w;c+=mix(uHazeOut,uHazeIn,.75)*uHazeIn*l2.a*uShafts*(1.-.8*cov)*(w0.a>.5?.03*exp(-a*2.):.5*smoothstep(R*.98,R*1.05,a)*exp(-a*1.5));}else c+=uHazeIn*l2.a*uShafts*(1.-.7*cov)*(1.-.93*shutOut*(1.-cov)*smoothstep(-300.,-420.,w0.a>.5?w0.z:-900.));
  // foreground growth, nearly black, catching only edges of light
  vec2 g=vec2(uGrid*uRes.x/uRes.y,uGrid);vec2 fp=uView.xy+(((floor(uv*g)+.5)/g)*2.-1.)*uView.zw;fp.x+=sin(fp.y*.03+uT*.4)*1.6;vec2 fu=vec2((fp.x-uView.x)/uView.z*.5+.5+uCam.x*.0011*sign(uv.x-.5)*0.,(fp.y-uView.y)/uView.w*.5+.5);fu=(fu-vec2(.5,.45))*(vec2(.66,.74)-uOpen*vec2(.12,.2))+vec2(.5,.45);fu.x+=uCam.x*.0007;
  vec4 f0=texture(uF0,fu);if(f0.a>.5&&uFrame>0.){vec4 f1=texture(uF1,fu),f2=texture(uF2,fu);vec2 n=f0.xy/f0.a;vec3 k=f1.rgb*f1.rgb*uAmbC*uAmb*.12;float side=max(0.,-n.x*sign(uv.x-.5));k+=(l2.rgb*1.2+uHazeIn*.12)*pow(side,1.6)*f2.y*(.3+f1.a*.6);k+=trip(f2.w*2.)*pow(.5+.5*cos(6.283*(f2.w*11.-uT*uFlowSpeed*.16)),30.)*(1.-f2.y)*smoothstep(.5,.8,vn(fp*.02+uT*.1))*uFlow*.12;c=mix(c,k,uFrame);cov*=1.-uFrame;}

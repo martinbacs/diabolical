@@ -1,0 +1,22 @@
+// Something outside: the Saint is dead, and the church moves. The first hint of whose hand it stands in.
+import { swing, type Frame, type Light, type Orbit } from '../../engine/renderer/Renderer'; import { Run } from '../../game/Run'; import { clamp, ease } from '../../game/combat'; import type { Film, Splash } from './film';
+const G = 42, STIR = 2.6, SHUT = 6.2, OPEN = 9.2;
+export function outside(splash: Splash): Film {
+  const run = new Run('normal', { saint: true, phase: 2 }) as any; run.onHit = (x: number, y: number) => splash(x, y, run.time); run.rise = 1; run.dark = 0; run.hero.x = -64; run.hero.dir = 1; run.fight.hp = 0; run.step(1 / 60, {}, 192); run.waves = []; run.heard.length = 0; run.jolt = 0; run.wait = 1.1;
+  const shut = (t: number) => ease((t - STIR) / (SHUT - STIR)) * (1 - ease((t - OPEN) / 2.2)), lean = (t: number) => -.115 * ease((t - STIR - 1.2) / 2.6) * (1 - ease((t - OPEN - .3) / 2.4)) + .004 * Math.sin(t * 9) * shut(t); let slide = 0; type Bone = { x: number; y: number; vx: number; vy: number; a: number; w: number; r: number }; const bones: Bone[] = [];
+  return { seconds: 13.2, places: run.places, step(t, dt) {
+    const out: [string, number][] = [], now = (a: number) => t >= a && t - dt < a, h = run.hero, tilt = lean(t); if (now(.3)) out.push(['collapse1', .6]); if (now(STIR)) out.push(['giantGroan1', .75]); if (now(STIR + 1.3)) out.push(['worldTurn1', .8]); for (const [a, k] of [[4.2, 1], [4.9, 2], [5.7, 3], [6.6, 1], [9.7, 2], [10.5, 3]]) if (now(a)) out.push(['rubble' + k, .7]); if (now(7.1)) out.push(['giantHeart1', 1]); if (now(8.0)) out.push(['giantHeart1', 1]); if (now(8.5)) out.push(['giantBreath2', .9]); if (now(OPEN)) out.push(['giantGroan2', .6]);
+    // The floor leans, and he has to brace himself; bones roll past him.
+    run.wait = Math.min(4.4, run.wait + dt * .6); const w = run.wait; run.step(dt, { left: t > 5.4 && t < 5.75 || t > 6.7 && t < 6.9, aim: t > STIR + .8 && t < 10 ? [64, 90] : [90, 0] }, 192); run.wait = w; const g = -tilt * 260; slide = g; if (h.grounded) h.x += clamp(g, -28, 28) * dt * .8;
+    if (t > 4 && t < 9.4 && Math.floor(t * 7) !== Math.floor((t - dt) * 7)) { const i = bones.length; bones.push({ x: -170 + (i * 83.7) % 330, y: 175, vx: 0, vy: 0, a: i, w: 0, r: 1.6 + (i * 1.37) % 2.2 }); } if (t > 3.8 && t < 10.8 && Math.floor(t * 4) !== Math.floor((t - dt) * 4)) splash(-150 + (t * 977) % 300, 205, run.time, 7);
+    for (const b of bones) { if (b.y > b.r) { b.vy -= 400 * dt; b.y += b.vy * dt; if (b.y <= b.r) { b.y = b.r; b.vy = Math.abs(b.vy) > 70 ? -b.vy * .28 : 0; if (b.r > 3 && b.vy) out.push(['bone' + (1 + bones.length % 3), .25]); } } else { b.vx += (g * 5 - b.vx * 1.1) * dt; b.w = -b.vx / 5; } b.x += b.vx * dt; b.a += b.w * dt; }
+    if (t > 4 && t < 10.5) run.jolt = Math.max(run.jolt, 1.1); for (const e of run.heard) out.push([e.kind, .8]); run.heard.length = 0; void slide; return out;
+  }, frame(t, look): Frame {
+    const f: Frame = run.frame(look, 192), k = shut(t), near = ease((t - .4) / 4) * (1 - ease((t - 10.6) / 2)), h = run.hero, o: Orbit = { x: 34 * Math.sin((t - 2) * .5) * near, y: -12 * near, far: 520, roll: lean(t), pivot: [0, 60, 0], zoom: 1.12 + .2 * near, at: [-10 * near, 108 - 8 * (1 - near) * .5] };
+    const F = f.foes as any; for (const b of bones) { const c = Math.cos(b.a) * b.r * 1.7, s = Math.sin(b.a) * b.r * 1.7; F.part([b.x - c, G + b.y - s, 48], b.r * .55, [b.x + c, G + b.y + s, 48], b.r * .45, b.r > 2.6 ? 3 : 2); }
+    // All the light in here comes through that window.
+    const late = ease((k - .45) / .55), dark = 1 - .93 * late; f.lights = f.lights.map((l: Light, i: number) => { const [x, y] = swing(o, l.at[0], l.at[1], Math.max(-480, l.at[2])); return { ...l, at: [x, y, l.at[2]] as [number, number, number], k: i === 0 ? l.k * (1 + 1.2 * k) : l.k * dark, range: i === 0 ? l.range * (1 + .5 * k) : l.range }; });
+    const C = f.colours = { ...f.colours }, dim = (c: number[], d: number) => c.map(x => x * d); C.amb = dim(C.amb, 1 - .75 * late); C.smoke = dim(C.smoke, 1 - .8 * late); C.hazeOut = dim(C.hazeOut, 1 - .6 * late); C.hazeIn = dim(C.hazeIn, 1.25 - 1.05 * late); C.veinA = dim(C.veinA, 1 - .8 * k); C.veinB = dim(C.veinB, 1 - .8 * k); const [wx, wy] = swing(o, 0, C.win[1], -480); C.win = [wx, wy]; const at = swing(o, f.focus[0], f.focus[1], 60); void h;
+    return { ...f, orbit: o, outside: k, focus: at, fade: 0, waves: [], open: 1 };
+  } };
+}
