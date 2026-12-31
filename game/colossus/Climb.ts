@@ -8,11 +8,11 @@ export const CHECKPOINTS = [START, 905, 1345, 1735];
 export const floorAt = (s: number) => WOUNDS.some(([a, b]) => s > a && s < b) ? -Infinity : 0;
 /** The great look back: when it begins, when the eyes open, when it roars, when he is back in play. */ export const REVEAL = { at: 590, eyes: [3, 3.4, 3.8], roar: 4.6, hold: 6.3, end: 8.4 };
 /** The slaps come between these two, and nobody leaves before the third. */ export const SWAT = { from: 900, to: 1295, slaps: 3, every: 2.5, warn: 1.25, lock: .6, down: .55 };
-export const ARENA = { x: 1515, half: 178, from: 1420, turn: 9 };
+export const ARENA = { x: 1515, half: 178, from: 1420, turn: 9, /** Seconds of the turn in which nothing attacks, so that he can look. */ still: 5 };
 export const RAKE = { from: 1790, behind: 330, speed: 94, reach: FINGERS[3] + FINGER };
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }), A = ARENA.x;
 const SPAWNS: Spawn[] = [at('husk', 330), at('husk', 440), at('moth', 520, { deep: true, y: 150 }), at('husk', 575), at('husk', 1270), at('husk', 1330),
-  at('husk', 1890), at('throat', 1925), at('moth', 2080, { deep: true, y: 160 }), at('throat', 2125), at('husk', 2330), at('throat', 2385), at('moth', 2520, { deep: true, y: 150 }), at('throat', 2720), at('husk', 2765), at('moth', 2900, { deep: true, y: 150 }), at('throat', 2935), at('husk', 3105)];
+  at('throat', 1880), at('moth', 2060, { deep: true, y: 160 }), at('husk', 2125), at('husk', 2300), at('throat', 2335), at('moth', 2520, { deep: true, y: 150 }), at('husk', 2705), at('moth', 2880, { deep: true, y: 150 }), at('husk', 2925), at('husk', 3105)];
 const WAVES: Spawn[][] = [[at('husk', A + 330), at('husk', A - 330), at('moth', A + 90, { y: 230 })], [at('throat', A - 95), at('husk', A + 340), at('husk', A + 400), at('moth', A - 120, { deep: true, y: 170 })], [at('throat', A + 110), at('moth', A - 160, { y: 230 }), at('moth', A + 170, { y: 240 }), at('husk', A - 340), at('husk', A + 360)]];
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
 const REST: Pose = { fore: 0, elbow: .82 }, STEEP: Pose = { fore: 1.5, elbow: -.5 }, BENDS: [number, Pose][] = [[1700, STEEP], [2150, { fore: 1.2, elbow: -.75 }], [2650, { fore: .8, elbow: .1 }], [3150, { fore: .45, elbow: .55 }]];
@@ -46,7 +46,7 @@ export class Climb {
     }
     // The arm rises under him. He fights on, level; the world goes over.
     if (this.wave < 0 && alive && this.slaps >= SWAT.slaps && !this.slap && h.x > ARENA.from) { this.wave = 0; this.pause = .5; say('warn'); }
-    if (this.locked) { if (this.wave > 0 && this.turn < 0) { this.turn = 0; say('worldTurn'); say('giantGroan'); } if (!y.foes.length && (this.pause -= dt) <= 0) { const w = WAVES[this.wave]; if (this.pause > -50) { w.forEach(spawn); this.pause = -100; } else { this.wave++; this.pause = .7; if (!this.locked) say('clear'); } } }
+    if (this.locked) { if (this.wave > 0 && this.turn < 0) { this.turn = 0; say('worldTurn'); say('giantGroan'); } if (!y.foes.length && !(this.turn >= 0 && this.turn < ARENA.still) && (this.pause -= dt) <= 0) { const w = WAVES[this.wave]; if (this.pause > -50) { w.forEach(spawn); this.pause = -100; } else { this.wave++; this.pause = .3; if (!this.locked) say('clear'); } } }
     if (this.turn >= 0 && this.turn < ARENA.turn) { const b = this.turn; this.turn += dt * (this.locked ? 1 : 1.6); if (b < 5 && this.turn >= 5) say('rubble'); }
     this.pose = this.held(h.x);
     // Now the hand. It is slower than he runs, and faster the further it is behind.

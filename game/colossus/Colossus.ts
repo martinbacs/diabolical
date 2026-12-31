@@ -2,19 +2,19 @@
 import type { Frame, Light, Piece } from '../../engine/renderer/Renderer'; import type { Mesh } from '../../engine/renderer/Deep'; import type { Look } from '../../engine/renderer/settings'; import type { World } from '../../engine/core/Stage'; import type { Sprite } from '../../engine/renderer/Sprites';
 import { colours } from '../Encounter'; import { THEMES, lin } from '../levels/themes'; import { Limbs } from '../player/Limbs'; import { Hero, SHOULDER, type Keys } from '../player/Hero'; import { Marks } from '../Marks';
 import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat'; import { heart, type Yard } from '../enemies/Brood'; import { drawFoe, putter } from '../enemies/draw'; import { BROOD } from '../enemies/carvings';
-import * as Up from './Climb'; import * as Crown from './CrownFight'; import * as Down from './Fall'; import * as Giant from './giant'; import { EYES, FINGERS, HALO_Y, RING, TILE, TILES, WOUNDS } from './shape';
-import { CROWN_SHOT, Camera, HEAD, T as TAN, add, between, cross, eyeOnPlane, lift, mixShot, onArm, onHalo, unit, type Shot, type Spot, type V3 } from './space'; import { gullet, winding } from './throat';
+import * as Up from './Climb'; import * as Crown from './CrownFight'; import * as Down from './Fall'; import * as Giant from './giant'; import { EYES, FINGERS, RING, TILE, TILES, WOUNDS } from './shape';
+import { CROWN_SHOT, Camera, T as TAN, add, between, eyeOnPlane, lift, mixShot, onArm, onHalo, type Shot, type Spot, type V3 } from './space'; import { gullet, winding } from './throat';
 export type Scene = 'climb' | 'throw' | 'crown' | 'swallow' | 'fall' | 'won';
 /** For starting anywhere: a checkpoint of the climb, an eye phase of the fight, or the fall. */ export interface From { checkpoint?: number; crown?: number; fall?: boolean }
 const ASP = 16 / 9, THROW = 4.2, SWALLOW = 5, DEEP: Shot = { half: 150, x: 0, y: 0, yaw: 0, pitch: 0, roll: 0 }, HOLE: Spot = { p: [0, 0, 0], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
-const CLOSE: Shot = { half: 80, x: 26, y: 44, yaw: -.24, pitch: .04, roll: 0 }, WALK: Shot = { half: 122, x: 24, y: 70, yaw: -.08, pitch: .06, roll: 0 }, VAST: Shot = { half: 3300, x: 1500, y: 900, yaw: 0, pitch: 0, roll: 0 }, SWAT: Shot = { half: 200, x: 0, y: 118, yaw: -.12, pitch: .1, roll: 0 }, TURN: Shot = { half: 172, x: 0, y: 100, yaw: .12, pitch: .06, roll: 0 }, RUN: Shot = { half: 158, x: -14, y: 86, yaw: .34, pitch: .12, roll: 0 }, RING_SHOT: Shot = { ...CROWN_SHOT, x: 0, yaw: 0, pitch: 0, roll: 0 };
+const CLOSE: Shot = { half: 80, x: 26, y: 44, yaw: -.24, pitch: .04, roll: 0 }, WALK: Shot = { half: 122, x: 24, y: 70, yaw: -.08, pitch: .06, roll: 0 }, VAST: Shot = { half: 3300, x: 1500, y: 900, yaw: 0, pitch: 0, roll: 0 }, SWAT: Shot = { half: 200, x: 0, y: 118, yaw: -.12, pitch: .1, roll: 0 }, TURN: Shot = { half: 172, x: 0, y: 100, yaw: .12, pitch: .06, roll: 0 }, OVER: Shot = { half: 2700, x: 900, y: -900, yaw: 0, pitch: 0, roll: 0 }, RUN: Shot = { half: 158, x: -14, y: 86, yaw: .34, pitch: .12, roll: 0 }, RING_SHOT: Shot = { ...CROWN_SHOT, x: 0, yaw: 0, pitch: 0, roll: 0 };
 export class Colossus implements World {
   time = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number) => void = () => {}; readonly places = [...Object.keys(BROOD), 'hide']; readonly meshes = Giant.FILES;
   hero = new Hero(); scene: Scene = 'climb'; health: number; deaths = 0; seconds = 0; heard: Event[] = []; still = false; climb: Up.Climb; fight: Crown.Fight | null = null; fall: Down.Fall | null = null; checkpoint = 0;
   /** Seconds in this scene. */ since = 0; private wait = 0; private dark = 1; private hurt = 0; private jolt = 0; private born = 0; private safe = 0; private flat = 0;
-  readonly camera = new Camera(); private shot: Shot = CLOSE; private camS = 0; private spot: Spot = HOLE; private air: Spot | null = null; private from: Spot = HOLE; private dropped = 0;
+  readonly camera = new Camera(); private shot: Shot = CLOSE; private camS = 0; private spot: Spot = HOLE; private air: Spot | null = null; private from: Spot = HOLE; private dropped = 0; private burning = false;
   private events: Event[] = []; private yard!: Yard; private target: Target; private was = { ground: true, stride: 0, dash: false, winded: false };
-  private limbs = new Limbs(700); private foeLimbs = new Limbs(700); private marks = new Marks(700);
+  private limbs = new Limbs(); private foeLimbs = new Limbs(); private marks = new Marks(700);
   constructor(readonly level: Level = 'normal', from: From = {}) {
     this.health = LEVELS[level].lives; const h = this.hero, me = this; h.bounds = [-1e9, 1e9];
     this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: x => me.blow(x) };
@@ -41,13 +41,13 @@ export class Colossus implements World {
     const c = this.climb; switch (c.part) {
       case 'offering': return mixShot(CLOSE, WALK, ease((this.hero.x - 260) / 330));
       case 'reveal': { const t = c.reveal, k = ease(t / 3.5) * (1 - ease((t - Up.REVEAL.hold) / (Up.REVEAL.end - Up.REVEAL.hold))); return mixShot(WALK, VAST, k); }
-      case 'swat': return this.hero.x > Up.SWAT.from - 40 ? SWAT : WALK; case 'turning': return TURN; default: return c.rake === null ? TURN : RUN;
+      case 'swat': return this.hero.x > Up.SWAT.from - 40 ? SWAT : WALK; case 'turning': { const t = c.turn; return t < 0 ? TURN : mixShot(TURN, OVER, ease(t / 1.9) * (1 - ease((t - 3.4) / 1.9))); } default: return c.rake === null ? TURN : RUN;
     }
   }
   private look() {
     const e = this.scene, t = this.since; if (e === 'climb') this.spot = onArm(this.camS, this.climb.pose); else if (e === 'crown') { this.spot = onHalo(this.camS); } else if (e === 'fall' || e === 'won') { this.spot = HOLE; this.shot = DEEP; }
     else if (e === 'throw') { // one slow turn around him, past the whole of its face
-      const k = ease(t / THROW), a = this.from, b = onHalo(0), q = between(a, b, k), up = Math.sin(Math.PI * Math.min(1, t / THROW)); q.p = add(add(q.p, [0, 1, 0], 520 * up), [0, 0, 1], 1250 * up); this.air = this.spot = q; const s = mixShot(mixShot(RUN, { ...VAST, half: 520, x: 0, y: 60 }, ease(t / 1.1)), RING_SHOT, ease((t - THROW + 1.3) / 1.3)); this.shot = { ...s, yaw: this.still ? s.yaw * (1 - k) : s.yaw * (1 - k) - Math.PI * 2 * ease((t - .25) / (THROW - .5)), pitch: s.pitch + .32 * up };
+      const k = ease(t / THROW), a = this.from, b = onHalo(0), q = between(a, b, k), up = Math.sin(Math.PI * Math.min(1, t / THROW)); q.p = add(add(q.p, [0, 1, 0], 520 * up), [0, 0, 1], 1250 * up); this.air = this.spot = q; const s = mixShot(mixShot(RUN, { ...VAST, half: 380, x: 0, y: 40 }, ease(t / 1.1)), RING_SHOT, ease((t - THROW + 1.3) / 1.3)); this.shot = { ...s, yaw: this.still ? s.yaw * (1 - k) : s.yaw * (1 - k) - Math.PI * 2 * ease((t - .25) / (THROW - .5)), pitch: s.pitch + .32 * up };
     } else { const k = ease((t - 1.1) / (SWALLOW - 1.5)), m = this.maw(), b: Spot = { ...this.from, p: m }; const q = between(this.from, b, k); q.p = add(q.p, [0, 1, 0], 330 * Math.sin(Math.PI * k) * (1 - k * .4)); this.air = this.spot = q; this.shot = mixShot(mixShot(RING_SHOT, { half: 640, x: 0, y: 40, yaw: 0, pitch: 1.05, roll: 0 }, ease((t - .9) / 1.7)), { half: 90, x: 0, y: 20, yaw: 0, pitch: 1.35, roll: 0 }, ease((t - 2.7) / 2)); }
     this.camera.aim(this.spot, this.shot, ASP);
   }
@@ -62,7 +62,7 @@ export class Colossus implements World {
     this.events.length = 0; this.time += dt; this.since += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, c = this.climb, e = this.scene; if (e === 'climb') h.bounds = c.bounds; else h.bounds = [-1e9, 1e9];
     if (e === 'climb') h.gust = c.locked && c.turn > 0 && c.turn < Up.ARENA.turn ? -30 * Math.sin(c.turn / Up.ARENA.turn * Math.PI) : 0;
     h.update(dt, e === 'won' ? {} : keys, Math.max(half, 300), this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 6 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
-    if (e === 'climb') this.rise(dt); else if (e === 'crown') this.ring(dt); else if (e === 'throw') { h.x = 0; h.y = Math.min(0, 0) - 24 * (1 - ease((this.since - THROW + .5) / .5)); if (this.since >= THROW) { h.flung = false; h.rise(0, 0); h.grounded = true; this.camS = 0; this.shot = RING_SHOT; this.enter(0, true); this.say('landHalo', 0); this.jolt = 7; } }
+    if (e === 'climb') this.rise(dt); else if (e === 'crown') this.ring(dt); else if (e === 'throw') { h.x = 0; h.y = -24 * (1 - ease((this.since - THROW + .5) / .5)); if (this.since >= THROW) { h.flung = false; h.rise(0, 0); h.grounded = true; this.camS = 0; this.shot = RING_SHOT; this.enter(0, true); this.say('landHalo', 0); this.jolt = 7; } }
     else if (e === 'swallow') this.gulp(dt); else if (e === 'fall') this.drop(dt, keys);
     this.steps(dt); this.follow(dt); this.look();
     for (const q of this.events) this.react(q); this.heard.push(...this.events); if (this.heard.length > 200) this.heard.splice(0, 100);
@@ -70,7 +70,7 @@ export class Colossus implements World {
   }
   private steps(dt: number) { const h = this.hero, w = this.was; if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && Math.abs(h.vx) > 40) { w.stride += Math.abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded; }
   private follow(dt: number) {
-    const h = this.hero; if (this.scene === 'climb') { const c = this.climb, goal = c.locked ? Up.ARENA.x + (h.x - Up.ARENA.x) * .35 : h.x + (c.part === 'reveal' ? 0 : h.dir * 14); this.camS += (goal - this.camS) * Math.min(1, dt * 4); const w = this.want(), k = c.part === 'reveal' ? 1 : Math.min(1, dt * 1.9); this.shot = mixShot(this.shot, w, k); }
+    const h = this.hero; if (this.scene === 'climb') { const c = this.climb, goal = c.locked ? Up.ARENA.x + (h.x - Up.ARENA.x) * .35 : h.x + (c.part === 'reveal' ? 0 : h.dir * 14); this.camS += (goal - this.camS) * Math.min(1, dt * 4); const w = this.want(), k = c.part === 'reveal' || c.locked && c.turn > 0 && c.turn < 5.4 ? .35 : Math.min(1, dt * 1.9); this.shot = mixShot(this.shot, w, k); }
     else if (this.scene === 'crown') { this.camS += (h.x - this.camS) * Math.min(1, dt * 5); this.shot = mixShot(this.shot, RING_SHOT, Math.min(1, dt * 3)); }
   }
   private pit(back: (x: number) => number) { const h = this.hero; if (h.y > -75 || this.dying) return; h.safe = 0; this.lose(); if (this.health > 0) { h.rise(back(h.x), 34); h.grounded = false; } }
@@ -81,7 +81,7 @@ export class Colossus implements World {
     if (c.done && this.scene === 'climb') { this.from = onArm(h.x, c.pose); this.fresh('throw'); this.checkpoint = 4; h.flung = true; h.x = h.y = 0; this.say('throw', 0); this.say('giantGroan', 0); this.jolt = 9; }
   }
   private ring(dt: number) {
-    const f = this.fight!, h = this.hero; if (this.dying) return; h.x += f.wind * dt; const phase = f.phase; Crown.step(f, this.target, dt, this.camS); for (const e of f.events) this.say(NAMES[e.kind] ?? e.kind, e.kind === 'hit' || e.kind === 'coalLand' || e.kind === 'spark' ? e.x : h.x, e.y); for (const a of f.attacks) if (a.kind === 'gaze' && a.t - a.warn >= 0 && a.t - a.warn < dt) this.say('beam', h.x); if (f.phase !== phase) this.health = this.max;
+    const f = this.fight!, h = this.hero; if (this.dying) return; h.x += f.wind * dt; const phase = f.phase; Crown.step(f, this.target, dt, this.camS); for (const e of f.events) this.say(NAMES[e.kind] ?? e.kind, e.kind === 'hit' || e.kind === 'coalLand' || e.kind === 'spark' ? e.x : h.x, e.y); const burns = f.attacks.some(a => a.kind === 'breath' && a.t > a.warn && a.t < a.warn + a.long); if (this.burning && !burns) this.say('breathEnd', h.x); this.burning = burns; if (f.phase !== phase) this.health = this.max;
     if (!f.won) this.pit(Crown.firm); if (f.won && (this.wait = f.won && this.since > 0 ? this.wait + dt : 0) > 1.5) { this.wait = 0; this.from = onHalo(h.x); this.flat = h.x; const g = this.fight; this.fresh('swallow'); this.fight = g; this.dropped = 0; this.say('haloBreak', h.x); }
   }
   /** The halo goes to pieces and he drops into its mouth. */
@@ -99,22 +99,22 @@ export class Colossus implements World {
   /** A flat point on the stage. */ private show(x: number, y: number, z = 0) { return this.camera.see(lift(this.at(x), y, z)); }
   private react(e: Event) {
     const k = e.kind, puff = (x: number, y: number) => { const p = this.scene === 'fall' ? this.camera.see([x, y, 0]) : this.show(x, y); if (p.k > .3) this.onHit(p.x, p.y); };
-    if (k === 'hit' || k === 'spark' || k === 'coalLand') puff(e.x, e.y + 2); if (k === 'enemyDie' || k === 'cocoon' || k === 'hurt') { puff(e.x, e.y); puff(e.x, e.y); } if (k === 'dust') { puff(e.x - 18, 3); puff(e.x + 18, 3); }
+    if (k === 'hit' || k === 'spark' || k === 'weepLand') puff(e.x, e.y + 2); if (k === 'enemyDie' || k === 'cocoon' || k === 'hurt') { puff(e.x, e.y); puff(e.x, e.y); } if (k === 'dust') { puff(e.x - 18, 3); puff(e.x + 18, 3); }
     if (k === 'handSlap') this.jolt = 10; if (k === 'giantRoar') this.jolt = 7; if (k === 'eyeBurst') { this.jolt = 12; for (let i = 0; i < 9; i++) puff(e.x + Math.sin(i * 2.4) * 30, e.y + Math.cos(i * 3.1) * 30); this.hurt = 1; } if (k === 'haloBreak') this.jolt = 12; if (k === 'gullet') this.jolt = 3; if (k === 'hit' && this.fight) this.hurt = Math.max(this.hurt, .2);
   }
 
   frame(look: Look, _half: number): Frame {
-    const T = THEMES.giant, C = colours('giant'), t = this.time, at = Math.floor(t * look.animFps) / look.animFps, h = this.hero, cam = this.camera, m = this.marks, F = this.foeLimbs, l: Light[] = [], c = lin, flick = .85 + .15 * Math.sin(t * 9) * Math.sin(t * 5.3), fire = c(T.fire), pieces: Piece[] = [], put = putter(pieces), fell = this.scene === 'fall' || this.scene === 'won', k0 = 108 / this.shot.half; m.clear(); F.n = 0;
+    const T = THEMES.giant, C = colours('giant'), t = this.time, at = Math.floor(t * look.animFps) / look.animFps, h = this.hero, cam = this.camera, m = this.marks, F = this.foeLimbs, l: Light[] = [], c = lin, flick = .85 + .15 * Math.sin(t * 9) * Math.sin(t * 5.3), pieces: Piece[] = [], put = putter(pieces), fell = this.scene === 'fall' || this.scene === 'won', k0 = 108 / this.shot.half; m.clear(); F.n = 0;
     const g = h.build(this.limbs, 0, 0), sprites = h.sprites(t, 0, 0), meshes: Mesh[] = []; let win: [number, number];
     if (fell) win = this.under(l, m, F, put, meshes, sprites, flick);
     else {
       win = Giant.sunAt(cam); const head = this.head(), beat = Math.max(0, Math.sin(t * 2.2)) ** 6; meshes.push(Giant.body(.7 + .5 * beat), ...Giant.head(head, .6 + .4 * beat), ...Giant.arm(this.climb.pose), ...Giant.OTHERS); const lit = this.scene === 'climb' ? .55 : 1;
       l.push({ at: [clamp(win[0], -190, 190), clamp(win[1], 40, 260), -200], range: 640, color: c(T.key), k: 5, air: .0001 }, { at: [-210, 215, 85], range: 430, color: c(T.key), k: 2.6 * lit, air: .0001 }, { at: [240, 40, -10], range: 360, color: c(T.fill), k: 2.8, air: .04 });
       if (this.scene === 'climb') this.arm(l, m, F, put, meshes, at, flick); else if (this.scene === 'crown') this.crown(l, m, meshes, flick); else this.between(l, meshes, m, flick);
-      this.flatten(pieces, F, m); const L = (n: number) => this.limbs.n = n; void L; this.flatten([], this.limbs, null); for (const s of sprites) { const q = this.show(s.x, s.y), sp = this.at(s.x); s.x = q.x; s.y = q.y; s.scale *= q.k; s.z *= Math.min(1.4, q.k); s.angle = cam.lean(sp); }
+      this.flatten(pieces, F, m); this.flatten([], this.limbs, null); for (const s of sprites) { const q = this.show(s.x, s.y), sp = this.at(s.x); s.x = q.x; s.y = q.y; s.scale *= q.k; s.z *= Math.min(1.4, q.k); s.angle = cam.lean(sp); }
       const eye = this.show(g.slit[0] + h.dir * 9, g.slit[1]), shot = h.shots[h.shots.length - 1]; l.splice(3, 0, { at: [eye.x, eye.y, 66], range: Math.max(30, 62 * k0), color: c('#59e6ff'), k: (.8 + h.fire * 1.5) * (k0 < .2 ? 2.4 : 1), air: k0 < .2 ? 1.2 : .18 }); if (shot) { const q = this.show(shot.x, shot.y); l.splice(4, 0, { at: [q.x, q.y, 58], range: 80 * Math.max(.5, k0), color: c('#59e6ff'), k: 1.6, air: .35 }); }
     }
-    const j = this.still ? 0 : this.jolt, focus = fell ? cam.see([h.x, h.y, 0]) : this.show(h.x, h.y + 24); if (l.length > 8) l.length = 8; void fire; void sprites;
+    const j = this.still ? 0 : this.jolt, focus = fell ? cam.see([h.x, h.y, 0]) : this.show(h.x, h.y + 24); if (l.length > 8) l.length = 8;
     return { marks: m, time: t, cam: 0, ground: -9999, pieces, limbs: this.limbs, foes: F, sprites, lights: l, colours: { ...C, win }, hurt: Math.min(1, this.hurt), beat: 0, focus: [focus.x, focus.y], calm: .12, scene: Giant.scene(cam, meshes, .15, fell), fade: this.scene === 'won' ? 1 : clamp(Math.max(ease(this.dark), this.dying ? ease((this.wait - 1.2) / .5) : 0), 0, 1), shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * .6] };
   }
   /** From the flat road to the picture: moves, leans and sizes everything drawn on it. */
@@ -142,7 +142,7 @@ export class Colossus implements World {
       if (a.kind === 'breath' && u >= 0) { const e = home(a.edge), L = u < a.long ? 1 : 1 - ease((u - a.long) / .8), mouth = Crown.mouthOnPlane(cs + Crown.way(f.face, cs), cs); for (let i = 0; i < 46; i++) { const x = e - a.dir * i * 13, w = Math.sin(t * 11 + i * 1.7); if (Math.abs(x - cs) < 350) m.fire(x, -4, 12, (i < 3 ? 60 + 25 * i : 104 + 26 * w) * L, i * 5 + 1); } if (mouth && u < a.long) for (const d of [-60, 0, 60]) m.beam(mouth[0], mouth[1], home(a.x) + d, 6, 26, 1); const q = this.show(e, 40); if (l.length < 7) l.push({ at: [clamp(q.x, -230, 230), q.y, 62], range: 190, color: fire, k: 3.6 * L * flick, air: .6 }); }
     }
     for (const o of f.coals) { const k = o.t / o.fly, e = eyeOnPlane(o.eye, cs + Crown.way(f.face, cs), cs) ?? [cs, 330], X = home(o.x), q = k * k; m.coal(e[0] + (X - e[0]) * k, e[1] * (1 - q) + 60 * Math.sin(Math.PI * k) * (1 - k), 14, 1 - k, o.x); }
-    for (const q of f.fires) m.fire(home(q.x), -2, 10, 30 * (1 - q.t / .9), q.x); for (const b of f.bolts) m.bolt(b.x, b.y, b.vx, b.vy, 5.5); void HEAD; void HALO_Y; void TILE;
+    for (const q of f.fires) m.fire(home(q.x), -2, 10, 30 * (1 - q.t / .9), q.x); for (const b of f.bolts) m.bolt(b.x, b.y, b.vx, b.vy, 5.5);
   }
   private between(l: Light[], meshes: Mesh[], m: Marks, flick: number) {
     const fire = lin(THEMES.giant.fire), t = this.since, p = this.camera.see(this.maw()); void m; if (p.k > 0 && this.scene === 'swallow') l.push({ at: [clamp(p.x, -200, 200), clamp(p.y, 0, 216), 40], range: 260, color: fire, k: 5 * ease(t / 1.4) * flick, air: .6 });
@@ -151,7 +151,7 @@ export class Colossus implements World {
   private under(l: Light[], m: Marks, F: Limbs, put: ReturnType<typeof putter>, meshes: Mesh[], sprites: Sprite[], flick: number): [number, number] {
     const f = this.fall!, h = this.hero, T = THEMES.giant, far = Down.travel(f.t), cam = this.camera, fire = lin(T.fire), cy = lin('#59e6ff'), at = (x: number, y: number, z: number) => { const [a, b] = winding(far, z); return cam.see([x + a, y + b, -z]); }; meshes.push(...gullet(far, f.gates)); this.limbs.n = 0;
     const me = cam.see([h.x, h.y, 0]), end = at(0, 0, 2600); for (const s of sprites) { const q = cam.see([s.x, s.y, 0]); s.x = q.x; s.y = q.y; s.scale *= q.k; }
-    l.push({ at: [end.x, end.y, -160], range: 420, color: fire, k: 3 + 6 * f.heat, air: .25 + .7 * f.heat }, { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: .0001 }, { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: .0001 }, { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: .2 });
+    l.push({ at: [end.x, end.y, -160], range: 420, color: fire, k: 3 + 6 * f.heat, air: .25 + .7 * f.heat }, { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: .0001 }, { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: .0001 }, { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: .05 });
     const flyers = [...f.moths].sort((a, b) => b.z - a.z); for (const q of flyers) { const p = at(q.x, q.y, q.z), S = 17 * p.k, flap = Math.sin(this.time * 17 + q.id) * .7, z = 40 * p.k - q.z * .02; if (S < .7) continue; put('wing', p.x, p.y + 2 * p.k, flap, z - 6, 1, S * 1.35); put('wing', p.x, p.y + 2 * p.k, -flap, z - 6, -1, S * 1.35); put('moth', p.x, p.y, Math.sin(this.time * 3 + q.id) * .3, z, 1, S * 1.1); }
     const close = flyers[flyers.length - 1]; if (close) { const p = at(close.x, close.y, close.z); l.push({ at: [p.x, p.y, 50], range: 60 + 60 * p.k, color: lin('#ff7a4a'), k: 2 * flick + close.pain * 2, air: .3 }); }
     for (const e of f.embers) { const p = at(e.x, e.y, e.z); m.coal(p.x, p.y, Math.max(1.2, 15 * p.k), 0, e.dx * 900); } const e0 = f.embers[0]; if (e0) { const p = at(e0.x, e0.y, e0.z); l.push({ at: [p.x, p.y, 60], range: 60 + 90 * p.k, color: fire, k: 2.6 * flick, air: .4 }); }
@@ -159,6 +159,5 @@ export class Colossus implements World {
     return [end.x, end.y];
   }
 }
-/** What the fight's events are called in the sound list. */
-const NAMES: Record<string, string> = { warnGaze: 'gaze', warnWeep: 'weep', warnTeeth: 'warnSpit', warnSlap: 'handRise', warnBreath: 'inhale', gaze: 'gazeLand', slam: 'handSlap', break: 'eyeBurst', bossDie: 'giantDie', phase: 'giantHurt' };
-void unit; void cross;
+/** What the fight's events are called in the sound list. The giant sounds bigger than the Saint. */
+const NAMES: Record<string, string> = { coal: 'weep', coalLand: 'weepLand', spit: 'teeth', slam: 'handSlap', break: 'eyeBurst', bossDie: 'giantDie' };

@@ -42,7 +42,7 @@ export class Camera {
   pick([x, y]: [number, number], q: Spot): [number, number] { const d = add(add([-this.back[0], -this.back[1], -this.back[2]], this.right, x * T / 108), this.up, (y - 108) * T / 108), n = dot(d, q.n); if (abs(n) < .05) return [0, 0]; const h = sub(add(this.eye, d, dot(sub(q.p, this.eye), q.n) / n), q.p); return [dot(h, q.t), dot(h, q.u)]; }
 }
 /** How the camera sees the fight on the halo: how much, and how high above the halo it looks. */
-export const CROWN_SHOT = { half: 172, y: 108 };
+export const CROWN_SHOT = { half: 205, y: 130 };
 /** Where an eye seems to be from the road, as a point (s, y) that shots must pass. face: where on the halo the head looks. cam: where on the halo the camera is. Null when it is turned away. */
 export function eyeOnPlane(i: number, face: number, cam: number): [number, number] | null {
   const a = (face - cam) / RING, [ex, ey, ez0] = EYES[i], ez = ez0 + 30, x = ex * cos(a) + ez * sin(a), z = ez * cos(a) - ex * sin(a); if (z < 60) return null; const D = CROWN_SHOT.half / T, k = D / (D + RING - z); return [cam + x * k, CROWN_SHOT.y + (ey - HALO_Y - CROWN_SHOT.y) * k];
