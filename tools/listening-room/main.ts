@@ -4,8 +4,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text: string, run: () => void, cls = '') => { const b = make('button', text, cls); b.type = 'button'; b.onclick = run; return b; };
 
-const ABOUT: Record<TrackName, string> = { zone: 'First zone', boss: 'First boss' };
-const PLACES: Record<TrackName, [number, string][]> = { zone: [[0, 'Intro'], [4, 'Beat'], [12, 'Fuller']], boss: [[0, 'Intro'], [4, 'Phase 1'], [12, 'Phase 2'], [20, 'Phase 3']] };
+const ABOUT: Record<TrackName, string> = { zone: 'First zone', boss: 'First boss', gates: 'Third zone' };
+const PLACES: Record<TrackName, [number, string][]> = { zone: [[0, 'Intro'], [4, 'Beat'], [12, 'Fuller']], boss: [[0, 'Intro'], [4, 'Phase 1'], [12, 'Phase 2'], [20, 'Phase 3']], gates: [[0, 'Intro'], [4, 'In step'], [8, 'Apart'], [12, 'Fuller']] };
 let current: TrackName | null = null; const rows = {} as Record<TrackName, { go: HTMLButtonElement; canvas: HTMLCanvasElement; shape: number[]; bars: number }>;
 
 async function play(name: TrackName, bar = 0) {
@@ -24,6 +24,7 @@ for (const name of Object.keys(TRACKS) as TrackName[]) {
   canvas.onclick = e => { const r = canvas.getBoundingClientRect(); void play(name, Math.floor((e.clientX - r.left) / r.width * bars)); };
   top.append(go, make('h2', t.name), make('p', `${ABOUT[name]}, ${t.bpm} beats a minute`), jumps); box.append(top, canvas, marks); $('tracks').append(box); rows[name] = { go, canvas, shape: t.shape.match(/../g)!.map(v => Number(v) / 99), bars };
   for (const [bar, label] of PLACES[name]) { const m = make('span', label); m.style.left = `${bar / bars * 100}%`; if (name === 'boss' || bar) marks.append(m); }
+  if (name === 'gates') { const look = button('Look', () => { const on = look.getAttribute('aria-pressed') !== 'true'; look.setAttribute('aria-pressed', String(on)); audio.gaze(on ? 1 : 0); }); look.setAttribute('aria-pressed', 'false'); jumps.append(look); }
   if (name === 'boss') for (let i = 0; i < 3; i++) jumps.append(button(`Phase ${i + 1}`, () => { if (current === 'boss') audio.phase(i); else void play('boss', TRACKS.boss.sections[i + 1].from); }));
 }
 function draw() {
@@ -47,6 +48,7 @@ const BOARD: [string, [SoundName, string][]][] = [
   ['Its heart', [['knotBurst', 'Knot bursts'], ['caulTear', 'Skin tears'], ['fangBreak', 'Tooth snaps'], ['warnWave', 'Lump in a vessel'], ['wave', 'Fire runs out'], ['warnClot', 'It gags'], ['clot', 'Spits a clot'], ['clotHop', 'Clot hops'], ['clotBurst', 'Clot bursts'], ['warnJet', 'Valve strains'], ['jet', 'Jet'], ['jetEnd', 'Jet ends'], ['warnClench', 'Ribs creak'], ['clench', 'Spikes'], ['warnFlood', 'Everything swells'], ['flood', 'Floor burns'], ['warnSpear', 'Rib draws back'], ['spear', 'Rib stabs'], ['warnGush', 'Valve gurgles'], ['gush', 'Gush'], ['gushEnd', 'Gush ends'], ['heartBreak', 'Heart cracks'], ['heartDie', 'Heart dies']]],
   ['The black sun', [['blastCrack', 'Light breaks out'], ['blast', 'It explodes'], ['sunPull', 'Dragged in'], ['sunFall', 'Falling inside'], ['sunPass', 'Wreckage passes'], ['sunTurn', 'Up turns down'], ['sunOut', 'Tears open to white']]],
   ['Its vermin', [['tickDig', 'Tick digs'], ['tickStop', 'Tick stops below'], ['tickBurst', 'Tick bursts up'], ['styOpen', 'Small eye opens'], ['styBeam', 'Small beam'], ['lashHigh', 'Whip goes up high'], ['lashLow', 'Whip drags low'], ['lashCrack', 'Whip cracks'], ['molarCrouch', 'Molar crouches'], ['molarLand', 'Molar lands'], ['blisterDrip', 'Blister drips'], ['blisterPop', 'Blister pops']]],
+  ['Where nothing is settled', [['collapse', 'Becomes one body'], ['smear', 'Comes apart'], ['solid', 'Ground turns solid'], ['tunnel', 'Slips through a wall'], ['lock', 'Hall locks'], ['clear', 'Hall lets go'], ['boneLand', 'Lands on bone'], ['choirWake', 'The Choir wakes'], ['choirCall', 'About to sing'], ['choirFire', 'Sings fire']]],
   ['Menus and endings', [['select', 'Select'], ['confirm', 'Confirm'], ['won', 'Won'], ['lost', 'Lost']]],
 ];
 const lit = new Map<string, HTMLButtonElement>(); function sound(n: SoundName, x = 0) { if (audio.play(n, x)) { const b = lit.get(n)!; b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 140); } }
@@ -57,6 +59,7 @@ const bed = button('Air of the nave', () => { void audio.unlock(); const on = be
 let fight = 0, beat = 0; const SCRIPT: Record<TrackName, [number, SoundName, number][]> = {
   zone: [[4, 'enemyWake', 150], [22, 'jump', -40], [28, 'land', -10], [34, 'enemyDie', 120], [40, 'enemyOpen', 170], [47, 'enemyShot', 170], [49, 'enemyShot', 170], [51, 'enemyShot', 170], [58, 'enemyDie', 160], [66, 'enemyDive', -160], [72, 'jump', 0], [78, 'land', 20], [84, 'vent', 60], [92, 'cocoon', 100], [104, 'enemyDie', 90], [112, 'hurt', 0], [124, 'checkpoint', 0]],
   boss: [[2, 'warnSpit', 0], [9, 'spit', 0], [11, 'spit', 0], [13, 'spit', 0], [18, 'jump', -30], [24, 'land', -10], [28, 'warnHand', 0], [36, 'slam', -60], [44, 'coal', 0], [49, 'coal', 0], [54, 'coalLand', -40], [59, 'coalLand', 10], [66, 'warnLitany', 0], [74, 'ring', 0], [82, 'jump', 60], [88, 'land', 80], [94, 'hurt', 70], [104, 'warnBite', 0], [114, 'bite', 0], [126, 'break', 0]],
+  gates: [[4, 'collapse', 120], [16, 'enemyOpen', 120], [24, 'enemyDive', 60], [30, 'boneLand', 0], [40, 'enemyDie', 0], [48, 'solid', 60], [56, 'jump', 0], [62, 'land', 30], [70, 'smear', -60], [80, 'choirCall', 0], [90, 'choirFire', 0], [122, 'tunnel', 0]],
 };
 $('fight').onclick = () => { void audio.unlock(); const on = !fight; $('fight').setAttribute('aria-pressed', String(on)); $('fight').textContent = on ? 'Stop the fight' : 'Add the sounds of a fight'; clearInterval(fight); fight = 0; beat = 0; if (on) fight = window.setInterval(() => { const k = beat % 132; if (k % 30 < 22) { if (k % 2 === 0) sound('shot', -60); if (k % 4 === 1) sound(k % 3 ? 'hit' : 'bone', 70); } else if (k % 3 === 0) sound('step', -60); for (const [t, n, x] of SCRIPT[current ?? 'zone']) if (t === k) sound(n, x); beat++; }, 83); };
 

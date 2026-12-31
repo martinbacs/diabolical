@@ -142,7 +142,7 @@ All music and effects are original and made by code in `tools/audio`: oscillator
 
 ```
 npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
-npm run audio -- zone      # only what you name: zone, boss, ambience, sounds, or one sound such as shot
+npm run audio -- zone      # only what you name: zone, boss, gates, ambience, sounds, or one sound such as shot
 ```
 
 `/sound.html` is the listening room. Its fight button plays shots, hits and attacks over the music, to judge the balance.
@@ -156,8 +156,10 @@ audio.view(cameraX, halfWidth);  // every drawn frame
 audio.play('shot', x);           // the names are in game/audio/GameAudio.ts
 audio.music('zone');             // or 'boss', or null for silence
 audio.phase(1);                  // boss phase 0, 1 or 2, reached at the next bar line
+audio.gaze(1);                   // third zone, every drawn frame: 1 while he looks at something, 0 when not
 ```
 
+- The third zone's track, `gates.ts`, exists twice, bar for bar the same: sharp, and blurred as if nobody were looking. The engine plays both and fades between them with `gaze`.
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
 - Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
