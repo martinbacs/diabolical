@@ -1,7 +1,7 @@
 // A carved mesh in a real 3D place. uBend.x: 0 stiff, 1 the bent arm (start, length, angle), 2 the ring (radius), 3 the winding throat (how far down).
 layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(location=2) in vec2 aM;
 uniform mat4 uModel,uPV;uniform vec3 uLo,uSize,uEye;uniform vec4 uBend;
-out vec3 vO,vW,vN,vON;out float vAO;flat out int vM;
+out vec3 vO,vW,vN,vON;out float vAO,vTooth;flat out int vM;
 #ifdef GHOST
 // Not settled: the shape breathes in slow standing waves, stands in several places at once, and on its way to being real it is first hewn in rough blocks.
 uniform float uSolid,uTime,uHint;uniform vec4 uCopy;
@@ -10,7 +10,7 @@ vec3 loose(vec3 w,vec3 m){float o=1.-uSolid,s=uHint>0.?0.:sin(3.14159*clamp(uSol
 #endif
 vec2 wind(float z){return vec2(sin(z*.00115)*330.+sin(z*.0031+1.)*70.,cos(z*.00093+.6)*300.+sin(z*.0027)*80.);}
 void main(){
- vec3 p=uLo+aP*uSize,n=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.);n=normalize(n);vO=p;vON=n;vM=int(aM.x*255.+.5);vAO=aM.y;
+ vec3 p=uLo+aP*uSize,n=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.);n=normalize(n);vO=p;vON=n;vM=int(aM.x*255.+.5);vTooth=vM==4?1.:0.;vAO=aM.y;
  if(uBend.x==1.&&p.x>uBend.y){float l=min(p.x-uBend.y,uBend.z),a=uBend.w*l/uBend.z,o=max(0.,p.x-uBend.y-uBend.z);vec2 c=abs(a)<1e-3?vec2(l,l*a*.5):l*vec2(sin(a),1.-cos(a))/a;float cs=cos(a),sn=sin(a);p.xy=vec2(uBend.y,0)+c+vec2(cs,sn)*o+vec2(-sn,cs)*p.y;n.xy=mat2(cs,sn,-sn,cs)*n.xy;}
  // The hand spreads its fingers and they grow thin towards the claw: y how far apart, z how thin.
  if(uBend.x==4.){float f=(floor(clamp(p.x/132.+2.,0.,3.))-1.5)*132.,k=mix(uBend.z,uBend.y,smoothstep(20.,-150.,p.z));p.x=f*uBend.y+(p.x-f)*k;n.x/=k;n=normalize(n);}

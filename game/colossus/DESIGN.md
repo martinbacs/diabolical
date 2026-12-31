@@ -127,6 +127,14 @@ Rules in Fall.ts and Heart.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Co
 
 ## Third pass: the giant's blood
 
-Fire belongs to act 1. What burned here is now what the giant bleeds: black and deep, with cold stars in it, and a yellow-green skin (`#c6ff3a`, `blood` in themes.ts) that nothing else in the zone has. That colour means it hurts, or is about to. The shared look is `common/blood.glsl`; `Blood.ts` draws it flat (drops, clots, streams, waves, pools, spouts), `mesh.frag.glsl` draws it on meshes (material FIRE, and `Mesh.glow` on a creature). The creatures themselves stand in cold white light from above, which the giant never gets, and burst into drops when they are slain (`Keeper.burst`).
+Fire belongs to act 1. What burned here is now what the giant bleeds: black and deep, with cold stars in it, and a thin, cold, bone-white skin (`blood` in themes.ts; it was yellow-green, which looked alien) that nothing else in the zone has. That colour means it hurts, or is about to. The shared look is `common/blood.glsl`; `Blood.ts` draws it flat (drops, clots, streams, waves, pools, spouts), `mesh.frag.glsl` draws it on meshes (material FIRE, and `Mesh.glow` on a creature). The creatures themselves stand in cold white light from above, which the giant never gets, and burst into drops when they are slain (`Keeper.burst`).
 
-The hand on the climb is its own size, `HAND` (.72) in Climb.ts, with `FINGERTIPS` and `WIDE`; the head's hand keeps `FINGERS` and `FINGER`. Three creatures that drink the blood have their rules in `vermin/Stars.ts`.
+The hand on the climb is its own size, `HAND` (.62) in Climb.ts, with `FINGERTIPS` and `WIDE`; spread like the head's `CLAWS`. Three creatures that drink the blood have their rules in `vermin/Stars.ts`.
+
+## Fourth pass: layer upon layer
+
+The user's note: the road threw everything at him at once. Now each thing is met alone, and they are only joined further in.
+
+1. Ticks, then a cantor, then the look back. 2. The blood gap with its ring, and nobody there. 3. A stretch with creatures only. 4. When the last one is dead and it is quiet (`SWAT.quiet`), the claw, once. The camera steps back only when the hand is already on its way. 5. The raised arm: each wave adds a kind. Half way (`HALF`) the flat hand sweeps the road, alone; its ring hangs there from the start, on a rib that is snapped off (`BROKEN`) so that it hides nothing. In the last two waves the claw comes among the creatures. 6. The hand from behind comes in two turns (`RAKE.turns`), with few creatures ahead, and lets go between them so that he can stand and shoot.
+
+The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
