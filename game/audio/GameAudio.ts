@@ -20,6 +20,7 @@ export const EFFECTS = {
   knotBurst: { voices: 3, gap: 0.06 }, caulTear: { voices: 1, duck: 0.4 }, fangBreak: { voices: 1, duck: 0.4 }, warnWave: { voices: 1 }, wave: { voices: 2, gap: 0.12 }, warnClot: { voices: 1 }, clot: { voices: 2 }, clotHop: { voices: 3, gap: 0.05 }, clotBurst: { voices: 3, gap: 0.05 },
   warnJet: { voices: 1 }, jet: { voices: 1, loop: [1.5, 4.5, 12] }, jetEnd: { voices: 1, stops: ['jet', 'warnJet'] }, warnClench: { voices: 1 }, clench: { voices: 2, gap: 0.1 }, warnFlood: { voices: 1 }, flood: { voices: 1, duck: 0.5 }, warnSpear: { voices: 1 }, spear: { voices: 2 }, warnGush: { voices: 1 }, gush: { voices: 1, loop: [1.5, 4.5, 12] }, gushEnd: { voices: 1, stops: ['gush', 'warnGush'] },
   heartBreak: { voices: 1, duck: 0.65, stops: FIRES }, heartDie: { voices: 1, duck: 0.8, stops: FIRES }, blastCrack: { voices: 4, duck: 0.4 }, blast: { voices: 1, duck: 0.9 }, sunPull: { voices: 1, duck: 0.6, stops: FIRES }, sunFall: { voices: 2 }, sunPass: { voices: 3, gap: 0.1 }, sunTurn: { voices: 1, duck: 0.4 }, sunOut: { voices: 1, stops: ['sunFall', 'sunPass', 'sunTurn'] },
+  collapse: { voices: 3, gap: 0.05, duck: 0.2 }, smear: { voices: 3, gap: 0.08 }, solid: { voices: 3, gap: 0.05 }, tunnel: { voices: 1, duck: 0.4 }, lock: { voices: 1, duck: 0.4 }, clear: { voices: 1 }, boneLand: { voices: 3, gap: 0.05 }, choirWake: { voices: 1, duck: 0.6 }, choirCall: { voices: 1 }, choirFire: { voices: 1, duck: 0.4, stops: ['choirCall'] }, choirEnd: { voices: 1, stops: ['choirFire'] }, choirDie: { voices: 1, duck: 0.7, stops: ['choirCall', 'choirFire'] }, vigilTick: { voices: 3, gap: 0.05 },
   select: { voices: 2, centre: true }, confirm: { voices: 1, centre: true }, won: { voices: 1, centre: true, bus: 'music' }, lost: { voices: 1, centre: true, bus: 'music' },
 } satisfies Record<string, Omit<Effect, 'urls'>>;
 export type SoundName = keyof typeof EFFECTS;
@@ -52,9 +53,11 @@ export class GameAudio {
   play(kind: string, x?: number, level = 1) { return this.engine?.play(kind, x, level) ?? false; }
   /** The zone track, the boss track, or silence. */
   music(name: TrackName | null, fade = 0.6) { this.song = name; if (name) void this.start(name, fade); else void this.engine?.music(null, null, fade); }
-  private start(name: TrackName, fade: number) { return this.engine?.music(name, { url: file(name), ...TRACKS[name] }, fade); }
+  private start(name: TrackName, fade: number) { const t: { bpm: number; sections: { name: string; from: number; to: number }[]; unseen?: string } = TRACKS[name]; return this.engine?.music(name, { url: file(name), bpm: t.bpm, sections: t.sections, blurred: t.unseen && file(t.unseen) }, fade); }
+  /** Once per drawn frame in the third zone: how firmly something is being looked at, 0 to 1. The music snaps sharp and blurs again slowly. */
+  gaze(v: number) { this.engine?.focus(v); }
   /** Fetches a track early so it can start at once. */
-  prepare(name: TrackName) { return this.engine?.load(file(name)); }
+  prepare(name: TrackName) { const t = TRACKS[name]; if ('unseen' in t) void this.engine?.load(file(t.unseen)); return this.engine?.load(file(name)); }
   /** Boss phase 0, 1 or 2. The music gets there at the next bar line. */
   phase(n: number) { this.engine?.section(n + 1); }
   /** How far the music is into the beat being heard, 0 to 1. Null when none is playing. */

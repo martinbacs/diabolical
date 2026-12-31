@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --testTimeout=60000",
     "audio": "node tools/audio/render.ts",
-    "giant": "node tools/colossus/build.ts"
+    "giant": "node tools/colossus/build.ts",
+    "gaze": "node tools/gaze/build.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
