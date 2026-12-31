@@ -47,7 +47,7 @@ export class Room {
         if (abs(s.x - h.x) < 11 && h.y < s.y + 34 && h.y + 34 > s.y) { this.real(f, s, h); return; }
       }
       const s = f.spots.find(q => q.seen > SETTLE); if (s) { if (f.spots.length === 1 || this.chance() < s.p / sum) this.real(f, s, h); else { f.spots.splice(f.spots.indexOf(s), 1); this.say('smear', s.x, s.y + 20); } }
-      return;
+      f.x = f.spots[0]?.x ?? f.x; return;
     }
     const seen = see(f.x, f.y, 12); f.unseen = seen ? 0 : f.unseen + dt; if (seen) this.held = 1;
     if (f.state === 'dead') { f.solid = max(0, f.solid - dt / .7); if (f.t > .8) f.gone = true; return; } f.solid = min(1, f.solid + dt / .1);
@@ -55,7 +55,7 @@ export class Room {
     if (f.state === 'wake') { if (f.t > WAKE * L.warn) { go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } }
     else if (f.state === 'wind') { if (f.high) { f.x += clamp(f.aim[0] - f.x, -120 * dt, 120 * dt); f.y += 14 * dt; } if (f.t > WIND * L.warn) { go('leap'); const T = LEAP; if (f.high) { f.vx = 0; f.vy = -120; } else { f.vx = (f.aim[0] - f.x) / T; f.vy = G * T / 2; } this.say('enemyDive', f.x, f.y); } }
     else if (f.state === 'leap') { f.vy -= G * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (this.cuts(f, h)) h.blow(f.x, 'The Undecided'); if (f.vy < 0 && f.y <= under) { f.y = under; f.vx = f.vy = 0; go('down'); this.say('boneLand', f.x); } }
-    else if (f.state === 'down') { if (f.t > OPEN * L.rest + .35) { if (f.unseen > .9) this.scatter(f, h); else { f.high = false; go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } } }
+    else if (f.state === 'down') { if (f.t > OPEN * L.rest + .35) { if (f.unseen > .9 && f.y > -5) this.scatter(f, h); else { f.high = false; go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } } }
     // Whoever makes it real over nothing has made it heavy, too.
     if (f.state !== 'leap' && !f.high && under === -Infinity) { f.vy -= G * dt; f.y += f.vy * dt; } if (f.y < -150) { f.gone = true; this.say('smear', f.x, -60); return; }
     const heart = chest(this.pose(f)); for (const s of h.shots) if (!s.dead && hypot(s.x - heart[0], s.y - heart[1]) < 17) { s.dead = true; f.hp -= (h.power ?? 1) * (f.state === 'down' ? 1.5 : 1); f.pain = 1; this.say('hit', s.x, s.y); if (f.hp <= 0) { go('dead'); this.say('enemyDie', f.x, f.y + 20); return; } }
@@ -69,7 +69,7 @@ export class Room {
   step(dt: number, h: Target, gaze: Gaze, alive: boolean) {
     this.events.length = 0; this.held = 0; const near = (x: number, w: number, y0: number, y1: number) => !!gaze && hypot(max(0, abs(gaze[0] - x) - w), max(0, y0 - gaze[1], gaze[1] - y1)) < LOOK;
     SLABS.forEach(([x, w, y], i) => this.watch(this.slabs[i], near(x, w - 6, y - 26, y + 4), dt, x, y)); WALLS.forEach((x, i) => this.watch(this.walls[i], near(x, 6, 0, 190), dt, x, 60));
-    for (const f of this.strays) this.stray(f, h, gaze, dt); this.strays = this.strays.filter(f => !f.gone); if (!alive) return;
+    for (const f of this.strays) this.stray(f, h, gaze, dt); this.strays = this.strays.filter(f => !f.gone && abs(f.x - h.x) < 620); if (!alive) return;
     if (!this.met[0] && h.x > 610) { this.met[0] = true; this.add(780, h.x); } if (!this.met[1] && h.x > 1230) { this.met[1] = true; this.add(1500, h.x); }
     this.crowd(dt, h); this.sing(dt, h, near);
   }
