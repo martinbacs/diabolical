@@ -1,10 +1,10 @@
 // Searches for a way through one bar of the Saint's fight with the real hero, keeping many different futures alive at once.
-import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, PHASES, BEAT, LUNGS, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import { LEVELS, type Level } from '../game/combat';
+import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, PHASES, BEAT, LUNGS, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
 const DT = 1 / 60, HOLD = 8;
 /** Where it is good to be: under his hand, on a lung or in the middle, or in the middle. */ const safest = (f: Fight) => { const o = f.attacks.find(a => a.kind === 'offering'); return o ? [o.x] : f.attacks.some(a => a.kind === 'tide') ? [0, ...LUNGS] : [0]; };
 /** 0 when the bar, played twice in a row (or, for bar -1, that many bars of the phase as they come), can be survived from standing at x. Otherwise the beat of the latest death. The hero only starts to react after 0.3 s. */
-export function solve(level: Level, phase: number, bar: number, x: number, dashes = false, keep = 24, bars = 2): number {
-  const s = begin(level, phase, null, bar), h = new Hero(); h.x = x; h.bounds = [-176, 176]; s.wait = 0; const total = 60 * (((PHASES[phase].bars[bar] ?? { beats: phase < 2 ? 8 : 12 }).beats + LEVELS[level].pause) * bars + 3) * BEAT;
+export function solve(level: Level, phase: number, bar: number, x: number, dashes = false, keep = 24, bars = 2, twist = false): number {
+  const s = begin(level, phase, null, bar), h = new Hero(); h.x = x; h.bounds = [-176, 176]; s.wait = 0; if (twist) s.step = 9; const total = 60 * ((Math.max(...(bar < 0 ? PHASES[phase].bars : [PHASES[phase].bars[bar]]).map(b => b.long ?? b.beats)) + 6) * bars + 3) * BEAT;
   const moves: Keys[] = [-1, 0, 1].flatMap(d => [false, true].map(jump => ({ left: d < 0, right: d > 0, jump }))); if (dashes) moves.push({ left: true, dash: true }, { right: true, dash: true });
   // His weight asks for the sprint, on every level.
   if (phase === 2 && (bar < 0 || PHASES[phase].bars[bar].cues.some(c => c.kind === 'offering'))) moves.push({ left: true, sprint: true }, { right: true, sprint: true });
