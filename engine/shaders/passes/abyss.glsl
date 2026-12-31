@@ -1,5 +1,4 @@
 // The sky over the giants: a black sun, a storm that turns around it, and a sea of cloud with no ground under it. d: which way we look, in the world.
-#include "rift.glsl"
 #include "gaze.glsl"
 uniform mat3 uSkyCam;uniform vec4 uSkyLens;uniform vec3 uSun;/* How far the black sun has opened its eye, and how much it burns. */uniform vec2 uLook;
 vec3 ahead(vec2 p){vec2 s=(p-uView.xy)/uView.zw;return normalize(uSkyCam*vec3(s*uSkyLens.xy,-1.));}
