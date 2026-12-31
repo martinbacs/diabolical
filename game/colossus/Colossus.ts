@@ -211,7 +211,7 @@ export class Colossus implements World {
   }
   private between(l: Light[], meshes: Mesh[], m: Marks, flick: number) {
     const fire = lin(THEMES.giant.fire), t = this.since, p = this.camera.see(this.maw()); void m; if (p.k > 0 && this.scene === 'swallow') l.push({ at: [clamp(p.x, -200, 200), clamp(p.y, 0, 216), 40], range: 260, color: fire, k: 5 * ease(t / 1.4) * flick, air: .6 });
-    if (this.scene === 'throw') meshes.push(...Giant.halo(i => Crown.GAPS.includes(i))); else { const mine = ((this.flat / TILE | 0) % TILES + TILES) % TILES; meshes.push(...Giant.halo(i => Crown.GAPS.includes(i), i => { const far = Math.abs((i - mine + TILES * 1.5) % TILES - TILES / 2), u = Math.max(0, t - Math.max(.95, 0) + (far > 0 ? Math.min(.85, .035 * far) : 0)); return 900 * u * u; })); }
+    if (this.scene === 'throw') meshes.push(...Giant.halo(i => Crown.GAPS.includes(i))); else { const mine = ((this.flat / TILE | 0) % TILES + TILES) % TILES, bitten = this.fight?.gone.flatMap((q, i) => q ? [Crown.piece(i)] : []) ?? []; meshes.push(...Giant.halo(i => Crown.GAPS.includes(i) || bitten.includes(i), i => { const far = Math.abs((i - mine + TILES * 1.5) % TILES - TILES / 2), u = Math.max(0, t - Math.max(.95, 0) + (far > 0 ? Math.min(.85, .035 * far) : 0)); return 900 * u * u; })); }
   }
   private wheel(l: Light[], meshes: Mesh[], flick: number) {
     const f = this.scene === 'land' ? null : this.heart, h = this.hero, t = this.time, torn = f?.won ? ease(this.wait / 2.2) : 0; l.push(...Depths.glowing(this.camera, f, torn)); meshes.push(...Depths.chest(f, t, h.x, torn, f ? -1 : this.air!.p[2])); if (f && f.change === null) Depths.bleeding(f, h.x, this.gore, l, (x, y) => this.show(x, y), t, flick);
