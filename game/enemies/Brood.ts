@@ -4,16 +4,16 @@ import type { Kind, Spawn } from '../zone/level'; import { FIRST, VERMIN_HP, isP
 export interface Foe { id: number; kind: Kind; x: number; y: number; vx: number; vy: number; dir: number; hp: number; mode: string; t: number; cool: number; n: number; aim: [number, number]; from: [number, number]; pain: number; ground: boolean; /** 1 far in the background, 0 beside the hero */ depth: number; gone?: boolean; slain?: boolean }
 export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean; /** how fast it falls */ g?: number; /** its name, if it isn't spit */ what?: string; /** can be shot apart, and by how much */ hp?: number }
 const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 10, cocoon: 6, bearer: 5, ...VERMIN_HP };
-export const MOUTH = 33, TALL = 172;
+/** How large they are, against how they were first carved. */ export const SMALL = .8; export const MOUTH = 26, TALL = 172;
 /** The bearer walks upright with a burning coal in its upturned jaws. It leans back, throws the coal in a slow arc at where he stands, and then has to cough up the next. fly: seconds in the air. */
-export const BEARER = { walk: 36, near: 70, from: 165, lean: .75, tired: 1.5, fly: 1.05, g: 340, high: 47 };
+export const BEARER = { walk: 36, near: 70, from: 165, lean: .75, tired: 1.5, fly: 1.05, g: 340, high: 38 };
 export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: isPest(s.kind) ? FIRST[s.kind] : s.kind === 'bearer' ? 'walk' : s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
 /** One moth of a flock that flies left, low between a and b. */
-export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({ ...hatch(id, { kind: 'moth', x, y: 160 }, x - 1), mode: 'swoop', hp: 1.5, vx: -speed, aim: [0, low], from: [a, b] });
+export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({ ...hatch(id, { kind: 'moth', x, y: 160 }, x - 1), mode: 'swoop', hp: 1, vx: -speed, aim: [0, low], from: [a, b] });
 /** Where a foe can be hurt, and whether it is open now. */
 export function heart(f: Foe): [number, number, number, boolean] | null {
-  if (isPest(f.kind)) return weakness(f); if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'bearer') return [f.x, f.y + 22, 14, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 21, 14, true];
-  return [f.x, f.y + 28, 15, f.mode !== 'shut'];
+  if (isPest(f.kind)) return weakness(f); if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 13, 12, true]; if (f.kind === 'bearer') return [f.x, f.y + 18, 12.5, true]; if (f.kind === 'moth') return [f.x, f.y, f.mode === 'swoop' ? 14 : 11, true]; if (f.kind === 'cocoon') return [f.x, f.y - 17, 12.5, true];
+  return [f.x, f.y + 23, 13, f.mode !== 'shut'];
 }
 export interface Yard { foes: Foe[]; bolts: Bolt[]; events: Event[]; level: Level; floor: (x: number, y: number) => number; /** ids of the newly born */ next: () => number; /** a wind towards something that breathes in, units a second */ pull?: number }
 /** A blast reaches everything small around a point. all: a nuke, which nothing shuts out. Otherwise what the shot struck itself is left alone. */
@@ -32,7 +32,7 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
     else if (f.ground) { f.cool = .8 * L.rest + .3; go('run'); }
     f.x += f.vx * dt; const under = w.floor(f.x, f.y + .5);
     if (f.ground && under < f.y - 3) f.ground = false; if (!f.ground) { f.vy -= 620 * dt; f.y += f.vy * dt; if (f.vy <= 0 && f.y <= under) { f.y = under; f.vy = 0; f.ground = true; } } else f.y = under;
-    if (f.y < -110) f.gone = true; if (touches(h, f.x, f.y + 13, 9)) h.blow(f.x, 'Husk');
+    if (f.y < -110) f.gone = true; if (touches(h, f.x, f.y + 11, 7)) h.blow(f.x, 'Husk');
   } else if (f.kind === 'moth') {
     if (f.mode === 'far') { // out of the picture, straight at where the hero was
       const long = 1.35 * L.warn, k = Math.min(1, f.t / long); if (k < .55) f.aim = [h.x, h.y + 14]; if (f.n === 0 && k > .5) { f.n = 1; say('enemyDive'); }
@@ -41,29 +41,29 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       return;
     }
     if (f.mode === 'swoop') { // one of a flock: low between the two marks, high before and after
-      const [a, b] = f.from, out = Math.max(0, f.x - b, a - f.x); f.x += f.vx * dt; f.y = f.aim[1] + 105 * ease(out / 125) + Math.sin(f.t * 7 + f.id) * 2.5; f.vy = 0; if (f.x < a - 210) f.gone = true; if (touches(h, f.x, f.y, 7)) h.blow(f.x, 'Flock');
+      const [a, b] = f.from, out = Math.max(0, f.x - b, a - f.x); f.x += f.vx * dt; f.y = f.aim[1] + 105 * ease(out / 125) + Math.sin(f.t * 7 + f.id) * 2.5; f.vy = 0; if (f.x < a - 210) f.gone = true; if (touches(h, f.x, f.y, 5.5)) h.blow(f.x, 'Flock');
     } else {
     if (f.mode === 'drift') { const side = f.id % 2 ? 1 : -1, tx = h.x + side * (78 + 16 * Math.sin(f.t * 1.3)), ty = Math.max(h.y, 0) + 92 + Math.sin(f.t * 3.1 + f.id) * 10; f.vx += clamp((tx - f.x) * 2.2 - f.vx, -260 * dt, 260 * dt); f.vy += clamp((ty - f.y) * 2.6 - f.vy, -320 * dt, 320 * dt); f.dir = Math.sign(h.x - f.x) || 1; if (f.t > 1.1 * L.rest + .6 + f.id % 3 * .25 && f.cool <= 0 && Math.abs(h.x - f.x) < 150) { go('lock'); say('enemyDive'); } }
     else if (f.mode === 'lock') { f.vx *= 1 - 6 * dt; f.vy *= 1 - 6 * dt; if (f.t < .42 * L.warn) f.aim = [h.x, h.y + 14]; f.dir = Math.sign(f.aim[0] - f.x) || 1; if (f.t > .62 * L.warn) { const a = Math.atan2(f.aim[1] - f.y, f.aim[0] - f.x); f.vx = Math.cos(a) * 245; f.vy = Math.sin(a) * 245; go('dive'); } }
     else { const low = Math.max(0, w.floor(f.x, Math.max(f.y, 0))) + 9; if (f.y < low && f.vy < 0) f.vy = 40; if (f.t > .62) { f.vy += 420 * dt; f.vx *= 1 - 1.5 * dt; } if (f.t > 1.05) { f.cool = .5; go('drift'); } }
-    f.x += f.vx * dt; f.y += f.vy * dt; if (touches(h, f.x, f.y, 8)) h.blow(f.x, 'Moth'); }
+    f.x += f.vx * dt; f.y += f.vy * dt; if (touches(h, f.x, f.y, 6.5)) h.blow(f.x, 'Moth'); }
   } else if (f.kind === 'throat') {
     f.y = w.floor(f.x, f.y + 6); const near = Math.abs(h.x - f.x) < 185; f.dir = Math.sign(h.x - f.x) || 1;
     if (f.mode === 'shut') { if (f.t > .8 * L.rest + .35 && near) { f.n = 0; go('open'); say('enemyOpen'); } }
     else if (f.mode === 'open') { if (f.t < .6 * L.warn) f.aim = [h.x, h.y + 14]; if (f.t > .85 * L.warn) go('spit'); }
-    else if (f.mode === 'spit') { const shots = w.level === 'normal' ? 3 : 4; if (f.t > f.n * .17) { const a = Math.atan2(f.aim[1] - f.y - MOUTH, f.aim[0] - f.x) + (f.n - (shots - 1) / 2) * .13; w.bolts.push({ x: f.x, y: f.y + MOUTH, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 4 }); f.n++; say('enemyShot', f.x, f.y + MOUTH); } if (f.n >= shots) go('gape'); }
+    else if (f.mode === 'spit') { const shots = w.level === 'normal' ? 3 : 4; if (f.t > f.n * .17) { const a = Math.atan2(f.aim[1] - f.y - MOUTH, f.aim[0] - f.x) + (f.n - (shots - 1) / 2) * .13; w.bolts.push({ x: f.x, y: f.y + MOUTH, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 3 }); f.n++; say('enemyShot', f.x, f.y + MOUTH); } if (f.n >= shots) go('gape'); }
     else if (f.t > .75) go('shut');
-    if (touches(h, f.x, f.y + 13, 10)) h.blow(f.x, 'Throat');
+    if (touches(h, f.x, f.y + 11, 8)) h.blow(f.x, 'Throat');
   } else if (f.kind === 'bearer') {
     f.y = w.floor(f.x, f.y + 6); const dx = h.x - f.x, far = Math.abs(dx); if (f.mode !== 'lean') f.dir = Math.sign(dx) || 1;
     if (f.mode === 'walk') { const next = f.x + f.dir * 12, ok = far > BEARER.near && Math.abs(w.floor(next, f.y + 6) - f.y) < 8; f.vx = ok ? f.dir * BEARER.walk : 0; f.x += f.vx * dt; if (f.t > .5 && f.cool <= 0 && far < BEARER.from) { f.vx = 0; go('lean'); say('enemyWake'); } }
-    else if (f.mode === 'lean') { const long = BEARER.lean * L.warn; if (f.t < long - .12) f.aim = [h.x, Math.max(0, h.y)]; if (f.t > long) { const T = BEARER.fly, x = f.x + f.dir * 5, y = f.y + BEARER.high, tx = f.aim[0] - x, ty = f.aim[1] + 6 - y; w.bolts.push({ x, y, vx: tx / T, vy: ty / T + BEARER.g * T / 2, r: 5, g: BEARER.g, what: 'Thrown coal' }); say('coal', x, y); go('spent'); } }
+    else if (f.mode === 'lean') { const long = BEARER.lean * L.warn; if (f.t < long - .12) f.aim = [h.x, Math.max(0, h.y)]; if (f.t > long) { const T = BEARER.fly, x = f.x + f.dir * 5, y = f.y + BEARER.high, tx = f.aim[0] - x, ty = f.aim[1] + 6 - y; w.bolts.push({ x, y, vx: tx / T, vy: ty / T + BEARER.g * T / 2, r: 3.8, g: BEARER.g, what: 'Thrown coal' }); say('coal', x, y); go('spent'); } }
     else if (f.t > BEARER.tired * (.5 + .5 * L.rest)) { f.cool = .25; go('walk'); }
-    if (touches(h, f.x, f.y + 17, 9)) h.blow(f.x, 'Bearer');
+    if (touches(h, f.x, f.y + 14, 7)) h.blow(f.x, 'Bearer');
   } else { // cocoon
     if (f.mode === 'hang') { if (Math.abs(h.x - f.x) < 66) { go('tear'); say('warn'); } }
     else if (f.t > .6 * L.warn) { f.gone = true; say('cocoon', f.x, f.y - 26); const c = hatch(w.next(), { kind: 'husk', x: f.x, y: f.y - 40 }, h.x); c.mode = 'leap'; c.vy = -20; w.foes.push(c); }
-    if (touches(h, f.x, f.y - 26, 12)) h.blow(f.x, 'Cocoon');
+    if (touches(h, f.x, f.y - 21, 9.5)) h.blow(f.x, 'Cocoon');
   }
   // Shots that reach it.
   const o = heart(f); if (o) for (const b of h.shots) if (!b.dead && Math.hypot(b.x - o[0], b.y - o[1]) < o[2] + (b.wide ?? 0)) { b.dead = true; if (o[3]) { f.hp -= harm(h, b); f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y); if (f.hp <= 0) { f.gone = f.slain = true; say('enemyDie', o[0], o[1]); break; } }

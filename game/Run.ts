@@ -68,7 +68,7 @@ export class Run implements World {
   private walk(dt: number, T: Target) {
     const h = this.hero, y = this.yard, L = LEVELS[this.level], see = this.cam + 214; const spawn = (s: Zone.Spawn) => y.foes.push(hatch(this.born++, s, h.x));
     // The camera leads a little, and stands still in an ambush.
-    const goal = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : h.x + h.dir * 26; this.cam += (clamp(goal, Zone.START + 152, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
+    const goal = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : h.x + (this.chase >= 0 && h.x < Zone.CHASE.at.at(-1)! ? 84 /* he has to see what comes to meet him */ : h.dir * 26); this.cam += (clamp(goal, Zone.START + 152, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
     this.coming = this.coming.filter(s => { if (s.x > see) return true; spawn(s); return false; });
     const next = Zone.AMBUSHES[this.fought]; if (!this.ambush && next && h.x > next.x - 70 && !this.dying) { this.ambush = { at: this.fought, wave: 0, pause: .7 }; this.say('warn', next.x); }
     if (this.ambush) { const a = this.ambush; if (!y.foes.some(f => f.x > this.cam - 260 && f.x < this.cam + 260) && (a.pause -= dt) <= 0) { const wave = next.waves[a.wave++]; a.pause = .8; if (wave) wave.forEach(spawn); else { this.ambush = null; this.fought++; this.say('clear', h.x); } } }
@@ -77,13 +77,13 @@ export class Run implements World {
     for (const b of y.bolts) { b.vy -= (b.g ?? 0) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (touches(T, b.x, b.y, b.r)) { b.dead = true; T.blow(b.x, b.what ?? 'Throat spit'); } else if (b.y < 1 && Zone.floorAt(b.x, 1, this.time) === 0) { b.dead = true; if (b.g) { this.fires.push({ x: b.x, t: 0 }); this.say('coalLand', b.x); } else this.say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - this.cam) < 230 && b.y > -50 && b.y < 210);
     // Coals from the choir. They lead the hero slightly, so standing still and running blindly are both wrong.
     if (Zone.RAINS.some(r => h.x > r.from && h.x < r.to) && !this.dying) { if ((this.rain -= dt) <= 0) { this.rain = .85 * (.4 + .6 * L.warn); const x = h.x + h.vx * .35; if (Zone.floorAt(x, 1, this.time) === 0) { this.coals.push({ x, y: 0, t: 0, fly: 1.25 * Math.max(.85, L.warn), from: [this.cam + (this.born % 2 ? 80 : -60), 78] }); this.born++; this.say('coal', x); } } }
-    for (const c of this.coals) { c.t += dt; if (c.t >= c.fly) { if (Math.abs(h.x - c.x) < 18 && h.y < 24) T.blow(c.x, 'Falling coal'); this.fires.push({ x: c.x, t: 0 }); this.say('coalLand', c.x); } } this.coals = this.coals.filter(c => c.t < c.fly);
-    for (const f of this.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 13 && h.y < 7) T.blow(f.x, 'Fire on the floor'); } this.fires = this.fires.filter(f => f.t < .9);
+    for (const c of this.coals) { c.t += dt; if (c.t >= c.fly) { if (Math.abs(h.x - c.x) < 14 && h.y < 20) T.blow(c.x, 'Falling coal'); this.fires.push({ x: c.x, t: 0 }); this.say('coalLand', c.x); } } this.coals = this.coals.filter(c => c.t < c.fly);
+    for (const f of this.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 11 && h.y < 7) T.blow(f.x, 'Fire on the floor'); } this.fires = this.fires.filter(f => f.t < .9);
     for (const x of Zone.VENTS) { const c = this.vent(x); if (c >= 1.6 && c - dt < 1.6 && Math.abs(x - this.cam) < 230) this.say('vent', x); if (c > 1.65 && c < 2.35 && Math.abs(h.x - x) < 13 && h.y < 46) T.blow(x, 'Fire vent'); }
     Lungs.breathe(Zone.LUNGS, this.lungs, this.time, dt, h, T, !this.dying, (k, x, b) => this.say(k, x, b));
     Zone.LUNGS.forEach((l, i) => { const s = this.lungs[i]; if (s.ash > .1 && s.ash - dt <= .1) for (const f of y.foes) if (!f.gone && !f.depth && Math.abs(f.x - l.x) < 24 && f.y < 100) { f.pain = 1; if ((f.hp -= 4) <= 0) { f.gone = f.slain = true; this.say('enemyDie', f.x, f.y + 12); } } });
     // Birds. They wait until he stands on the lung they belong to.
-    this.knocked += dt; for (const f of Zone.FLIGHTS) if (!this.flown.has(f.lung) && this.lungs[f.lung].dent === 1) { this.flown.add(f.lung); const x = Zone.LUNGS[f.lung].x; this.say('enemyDive', x + 160, 100); for (const b of f.birds) this.due.push({ at: this.time + b.late, foe: flier(this.born++, x + f.ahead, b.low, x - 20, x + 125, f.speed) }); }
+    this.knocked += dt; for (const f of Zone.FLIGHTS) if (!this.flown.has(f.lung) && this.lungs[f.lung].dent === 1) { this.flown.add(f.lung); const x = Zone.LUNGS[f.lung].x; this.say('enemyDive', x + 160, 100); for (const b of f.birds) this.due.push({ at: this.time + b.late, foe: flier(this.born++, x + f.ahead, b.low, x - 20, x + (f.level ? f.ahead : 125), f.speed) }); }
     this.due = this.due.filter(d => { if (d.at > this.time) return true; y.foes.push(d.foe); return false; });
     // The furnace under the last pit.
     if (h.x > Zone.FURNACE.a + 6 && h.x < Zone.FURNACE.b - 6 && h.y < Zone.FURNACE.high * Zone.furnace(this.time)) T.blow(h.x, 'The furnace'); { const F = Zone.FURNACE, at = F.every - F.burn, c = this.time % F.every, X = clamp(h.x, F.a, F.b); if (Math.abs(X - h.x) < 230) { if (c >= at - F.swell && c - dt < at - F.swell) this.say('warnTide', X); if (c >= at && c - dt < at) this.say('vent', X); } }
@@ -128,7 +128,7 @@ export class Run implements World {
 
   frame(look: Look, _half: number): Frame {
     this.fps = look.animFps;
-    const road = this.scene === 'road' || this.scene === 'gate', name = road ? 'procession' : 'ossuary', T = THEMES[name], C = colours(name), G = this.ground, t = this.time, at = Math.floor(t * look.animFps) / look.animFps, h = this.hero, ox = road ? -this.cam : 0, pieces: Piece[] = [], put = putter(pieces), m = this.marks, F = this.foeLimbs, l: Light[] = [], c = lin; m.clear(); F.n = 0;
+    const road = this.scene === 'road' || this.scene === 'gate', name = road ? 'procession' : 'ossuary', T = THEMES[name], C = colours(name), G = this.ground, t = this.time, at = Math.floor(t * look.animFps) / look.animFps, h = this.hero, ox = road ? -this.cam : 0, pieces: Piece[] = [], put = putter(pieces), keen = putter(pieces, 1), m = this.marks, F = this.foeLimbs, l: Light[] = [], c = lin; m.clear(); F.n = 0;
     const g = h.build(this.limbs, G, ox); drawKit(this.kit, this.limbs, m, h.shots, ox, G, at); const flick = .85 + .15 * Math.sin(t * 9) * Math.sin(t * 5.3); let beat = 0, segs = 0;
     const cy = '#59e6ff', shot = h.shots[h.shots.length - 1]; l.push({ at: [g.slit[0] + h.dir * 9, g.slit[1], 66], range: 62, color: c(cy), k: .7 + h.fire * 1.5, air: .16 }); if (shot) l.push({ at: [shot.x + ox, G + shot.y, 58], range: 80, color: c(cy), k: 1.7, air: .38 });
     if (road) {
@@ -138,15 +138,15 @@ export class Run implements World {
       if (Zone.GATE + ox < 330) put('gate', Zone.GATE + ox, G - 1, 0, -18, 1, 36);
       // Vent fire lights the stone around it.
       for (const x of Zone.VENTS) { const k = this.vent(x), h = ease((k - 1.6) / .12) * (1 - ease((k - 2.2) / .2)); if (h > 0 && Math.abs(x + ox) < 230) l.push({ at: [x + ox, G + 10 + 18 * h, 62], range: 40 + 120 * h, color: c(T.fire), k: 2.9 * h * flick, air: .1 + .3 * h }); }
-      const near = [...this.yard.foes].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x)); for (const f of this.yard.foes) drawFoe(f, ox, G, at, this.level, put, F);
+      const near = [...this.yard.foes].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x)); for (const f of this.yard.foes) drawFoe(f, ox, G, at, this.level, keen, F);
       // An enemy flares before it strikes.
       for (const f of near) { const o = heart(f); if (o && l.length < 7 && Math.abs(f.x + ox) < 220) l.push({ at: [o[0] + ox + f.dir * 8, G + o[1] + 4, 62], range: f.kind === 'bearer' ? 95 : 74, color: c(f.kind === 'bearer' ? '#ffd6a0' : '#ff7a4a'), k: (f.kind === 'bearer' ? 4.5 : 1.7) * flick + f.pain * 2 + (f.mode === 'coil' || f.mode === 'lock' || f.mode === 'open' || f.mode === 'tear' ? 2.4 * ease(f.t / .3) : 0), air: .22 }); }
-      for (const b of this.yard.bolts) if (b.g) m.coal(b.x + ox, G + b.y, 7.5, 0, b.vx); else m.bolt(b.x + ox, G + b.y, b.vx, b.vy, 4.5);
-      for (const f of this.yard.foes) if (f.kind === 'bearer' && f.mode !== 'spent' && Math.abs(f.x + ox) < 230) { const long = BEARER.lean * LEVELS[this.level].warn, back = f.mode === 'lean' ? ease(f.t / (long * .7)) : 0, grown = f.mode === 'lean' ? 1 : ease(f.t / .4); m.coal(f.x + ox - f.dir * (back * 11 - 4), G + f.y + BEARER.high - back * 5, (5.5 + 2 * back) * grown, 0, f.id); }
+      for (const b of this.yard.bolts) if (b.g) m.coal(b.x + ox, G + b.y, 5.6, 0, b.vx); else m.bolt(b.x + ox, G + b.y, b.vx, b.vy, 3.5);
+      for (const f of this.yard.foes) if (f.kind === 'bearer' && f.mode !== 'spent' && Math.abs(f.x + ox) < 230) { const long = BEARER.lean * LEVELS[this.level].warn, back = f.mode === 'lean' ? ease(f.t / (long * .7)) : 0; if (f.mode === 'lean' || f.t > .15) m.coal(f.x + ox - f.dir * (back * 9 - 3), G + f.y + BEARER.high - back * 4, 5.6 + .8 * back, 0, f.id); }
       for (const q of Zone.RINGS) if (Math.abs(q.x + ox) < 240) drawRing(F, q.x + ox, G + q.y, t, h.aimed === q.id ? 1 : 0, h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -.6, .6) : 0, 60, 1.6);
       // The furnace: a glow far down that climbs, and then stands over the road.
       { const Q = Zone.FURNACE; if (Q.b + ox > -210 && Q.a + ox < 210) { const k = Zone.furnace(t), top = k > 0 ? Q.high * k : 55 * k, hot = ease((k + 1) / .6), n = 13; for (let i = 0; i < n; i++) { const x = Q.a + 13 + (Q.b - Q.a - 26) * i / (n - 1) + ox; if (Math.abs(x) < 215) m.fire(x, G - 62, 16, Math.max(8, 62 + top + 8 * Math.sin(t * 7 + i * 2.3)), i * 4.1); } l.push({ at: [clamp(h.x + ox, Q.a + ox, Q.b + ox), G + Math.min(0, top) - 4, 60], range: 150 + 60 * hot, color: c(T.fire), k: (.8 + 2.8 * hot) * flick, air: .25 + .3 * hot }); } }
-      for (const k of this.coals) { const u = k.t / k.fly, e = u * u; m.coal(k.from[0] + (k.x - k.from[0]) * e + ox, G + k.from[1] * (1 - e) + Math.sin(u * Math.PI) * 74, 13, 1 - u, k.x); }
+      for (const k of this.coals) { const u = k.t / k.fly, e = u * u; m.coal(k.from[0] + (k.x - k.from[0]) * e + ox, G + k.from[1] * (1 - e) + Math.sin(u * Math.PI) * 74, 9.5, 1 - u, k.x); }
       for (const x of Zone.VENTS) if (Math.abs(x + ox) < 230) { const k = this.vent(x), X = x + ox, hot = k < 1.6 ? .12 + .9 * ease((k - .9) / .7) : k < 2.4 ? 1 : .5; for (const q of [-15, -10, -5, 5, 10, 15]) F.part([X + q * .9, G - 2, 46], 2.3, [X + q * 1.12, G + 4 + Math.abs(q) * .45, 46], .5, 3, 2); m.vent(X, G + 1, 11, hot, k >= 1.6 && k < 2.4 ? 58 * ease((k - 1.6) / .12) * (1 - ease((k - 2.2) / .2)) : 0, x); }
       // Lungs: two halves around one windpipe. They spread as they fill, and pale light shows through when they are about to throw.
       Zone.LUNGS.forEach((q, i) => {
@@ -189,10 +189,10 @@ export class Run implements World {
         // The next ring gathers around the heart before it flies, and the hole in it is already there.
         if (a.kind === 'litany' && a.open && a.rings!.length > a.n) { const since = a.n ? a.rings![a.n - 1].at : 0, u = ease((a.t - since) / (a.rings![a.n].at - since)); for (let i = 0; i < 40; i++) { const g = i / 40 * Math.PI * 2 - Math.PI, off = Math.abs((g - a.open.angle + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (off > a.open.wide) m.coal(Saint.HEART[0] + Math.cos(g) * (12 + 14 * u), G + Saint.HEART[1] + Math.sin(g) * (12 + 14 * u), 1 + 2.2 * u, 0); } }
       }
-      for (const o of f.coals) { const k = o.t / o.fly, e = k * k; m.coal(o.x * k, G + Saint.HEART[1] * (1 - e) + 95 * 2.2 * k * (1 - k) + 6 * k, 13, 1 - k, o.x); }
-      for (const b of f.bolts) b.ring ? m.coal(b.x, G + b.y, 4, 0) : m.bolt(b.x, G + b.y, b.vx, b.vy, 5); for (const q of f.fires) m.fire(q.x, G - 2, 11, 30 * (1 - q.t / Saint.FIRE), q.x); for (const w of f.waves) if (w.fire) for (let i = 0; i < 3; i++) m.fire(w.x - w.d * i * 8, G - 2, 10 - i, (38 - i * 9) * Math.min(1, w.t / .1 + .3), i * 3 + w.d); else for (let i = 0; i < 3; i++) m.fire(w.x - w.d * i * 5, G - 2, 7, 26 - i * 6, i * 3 + w.d);
+      for (const o of f.coals) { const k = o.t / o.fly, e = k * k; m.coal(o.x * k, G + Saint.HEART[1] * (1 - e) + 95 * 2.2 * k * (1 - k) + 6 * k, 10, 1 - k, o.x); }
+      for (const b of f.bolts) b.ring ? m.coal(b.x, G + b.y, 4, 0) : m.bolt(b.x, G + b.y, b.vx, b.vy, 4); for (const q of f.fires) m.fire(q.x, G - 2, 9, 25 * (1 - q.t / Saint.FIRE), q.x); for (const w of f.waves) if (w.fire) for (let i = 0; i < 3; i++) m.fire(w.x - w.d * i * 8, G - 2, 10 - i, (38 - i * 9) * Math.min(1, w.t / .1 + .3), i * 3 + w.d); else for (let i = 0; i < 3; i++) m.fire(w.x - w.d * i * 5, G - 2, 7, 26 - i * 6, i * 3 + w.d);
     }
-    for (const f of this.fires) m.fire(f.x + ox, G - 2, 11, 30 * (1 - f.t / .9), f.x);
+    for (const f of this.fires) m.fire(f.x + ox, G - 2, 9, 25 * (1 - f.t / .9), f.x);
     let big = 0, danger = -1; for (let i = 0; i < m.n; i++) if (m.data[i * 8] < 2 && m.data[i * 8 + 3] > big) { big = m.data[i * 8 + 3]; danger = i; } if (danger >= 0 && l.length < 8) l.push({ at: [m.data[danger * 8 + 1], m.data[danger * 8 + 2], 62], range: 70 + big * 6, color: c(T.fire), k: 1.6, air: .35 });
     const busy = !!this.fight?.attacks.some(a => a.kind !== 'spit' && a.kind !== 'alms' && a.kind !== 'litany'), j = this.still ? 0 : this.jolt;
     l.unshift(...kitLights(this.kit, h).map(([x, y, range, k, air]): Light => ({ at: [x + ox, G + y, 60], range, color: c(cy), k, air })));
