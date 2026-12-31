@@ -12,6 +12,7 @@ export interface Shot { x: number; y: number; vx: number; vy: number; t: number;
 /** World units per sculpture unit. He stands 40 tall. */
 const SIZE = 1.05, STRIDE = 50, RUN = 105, SPRINT = 150, GLIDE = 134, JUMP = 286, FALL = 620, DROP = 760, CUT = 1250, DASH = 370, DASH_TIME = .16, SLIDE = 275, SLIDE_SAFE = .2, CRAWL = 34, TORSO_HIP = 20.6;
 /** Share of the stamina bar that one slide or one air dash takes. */ export const COST = .4;
+/** What a sprinting bounce takes. Most of it comes back before he lands. */ export const PUSH = .28;
 /** Where the far rifle lies when he holds two, seen from the near one: along the barrel, and above it. As TWIN in tools/hero/poses.ts. */ const TWIN = [2.5, 6.4], TWIN_AIR = [8, 3.6];
 /** Moves the arm with the rifle onto the middle of the somersault. */ const ARM: [number, number] = [3, -7];
 type State = 'free' | 'slide' | 'dash' | 'hurt' | 'dead';
@@ -25,7 +26,7 @@ export class Hero {
   private stride = 0; private air = 0; private open = false; private landed = 1; private held: Keys = {}; private want = 0; private mark: [number, number] | null = null;
   /** Breath for sprinting, 0 to 1. */ stamina = 1; /** Ran it empty: no sprint until some of it is back. */ winded = false; sprinting = false; /** Above 0 for a moment after he asked for a slide or dash he had no breath for. */ refused = 0;
   /** Left and right hand. With nothing in the second he can't fire two. */ weapons: [Weapon, Weapon | null] = [RIFLE, RIFLE]; /** Firing both: he stands, or goes straight up and down. */ twin = false; /** the hand that fired last */ private hand = 0; private cool = [0, 0];
-  private breath = 0; private rest = 0; private wantDash = 0; private armed = 0; /** his one dash in this jump is used */ private dashed = false; private trail = 0; /** in the air because he jumped */ private leap = false; /** in the air because the ground ended */ private edge = false; /** took off sprinting */ private swift = false;
+  private breath = 0; private rest = 0; private wantDash = 0; private armed = 0; /** his one dash in this jump is used */ private dashed = false; private trail = 0; /** in the air because he jumped */ private leap = false; /** in the air because the ground ended */ private edge = false; /** took off sprinting */ swift = false;
   /** which way he somersaults and dashes; his gun may point the other way */ private roll = 1; private dust: { x: number; y: number; vx: number; t: number }[] = [];
   /** The part that can be hit: centre and half size. Shoulders, blades and gun never count. */
   get box(): [number, number, number, number] { if (this.immune) return [this.x, -1e5, 0, 0]; const low = this.prone || this.state === 'slide'; return low ? [this.x, this.y + 6, 5, 6] : !this.grounded && !this.open ? [this.x, this.y + 19, 5, 7] : [this.x, this.y + 14, 5, 11]; }
@@ -35,7 +36,7 @@ export class Hero {
   hit(from: number): boolean { if (this.safe > 0 || this.immune || this.state === 'dead') return false; this.go('hurt'); this.safe = 1.6; this.vx = (sign(this.x - from) || -this.dir) * 90; this.vy = 120; this.grounded = false; this.open = true; this.prone = this.leap = this.edge = this.sprinting = false; return true; }
   die() { if (this.state !== 'dead') { this.go('dead'); this.vx = -this.dir * 60; this.prone = false; this.open = true; } }
   /** Back on his feet, for a moment beyond harm. */ rise(x = this.x, y = this.y) { this.go('free'); this.safe = 2; this.stamina = 1; this.winded = this.dashed = this.leap = this.edge = this.swift = this.sprinting = false; this.x = x; this.y = y; this.vx = this.vy = 0; }
-  /** Thrown up by whatever he landed on. He somersaults, and may dash again. */ bounce(up: number) { if (this.state === 'slide' || this.state === 'dash') this.go('free'); this.vy = up; this.grounded = this.leap = this.edge = this.dashed = this.prone = this.open = false; this.air = 0; if (abs(this.vx) > 20) this.roll = sign(this.vx); this.puff(0, 3); }
+  /** Thrown up by whatever he landed on. He somersaults, and may dash again. With sprint held he pushes off: faster through the air, for some of his breath. */ bounce(up: number) { const k = this.held; this.swift = !!k.sprint && !this.winded && this.stamina > 0; if (this.swift) { this.stamina = max(0, this.stamina - PUSH); this.breath = .45; if (!this.stamina) this.winded = true; } if (this.state === 'slide' || this.state === 'dash') this.go('free'); this.vy = up; this.grounded = this.leap = this.edge = this.dashed = this.prone = this.open = false; this.air = 0; if (abs(this.vx) > 20) this.roll = sign(this.vx); this.puff(0, 3); }
   private go(s: State) { this.state = s; this.since = 0; }
   update(dt: number, k: Keys, half: number, t: number) {
     const was = this.held, way = (k.right ? 1 : 0) - (k.left ? 1 : 0), both = this.state === 'free' && !!k.strike && !!k.strike2 && !!this.weapons[1], w = both ? 0 : way, v = (k.up ? 1 : 0) - (k.down ? 1 : 0), ground = this.grounded, free = this.state === 'free', tap = (n: keyof Keys) => !!k[n] && !was[n];
