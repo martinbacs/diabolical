@@ -7,7 +7,9 @@ uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRe
 vec3 film(float x){return .5+.5*cos(6.283*(x+vec3(0.,.33,.67)));}
 vec2 swirl(vec2 p,float t){for(int i=0;i<3;i++){float f=float(i)+1.;p+=vec2(sin(p.y*1.3/f+t*.7+f*1.7),cos(p.x*1.1/f-t*.6+f*2.3))*.55/f;}return p;}
 vec3 trip(float x){return mix(uVeinA,uVeinB,.5+.5*sin(x*6.283))+.35*film(x*.5+uT*.03)*length(uVeinA);}
+#include "abyss.glsl"
 vec3 skyc(vec2 p){ // the light beyond, slowly marbling
+ if(uSkyLens.x>0.)return abyss(p);
  float r=length((p-uWin)*vec2(1.,.85));vec3 c=mix(uHazeIn,uHazeOut,smoothstep(0.,mix(105.,220.,uSky),r));
  vec2 q=swirl(p*mix(.012,.0085,uSky),uT*.09);float m=fbm(q*1.6+vec2(uT*.015,0)),b=.5+.5*sin(m*22.+uT*.35);
  c*=.1+.62*m;c+=uSky*(mix(uVeinA,uVeinB,m)*pow(b,3.)*.3*smoothstep(20.,150.,p.y)+uHazeOut*b*.35);c*=1.-.35*(1.-uSky)*b*smoothstep(10.,70.,r);return c;}
@@ -27,13 +29,13 @@ vec3 shade(vec4 g0,vec4 g1,vec4 g2,vec2 p,float live,float k0){
 vec3 heroLight(vec4 g0,vec4 g1,vec4 g2){vec3 n=vec3(g0.xy,sqrt(max(.03,1.-dot(g0.xy,g0.xy)))),al=g1.rgb*g1.rgb,L=normalize(vec3(-.38,.74,.56));float d=max(0.,dot(n,L)),s=pow(max(0.,dot(n,normalize(L+vec3(0,0,1)))),34.)*g1.a;d=mix(d,floor(d*4.+.5)/4.,uCel);
  return (1.-step(.25,g2.x))*(al*(vec3(.92,1.,1.08)*d*1.02+vec3(.07,.08,.14))+vec3(.8,.92,1.)*s*.42)*(.3+.7*g2.y)*uHeroLight;}
 void main(){
- vec2 p=uView.xy+(uv*2.-1.)*uView.zw;vec4 l2=texture(uL2,uv);vec3 sky=skyc(p),c=sky;
+ vec2 p=uView.xy+(uv*2.-1.)*uView.zw;vec4 l2=texture(uL2,uv);vec3 sky=skyc(p),c=sky,veil=uSkyLens.x>0.?gloom(p):sky;
  ivec2 I=ivec2(gl_FragCoord.xy);vec4 w0=texelFetch(uW0,I,0);
- if(w0.a>.5){vec4 g2=texelFetch(uW2,I,0);c=shade(w0,texelFetch(uW1,I,0),g2,p,0.,1.);float dep=max(0.,-w0.z);float h=1.-exp(-dep*uHaze*.0026);h*=.55+.45*smoothstep(250.,20.,p.y);c=mix(c,sky*(.55+.45*g2.y),clamp(h,0.,.97));}
+ if(w0.a>.5){vec4 g2=texelFetch(uW2,I,0);c=shade(w0,texelFetch(uW1,I,0),g2,p,0.,1.);float dep=max(0.,-w0.z);float h=1.-exp(-dep*uHaze*.0026);h*=.55+.45*smoothstep(250.,20.,p.y);c=mix(c,veil*(.55+.45*g2.y),clamp(h,0.,.97));}
  // smoke behind the creature
  vec2 sq=swirl(vec2((p.x+uAlong.x*.4)*.016-uT*.045,p.y*.034),uT*.13);float sm=fbm(sq*1.5),low=smoothstep(uGround+95.,uGround-8.,p.y);vec3 lit=uSmokeC*(.3+.5*l2.a)+l2.rgb*.55;
  bool front=w0.z>10.&&w0.a>.5;if(!front)c=mix(c,lit,clamp(smoothstep(.32,.85,sm)*low*uSmoke*.8,0.,.9));
- vec4 s0=texelFetch(uS0,I,0);float cov=0.;if(s0.a>.5&&!front){vec4 g2=texelFetch(uS2,I,0);vec3 k=shade(s0,texelFetch(uS1,I,0),g2,p,1.,1.);k=mix(k,sky,clamp(uHaze*.07*(1.-g2.x),0.,.4));k=mix(k,sky,(1.-exp(min(0.,s0.z+100.)*uHaze*.006))*(1.-.6*g2.x));// the fighting space stays quiet, so the hero and the shots stand out
+ vec4 s0=texelFetch(uS0,I,0);float cov=0.;if(s0.a>.5&&!front){vec4 g2=texelFetch(uS2,I,0);vec3 k=shade(s0,texelFetch(uS1,I,0),g2,p,1.,1.);k=mix(k,veil,clamp(uHaze*.07*(1.-g2.x),0.,.4));k=mix(k,veil,(1.-exp(min(0.,s0.z+100.)*uHaze*.006))*(1.-.6*g2.x));// the fighting space stays quiet, so the hero and the shots stand out
   float q=uCalm*smoothstep(uGround+88.,uGround+4.,p.y);k=mix(k,mix(vec3(lum(k)),k,.6)*.5+sky*.1,q*(1.-.8*g2.x));c=k;cov=1.;}
  float s2=fbm(swirl(vec2(p.x*.021+uT*.07,p.y*.05+3.),-uT*.11)*1.4);if(!front)c=mix(c,lit*.85,clamp(smoothstep(.4,.9,s2)*smoothstep(uGround+48.,uGround-4.,p.y)*uSmoke*.75,0.,.8));
  vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);c=c*.8+heroLight(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0));

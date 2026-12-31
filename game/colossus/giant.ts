@@ -1,0 +1,28 @@
+// Puts the giant's parts where they belong. Reads a pose, never changes the rules.
+import type { Mesh, Scene } from '../../engine/renderer/Deep'; import { EYES, HALO_Y, RING, TILE, TILES } from './shape'; import { HEAD, SHOULDER, T, add, cross, onArm, sub, unit, wrist, type Camera, type Pose, type Spot, type V3 } from './space';
+export const FILES = Object.fromEntries(Object.entries(import.meta.glob<string>('../../assets/colossus/*.bin', { eager: true, query: '?url', import: 'default' })).map(([p, u]) => [p.split('/').pop()!.replace('.bin', ''), u]));
+/** Column by column: right, up, towards us, place. */ export const place = (p: V3, x: V3 = [1, 0, 0], y: V3 = [0, 1, 0], z: V3 = [0, 0, 1], k: V3 = [1, 1, 1]) => [x[0] * k[0], x[1] * k[0], x[2] * k[0], 0, y[0] * k[1], y[1] * k[1], y[2] * k[1], 0, z[0] * k[2], z[1] * k[2], z[2] * k[2], 0, p[0], p[1], p[2], 1];
+export const at = (q: Spot, x = 0, y = 0, z = 0, k = 1) => place(add(add(add(q.p, q.t, x), q.u, y), q.n, z), q.t, q.u, q.n, [k, k, k]);
+export interface Head { /** turned to the side, nodding, leaning, in radians */ yaw: number; pitch: number; roll: number; jaw: number; /** three eyes, under 0 is burst */ eyes: [number, number, number]; push?: number }
+/** The part of the head's space a point is in, turned into the world. */
+export function onHead(h: Head, [x, y, z]: V3): V3 { const cr = Math.cos(h.roll), sr = Math.sin(h.roll), cp = Math.cos(h.pitch), sp = Math.sin(h.pitch), cy = Math.cos(h.yaw), sy = Math.sin(h.yaw); [x, y] = [x * cr - y * sr, x * sr + y * cr]; [y, z] = [y * cp - z * sp, y * sp + z * cp]; [x, z] = [x * cy + z * sy, z * cy - x * sy]; const p = h.push ?? 0; return [HEAD[0] + x + sy * p, HEAD[1] + y, HEAD[2] + z + cy * p]; }
+export const HINGE: V3 = [0, -130, -20];
+export function head(h: Head, heart = 1): Mesh[] {
+  const o = onHead(h, [0, 0, 0]), axes = (q: Head, from: V3) => ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map(a => sub(onHead(q, a), from)) as [V3, V3, V3], heat: [number, number, number, number] = [...h.eyes, heart], low = { ...h, pitch: h.pitch + h.jaw * .62 };
+  return [{ mesh: 'skull', model: place(o, ...axes(h, o)), heat }, { mesh: 'jaw', model: place(onHead(h, HINGE), ...axes(low, onHead(low, [0, 0, 0]))), heat }];
+}
+export const body = (heart: number): Mesh => ({ mesh: 'body', model: place([0, 0, 0]), heat: [0, 0, 0, heart], tile: 330 });
+export const arm = (o: Pose): Mesh[] => { const c = Math.cos(o.fore), s = Math.sin(o.fore), m = place(wrist(o), [c, s, 0], [-s, c, 0]); return [{ mesh: 'arm', model: m, bend: [1, 1800, 260, o.elbow] }, { mesh: 'palm', model: m }]; };
+/** A muscle between two points. */ export function limb(a: V3, b: V3, thick = 1): Mesh { const x = sub(b, a), l = Math.hypot(...x), u = unit(x), z = unit(cross(u, Math.abs(u[1]) > .95 ? [0, 0, 1] : [0, 1, 0])), y = cross(z, u); return { mesh: 'limb', model: place(a, u, y, z, [l / 1000, thick, thick]) }; }
+/** The free hand and the arm it hangs from. The hand stands on the road at this spot, raised by up; back moves it behind the road. */
+export function slap(q: Spot, up: number, back: number, tilt = 0): Mesh[] {
+  const c = Math.cos(tilt), s = Math.sin(tilt), y = add([q.u[0] * c, q.u[1] * c, q.u[2] * c], q.n, s), z = add([q.n[0] * c, q.n[1] * c, q.n[2] * c], q.u, -s), o = add(add(q.p, q.u, up), q.n, -back), hand = add(add(o, y, 250), z, -1000), sh: V3 = [1700, 4080, 0], mid = add(add([(hand[0] + sh[0]) / 2, (hand[1] + sh[1]) / 2, (hand[2] + sh[2]) / 2], [.25, .4, -1], 900), q.u, 300);
+  return [{ mesh: 'claw', model: place(o, q.t, y, z) }, limb(mid, hand, .95), limb(sh, mid, 1.35)];
+}
+export const halo = (gone: (i: number) => boolean, drop: (i: number) => number = () => 0): Mesh[] => { const out: Mesh[] = []; for (let i = 0; i < TILES; i++) if (!gone(i)) out.push({ mesh: 'halo', model: place([i * TILE, HEAD[1] + HALO_Y - drop(i), 0]), bend: [2, RING, HEAD[0], HEAD[2]], tile: 120 }); return out; };
+/** The others, kneeling at the edge of the world. */
+export const OTHERS: Mesh[] = ([[-11500, -900, -15000, .5, 1], [9800, -1500, -11500, -.7, 1.05], [21500, -1800, -24000, -.6, 1.2], [-27000, -2200, -27000, .7, 1.3], [2500, -3000, -39000, 0, 1.6]] as const).map(([x, y, z, a, k]) => ({ mesh: 'idol', model: place([x, y, z], [Math.cos(a), 0, -Math.sin(a)], [0, 1, 0], [Math.sin(a), 0, Math.cos(a)], [k, k, k]), tile: 900, heat: [0, 0, 0, .8] }));
+/** The black sun hangs behind its head, as seen from the front. */ export const SUN = unit([-.36, .07, -1]);
+export const scene = (cam: Camera, meshes: Mesh[], sunSize = .15, inside = false): Scene => ({ meshes, pv: cam.pv, turn: [...cam.right, ...cam.up, ...cam.back], eye: cam.eye, far: cam.far, unit: 108 / (cam.far * T), lens: T, sun: SUN, sunSize, fog: inside ? [-1e6, -2e6] : [1500, 300], eyes: EYES.flat() });
+/** Where the sun stands on the stage, for the light that streams from it. */
+export function sunAt(c: Camera): [number, number] { const w = -(SUN[0] * c.back[0] + SUN[1] * c.back[1] + SUN[2] * c.back[2]); if (w < .12) return [0, 9999]; const k = 108 / (w * T); return [(SUN[0] * c.right[0] + SUN[1] * c.right[1] + SUN[2] * c.right[2]) * k, 108 + (SUN[0] * c.up[0] + SUN[1] * c.up[1] + SUN[2] * c.up[2]) * k]; }
