@@ -1,6 +1,6 @@
 // A simple player for the second zone, for proving it can be finished and for filming it.
 import type { Colossus } from '../game/colossus/Colossus'; import type { Keys } from '../game/player/Hero'; import { heart } from '../game/enemies/Brood'; import * as Up from '../game/colossus/Climb'; import * as Crown from '../game/colossus/CrownFight'; import * as Down from '../game/colossus/Fall'; import { RINGS, WOUNDS } from '../game/colossus/shape'; import { FINGERS } from '../game/colossus/shape';
-import { copy, target } from './bot'; import { both } from './crown.solve';
+import { copy, target } from './bot'; import { both } from './crown.solve'; import { both as beat } from './heart.solve'; import * as Heart from '../game/colossus/Heart'; import * as Sun from '../game/colossus/Sun'; import { inside } from '../game/colossus/Depths';
 let held: Keys = {};
 /** Looks a second ahead at a few ways to move, twice, and takes the one that stays unhurt longest. */
 function ahead(w: Colossus): Keys {
@@ -8,6 +8,18 @@ function ahead(w: Colossus): Keys {
   for (const a of moves) for (const b of moves) { const q = structuredClone(w.fight!), h = copy(w.hero); let i = 0, hit = false; h.shots = []; h.safe = 0; const t = target(h, () => { hit = true; }); for (; i < 66 && !hit; i++) { both(q, h, t, i < 14 ? a : b); if (h.y < -8) hit = true; } const v = i * 100 - (a === moves[0] ? 0 : 1); if (v > top) { top = v; pick = a; } } return pick;
 }
 function reader(w: Colossus, i: number): Keys { const f = w.fight!, h = w.hero; if (i % 6 === 0) held = ahead(w); const o = Crown.targets(f, w.ear)[0] ?? [h.x, 200]; return { ...held, aim: [o[0] - h.x, o[1] - h.y - 24], strike: true }; }
+/** The same for the fight in its chest, where it also may use the claw. */
+function deeper(w: Colossus): Keys {
+  const f0 = w.heart!, tide = f0.attacks.some(a => a.kind === 'tide'), moves: Keys[] = [{}, { left: true }, { right: true }, { jump: true }, { left: true, jump: true }, { right: true, jump: true }, { left: true, sprint: true }, { right: true, sprint: true }, ...(tide ? [{ claw: true }, { up: true }] : [])], still: Keys[] = [{}, { left: true }, { right: true }, { right: true, jump: true }]; let top = -1e9, pick = moves[0];
+  for (const a of moves) for (const b of still) { const q = structuredClone(f0), h = copy(w.hero); let i = 0, hit = false; h.shots = []; h.safe = 0; const t = target(h, () => { hit = true; }); for (; i < 72 && !hit; i++) beat(q, h, t, i < 12 ? a : b); let v = i * 100 - (a === moves[0] ? 0 : 1); if (tide) v += h.on === 'rope' ? 900 : -Math.min(...Heart.HOOKS.map(k => Math.abs(Math.abs(Heart.way(k.x, h.x, 'wall')) - 20))) * 3; if (v > top) { top = v; pick = a; } } return pick;
+}
+function diver(w: Colossus, i: number): Keys { const f = w.heart!, h = w.hero; if (f.won || f.change !== null) return {}; if (i % 6 === 0) held = deeper(w); const s = inside(f.side, h.x), o = Heart.targets(f).sort((a, b) => Math.hypot(a[0] - s.p[0], a[1] - s.p[1]) - Math.hypot(b[0] - s.p[0], b[1] - s.p[1]))[0]; if (!o) return { ...held, aim: [0, 100] }; const X = o[0] - s.p[0], Y = o[1] - s.p[1]; return { ...held, aim: [X * s.t[0] + Y * s.t[1], X * s.u[0] + Y * s.u[1] - 24], strike: true }; }
+/** Through the black sun: to the nearest place that will be free when the next thing comes. */
+function sinker(w: Colossus): Keys {
+  const f = w.sun!, h = w.hero, q = f.wrecks.find(q => q.t > f.t), k: Keys = { strike: !!Sun.last(f) }; if (!q) return k; const then = { ...f, t: q.t, open: q.kind === 'head' ? 1 : f.open }, free = (x: number, y: number) => !Sun.solid(then, q, x, y); let best = 1e9, to = [0, 0];
+  for (let x = -120; x <= 120; x += 12) for (let y = -120; y <= 120; y += 12) if (Math.hypot(x, y) < 125 && free(x, y) && [0, 1, 2, 3, 4, 5].every(n => free(x + 15 * Math.cos(n), y + 15 * Math.sin(n)))) { const d = Math.hypot(x - h.x, y - h.y); if (d < best) { best = d; to = [x, y]; } }
+  if (to[0] - h.x > 5) k.right = true; else if (to[0] - h.x < -5) k.left = true; if (to[1] - h.y > 5) k.up = true; else if (to[1] - h.y < -5) k.down = true; return k;
+}
 export function climber(w: Colossus, i: number): Keys {
   const h = w.hero, k: Keys = {};
   if (w.scene === 'climb') {
@@ -23,10 +35,11 @@ export function climber(w: Colossus, i: number): Keys {
     if (c.locked) { if (h.x < Up.ARENA.x - 70) k.right = true; else if (h.x > Up.ARENA.x + 70) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; }
     else if (!(near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 78) || !h.grounded || chased) k.right = true;
     k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0; if (chased && h.grounded && h.x - c.rake! < 130) k.sprint = true;
-  } else if (w.scene === 'crown' && w.fight) return reader(w, i);
+  } else if (w.scene === 'crown' && w.fight) return reader(w, i); else if (w.scene === 'chest' && w.heart) return diver(w, i); else if (w.scene === 'sun' && w.sun) return sinker(w);
   else if (w.scene === 'fall' && w.fall) {
-    const f = w.fall, far = Down.travel(f.t), gate = f.gates.find(g => g.at > far); let gx = 0, gy = 0; if (gate && gate.kind === 'flap') { gx = -Math.sin(gate.angle) * 62; gy = Math.cos(gate.angle) * 62; }
-    const soon = gate ? (gate.at - far) / 900 : 9; for (const q of [...f.moths, ...f.embers]) if (q.z < 700) { const X = 'tx' in q ? q.tx : q.x + q.dx * q.z, Y = 'ty' in q ? q.ty : q.y + q.dy * q.z, dx = h.x - X, dy = h.y - Y, d = Math.hypot(dx, dy) || 1; if (d < 32) { gx += dx / d * 60 * (soon < .4 ? .3 : 1) + 8; gy += dy / d * 60 * (soon < .4 ? .3 : 1); } }
-    if (gx - h.x > 5) k.right = true; else if (gx - h.x < -5) k.left = true; if (gy - h.y > 5) k.up = true; else if (gy - h.y < -5) k.down = true; k.strike = f.moths.length > 0;
+    const f = w.fall, far = Down.travel(f.t), gate = f.gates.find(g => g.at > far); let gx = 0, gy = 0; if (gate?.kind === 'flap') { gx = -Math.sin(gate.angle) * 62; gy = Math.cos(gate.angle) * 62; }
+    // He shoots at the tooth nearest to him, then goes for the nearest gap.
+    if (gate?.kind === 'clench') { const c = Math.cos(gate.angle), s = Math.sin(gate.angle), u = h.x * c + h.y * s, open = gate.parts!.filter(p => p.hp <= 0 && Math.abs(p.x) < 130).sort((a, b) => Math.abs(a.x - u) - Math.abs(b.x - u))[0]; if (open) { gx = open.x * c; gy = open.x * s; } else { gx = h.x; gy = h.y; } }
+    if (gx - h.x > 5) k.right = true; else if (gx - h.x < -5) k.left = true; if (gy - h.y > 5) k.up = true; else if (gy - h.y < -5) k.down = true; k.strike = !!Down.shut(f);
   } return k;
 }

@@ -15,11 +15,17 @@ export function firm(s: number): number { for (let i = 0; i < TILES; i++) for (c
 /** Where the mouth seems to be on his plane, like eyeOnPlane. */
 export function mouthOnPlane(face: number, cam: number): [number, number] | null { const a = way(face, cam) / RING, x = MOUTH[2] * Math.sin(a), z = MOUTH[2] * Math.cos(a); if (z < 60) return null; const D = CROWN_SHOT.half / TAN, k = D / (D + RING - z); return [cam + x * k, CROWN_SHOT.y + (MOUTH[1] - HALO_Y - CROWN_SHOT.y) * k]; }
 
-export type Attack = 'gaze' | 'weep' | 'teeth' | 'slap' | 'breath';
-/** Seconds of build-up at Normal. */ export const WARN: Record<Attack, number> = { gaze: .95, weep: .6, teeth: .85, slap: 1.15, breath: 2.1 };
+export type Attack = 'gaze' | 'weep' | 'teeth' | 'slap' | 'breath' | 'wipe';
+/** Seconds of build-up at Normal. */ export const WARN: Record<Attack, number> = { gaze: .95, weep: .6, teeth: .85, slap: 1.15, breath: 2.1, wipe: 1.7 };
 /** Seconds a tear falls. */ const FLY = 1.05;
 /** The beam: how far behind him it touches down, how far past him it goes, and its speed along the halo. */ export const GAZE = { before: 190, after: 230, speed: 230, r: 8, high: 16 };
 /** The Breath: how much it burns on both sides of the mouth at once, how fast its edge follows, and how hard its wind pushes him ahead of it. */ export const BREATH = { mouth: 105, speed: { normal: 182, hard: 190, nightmare: 196 } as Record<Level, number>, wind: 95, draw: 25, tail: 620, high: 130, /** once it has burnt him it falls this far behind, so that one mistake is one hit */ grace: 170 };
+/** The hand of the climb lies down flat beside him and wipes the halo clean: too long to jump or dash. ahead: how far from him it lies down. down: when it does, as a share of the warning. */
+export const WIPE = { ahead: 150, speed: 300, wide: 2 * (FINGERS[3] + FINGER), low: 62, down: .55, on: 240 };
+/** While it wipes, the fingers of the crown let iron rings down over the halo, so many units apart and so high. */ export const RINGS = { n: 19, high: 150, up: 190 };
+/** The rings near a place, for his claw: only when they hang low enough to be reached. */
+export function hooks(f: Fight, at: number, all = false): { id: number; x: number; y: number }[] { if (f.rings <= (all ? 0 : .8)) return []; const gap = ROUND / RINGS.n, n = Math.round(at / gap - .5); return [-2, -1, 0, 1, 2].map(i => ({ id: mod(n + i, RINGS.n), x: (n + i + .5) * gap, y: RINGS.high + RINGS.up * (1 - ease(f.rings)) })); }
+/** How high the wiping hand is. */ export const wiped = (a: Act) => 520 * (1 - ease(a.t / (a.warn * WIPE.down))) + 700 * ease((a.t - a.warn - (WIPE.ahead + WIPE.wide) / WIPE.speed) / .8);
 /** Teeth: how far apart they land, seconds in the air, and how high they still bite. */ export const TEETH = { apart: 34, fly: .55, r: 7, high: 20 };
 /** How fast the head turns after him. */ const TURN = 170;
 export interface Cue { at: number; kind: Attack; /** beats the Breath lasts */ long?: number; /** only on this level and harder */ from?: Level }
@@ -33,13 +39,15 @@ export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
     { name: 'Grief', beats: 8, cues: [cue(4, 'weep'), cue(8, 'gaze')] } ] },
   { name: 'It Weeps', hp: 170, bars: [
     { name: 'Eye and Hand', beats: 10, cues: [cue(4, 'gaze'), cue(6, 'slap'), cue(9, 'gaze')] },
+    { name: 'Swept', beats: 12, cues: [cue(5, 'wipe'), cue(11, 'gaze')] },
     { name: 'Tears and Teeth', beats: 10, cues: [cue(4, 'weep'), cue(6, 'teeth'), cue(9, 'gaze')] },
     { name: 'Half Way Round', beats: 24, cues: [cue(6, 'breath', { long: 16 }), cue(12, 'weep')] },
     { name: 'Clapping', beats: 10, cues: [cue(3, 'slap'), cue(6, 'slap'), cue(8, 'gaze')] } ] },
   { name: 'It Hates', hp: 200, bars: [
-    { name: 'All of It', beats: 12, cues: [cue(3, 'gaze'), cue(5, 'weep'), cue(7, 'slap'), cue(9, 'gaze'), cue(11, 'teeth')] },
+    { name: 'All of It', beats: 14, cues: [cue(3, 'gaze'), cue(6, 'slap'), cue(8, 'weep'), cue(11, 'gaze'), cue(14, 'teeth')] },
+    { name: 'Swept and Burned', beats: 14, cues: [cue(5, 'wipe'), cue(9, 'weep'), cue(13, 'teeth')] },
     { name: 'Round the Head', beats: 42, cues: [cue(6, 'breath', { long: 34 }), cue(12, 'weep'), cue(20, 'weep'), cue(28, 'weep')] },
-    { name: 'The Last Look', beats: 12, cues: [cue(3, 'slap'), cue(5, 'gaze'), cue(7, 'slap'), cue(9, 'weep'), cue(10, 'gaze')] } ] },
+    { name: 'The Last Look', beats: 12, cues: [cue(3, 'slap'), cue(4, 'gaze'), cue(7, 'slap'), cue(9, 'weep'), cue(12, 'gaze')] } ] },
 ];
 /**
  * One attack on its way. t: seconds since it began; it strikes at warn.
@@ -50,6 +58,7 @@ export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
 export interface Act { kind: Attack; t: number; warn: number; n: number; done: boolean; x: number; y: number; dir: number; eye: number; edge: number; long: number; hit: boolean }
 export interface Fight {
   t: number; level: Level; /** One third each; a burst eye is 0 and the others fill again. */ hp: [number, number, number]; /** Full health of an eye in this phase. */ full: number; phase: number; won: boolean; events: Event[];
+  /** How far the rings are let down, 0..1. */ rings: number;
   /** Where on the halo the head looks. */ face: number; jaw: number; /** How bright each eye burns, 0..1. Only a burning eye can be hurt. */ heat: [number, number, number]; /** -1..1 */ nod: number; lean: number;
   /** Add wind * dt to his x every step, before step(): the Breath draws him in and then drives him along. */ wind: number;
   attacks: Act[]; coals: { x: number; t: number; fly: number; eye: number; dead?: boolean }[]; fires: { x: number; t: number }[]; teeth: { x: number; t: number; fly: number }[];
@@ -57,7 +66,7 @@ export interface Fight {
   /** Seconds left of the pause after an eye bursts. */ change: number; wait: number; bar: number; clock: number; cued: number; deck: number[]; seed: number; round: number; side: number; hits: number;
   /** How far the music is into its beat, 0..1. A bar waits for the beat. */ pulse: number | null; held: number; /** Plays one bar for ever, for testing. */ solo: number;
 }
-export const begin = (level: Level = 'normal', phase = 0, solo = -1): Fight => { const full = PHASES[phase].hp, hp: [number, number, number] = [full, full, full]; for (let i = 0; i < phase; i++) hp[i] = 0; return { t: 0, level, hp, full, phase, won: false, events: [], face: 0, jaw: 0, heat: [0, 0, 0], nod: 0, lean: 0, wind: 0, attacks: [], coals: [], fires: [], teeth: [], eyes: null, change: 0, wait: 3, bar: -1, clock: 0, cued: 0, deck: [], seed: 7, round: 0, side: 1, hits: 0, pulse: null, held: 0, solo }; };
+export const begin = (level: Level = 'normal', phase = 0, solo = -1): Fight => { const full = PHASES[phase].hp, hp: [number, number, number] = [full, full, full]; for (let i = 0; i < phase; i++) hp[i] = 0; return { t: 0, level, hp, full, phase, won: false, events: [], rings: 0, face: 0, jaw: 0, heat: [0, 0, 0], nod: 0, lean: 0, wind: 0, attacks: [], coals: [], fires: [], teeth: [], eyes: null, change: 0, wait: 3, bar: -1, clock: 0, cued: 0, deck: [], seed: 7, round: 0, side: 1, hits: 0, pulse: null, held: 0, solo }; };
 const say = (f: Fight, kind: string, x = 0, y = 0) => { f.events.push({ kind, x, y }); };
 type Rules = typeof LEVELS.normal; const lead = (k: Attack, L: Rules) => WARN[k] * L.warn + (k === 'weep' ? FLY * Math.max(.85, L.warn) : k === 'teeth' ? TEETH.fly : 0);
 /** The eye that attacks: the most wounded one alive, so that shooting one eye is rewarded. */ const eyeOf = (f: Fight) => { let e = -1; f.hp.forEach((v, i) => { if (v > 0 && (e < 0 || v < f.hp[e])) e = i; }); return e; };
@@ -91,6 +100,12 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     const u = a.t - a.warn; if (u < -.6) a.x = h.x + a.dir * FINGERS[2]; f.nod = Math.max(f.nod, .3 * ease(a.t / a.warn));
     if (u >= 0) { if (!a.hit) { a.hit = true; say(f, 'slam', a.x); } if (u < .14) for (const q of FINGERS) if (near(h, a.x + q, FINGER)) h.blow(a.x + q, 'Slapping hand'); } a.done = u > .6;
   },
+  // It lies down flat beside him and wipes the halo, no gaps. He hangs from a ring until it has passed under him. An eye opens to see whether he is gone.
+  wipe(f, a, _L, h, dt) {
+    const u = a.t - a.warn; if (a.t < a.warn * WIPE.down - .5) a.x = h.x - a.dir * WIPE.ahead; f.nod = Math.max(f.nod, .3 * ease(a.t / a.warn)); if (!a.hit && a.t >= a.warn * WIPE.down) { a.hit = true; say(f, 'lie', a.x); }
+    if (u >= 0) { if (u < dt) say(f, 'wipe', a.x); a.x += a.dir * WIPE.speed * dt; const e = eyeOf(f); f.heat[e] = Math.max(f.heat[e], ease(u / .4)); } const in_ = way(h.x, a.x) * a.dir;
+    if (a.hit && in_ < 0 && in_ > -WIPE.wide && h.y < WIPE.low && h.y > -8 && wiped(a) < 30) h.blow(a.x, 'Wiping hand'); a.done = u > (WIPE.ahead + WIPE.wide + WIPE.on) / WIPE.speed;
+  },
   // It breathes in, and everything leans towards the mouth. Then fire fills the halo in front of it and comes after him, and its wind carries him: run round the head.
   breath(f, a, _L, h, dt) {
     const u = a.t - a.warn, off = way(h.x, a.x); f.lean = Math.max(f.lean, .6 * ease(a.t / a.warn)); const e = eyeOf(f); f.heat[e] = Math.max(f.heat[e], ease(a.t / a.warn));
@@ -114,6 +129,7 @@ function play(f: Fight, h: Target, L: Rules, dt: number) {
 /** One step. He has already moved. */
 export function step(f: Fight, h: Target, dt: number, cam: number) {
   f.events = []; f.wind = 0; if (f.won) return; f.t += dt; const L = LEVELS[f.level], cool = dt * 3; f.jaw = Math.max(0, f.jaw - cool); f.nod = Math.max(0, f.nod - cool); f.lean = Math.max(0, f.lean - cool); for (let i = 0; i < 3; i++) f.heat[i] = Math.max(0, f.heat[i] - cool);
+  f.rings = clamp(f.rings + (f.attacks.some(a => a.kind === 'wipe' && a.t - a.warn < (WIPE.ahead + WIPE.wide) / WIPE.speed + .5) ? dt / .55 : -dt / .9), 0, 1);
   if (f.change > 0) f.change -= dt; else play(f, h, L, dt);
   if (!f.attacks.some(a => a.kind === 'breath')) f.face += clamp(way(h.x, f.face), -TURN * dt, TURN * dt);
   for (const a of [...f.attacks]) { a.t += dt; RUN[a.kind](f, a, L, h, dt); } f.attacks = f.attacks.filter(a => !a.done);
