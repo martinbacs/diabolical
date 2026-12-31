@@ -15,3 +15,16 @@ Unwatched, a creature is one running wave (`waves.ts`, `strand.frag.glsl`): it s
 Rules that keep it readable: waves are pale and never hurt. Fire colour means real, and only real things hurt. Every blow winds up first, and what hurts is read from the same body that is drawn (`blades`, `chest`).
 
 Eyes: everyone who stands along the road keeps theirs shut. Each time he makes something real, they open a little.
+
+## The Watcher, at the end
+
+The one who has been looking all along: an eye in a crown of bone nails, hung between a living mask and a skull. Rules: `Watcher.ts`, every number at the top. Drawing: `eye.ts`. Meshes: `tools/gaze/watcher.ts` (`npm run gaze -- o-ball`). Test player: `tests/watcher.ts`. By eye: `room.html?checkpoint=5`, `world.room.rouse(1)` starts a phase; in admin mode (F2) "Watcher 1" to "Watcher 3".
+
+It is built like the other bosses: three patterns a phase, always in the same order, one thing changed from the second time round, never more than two dangers at once, and a pattern dodged without a scratch leaves it open for a few beats, when shots do three times as much. Health is for one rifle.
+
+1. **Alive and Dead.** Which mask is real is decided by his look, and he may change his mind until just before the blow. The living one burns along its look, a little slower than he runs. The dead one sends ash from both walls. If he looks at neither, one settles by itself, late. Only the real one can be hurt.
+2. **It Looks Back.** The eye opens. There is only as much floor as it or he looks at. Its nails break pieces out of it, its look walks away and has to be followed, and when it shuts its eye only his own look holds the ground.
+3. **Two Minds.** Two eyes. Fire through both stands in stripes, he stands between them; if he looks into one eye, it stands under the two of them instead.
+4. **Look.** Nothing attacks and shots do nothing. He has to look into it for three seconds.
+
+To retune the look: `SETTLE` (how long until it counts), `HOLD` (how long it stays), `LOOK` in `shape.ts` (how wide it is), `FACE.lock` (until when he may change his mind).
