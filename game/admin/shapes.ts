@@ -2,7 +2,7 @@
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { touches, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import type { Colossus } from '../colossus/Colossus';
-import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import { FINGER, FINGERS } from '../colossus/shape';
+import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string; /** 'body': must touch his box. 'feet': the point he stands on must be inside. */ by: 'body' | 'feet';
@@ -31,6 +31,7 @@ function saint(f: Saint.Fight): Shape[] {
 }
 function climb(w: Colossus): Shape[] {
   const c = w.climb, out = brood(w.foes, w.bolts), s = c.slap; if (s) { const u = s.t - s.warn; if (u > -Up.SWAT.lock && u < .12) for (const f of FINGERS) out.push(spot('Slapping hand', s.x + f, FINGER + 4, -80, TALL, u < 0)); }
+  const p = c.wipe; if (p && p.t > p.warn * .4 && p.x > RINGS[1][0] - 420) out.push({ name: 'Wiping hand', by: 'feet', area: box(p.x, p.x + Up.WIPE.wide, -80, Up.WIPE.low), coming: !p.landed });
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {
