@@ -5,7 +5,7 @@ import { Sculptor } from './Sculptor';
 import { CARVINGS } from '../../game/carvings';
 import { MARK } from '../../branding/marbac-games/roar/mark';
 import { SLOP_MARKS } from '../../branding/marbac-games/slop/marks'; import { SPAGHETTI_MARKS } from '../../branding/marbac-games/spaghetti/marks'; import { SUPPER_MARKS } from '../../branding/marbac-games/supper/marks';
-import bossG from '../../engine/shaders/sculpt/boss.glsl'; import naveG from '../../engine/shaders/sculpt/nave.glsl'; import roadG from '../../engine/shaders/sculpt/procession.glsl'; import broodG from '../../engine/shaders/sculpt/brood.glsl'; import hideG from '../../engine/shaders/sculpt/hide.glsl'; import markG from '../../branding/marbac-games/roar/sculpt/mark.glsl'; import slopG from '../../branding/marbac-games/slop/sculpt/slop.glsl'; import spaghettiG from '../../branding/marbac-games/spaghetti/sculpt/spaghetti.glsl';
+import bossG from '../../engine/shaders/sculpt/boss.glsl'; import naveG from '../../engine/shaders/sculpt/nave.glsl'; import roadG from '../../engine/shaders/sculpt/procession.glsl'; import broodG from '../../engine/shaders/sculpt/brood.glsl'; import relicG from '../../engine/shaders/sculpt/relic.glsl'; import hideG from '../../engine/shaders/sculpt/hide.glsl'; import markG from '../../branding/marbac-games/roar/sculpt/mark.glsl'; import slopG from '../../branding/marbac-games/slop/sculpt/slop.glsl'; import spaghettiG from '../../branding/marbac-games/spaghetti/sculpt/spaghetti.glsl';
 
 const log = (t: string) => { document.getElementById('log')!.textContent += t + '\n'; };
 // Polished metal shows every rounding step in its reflections, so those sculptures keep full precision.
@@ -13,7 +13,7 @@ let polished = false;
 // Rounds away noise nobody can see, which halves the files. Full scale stays full scale.
 const trim = (v: number, k: number) => polished ? Math.min(255, Math.round(v)) : Math.min(255, Math.round(v / k) * k);
 async function run(only?: string) {
-  const gl = createGL(document.createElement('canvas')), src: Record<string, string> = { boss: bossG, nave: naveG, road: roadG, brood: broodG, hide: hideG, mark: markG, slop: slopG, spaghetti: spaghettiG }, vao = gl.createVertexArray()!;
+  const gl = createGL(document.createElement('canvas')), src: Record<string, string> = { boss: bossG, nave: naveG, road: roadG, brood: broodG, hide: hideG, relic: relicG, mark: markG, slop: slopG, spaghetti: spaghettiG }, vao = gl.createVertexArray()!;
   for (const [name, s] of [...Object.entries(CARVINGS), ...Object.entries(MARK).map(([n, s]) => [`roar/${n}`, s] as const), ...Object.entries(SLOP_MARKS).map(([n, s]) => [`slop/${n}`, s] as const), ...Object.entries(SPAGHETTI_MARKS).map(([n, s]) => [`spaghetti/${n}`, s] as const), ...Object.entries(SUPPER_MARKS).map(([n, s]) => [`supper/${n}`, s] as const)]) {
     if (only && !only.split(',').includes(name)) continue;
     polished = s.program === 'slop' || s.program === 'spaghetti'; const t0 = performance.now(), sc = new Sculptor(gl, { [s.program]: new Program(gl, s.program, src[s.program]) }), t = sc.bake(s);

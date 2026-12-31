@@ -7,7 +7,7 @@ const { sin, cos, PI, max, min, abs, atan2, hypot, sign } = Math, mix = (a: numb
 const go = (f: Frame, [a, b, c]: V3): V3 => [0, 1, 2].map(i => f.p[i] + f.x[i] * a + f.y[i] * b + f.z[i] * c) as V3, sum = (u: V3, a: number, v: V3, b: number): V3 => [u[0] * a + v[0] * b, u[1] * a + v[1] * b, u[2] * a + v[2] * b];
 /** a: turned up in the picture; b: towards the camera; c: leaning over its own nose. */
 function at(f: Frame, o: V3, a = 0, b = 0, c = 0): Frame { let x = sum(f.x, cos(a), f.y, sin(a)), y = sum(f.y, cos(a), f.x, -sin(a)), z = f.z; [x, z] = [sum(x, cos(b), z, sin(b)), sum(z, cos(b), x, -sin(b))]; [y, z] = [sum(y, cos(c), z, sin(c)), sum(z, cos(c), y, -sin(c))]; return { p: go(f, o), x, y, z }; }
-export const LAST = .85;
+export const LAST = .85; import { RELIC, drawRelic } from './relics'; import type { putter } from '../../enemies/draw';
 interface Life { f: Foe; age: number; dead: number; /** Smells his blood: 1.3 seconds from the moment he is hit. */ thirst: number }
 /** How large each is drawn. Their bones are carved for a body as tall as he is. */ export const SIZE: Record<Pest, number> = { tick: .8, sty: .84, lash: .92, molar: .8, blister: .8, cantor: .78, twin: .8, glutton: .82 };
 type Horn = [mesh: 'p-horn' | 'p-curl', x: number, y: number, z: number, back: number, out: number, size: number];
@@ -39,9 +39,10 @@ export class Keeper {
   clear() { this.lives.clear(); }
   /** Whoever is slain bursts: the blood it had drunk flies up in a crown and falls, so that a death is never missed. */
   burst(g: Blood) { for (const l of this.lives.values()) { if (!l.dead) continue; const f = l.f, u = l.dead / LAST, big = f.kind === 'glutton' ? 1.7 : 1, y0 = f.y + (f.y > 60 ? 0 : 16); for (let i = 0; i < 11; i++) { const a = PI * (.08 + .84 * i / 10), v = (95 + 60 * ((i * .618 + f.id * .37) % 1)) * big, vx = cos(a) * v, vy = sin(a) * v * 1.15 - 330 * l.dead, y = y0 + sin(a) * v * 1.15 * l.dead - 165 * l.dead ** 2; if (y > -4 || f.y > 60) g.drop(f.x + vx * l.dead, y, vx, vy, (2.2 + 2.6 * ((i * .37) % 1)) * big * (1 - u * .75), f.id * 11 + i); } } }
+  /** Those who are carved flat, see relics.ts. */ relics(put: ReturnType<typeof putter>, him: [number, number], t: number, level: Level) { for (const l of this.lives.values()) if (RELIC(l.f.kind)) drawRelic(put, l.f, him, t + l.f.id * 1.7, level, l.dead / LAST, l.age); }
   /** spot: the place on the giant under a point of the road. him: where he is, on the flat road. */
   draw(spot: (x: number) => Spot, him: [number, number], t: number, level: Level): Mesh[] {
-    const r = new Rig(); for (const l of this.lives.values()) { const f = l.f, q = spot(f.x), d = f.dir, neg = (v: V3): V3 => d < 0 ? [-v[0], -v[1], -v[2]] : v; const big = (v: V3): V3 => [v[0] * SIZE[f.kind as Pest], v[1] * SIZE[f.kind as Pest], v[2] * SIZE[f.kind as Pest]]; let root: Frame = { p: q.p, x: neg(q.t), y: q.u, z: neg(q.n) }; const u = l.dead / LAST; r.solid = 1; r.heat = 1;
+    const r = new Rig(); for (const l of this.lives.values()) { if (RELIC(l.f.kind)) continue; const f = l.f, q = spot(f.x), d = f.dir, neg = (v: V3): V3 => d < 0 ? [-v[0], -v[1], -v[2]] : v; const big = (v: V3): V3 => [v[0] * SIZE[f.kind as Pest], v[1] * SIZE[f.kind as Pest], v[2] * SIZE[f.kind as Pest]]; let root: Frame = { p: q.p, x: neg(q.t), y: q.u, z: neg(q.n) }; const u = l.dead / LAST; r.solid = 1; r.heat = 1;
       root = at(root, [f.pain * sin(t * 70) * 1.2, f.y, 0]); if (u > 0) { r.solid = 1 - ease((u - .45) / .55); r.heat = max(0, 1 - u * 2.4); if (f.kind !== 'molar' && f.kind !== 'sty') root = at(root, [-14 * u, 16 * sin(min(1, u * 1.5) * PI) - (f.y > 60 ? 130 * u * u : 12 * u * u), 0], 1.5 * ease(u * 1.4)); } else if (f.kind !== 'blister' && f.kind !== 'cantor') { const e = ease(l.age / .5); if (e < 1) root = at(root, [0, -34 * (1 - e), 0], .5 * (1 - e)); }
       const S = SIZE[f.kind as Pest]; BODY[f.kind as Pest](r, { p: root.p, x: big(root.x), y: big(root.y), z: big(root.z) }, f, l, d * (him[0] - f.x) / S, (him[1] + 24 - f.y) / S, t + f.id * 1.7, level, d, root); } return r.out;
   }
