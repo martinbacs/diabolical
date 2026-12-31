@@ -5,9 +5,9 @@ export const stand = (x: number) => { const h = new Hero(); h.x = x; h.bounds = 
 /** One step of both, as the zone does it: he moves, then it acts. */
 export const both = (f: Fight, h: Hero, t: ReturnType<typeof target>, k: Keys) => { h.floor = x => floorAt(f, x); h.update(DT, k, 305, f.t); step(f, t, DT); };
 /** As structuredClone, twenty times as fast. */ const each = <T extends object>(a: T[]) => a.map(o => ({ ...o }));
-export const clone = (f: Fight): Fight => ({ ...f, fingers: each(f.fingers), attacks: each(f.attacks), spits: each(f.spits), waves: each(f.waves), demon: f.demon && { ...f.demon }, gone: [...f.gone], events: [] });
-/** The fight just before one of its bars, with the demon down on the halo. gone: pieces already bitten off. */
-export function ready(level: Level, phase: number, bar: number, twist: boolean, side = -1, gone: number[] = []): Fight { const f = begin(level, phase, bar); f.wait = 0; f.side = side; if (twist) f.round = 9; for (const i of gone) f.gone[i] = true; if (f.demon) Object.assign(f.demon, { mode: 'walk', t: 0, y: 0, x: side * 140 }); return f; }
+export const clone = (f: Fight): Fight => ({ ...f, fingers: each(f.fingers), attacks: each(f.attacks), spits: each(f.spits), waves: each(f.waves), clots: each(f.clots), burns: each(f.burns), gone: [...f.gone], events: [] });
+/** The fight just before one of its bars. gone: pieces already bitten off. */
+export function ready(level: Level, phase: number, bar: number, twist: boolean, side = -1, gone: number[] = []): Fight { const f = begin(level, phase, bar); f.wait = 0; f.side = side; if (twist) f.round = 9; for (const i of gone) f.gone[i] = true; return f; }
 /** 0 when that bar can be survived from x, twice in a row, without ever falling. Otherwise the beat of the latest death. He never shoots, and starts to react after 0.3 s. why: told what killed him in the end. */
 export function solve(f: Fight, x: number, dashes = false, keep = 26, why?: (ends: Record<string, number>, at: Fight) => void): number {
   let ends: Record<string, number> = {}; const b = PHASES[f.phase].bars[f.solo], total = 60 * 2 * (Math.max(b.beats, b.long) + 6) * BEAT, moves: Keys[] = [-1, 0, 1].flatMap(d => [false, true].map(jump => ({ left: d < 0, right: d > 0, jump }))); moves.push({ left: true, sprint: true }, { right: true, sprint: true }, { right: true, sprint: true, jump: true }, { left: true, sprint: true, jump: true }); if (dashes) moves.push({ left: true, dash: true }, { right: true, dash: true });

@@ -38,9 +38,9 @@ function climb(w: Colossus): Shape[] {
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {
-  const f = w.fight!, out: Shape[] = [], d = f.demon; for (const q of f.fingers) { const u = q.t - q.warn; if (q.on && u > -.6 && u < Crown.STAB.hurts) out.push(spot('Finger', q.x, Crown.STAB.r + 5, -80, TALL, u < 0)); }
+  const f = w.fight!, out: Shape[] = []; for (const q of f.fingers) { const u = q.t - q.warn; if (q.on && u > -.6 && u < Crown.STAB.hurts) out.push(spot('Finger', q.x, Crown.STAB.r + 5, -80, TALL, u < 0)); }
   for (const s of f.spits) out.push(ball('Spat blood', s.x, s.y, Crown.SPIT.r - 1)); for (const s of f.waves) out.push({ name: 'What it brings up', by: 'feet', area: box(Math.min(s.x + s.dir * 5, s.x - s.dir * (Crown.WAVE.long + 5)), Math.max(s.x + s.dir * 5, s.x - s.dir * (Crown.WAVE.long + 5)), -8, Crown.WAVE.high) });
-  if (d?.mode === 'leap') out.push(spot('Leaping demon', d.x, Crown.DEMON.r + 5, d.y - 30, d.y + Crown.DEMON.tall - 12), spot('Leaping demon', d.to, Crown.DEMON.land + 5, -8, 14, true)); if (d?.mode === 'run') out.push(spot('Raking demon', d.x, Crown.DEMON.r + 8, -80, Crown.DEMON.low));
+  for (const s of f.clots) out.push(ball('Blood from its eye', s.x, s.y, Crown.CLUTCH.r - 2), spot('Blood from its eye', s.to, Crown.CLUTCH.land + 5, -8, Crown.CLUTCH.low, true)); for (const b of f.burns) out.push(spot('Burning blood', b.x, Crown.CLUTCH.land * (1 - .5 * b.t / Crown.CLUTCH.burn) + 5, -8, Crown.CLUTCH.low));
   for (const a of f.attacks) { const u = a.t - a.warn, x = a.x - f.side * -5; if (a.kind === 'bite' && u > -Crown.BITE.lock && u < Crown.BITE.hurts) out.push({ name: 'Its teeth', by: 'feet', area: box(f.side < 0 ? -240 : x, f.side < 0 ? x : 240, -80, TALL), coming: u < 0 }); } return out;
 }
 // The next thing across the throat, drawn where he is.
