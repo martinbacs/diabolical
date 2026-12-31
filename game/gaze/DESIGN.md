@@ -1,11 +1,12 @@
 # Zone 3, the first rooms: the Unseen
 
-Nothing is settled until it is looked at. The cursor is the look (with keys alone, a point ahead of the gun). Rules: `Room.ts`. Places: `shape.ts`. Camera and drawing: `Unseen.ts`. By eye: `/tests/pages/room.html?checkpoint=0..3`, then `go(seconds, keys, [gaze x, y])`, `go(seconds, 'bot')`, `draw()`.
+Nothing is settled until it is looked at. The cursor is the look (with keys alone, a point ahead of the gun). Rules: `Room.ts`. Places: `shape.ts`. Camera and drawing: `Unseen.ts`. By eye: `/tests/pages/room.html?checkpoint=0..4`, then `go(seconds, keys, [gaze x, y])`, `go(seconds, 'bot')`, `draw()`.
 
 | What | Unwatched | Watched | The physics | Where the game bends it |
 |---|---|---|---|---|
 | Ground, walls | dots: he falls or walks through | solid, for 1.35 s after | [Zeno effect](https://en.wikipedia.org/wiki/Quantum_Zeno_effect): watching a particle in a lattice changes how it tunnels | A real thing is measured by anything it touches, his feet too. No observer is needed |
 | The Undecided | three places at once, 60/25/15 likely, brightness shows it. Harmless | one body. A place that was looked at and empty goes out, the others grow brighter | the Born rule; finding nothing is a measurement too | it falls back into three places by itself |
+| The Many (`Many.ts`, `sea.glsl`) | a sea of waves: four swells, the highest the likeliest. It gathers in one of them when it likes, and all of it comes up there | the swell has to decide: it is pulled up before it is ready and hangs open for longer, or it was empty and goes out | [interference](https://en.wikipedia.org/wiki/Wave_interference): where waves cancel nothing is ever found, so between two swells he is always safe from what rises | the swells stand still, so that he can read them |
 | The Choir | fire through two openings lands in stripes, he stands between them | at an opening: it lands under the two of them | [double slit](https://en.wikipedia.org/wiki/Double-slit_experiment): knowing the way removes the fringes, little by little | each spark of a real pattern lands alone, by chance |
 | The Vow (later) | two bodies, one fate | | entangled outcomes agree | [nobody can steer the far one](https://en.wikipedia.org/wiki/No-communication_theorem) by looking at the near one |
 
