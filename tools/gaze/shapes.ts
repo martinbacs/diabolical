@@ -28,12 +28,10 @@ const choir: Shape = (x, y, z, r) => { const s = abs(x), l = hypot(x, z); r.add(
 const flame: Shape = (x, y, z, r) => { r.add(ell(x, y + 6, z - 3, 13, 13, 11), FIRE); };
 /** One of the two openings the fire goes through: a hanging ring, tall and narrow. */
 const ring: Shape = (x, y, z, r) => { const q = hypot(x * 1.55, y) - 24, a = Math.atan2(y, x * 1.55); r.add((hypot(q, z) - 4.6 - 1.2 * sin(a * 9)) * .7, BONE); for (let i = 0; i < 9; i++) { const g = i / 9 * TAU + .35; r.add(cone(x, y, z, [17 * cos(g), 27 * sin(g), 0], [25 * cos(g), 40 * sin(g), -5], 2.7, .5), BONE, 2); } r.add(cone(x, y, z, [0, 26, 0], [0, 230, -16], 2.6, 2), CABLE, 3); };
-/** A plain body until the real one comes: a hunched thing on two blades. */
-const stray: Shape = (x, y, z, r) => { const s = abs(z); r.add(cone(x, y, z, [-7, 19, 0], [5, 27, 0], 7, 8), SINEW); r.add(ell(x - 13, y - 31, z, 8, 6.5, 6), BONE, 2); r.add(ell(x - 18, y - 31, z, 3.6, 2.6, 4), FIRE); for (const q of [-6, 4]) { r.add(cone(x, y, s, [q, 20, 4], [q - 7, 13, 11], 3, 2), BONE, 2); r.add(cone(x, y, s, [q - 7, 13, 11], [q + 2, 0, 9], 2, .6), BONE); } for (let i = 0; i < 4; i++) r.add(cone(x, y, z, [-8 + i * 4, 27 + i, 0], [-17 + i * 4, 37 + i * 2, 0], 2, .4), BONE, 1); };
 
 export const PARTS: Record<string, Part> = {
   slab: { shape: slab, lo: [-54, -34, -34], hi: [54, 3, 44], cell: 1.4 }, wall: { shape: wall, lo: [-20, -8, -54], hi: [16, 196, 52], cell: 2.2 },
-  watcher: { shape: watcher, lo: [-86, -36, -64], hi: [86, 326, 60], cell: 3 }, choir: { shape: choir, lo: [-100, -34, -46], hi: [100, 186, 26], cell: 1.8 }, flame: { shape: flame, lo: [-15, -21, -10], hi: [15, 9, 16], cell: 1.8 }, ring: { shape: ring, lo: [-28, -44, -20], hi: [28, 220, 8], cell: 1.5 }, stray: { shape: stray, lo: [-28, -2, -16], hi: [26, 48, 16], cell: 1.1 },
+  watcher: { shape: watcher, lo: [-86, -36, -64], hi: [86, 326, 60], cell: 3 }, choir: { shape: choir, lo: [-100, -34, -46], hi: [100, 186, 26], cell: 1.8 }, flame: { shape: flame, lo: [-15, -21, -10], hi: [15, 9, 16], cell: 1.8 }, ring: { shape: ring, lo: [-28, -44, -20], hi: [28, 220, 8], cell: 1.5 },
 };
 /** The road comes in five pieces of 40, so that it can end anywhere. */ for (let i = 0; i < 5; i++) PARTS[`road${i}`] = { shape: (x, y, z, r) => { road(x + i * 40 + 20, y, z, r); r.cut(20 - abs(x)); }, lo: [-22, -112, -62], hi: [22, 4, 62], cell: 1.7 };
 for (const [n, cell] of Object.entries({ road0: 5, road1: 5, road2: 5, road3: 5, road4: 5, watcher: 8 })) PARTS[`${n}-far`] = { ...PARTS[n], cell }; void round; void smin; export type { P };

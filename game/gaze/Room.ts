@@ -1,14 +1,13 @@
 // The rules of the third zone's first rooms: nothing is settled until it is looked at. No drawing, no clock; chance comes from a seed.
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape';
+import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided';
 const { max, min, abs, hypot, sign, cos, PI, floor, exp } = Math;
 /** Something that is only real while it is watched. solid 0..1; keep: seconds until it starts to forget itself. */
 export interface Thing { solid: number; keep: number }
 /** What the look rests on: a point on the road's plane. */ export type Gaze = [number, number] | null;
 /** One of the places it might be in. p: how likely. high: it hangs above him there. seen: how long it has been looked at. */ export interface Spot { x: number; y: number; p: number; high: boolean; seen: number }
-export type State = 'ghost' | 'wake' | 'wind' | 'leap' | 'down' | 'dead';
 /** The Undecided: in three places at once, and none of them can hurt or be hurt. Looked at, it is in one. */
 export interface Stray { id: number; state: State; t: number; spots: Spot[]; x: number; y: number; vx: number; vy: number; dir: number; hp: number; pain: number; solid: number; unseen: number; aim: [number, number]; high: boolean; gone?: boolean }
-export const HP = 9, WAKE = .32, WIND = .52, OPEN = 1.15, HOLD = 1.35, FADE = .55, SETTLE = .12, G = 760, SHINE = [.6, .25, .15];
+export const HP = 9, WAKE = .35, WIND = .6, LEAP = .46, OPEN = 1.15, HOLD = 1.35, FADE = .55, SETTLE = .12, G = 760, SHINE = [.6, .25, .15];
 /** The Choir: one fire through two openings. Unwatched, it goes through both, and lands in stripes. Watched at an opening, it has to choose, and lands under the two of them. */
 export interface Choir { t: number; hp: number; full: number; volley: number; /** 0 waves, 1 it had to choose */ told: number; shift: number; way: number; on: boolean; pain: number; over: number }
 export const SONG = { rest: 1.5, call: 1.1, fly: .55, burn: 2.7, reach: 205, lump: 25, deep: .45 };
@@ -54,13 +53,16 @@ export class Room {
     if (f.state === 'dead') { f.solid = max(0, f.solid - dt / .7); if (f.t > .8) f.gone = true; return; } f.solid = min(1, f.solid + dt / .1);
     const under = this.floorAt(f.x, f.y);
     if (f.state === 'wake') { if (f.t > WAKE * L.warn) { go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } }
-    else if (f.state === 'wind') { if (f.high) { f.x += clamp(f.aim[0] - f.x, -120 * dt, 120 * dt); f.y += 14 * dt; } if (f.t > WIND * L.warn) { go('leap'); const T = .56; if (f.high) { f.vx = 0; f.vy = -120; } else { f.vx = (f.aim[0] - f.x) / T; f.vy = G * T / 2; } this.say('enemyDive', f.x, f.y); } }
-    else if (f.state === 'leap') { f.vy -= G * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (touches(h, f.x, f.y + 17, 12)) h.blow(f.x, 'The Undecided'); if (f.vy < 0 && f.y <= under) { f.y = under; f.vx = f.vy = 0; go('down'); this.say('boneLand', f.x); } }
+    else if (f.state === 'wind') { if (f.high) { f.x += clamp(f.aim[0] - f.x, -120 * dt, 120 * dt); f.y += 14 * dt; } if (f.t > WIND * L.warn) { go('leap'); const T = LEAP; if (f.high) { f.vx = 0; f.vy = -120; } else { f.vx = (f.aim[0] - f.x) / T; f.vy = G * T / 2; } this.say('enemyDive', f.x, f.y); } }
+    else if (f.state === 'leap') { f.vy -= G * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (this.cuts(f, h)) h.blow(f.x, 'The Undecided'); if (f.vy < 0 && f.y <= under) { f.y = under; f.vx = f.vy = 0; go('down'); this.say('boneLand', f.x); } }
     else if (f.state === 'down') { if (f.t > OPEN * L.rest + .35) { if (f.unseen > .9) this.scatter(f, h); else { f.high = false; go('wind'); this.lock(f, h); this.say('enemyOpen', f.x, f.y + 20); } } }
     // Whoever makes it real over nothing has made it heavy, too.
     if (f.state !== 'leap' && !f.high && under === -Infinity) { f.vy -= G * dt; f.y += f.vy * dt; } if (f.y < -150) { f.gone = true; this.say('smear', f.x, -60); return; }
-    for (const s of h.shots) if (!s.dead && hypot(s.x - f.x, s.y - f.y - 20) < 19) { s.dead = true; f.hp -= (h.power ?? 1) * (f.state === 'down' ? 1.5 : 1); f.pain = 1; this.say('hit', s.x, s.y); if (f.hp <= 0) { go('dead'); this.say('enemyDie', f.x, f.y + 20); return; } }
+    const heart = chest(this.pose(f)); for (const s of h.shots) if (!s.dead && hypot(s.x - heart[0], s.y - heart[1]) < 17) { s.dead = true; f.hp -= (h.power ?? 1) * (f.state === 'down' ? 1.5 : 1); f.pain = 1; this.say('hit', s.x, s.y); if (f.hp <= 0) { go('dead'); this.say('enemyDie', f.x, f.y + 20); return; } }
   }
+  /** How it holds itself now. The drawing and the rules read the same body, so it cuts where it is seen. */
+  pose(f: Stray): Pose { const L = LEVELS[this.level], long = { ghost: 9, wake: WAKE * L.warn, wind: WIND * L.warn, leap: LEAP, down: OPEN * L.rest + .35, dead: .8 }[f.state]; return { x: f.x, y: f.y, dir: f.dir, state: f.state, k: min(1, f.t / long), aim: f.aim, pain: f.pain, solid: f.solid, time: f.t + f.id }; }
+  private cuts(f: Stray, h: Target) { const p = this.pose(f); if (touches(h, ...chest(p), 8)) return true; for (const [a, b] of blades(p)) for (const k of [.45, .72, 1]) if (touches(h, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 3)) return true; return false; }
   /** Where it will strike. Set when it winds up, never after. */ private lock(f: Stray, h: Target) { f.dir = sign(h.x - f.x) || f.dir; f.aim = [f.high ? h.x : f.x + clamp(h.x - f.x, -190, 190), 0]; if (!f.high && abs(f.aim[0] - f.x) < 30) f.aim[0] = f.x + f.dir * 30; }
   /** Nobody looked: it is in three places again. */
   private scatter(f: Stray, h: Target) { const y = f.y, x = f.x; f.state = 'ghost'; f.t = 0; f.high = false; const side = this.chance() < .5 ? 1 : -1, k = floor(this.chance() * 3); f.spots = [[x, y, false], [h.x - (sign(x - h.x) || 1) * 105, 0, false], [h.x + side * 60, 112, true]].map(([sx, sy, high], i) => ({ x: sx as number, y: sy as number, high: !!high, p: SHINE[(i + k) % 3], seen: 0 })); this.say('smear', x, y + 20); }

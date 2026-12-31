@@ -1,10 +1,9 @@
 // The third zone, its first rooms, as a World: moves the camera, turns the cursor into a look, and draws. The rules are in Room.ts.
 import type { World } from '../../engine/core/Stage'; import type { Mesh } from '../../engine/renderer/Deep'; import type { Look } from '../../engine/renderer/settings'; import type { Frame, Light, Piece } from '../../engine/renderer/Renderer';
 import { FILES as GIANT, place } from '../colossus/giant'; import { Camera, T as TAN, lift, mixShot, type Shot, type Spot, type V3 } from '../colossus/space'; import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat'; import { FAIR, type Cheats } from '../admin/cheats'; import { colours } from '../Encounter'; import { THEMES, lin } from '../levels/themes'; import { Marks } from '../Marks'; import { Hero, SHOULDER, type Keys } from '../player/Hero'; import { Limbs } from '../player/Limbs';
-import { Room, SONG, WAKE, WIND, OPEN, fire, song, type Gaze, type Stray } from './Room'; import { CHECKPOINTS, CHOIR, HALL, LOOK, SLABS, SOLID, WALLS } from './shape'; import { undecided } from './undecided';
+import { Room, fire, song, type Gaze, type Stray } from './Room'; import { CHECKPOINTS, CHOIR, HALL, LOOK, SLABS, SOLID, WALLS } from './shape'; import { FILES as OWN, chest, undecided } from './undecided';
 const { sin, cos, abs, min, max, floor, hypot, PI, exp } = Math, ASP = 16 / 9;
-const own = Object.fromEntries(Object.entries(import.meta.glob<string>('../../assets/gaze/*.bin', { eager: true, query: '?url', import: 'default' })).map(([p, u]) => [p.split('/').pop()!.replace('.bin', ''), u]));
-export const FILES: Record<string, string> = { ...own, ball: GIANT.ball, 'ball-far': GIANT['ball-far'], lid: GIANT.lid, 'lid-far': GIANT['lid-far'] };
+export const FILES: Record<string, string> = { ...OWN, ball: GIANT.ball, 'ball-far': GIANT['ball-far'], lid: GIANT.lid, 'lid-far': GIANT['lid-far'] };
 const WALK: Shot = { half: 116, x: 0, y: 76, yaw: -.05, pitch: .05, roll: 0 }, NEAR: Shot = { half: 64, x: 0, y: 26, yaw: .12, pitch: .02, roll: -.03 }, OVER: Shot = { half: 134, x: 0, y: 92, yaw: -.03, pitch: .07, roll: 0 }, SUNG: Shot = { half: 128, x: 0, y: 98, yaw: 0, pitch: .03, roll: 0 }, END: Shot = { half: 520, x: 60, y: 330, yaw: 0, pitch: -.1, roll: 0 };
 /** How the arrival goes: white, dots, ground. */ const ARRIVE = 2.6, FINALE = 6;
 const spot = (s: number): Spot => ({ p: [s, 0, 0], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] });
@@ -63,17 +62,17 @@ export class Unseen implements World {
     const put = (mesh: string, x: number, y: number, z = 0, o: Partial<Mesh> & { k?: number; turn?: number } = {}) => { const { k = 1, turn = 0, ...rest } = o, c = cos(turn), s = sin(turn); meshes.push({ mesh, model: place([x, y, z], [c, 0, -s], [0, 1, 0], [s, 0, c], [k, k, k]), tile: 90, ...rest }); };
     // The road, in pieces of 200, cut where it isn't. While he arrives it still has to make up its mind.
     const born = this.checkpoint === 0 && this.deaths === 0 ? ease((this.since - .5) / 1.1) : 1, rift = r.rift;
-    for (const [a, b] of SOLID) for (let x = a; x < b; x += 40) if (abs(x + 20 - this.camS) < reach + 60) { const torn = rift && x + 40 > rift.a && x < rift.b; put(`road${((floor(x / 40) % 5) + 5) % 5}`, x + 20, 0, 0, { solid: torn ? min(born, rift.thing.solid) : born }); }
-    SLABS.forEach(([x, w, y], i) => { if (abs(x - this.camS) < reach + 80) { const s = r.slabs[i].solid; meshes.push({ mesh: 'slab', model: place([x, y - (s < .5 ? 0 : 0), 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [w / 48, 1, 1]), tile: 70, solid: s }); } });
-    WALLS.forEach((x, i) => { if (abs(x - this.camS) < reach + 60) put('wall', x, 0, 0, { solid: r.walls[i].solid }); });
+    for (const [a, b] of SOLID) for (let x = a; x < b; x += 40) if (abs(x + 20 - this.camS) < reach + 60) { const torn = rift && x + 40 > rift.a && x < rift.b; put(`road${((floor(x / 40) % 5) + 5) % 5}`, x + 20, 0, 0, { solid: torn ? min(born, rift.thing.solid) : born, spread: [0, 5, 0] }); }
+    SLABS.forEach(([x, w, y], i) => { if (abs(x - this.camS) < reach + 80) { const s = r.slabs[i].solid; meshes.push({ mesh: 'slab', model: place([x, y - (s < .5 ? 0 : 0), 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [w / 48, 1, 1]), tile: 70, solid: s, spread: [0, 5, 0] }); } });
+    WALLS.forEach((x, i) => { if (abs(x - this.camS) < reach + 60) put('wall', x, 0, 0, { solid: r.walls[i].solid, spread: [7, 0, 0] }); });
     for (const [x, y, z, turn, k] of WATCHERS) if (abs(x - this.camS) < reach * 3.4) this.watcher(meshes, x, y, z, turn, k, max(this.eyes * (.35 + .65 * ((x * .37) % 1 + 1) % 1), open), t);
     for (const f of r.strays) this.stray(f, meshes, light, hot, flick);
     const c = r.choir; if (this.camS > 2300) this.choir(meshes, m, light, hot, flick, c); void exp; void hypot;
     this.flatten(this.limbs, m); for (const s of sprites) { const q = this.see(s.x, s.y); s.x = q.x; s.y = q.y; s.scale *= q.k; s.z *= min(1.4, q.k); }
     if (this.ending) sprites.forEach(s => { s.glow = max(0, s.glow); });
-    const j = this.still ? 0 : this.jolt, focus = this.see(h.x, h.y + 24), sun: V3 = [0, .2, -.98];
+    const look0 = this.gaze ?? [h.x, h.y + 20]; const j = this.still ? 0 : this.jolt, focus = this.see(h.x, h.y + 24), sun: V3 = [0, .2, -.98];
     return { marks: m, time: t, cam: 0, ground: -9999, pieces: [] as Piece[], limbs: this.limbs, foes: this.none, sprites, lights: l, colours: { ...C, win: [0, 160] }, hurt: min(1, this.hurt), beat: 0, focus: [focus.x, focus.y], calm: .1, fade: this.white > 0 ? -this.white : clamp(max(ease(this.dark), this.dying ? ease((this.wait - 1.2) / .5) : 0, this.ending ? ease((this.ending - FINALE + 1) / .8) : 0), 0, 1), shake: [sin(t * 91) * j, cos(t * 73) * j * .6],
-      scene: { meshes, pv: cam.pv, turn: [...cam.right, ...cam.up, ...cam.back], eye: cam.eye, far: cam.far, unit: 108 / (cam.far * TAN), lens: TAN, sun, sunSize: .2, fog: [-160, -420], eyes: new Array(9).fill(0) } };
+      scene: { meshes, pv: cam.pv, turn: [...cam.right, ...cam.up, ...cam.back], eye: cam.eye, far: cam.far, unit: 108 / (cam.far * TAN), lens: TAN, sun, sunSize: .2, fog: [-150, -420], eyes: new Array(9).fill(0), unseen: { gaze: [look0[0], look0[1], 0], reach: LOOK * 2, open } } };
   }
   /** A statue and its eye. open: 0 shut, 1 wide. */
   private watcher(meshes: Mesh[], x: number, y: number, z: number, turn: number, k: number, open: number, t: number) {
@@ -82,9 +81,8 @@ export class Unseen implements World {
     meshes.push({ mesh: 'ball', model: place(o, X, [0, 1, 0], Z, [e, e, e]), tile: 90, heat: [heat, heat, heat, 1] }, roll(shut, 1), roll(-shut * .8, -1));
   }
   private stray(f: Stray, meshes: Mesh[], light: (x: number, y: number, z: number, range: number, color: number[], k: number, air: number) => void, hot: number[], flick: number) {
-    const L = LEVELS[this.level], base = { dir: f.dir, aim: f.aim, pain: f.pain, time: this.time, id: f.id };
-    if (f.state === 'ghost') { const sum = f.spots.reduce((a, s) => a + s.p, 0); for (const s of f.spots) { const p = s.p / sum; meshes.push(...undecided({ ...base, x: s.x, y: s.y, dir: Math.sign(this.hero.x - s.x) || 1, state: 'ghost', k: 0, high: s.high, solid: .04 + .5 * p + .12 * min(1, s.seen / .12) })); light(s.x, s.y + 20, 50, 62, lin('#b8b0ff'), .5 + 1.4 * p, .12 + .2 * p); } return; }
-    const long = { wake: WAKE * L.warn, wind: WIND * L.warn, leap: .56, down: OPEN * L.rest + .35, dead: .8, ghost: 1 }[f.state], k = clamp(f.t / long, 0, 1); meshes.push(...undecided({ ...base, x: f.x, y: f.y, state: f.state, k, high: f.high, solid: f.solid })); light(f.x + f.dir * 12, f.y + 30, 60, 85, hot, (f.state === 'wind' ? 1.5 + 3 * k : f.state === 'leap' ? 4 : f.state === 'dead' ? 2 * (1 - k) : 1.4) * flick + f.pain * 2, f.state === 'leap' || f.state === 'wind' ? .5 : .22);
+    if (f.state === 'ghost') { const sum = f.spots.reduce((a, s) => a + s.p, 0); for (const s of f.spots) { const p = s.p / sum, k = .3 + .35 * p + .2 * min(1, s.seen / .12); for (const q of undecided({ x: s.x, y: s.y, dir: Math.sign(this.hero.x - s.x) || 1, state: 'ghost', k: 0, time: this.time + s.p * 9, solid: 0 })) meshes.push({ ...q, solid: k, spread: [5 - 4 * p, 2, 0] }); light(s.x, s.y + 24, 50, 64, lin('#b8b0ff'), .5 + 1.6 * p, .1 + .25 * p); } return; }
+    const p = this.room.pose(f), [x, y] = chest(p); for (const q of undecided(p)) meshes.push(f.solid < 1 ? { ...q, solid: .3 + .7 * f.solid } : q); light(x, y, 60, 90, hot, (f.state === 'wind' ? 1.5 + 3 * p.k : f.state === 'leap' ? 4 : f.state === 'dead' ? 2 * (1 - p.k) : 1.4) * flick + f.pain * 2, f.state === 'leap' || f.state === 'wind' ? .45 : .2);
   }
   private choir(meshes: Mesh[], m: Marks, light: (x: number, y: number, z: number, range: number, color: number[], k: number, air: number) => void, hot: number[], flick: number, c: Room['choir']) {
     const s = song(c, LEVELS[this.level].warn), t = this.time, X = CHOIR.x, dead = c.over > 0, drop = dead ? 260 * c.over * c.over : 0; if (this.ending < 2.2) { meshes.push({ mesh: 'choir', model: place([X + (c.pain ? sin(t * 90) * c.pain : 0), CHOIR.high - drop, 0]), tile: 80, solid: dead ? max(0, 1 - c.over) : 1 }); if (s.open > .05 && !dead) meshes.push({ mesh: 'flame', model: place([X, CHOIR.high, 2], undefined, undefined, undefined, [s.open, s.open, s.open]), tile: 40 }); }
