@@ -33,24 +33,25 @@ export function parcels(count: number, most = 5000): number[] { const out: numbe
 /** A copy of a mesh for far away has this after its name. */ const FAR = '-far';
 /** How many lines of the picture's grid a face of the far copy may span: stiff, arm, ring, throat. The ring's far side is behind the head, and the haze of the throat hides more. */ const ROUGH = [1.3, 1.3, 2.2, 4];
 export class Deep {
-  private mesh: Program; private ghost: Program | null = null; private pixel: Program; private made = new Map<string, Loaded>(); private asked = new Map<string, { data?: Uint8Array; error?: Error }>(); private hide: WebGLTexture[] = []; private t: Target;
+  private mesh: Program; private ghost: Program | null = null; private pixel: Program; /** Kept by file, not by name: two zones may each have an 'arm'. */ private made = new Map<string, Loaded>(); /** The files of the place that is shown, by name. */ private files: Record<string, string> = {}; private asked = new Map<string, { data?: Uint8Array; error?: Error }>(); private hide: WebGLTexture[] = []; private t: Target;
   constructor(private gl: GL) { this.mesh = new Program(gl, 'mesh', meshF, meshV); this.pixel = new Program(gl, 'pixel', pixelF); this.t = new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8], true); }
   /** Draws what is not settled yet. Only made for places that have such things. */ private unsettled() { return this.ghost ??= new Program(this.gl, 'ghost', '#define GHOST\n' + meshF, '#define GHOST\n' + meshV); }
   /** Fetches the meshes and puts at most one on the graphics card per call. Needs the carving 'hide'. Returns 0..1. */
   want(files: Record<string, string>, parallel: any, carvings: Carvings, ghosts = false): number {
-    if (ghosts) this.unsettled();
-    const names = Object.keys(files); let ready = 0, worked = false; for (const n of names) { if (this.made.has(n)) { ready++; continue; } const a = this.asked.get(n); if (a?.error) { this.asked.delete(n); throw a.error; } if (!a) { const slot: { data?: Uint8Array; error?: Error } = {}; this.asked.set(n, slot); unpacked(files[n]).then(d => { slot.data = d; }, e => { slot.error = e; }); } else if (a.data && !worked) { this.build(n, a.data); this.asked.delete(n); worked = true; ready++; } }
+    if (ghosts) this.unsettled(); this.files = files;
+    const names = Object.values(files); let ready = 0, worked = false; for (const n of names) { if (this.made.has(n)) { ready++; continue; } const a = this.asked.get(n); if (a?.error) { this.asked.delete(n); throw a.error; } if (!a) { const slot: { data?: Uint8Array; error?: Error } = {}; this.asked.set(n, slot); unpacked(n).then(d => { slot.data = d; }, e => { slot.error = e; }); } else if (a.data && !worked) { this.build(n, a.data); this.asked.delete(n); worked = true; ready++; } }
     if (ready < names.length) return ready / (names.length + 2); if (!this.hide.length) { this.skin(carvings.get('hide')); return .95; } const p = [this.mesh, this.pixel, ...this.ghost ? [this.ghost] : []]; if (!p.every(q => q.ready(parallel))) return .97; p.forEach(q => q.warm()); return 1;
   }
   /** The giant's skin: shape, colour, and what lies under it. It repeats. */ get skins(): WebGLTexture[] { return this.hide; }
-  private build(name: string, b: Uint8Array) {
+  /** A mesh of the place that is shown. */ loaded(name: string): Loaded | undefined { return this.made.get(this.files[name]); }
+  private build(file: string, b: Uint8Array) {
     const { gl } = this, dv = new DataView(b.buffer, b.byteOffset), N = dv.getUint32(0, true), Q = dv.getUint32(4, true), f = (i: number) => dv.getFloat32(8 + i * 4, true), out = new ArrayBuffer(N * 12), p = new Uint16Array(out), c = new Uint8Array(out); let o = 32;
     for (let k = 0; k < 3; k++) { let v = 0; for (let i = 0; i < N; i++) { v = v + b[o + i] + (b[o + N + i] << 8) & 65535; p[i * 6 + k] = v; } o += N * 2; } for (let k = 0; k < 4; k++) { for (let i = 0; i < N; i++) c[i * 12 + 8 + k] = b[o + i]; o += N; }
     const q = [0, 1, 2, 3].map(k => { const a = new Int32Array(Q); for (let i = 0; i < Q; i++) { const z = (b[o + i] | b[o + Q + i] << 8 | b[o + Q * 2 + i] << 16 | b[o + Q * 3 + i] << 24) >>> 0; a[i] = z & 1 ? -((z + 1) / 2) : z / 2; } o += Q * 4; void k; return a; }), big = N > 65535, idx = big ? new Uint32Array(Q * 6) : new Uint16Array(Q * 6), lo = [f(0), f(1), f(2)], size = [f(3), f(4), f(5)], at = (v: number, k: number) => lo[k] + p[v * 6 + k] / 65535 * size[k]; let first = 0, side = 0;
     for (let i = 0; i < Q; i++) { const a = first += q[0][i], d = a + q[1][i], e = d + q[2][i], g = e + q[3][i]; idx.set([a, d, e, a, e, g], i * 6); side += Math.hypot(at(a, 0) - at(d, 0), at(a, 1) - at(d, 1), at(a, 2) - at(d, 2)); }
     const cuts = parcels(Q), parts = cuts.slice(1).map((end, c) => { const from = cuts[c] * 6, l = [65535, 65535, 65535], h = [0, 0, 0]; for (let i = from; i < end * 6; i++) { const v = idx[i] * 6; for (let k = 0; k < 3; k++) { const w = p[v + k]; if (w < l[k]) l[k] = w; if (w > h[k]) h[k] = w; } } return { from, n: end * 6 - from, lo: l.map((v, k) => lo[k] + v / 65535 * size[k]), size: h.map((v, k) => (v - l[k]) / 65535 * size[k]) }; });
     const vao = gl.createVertexArray()!; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, true, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.BYTE, true, 12, 8); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.UNSIGNED_BYTE, true, 12, 10); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
-    this.made.set(name, { vao, big, lo, size, parts, cell: side / Q });
+    this.made.set(file, { vao, big, lo, size, parts, cell: side / Q });
   }
   /** Copies the skin with smaller and smaller versions of itself, so it stays calm from far away. */
   private skin(from: Target) {
@@ -61,7 +62,7 @@ export class Deep {
     const { gl, t } = this; void asp; void half; t.size(to.w, to.h).clear(); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     // What is near goes first: it hides the rest, which then costs nothing.
     const seen: { m: Mesh; g: Loaded; near: number; parts: Loaded['parts'] }[] = [], view = (m: Mesh, g: Loaded) => { let near = Infinity; const parts = g.parts.filter(p => { const d = sight(m, p, s.pv); if (d !== null && d < near) near = d; return d !== null; }); return { m, g, near, parts }; };
-    for (const m of s.meshes) { const g = this.made.get(m.mesh); if (!g || sight(m, g, s.pv) === null) continue; const one = view(m, g), far = this.made.get(m.mesh + FAR), line = 2 * s.lens * one.near / 360; if (one.parts.length) seen.push(far && far.cell < line * (ROUGH[m.bend?.[0] ?? 0]) ? view(m, far) : one); }
+    for (const m of s.meshes) { const g = this.loaded(m.mesh); if (!g || sight(m, g, s.pv) === null) continue; const one = view(m, g), far = this.loaded(m.mesh + FAR), line = 2 * s.lens * one.near / 360; if (one.parts.length) seen.push(far && far.cell < line * (ROUGH[m.bend?.[0] ?? 0]) ? view(m, far) : one); }
     seen.sort((a, b) => a.near - b.near); this.drawn = 0; for (const { m, g, parts } of seen) {
       // A mirrored copy, like the other hand, turns its faces inside out.
       const o = m.model, mirrored = o[0] * (o[5] * o[10] - o[6] * o[9]) - o[4] * (o[1] * o[10] - o[2] * o[9]) + o[8] * (o[1] * o[6] - o[2] * o[5]) < 0; gl.frontFace(mirrored ? gl.CW : gl.CCW);
