@@ -1,7 +1,7 @@
 #include "../common/noise.glsl"
 // Danger has one language: fire. Black soot outside, blood red, the place's own fire colour, and a thin pale heart.
 // Flames are drawn in hard steps on the pixel grid and move at 20 pictures a second, like drawn animation.
-in vec2 P;flat in vec4 a,b;out vec4 o;uniform vec4 uView;uniform vec2 uRes;uniform vec3 uFire;uniform float uT,uGrid;
+in vec2 P;flat in vec4 a,b;out vec4 o;uniform vec4 uView;uniform vec2 uRes;uniform vec3 uFire;uniform float uT,uGrid;uniform sampler2D uH0;
 float dz;vec3 warm;
 // Five steps from soot to white heat. heat under 0 is nothing.
 vec4 ramp(float h){h+=dz*.1;if(h<.0)return vec4(0);vec3 f=uFire;
@@ -16,7 +16,7 @@ float holes(vec2 v,float scream){v.x=abs(v.x);vec2 w=v-vec2(.31,.06);w.y-=.5*w.x
 // A hole burst through the stone: how deep it goes at x, in jagged steps, and how far the broken lip stands up.
 float burst(float x,float R,float s){float k=clamp(1.-abs(x)/R,0.,1.);float j=x*.42+s*50.,c=floor(j),f=fract(j);return pow(k,.6)*(6.+8.*mix(h11(c),h11(c+1.),f)*(.4+.6*k));}
 float slabs(float x,float R,float s){float t=0.;for(int i=0;i<6;i++){float j=float(i),d=i<3?-1.:1.,l=h11(j*5.1+s*70.),at=d*R*(.62+.21*mod(j,3.)),w=2.+1.6*l,u=(x-at)*d/w;t=max(t,(2.2+4.2*l)*(u<.55?1.-(.55-u)/1.1:1.-(u-.55)/.35));}return t;}
-void main(){
+void paint(){
  float px=uView.w*2./uGrid;vec2 p=(floor(P/px)+.5)*px,c=a.yz;float r=a.w,s=b.w;int k=int(a.x+.5);vec3 hot=vec3(1.,.93,.72)*2.6,rim=uFire*1.9+vec3(.12,.02,0.);vec3 col=vec3(0);float al=0.;
  float T=floor(uT*20.)/20.;dz=bayer(floor(P/px))-.5;warm=mix(uFire,vec3(1.,.5,.14),.5);
  if(k==1){ // a spat bolt: a torn comet, hottest at the lip, its tail splitting as it burns out
@@ -66,3 +66,5 @@ void main(){
  }
  if(al<=.01)discard;o=vec4(col*al,al);
 }
+// Fire burns around him, not over him: he has to see where he stands in the middle of it.
+void main(){paint();vec2 q=gl_FragCoord.xy/uRes;if(texture(uH0,q).a>.5)o*=.2;}
