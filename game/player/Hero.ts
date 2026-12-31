@@ -192,8 +192,8 @@ export class Hero {
     // From the muzzle through the very point aimed at, unless that point is too close to the gun to be meant.
     if (this.mark && !this.prone && hypot(...this.mark) > 55) { const X = this.mark[0] - mx, Y = this.mark[1] + SHOULDER - my, L = hypot(X, Y); ux = X / L; uy = Y / L; }
     this.fired.push({ hand, gun, x: this.x + mx, y: this.y + my }); if (this.falling) return;
-    // Seekers leave to the side, left and right in turn, and bend in. Flames waver a little.
-    const n = this.count++, off = gun.turn ? n % 2 ? .5 : -.5 : gun.id === 'flame' ? .07 * sin(n * 2.4) : 0; if (off) { const c = cos(off), q = sin(off); [ux, uy] = [ux * c - uy * q, ux * q + uy * c]; }
+    // Flames waver a little. Everything else leaves straight for the point he aims at, seekers too; they bend afterwards.
+    const n = this.count++, off = gun.id === 'flame' ? .07 * sin(n * 2.4) : 0; if (off) { const c = cos(off), q = sin(off); [ux, uy] = [ux * c - uy * q, ux * q + uy * c]; }
     const s: Shot = { x: this.x + mx, y: this.y + my, vx: ux * gun.speed, vy: uy * gun.speed, t: 0 }; if (gun.id !== 'rifle') { s.gun = gun; s.power = gun.power; s.wide = gun.wide?.[0]; if (gun.turn) s.tail = []; } this.shots.push(s);
   }
   /** Flickers while he cannot be hurt. */

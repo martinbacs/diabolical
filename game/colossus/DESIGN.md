@@ -6,7 +6,8 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 
 | Part | What happens | The camera |
 | --- | --- | --- |
-| 1. The Offering | He leaves the church of the first zone and runs along a bony ridge. Husks. | Close and dark. Then it pulls back, and back: the church stands in the palm of a giant, the ridge is its arm. Its three eyes open. |
+| 0. Cast out | The church of the first zone is crushed round him (`game/bosses/Fist.ts`) and he is blown out through its roof, between claws that close behind him, and lands on the ridge. The giant itself is never shown. About five seconds, a jump skips it, and it stays away with reduced motion. | Follows him all the way, once round, and hangs back until he is a spark before the black sun. |
+| 1. The Offering | What is left of the church burns behind him, and he runs along a bony ridge. Husks. | Close and dark. Then it pulls back, and back: the church stands in the palm of a giant, the ridge is its arm. Its three eyes open. |
 | 2. The Swat | It slaps at him like at a fly. Four fingers as thick as towers land across the road: stand between them, or run. | Widens for each slap. |
 | 3. The Turning | Locked fight on the forearm while the arm is raised. | He stays level and the world rolls ninety degrees behind him. |
 | 4. The Scraping | The other hand ploughs along the arm behind him. Burning wounds to jump, throats to shoot. | Swings round to look back at the hand. The elbow bends under him. |
@@ -24,6 +25,7 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 | --- | --- |
 | `shape.ts` | Measurements that the sculpture, the rules and the drawing share |
 | `space.ts` | The bent road and the camera |
+| `Cast.ts` | Part 0, drawn: his path, the camera's keys, the claws, the debris |
 | `Climb.ts` | Rules for parts 1 to 5 |
 | `CrownFight.ts` | Rules for part 6 |
 | `Fall.ts` | Rules for part 7 |
