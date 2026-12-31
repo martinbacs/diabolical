@@ -17,7 +17,7 @@ export function solve(f: Fight, x: number, dashes = false, keep = 26, why?: (end
     for (const [p, g] of live) for (const k of n < 18 ? [{}] : moves) {
       const q = clone(p), c = copy(g); c.shots = []; let hit = false; const t = target(c, () => { hit = true; }); t.blow = (_, what) => { if (c.immune) return false; hit = true; ends[what!] = (ends[what!] ?? 0) + 1; return true; };
       for (let i = 0; i < HOLD && !hit; i++) { both(q, c, t, k); if (c.y < -6) hit = true; } if (hit) continue;
-      const key = [Math.round(c.x / 14), Math.round(c.y / 12), Math.sign(c.vy), Math.sign(Math.round(c.vx / 40)), Math.round(c.stamina * 3)].join(); if (!grown.has(key)) grown.set(key, [Math.abs(c.x) * .05 + c.y * .3 - c.stamina * 6, q, c]);
+      const key = [Math.round(c.x / 14), Math.round(c.y / 12), Math.sign(c.vy), Math.sign(Math.round(c.vx / 40)), Math.round(c.stamina * 3)].join(); if (!grown.has(key)) { const b = q.attacks.find(a => a.kind === 'bite' && a.t - a.warn < .2), near = b && b.lane ? Math.max(0, (c.x - b.x) * q.side + 12) * .4 : 0; grown.set(key, [near + Math.abs(c.x) * .05 + c.y * .3 - c.stamina * 6, q, c]); }
     }
     const all = [...grown.values()].sort((a, b) => a[0] - b[0]); if (!all.length) { why?.(ends, live[0][0]); return +(n / 60 / BEAT).toFixed(1); } live = (all.length > keep ? all.filter((_, i) => i < keep / 2 || i % Math.ceil(all.length / (keep / 2)) === 0) : all).map(([, a, b]) => [a, b]);
   }

@@ -26,7 +26,7 @@ export class Stalker {
     leg(ax, ay, 4); leg(bx, by, -4); reach(cx, cy, 7); reach(ex, ey, -7); out.push({ mesh: 'd-torso', x: hip[0], y: hip[1], z: 0, a: -lean }, { mesh: 'd-head', x: neck[0], y: neck[1], z: 0, a: -lean * .55 + head * .6 }); this.bits = out;
   }
   /** Dead, it comes apart at the joints and falls past the halo. */
-  draw(d: Crown.Demon, keen: number): Mesh[] { const u = d.mode === 'dead' ? d.t : 0; if (u > 1.6) return []; const jerk = d.hurt * 1.4 * sin(d.hurt * 40); return this.bits.map((b, i) => { const vx = 85 * sin(i * 2.4 + .6), vy = 150 + 60 * cos(i * 1.7); return { mesh: b.mesh, model: stand(d.x, d.y + b.y + vy * u - 330 * u * u, b.z + 30 * u, b.a + u * 5 * sin(i * 3.3), d.dir, SIZE, d.dir * (b.x + jerk) + vx * u), tile: 40, own: 1, keen: u ? 0 : keen }; }); }
+  draw(d: Crown.Demon, keen: number): Mesh[] { const u = d.mode === 'dead' ? d.t : 0; if (u > 1.6) return []; const jerk = d.hurt * 1.4 * sin(d.hurt * 40); return this.bits.map((b, i) => { const vx = 85 * sin(i * 2.4 + .6), vy = 150 + 60 * cos(i * 1.7); return { mesh: b.mesh, model: stand(d.x, d.y + b.y + vy * u - 330 * u * u, b.z + 30 * u, b.a + u * 5 * sin(i * 3.3), d.dir, SIZE, d.dir * (b.x + jerk) + vx * u), tile: 40, own: .85, keen: u ? 0 : keen }; }); }
 }
 
 /** Where its face is: how far round the halo, how high, how near, and how it is turned. */
@@ -65,4 +65,4 @@ export class Face {
     return out;
   }
 }
-/** From the front of its mouth to the middle of its head. */ export const REACH = 62; const DIGIT = .85;
+/** From the front of its mouth to the middle of its head. */ export const REACH = 104; const DIGIT = .85;

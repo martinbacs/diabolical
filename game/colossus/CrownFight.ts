@@ -88,8 +88,8 @@ const beside = (h: Target, x: number, r: number) => Math.abs(h.x - x) < r + 5;
 const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) => void> = {
   // The finger that reaches him. Where that one is gone, it spits.
   stab(f, a, L, h) { if (a.t >= a.n * STAB.gap * BEAT && a.n < a.times) { a.n++; if (!raise(f, laneOf(h.x), WARN.stab * L.warn, true)) { f.rear = Math.max(f.rear, .5); spit(f, h); } } a.done = a.n >= a.times && a.t > a.warn + (a.n - 1) * STAB.gap * BEAT + STAB.hurts; },
-  // All of them, one after the other, from the far side to its face or back.
-  roll(f, a, L) { while (a.n < LANES && a.t >= a.n * STAB.roll * BEAT) { raise(f, a.dir > 0 ? a.n : LANES - 1 - a.n, WARN.roll * L.warn, false); a.n++; } a.done = a.n >= LANES && a.t > a.warn + LANES * STAB.roll * BEAT; },
+  // All of them, one after the other, from one side to the other, each to where he is on its own piece.
+  roll(f, a, L) { while (a.n < LANES && a.t >= a.n * STAB.roll * BEAT) { raise(f, a.dir > 0 ? a.n : LANES - 1 - a.n, WARN.roll * L.warn, true); a.n++; } a.done = a.n >= LANES && a.t > a.warn + LANES * STAB.roll * BEAT; },
   // Every other one, then the ones between.
   chord(f, a, L) { if (a.n < a.times && a.t >= a.n * STAB.chord * BEAT) { for (let i = (a.n + (a.dir > 0 ? 0 : 1)) % 2; i < LANES; i += 2) raise(f, i, WARN.chord * L.warn, false); a.n++; } a.done = a.n >= a.times && a.t > a.warn + (a.n - 1) * STAB.chord * BEAT + STAB.hurts; },
   // Three clods, each to where he is.
