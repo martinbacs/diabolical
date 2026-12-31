@@ -26,6 +26,8 @@ function saint(f: Saint.Fight): Shape[] {
     const u = a.t - a.warn; if (a.kind === 'hand' && u > -.27 && u < .2) out.push(spot('Hand slam', a.x, 25, -80, (u < 0 ? 0 : f.hands[a.side].y) + 14, u < 0));
     if (a.kind === 'toll') { const every = (a.every ?? 4) * Saint.BEAT, v = u - Math.min(a.n, a.times! - 1) * every, x = f.hands[a.side].x; if (v > -.27 && v < .2) out.push(spot('Bell hand', x, 25, -80, (v < 0 ? 0 : f.hands[a.side].y) + 14, v < 0)); }
     if (a.kind === 'sweep' && u > -.4 && u < 1.2) for (const d of [-1, 1]) out.push(spot('Sweeping hands', f.hands[d].x, 22, -80, 24, u < 0));
+    if (a.kind === 'tide') out.push(spot('Wall of ash', a.x, Saint.TIDE.half, -80, Saint.TIDE.high, u < 0));
+    if (a.kind === 'offering' && a.n < a.times!) { const v = u - a.n * (a.every ?? 4) * Saint.BEAT; if (v > -1) for (const [p, q] of [[-240, a.x - Saint.OFFER.half], [a.x + Saint.OFFER.half, 240]]) out.push({ name: 'His whole weight', by: 'feet', area: box(p, q, -80, TALL), coming: v < 0 }); }
     if (a.kind === 'bite' && u > -Saint.SKULL.still && u < .12) out.push(spot('Falling skull', a.gap, Saint.SKULL.half + 5, -80, TALL, u < 0));
   } return out;
 }

@@ -3,15 +3,15 @@
 import sheet from '../audio/tracks.json';
 import { clamp, ease, type Target } from '../combat';
 /** Seconds from one breath to the next: four beats of the road's music. */ export const BREATH = 4 * 60 / sheet.tracks.zone.bpm;
-export interface Lung { x: number; /** height of its top when empty */ y: number; /** 0..1, where in its breath it starts */ phase: number }
+export interface Lung { x: number; /** height of its top when empty */ y: number; /** 0..1, where in its breath it starts */ phase: number; /** seconds in one breath, if not the road's */ every?: number }
 export const HALF = 31, SWELL = 14, BOUNCE = 286, THROW = 380;
-/** Where it is in its breath, 0..1: fills, holds, sinks. */ export const breath = (l: Lung, t: number) => (t / BREATH + l.phase) % 1;
+/** Where it is in its breath, 0..1: fills, holds, sinks. */ export const breath = (l: Lung, t: number) => (t / (l.every ?? BREATH) + l.phase) % 1;
 export const full = (l: Lung, t: number) => { const c = breath(l, t); return c < .32 ? ease(c / .32) : c < .5 ? 1 : 1 - ease((c - .5) / .5); };
 /** How full it is, with its fear. */ export const swell = (l: Lung, t: number, s: State) => full(l, t) * (1 - s.fear) + s.fear * (.3 + .16 * Math.sin(t * 17 + l.phase * 9));
 export const top = (l: Lung, t: number, s: State) => l.y + SWELL * swell(l, t, s);
 /** It throws from just before it fills until it is full. */ export const throwing = (l: Lung, t: number, s: State) => { const c = breath(l, t); return s.fear < .5 && ( c < .36 || c > .96); };
 /** A lung with no breath to give bounces him just high enough to come down when it fills again, so he falls into its rhythm by himself. */
-export const hop = (l: Lung, t: number) => clamp((1.06 - breath(l, t)) * BREATH / .00307, 200, 312);
+export const hop = (l: Lung, t: number) => clamp((1.06 - breath(l, t)) * (l.every ?? BREATH) / .00307, 200, 312);
 /** What has happened to one: cough counts down to the ash after a shot, ash is how long it has burned, flat is how long ago it was crushed. */
 export interface State { cough: number; ash: number; flat: number; dent: number; /** 0..1, afraid of the hand: it gasps, and never fills */ fear: number }
 export const rest = (): State => ({ cough: -1, ash: -1, flat: -1, dent: 0, fear: 0 });
