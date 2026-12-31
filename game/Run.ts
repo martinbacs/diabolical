@@ -171,11 +171,11 @@ export class Run implements World {
       if (offer && offer.n < offer.times!) { const d = Math.sign(offer.x); if (l.length > 7) l.splice(1, 1); l.push({ at: [f.hands[d].x, G + f.hands[d].y + 2, 64], range: 120, color: c('#ffd9a8'), k: 5 * swell(offer) * flick, air: .7 }); }
       // Two iron rings, like the ones he hangs in himself. A torn strap lets the ring sink, and draws it up again as it knits.
       for (const q of Saint.RINGS) { const w = f.worn[q.id], sag = f.torn[q.id] ? 34 * ease(w / .9) : 7 * w; drawRing(F, q.x, G + q.y - sag + (w > .6 && !f.torn[q.id] ? Math.sin(t * 55) * w : 0), t, h.aimed === q.id ? 1 : .35, h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -.6, .6) : 0, 52 + sag, 1.7); }
-      // His lungs lie empty on the floor, on windpipes that run up into his ribs. When he draws breath it runs down through them, and they fill.
+      // His lungs lie empty on the floor, on windpipes that run up into his ribs, and follow him when he slumps, lifts himself or sinks: without him they lie on the floor. When he draws breath it runs down through them, and they fill.
       f.lungs.forEach((q, i) => {
         const u = ease(f.rise), flat = f.flat[i] >= 0 ? ease(f.flat[i] / .1) : 0, d = Math.sign(q.x), top = G + (flat ? 6 : 17 + (Saint.lungTop(f, i) - 17) * u) + (flat ? 0 : (1 - u) * 2 * Math.sin(at * 1.5 + i)), dead = Math.max(flat, .45 * (1 - u));
         this.lung(q.x, top + 12 * dead, Lungs.swell(q, f.t, this.awake) * u, f.dents[i], dead, 0, put);
-        let from: [number, number, number] = [q.x - d * 6, G + 7 + 9 * u, 22]; for (let j = 1; j <= 9; j++) { const k = j / 9, to: [number, number, number] = [q.x - d * (6 + 70 * k), G + 7 + 9 * u * (1 - k) + 30 * k * k + 1.5 * Math.sin(at * 1.3 + j), 22 - 16 * k], gulp = u * Math.max(0, Math.sin((k * 2 + t * 3) * Math.PI)) * (flat ? 0 : 1.7); F.part(from, 2.6 + gulp, to, 2.5 + gulp, j % 2 ? 4 : 1, 5); from = to; }
+        let from: [number, number, number] = [q.x - d * 6, G + 7 + 9 * u, 22]; for (let j = 1; j <= 9; j++) { const k = j / 9, to: [number, number, number] = [q.x - d * (6 + 70 * k) + (p.core[0] - Saint.HEART[0]) * k, Math.max(G + 3 + Math.sin(j * 2.1), G + 7 + 9 * u * (1 - k) + 30 * k * k + 1.5 * Math.sin(at * 1.3 + j) + (p.core[1] - G - Saint.HEART[1]) * k * k), 22 - 16 * k], gulp = u * Math.max(0, Math.sin((k * 2 + t * 3) * Math.PI)) * (flat ? 0 : 1.7); F.part(from, 2.6 + gulp, to, 2.5 + gulp, j % 2 ? 4 : 1, 5); from = to; }
         if (u > .02 && !flat && l.length < 8) l.push({ at: [q.x, G + Saint.lungTop(f, i) + 4, 74], range: 100, color: c('#d8b4ff'), k: u * (Lungs.throwing(q, f.t, this.awake) ? 3.6 : 1.8), air: .16 });
       });
       // The wall of ash: tall at its front, ragged behind, with embers in it.
