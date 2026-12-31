@@ -23,15 +23,10 @@ const watcher: Shape = (x, y, z, r) => {
   r.add(cone(x, y, z, [0, 182, 0], [0, 206, 2], 9, 11), SINEW, 5); r.add(ell(x, y - 222, z, 24, 30, 21), BONE, 6); r.cut(ell(x, y - 222, z - 21, 23, 15, 13), 4);
   for (let i = 0; i < 9; i++) { const g = (i - 4) * .34, l = 26 + 16 * h1(i + 11) + (i === 4 ? 20 : 0); r.add(cone(x, y, z, [22 * sin(g), 222 + 26 * cos(g), -3], [(26 + l) * sin(g * 1.1), 224 + (28 + l) * cos(g * 1.1), -9], 3.4, .6), BONE, 3); } rough(r, x, y, z, .05, 3);
 };
-/** What sings: a throat hung between ribs, looking down. Its light is a mesh of its own, so that it can be shut. */
-const choir: Shape = (x, y, z, r) => { const s = abs(x), l = hypot(x, z); r.add(smax(ell(x, y - 6, z, 27, 25, 21), -ell(x, y + 14, z - 4, 16, 22, 15), 4), BONE); for (let i = 0; i < 10; i++) { const g = i / 10 * TAU; r.add(cone(x, y, z, [17 * cos(g), -8, 14 * sin(g)], [12 * cos(g), -23 - 5 * (i % 2), 9 * sin(g)], 2.4, .4), TOOTH, 1.5); } for (let i = 0; i < 5; i++) r.add(cone(s, y, z, [18, 10 + i * 3, 0], [58 + 8 * i, 44 + i * 26 - i * i * 3, -30], 3.6, .8), BONE, 5); r.add(cone(x, y, z, [0, 26, 0], [0, 190, -20], 12, 7) + 1.5 * sin(y * .5), SINEW, 8); void l; };
-const flame: Shape = (x, y, z, r) => { r.add(ell(x, y + 6, z - 3, 13, 13, 11), FIRE); };
-/** One of the two openings the fire goes through: a hanging ring, tall and narrow. */
-const ring: Shape = (x, y, z, r) => { const q = hypot(x * 1.55, y) - 24, a = Math.atan2(y, x * 1.55); r.add((hypot(q, z) - 4.6 - 1.2 * sin(a * 9)) * .7, BONE); for (let i = 0; i < 9; i++) { const g = i / 9 * TAU + .35; r.add(cone(x, y, z, [17 * cos(g), 27 * sin(g), 0], [25 * cos(g), 40 * sin(g), -5], 2.7, .5), BONE, 2); } r.add(cone(x, y, z, [0, 26, 0], [0, 230, -16], 2.6, 2), CABLE, 3); };
 
 export const PARTS: Record<string, Part> = {
   slab: { shape: slab, lo: [-54, -34, -34], hi: [54, 3, 44], cell: 1.4 }, wall: { shape: wall, lo: [-20, -8, -54], hi: [16, 196, 52], cell: 2.2 },
-  watcher: { shape: watcher, lo: [-86, -36, -64], hi: [86, 326, 60], cell: 3 }, choir: { shape: choir, lo: [-100, -34, -46], hi: [100, 186, 26], cell: 1.8 }, flame: { shape: flame, lo: [-15, -21, -10], hi: [15, 9, 16], cell: 1.8 }, ring: { shape: ring, lo: [-28, -44, -20], hi: [28, 220, 8], cell: 1.5 },
+  watcher: { shape: watcher, lo: [-86, -36, -64], hi: [86, 326, 60], cell: 3 },
 };
 /** The road comes in five pieces of 40, so that it can end anywhere. */ for (let i = 0; i < 5; i++) PARTS[`road${i}`] = { shape: (x, y, z, r) => { road(x + i * 40 + 20, y, z, r); r.cut(20 - abs(x)); }, lo: [-22, -112, -62], hi: [22, 4, 62], cell: 1.7 };
 for (const [n, cell] of Object.entries({ road0: 5, road1: 5, road2: 5, road3: 5, road4: 5, watcher: 8 })) PARTS[`${n}-far`] = { ...PARTS[n], cell }; void round; void smin; export type { P };

@@ -26,7 +26,7 @@ void main(){
  else if(m==3){c=mix(vec3(.02,.02,.028),vec3(.09,.085,.1),r);gl=.95;}
  else if(m==4){c=mix(vec3(.28,.2,.13),vec3(.8,.72,.55),r);gl=.9;}
  else if(m==5){float v=vn3(vO*.05+vec3(0,-uT*.7,uT*.2)),v2=vn3(vO*.14+vec3(uT*.3,-uT*1.6,0));em=.35+.65*smoothstep(.35,.75,v*.6+v2*.4);c=vec3(.1,.02,.01);ao=1.;}
- else if(m==8){float v=vn3(vO*.006+vec3(0,-uT*.35,0)),v2=vn3(vO*.019+vec3(uT*.2,-uT*.8,0));em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;}
+ else if(m==8){float q=uTile<100.?pow(210./uTile,2.):1.,v=vn3(vO*.006*q+vec3(0,-uT*.35,0)),v2=vn3(vO*.019*q+vec3(uT*.2,-uT*.8,0));/* small bodies burn in small patches */em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;}
  else{ // An eye: a wet ball with a burning well in it, a slit across the opening of the lids. It looks where the camera looks, which is always him.
   float h=uHeat.x;vec3 u=normalize(vO);
   mat3 M=mat3(uModel);vec3 him=(uEye-uCamera[2]*uFar-uModel[3].xyz)*M,g=normalize(normalize(him)*vec3(.8,.8,1.)+vec3(0,0,.45)),v=normalize((uEye-vW)*M);
