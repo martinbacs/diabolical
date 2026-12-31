@@ -2,15 +2,16 @@
 // The Saint's children. Every organ does another organ's job. All face right (+x).
 // 0 husk: runs. 1 wing and 2 moth: a hand-winged lung. 3 stalk and 4 petal: a throat that spits. 5 cocoon. 6 lobe: half of a lung in the road.
 uniform int uPiece;
-vec2 husk(vec3 p){ // a ribcage that learned to run; its open end is the mouth
- vec3 a=vec3(-.75,.1,0),b=vec3(.55,.18,0);vec2 r=vec2(muscle(p,a,b,.16,.26,.2,14.),SINEW);
- {float n=clamp(round(p.x/.21),-3.,2.);float x=p.x-n*.21+.16*(p.y-.1);float R=.46-.05*n*n*.5+.03*n;float an=atan(p.y-.12,-p.z);float rib=length(vec2(length(p.yz-vec2(.12,0))-R,x))-.05*(1.1-.2*abs(an));rib=smax(rib,-(p.y+.62+.1*sin(n*3.)),.04);r=SU(r,vec2(rib*.7,BONE),.05);}
- for(int i=0;i<6;i++){float f=float(i);vec3 k=vec3(-.72+.24*f,.44+.12*sin(f*.7),0);r=SU(r,vec2(smin(ell(p-k,vec3(.13,.1,.13)),cone(p,k,k+vec3(-.2,.36-.03*f,0),.075,.006),.04),BONE),.05);}
- // jaws: two fans of finger bones, closing sideways
- for(int i=0;i<5;i++){float f=float(i)-2.;vec3 k0=vec3(.5,.2+.1*f,-.1-.05*abs(f)),k1=vec3(.92+.05*abs(f),.22+.27*f,-.2),k2=vec3(1.3-.04*f*f,.16+.13*f,-.12);float g=smin(cone(p,k0,k1,.07,.055),length(p-k1)-.07,.03);g=smin(g,cone(p,k1,k2,.055,.006),.03);r=SU(r,vec2(g,abs(f)>1.5?BONE:TOOTH),.03);}
- r=U(r,vec2(ell(p-vec3(.62,.2,.02),vec3(.2,.2,.16)),FIRE));
- r=SU(r,vec2(hose(p,vec3(-.8,.12,0),vec3(-1.25,.42,.05),.12,.03,11.,.18),CABLE),.06);r=SU(r,vec2(muscle(p,vec3(-.55,.0,-.2),vec3(-.6,-.42,-.1),.2,.2,.1,9.),SINEW),.08);r=SU(r,vec2(muscle(p,vec3(.3,.05,-.2),vec3(.35,-.42,-.1),.18,.19,.1,9.),SINEW),.08);
- if(r.x<.1&&r.y!=FIRE)r.x+=(fbm3(p*9.)-.5)*.045;return r;
+vec2 husk(vec3 p){ // a ribcage that learned to run; its open end is the mouth. Drawn small, so its parts are few and broad: four ribs, a spine, three pairs of finger bones for jaws
+ vec2 r=vec2(cone(p,vec3(-.8,.12,.12),vec3(.4,.18,.14),.1,.17),CABLE); // what is inside is nearly black, so that the ribs count
+ for(int i=0;i<4;i++){float f=float(i),R=.33+.055*f,x=p.x+.66-.34*f+.2*(p.y-.1);float rib=length(vec2(length(p.yz-vec2(.12,0))-R,x))-.075;rib=smax(rib,-(p.y+.5-.05*f),.05);r=SU(r,vec2(rib*.7,BONE),.03);}
+ r=SU(r,vec2(cone(p,vec3(-.85,.42,.02),vec3(.45,.58,.02),.07,.1),BONE),.05);
+ for(int i=0;i<4;i++){float f=float(i);vec3 k=vec3(-.68+.34*f,.44+.045*f,0);r=SU(r,vec2(cone(p,k,k+vec3(-.24,.34+.03*f,0),.095,.008),BONE),.04);}
+ // jaws: a fan of finger bones around the open end, closing sideways
+ for(int i=0;i<3;i++){float f=float(i)-1.;vec3 k0=vec3(.46,.2+.24*f,-.12),k1=vec3(.96,.22+.46*f,-.2),k2=vec3(1.42-.04*f*f,.17+.2*f,-.12);float g=smin(cone(p,k0,k1,.11,.085),length(p-k1)-.115,.03);g=smin(g,cone(p,k1,k2,.09,.01),.03);r=SU(r,vec2(g,BONE),.02);}
+ r=U(r,vec2(ell(p-vec3(.66,.2,.04),vec3(.24,.27,.18)),FIRE));
+ r=SU(r,vec2(hose(p,vec3(-.8,.14,0),vec3(-1.3,.46,.05),.12,.025,7.,.12),CABLE),.06);
+ if(r.x<.06&&r.y!=FIRE)r.x+=(fbm3(p*4.)-.5)*.03;return r;
 }
 vec2 wing(vec3 p){ // shoulder at the origin, a flayed hand opening to +x and up
  vec2 r=vec2(cone(p,vec3(0),vec3(.62,.34,0),.075,.055),BONE);float m=9.;vec2 w=vec2(.62,.34);
