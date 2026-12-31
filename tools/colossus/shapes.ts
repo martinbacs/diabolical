@@ -182,3 +182,5 @@ export const PARTS: Record<string, Part> = {
   body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
   halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
 };
+// Rougher copies for far away: in the great look back a face is still smaller than a pixel. Deep.ts picks them by itself.
+for (const [name, cell] of Object.entries({ arm: 20, palm: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };
