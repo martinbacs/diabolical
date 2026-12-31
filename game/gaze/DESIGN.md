@@ -1,0 +1,14 @@
+# Zone 3, the first rooms: the Unseen
+
+Nothing is settled until it is looked at. The cursor is the look (with keys alone, a point ahead of the gun). Rules: `Room.ts`. Places: `shape.ts`. Camera and drawing: `Unseen.ts`. By eye: `/tests/pages/room.html?checkpoint=0..3`, then `go(seconds, keys, [gaze x, y])`, `go(seconds, 'bot')`, `draw()`.
+
+| What | Unwatched | Watched | The physics | Where the game bends it |
+|---|---|---|---|---|
+| Ground, walls | dots: he falls or walks through | solid, for 1.35 s after | [Zeno effect](https://en.wikipedia.org/wiki/Quantum_Zeno_effect): watching a particle in a lattice changes how it tunnels | A real thing is measured by anything it touches, his feet too. No observer is needed |
+| The Undecided | three places at once, 60/25/15 likely, brightness shows it. Harmless | one body. A place that was looked at and empty goes out, the others grow brighter | the Born rule; finding nothing is a measurement too | it falls back into three places by itself |
+| The Choir | fire through two openings lands in stripes, he stands between them | at an opening: it lands under the two of them | [double slit](https://en.wikipedia.org/wiki/Double-slit_experiment): knowing the way removes the fringes, little by little | each spark of a real pattern lands alone, by chance |
+| The Vow (later) | two bodies, one fate | | entangled outcomes agree | [nobody can steer the far one](https://en.wikipedia.org/wiki/No-communication_theorem) by looking at the near one |
+
+Rules that keep it readable: ghosts are pale and never hurt. Fire colour means real, and only real things hurt. Every blow winds up first, and what hurts is read from the same body that is drawn (`blades`, `chest`).
+
+Eyes: everyone who stands along the road keeps theirs shut. Each time he makes something real, they open a little.
