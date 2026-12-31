@@ -1,6 +1,6 @@
 // The giant's body, one shape per mesh. y is up and +z comes towards the camera.
 import { BONE, CABLE, EYE, FIRE, HEART, SINEW, STONE, TOOTH, abs, along, atan2, clamp, cone, cos, ell, exp, fbm, h1, hose, hypot, max, min, mix, muscle, PI, round, sign, sin, smin, smax, spine, sqrt, step, turn, vn, type Blend, type P, type Shape } from './kit.ts';
-import type { Part } from './mesh.ts'; import { ELBOW, EYES, FINGERS, FINGER, RIB, SHOULDER_AT, THROAT, TILE, WOUNDS } from '../../game/colossus/shape.ts';
+import type { Part } from './mesh.ts'; import { ELBOW, EYES, FINGERS, FINGER, HOOPS, RIB, SHOULDER_AT, THROAT, TILE, WOUNDS } from '../../game/colossus/shape.ts';
 const rough = (r: Blend, x: number, y: number, z: number, f: number, a: number, near: number) => { if (r.d < near) r.d += (fbm(x * f, y * f, z * f) - .45) * a; };
 /** Several joined pieces of tube. */ const path = (x: number, y: number, z: number, pts: P[], ra: number, rb: number, n: number, amp: number) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) d = min(d, hose(x, y, z, pts[i], pts[i + 1], mix(ra, rb, i / (pts.length - 1)), mix(ra, rb, (i + 1) / (pts.length - 1)), n, amp)); return d; };
 
@@ -15,11 +15,11 @@ const arm: Shape = (x, y, z, r) => {
   const id = round(x / 92), px = x - id * 92, w = 58 + 9 * h1(id + 40); if (wound < 6) { let p = max(max(abs(px) - 42, abs(z) - w), abs(y + 13) - 9) - 4; p = smin(p, ell(px, y + 26, z - w + 4, 30, 22, 20), 14); r.add(p * .9, BONE, 10);
     const l = 34 + 120 * h1(id + 7) ** 2; r.add(cone(x, y, z, [id * 92 + 8, -14, -w - 4], [id * 92 + 8 + 34 * (h1(id + 3) - .3), l, -w - 30 - l * .25], 15, 1.5), BONE, 16); for (let k = -1; k < 2; k++) r.add(cone(px, y, z, [k * 27, -26, w + 2], [k * 27 + 3, -52 - 34 * h1(id * 3 + k + 9), w + 13], 9, 1), TOOTH, 8); }
   // Hoops of rib that the road runs through.
-  const hp = round((x - 230) / 460), hx = x - 230 - hp * 460 - 30 * sin(hp * 5); if (hp >= 0 && hp < 8) { const hr = R + 105 + 26 * h1(hp), aa = atan2(z, cy); r.add((hypot(d - hr + 12 * cos(aa * 2), hx + 22 * cos(aa)) - (17 - 6 * max(0, cos(aa))) * (.88 + .12 * abs(sin(aa * 26)))) * .8, BONE, 14); for (const q of [-1, 1]) r.add(cone(hx, cy, z, [0, cos(.9) * hr, q * sin(.9) * hr], [-46, cos(.75) * (hr + 95), q * sin(.75) * (hr + 95)], 13, 1), BONE, 10); }
+  for (let hp = 0; hp < HOOPS.length; hp++) { const hx = x - HOOPS[hp][0]; if (abs(hx) > 150) continue; const hr = R + 105 + 26 * h1(hp) + HOOPS[hp][1], aa = atan2(z, cy); r.add((hypot(d - hr + 12 * cos(aa * 2), hx + 22 * cos(aa)) - (17 - 6 * max(0, cos(aa))) * (.88 + .12 * abs(sin(aa * 26)))) * .8, BONE, 14); for (const q of [-1, 1]) r.add(cone(hx, cy, z, [0, cos(.9) * hr, q * sin(.9) * hr], [-46, cos(.75) * (hr + 95), q * sin(.75) * (hr + 95)], 13, 1), BONE, 10); }
   // Faces pressing out through the side.
   const fp = round(x / 205), fx = x - fp * 205, fa = .95 + .55 * h1(fp + 60), f = [fx, cy * cos(fa) + z * sin(fa) - R, -cy * sin(fa) + z * cos(fa)]; { const u = abs(f[0]), v = -f[2], q = f[1]; let k = ell(u, v, q, 44, 62, 36); k = smax(k, -ell(u - 17, v - 9, q - 32, 12, 15, 20), 7); k = smax(k, -ell(u, v + 28, q - 30, 11, 22 + 8 * h1(fp), 20), 6); r.add(k * .85, BONE, 26); }
   // Wounds, burning at the bottom.
-  if (wound > -70) { r.cut(max(max(abs(z) - 92, -y - 150 - 12 * sin(z * .1)), -(wound + (vn(y * .05, z * .05, x * .01) - .5) * 16)), 9); r.add(max(d - R * .62 - 9 * vn(x * .06, z * .06, y * .06), -wound - 30), FIRE, 0); }
+  if (wound > -70) { r.cut(max(max(abs(z) - 92, -y - 150 - 12 * sin(z * .1), y - 46), -(wound + (vn(y * .05, z * .05, x * .01) - .5) * 16)), 9); r.add(max(d - R * .62 - 9 * vn(x * .06, z * .06, y * .06), -wound - 30), FIRE, 0); }
   rough(r, x, y, z, .03, y > -8 && abs(z) < w ? 2 : 9, 20);
 };
 

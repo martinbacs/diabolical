@@ -1,0 +1,99 @@
+// The third zone, its first rooms, as a World: moves the camera, turns the cursor into a look, and draws. The rules are in Room.ts.
+import type { World } from '../../engine/core/Stage'; import type { Mesh } from '../../engine/renderer/Deep'; import type { Look } from '../../engine/renderer/settings'; import type { Frame, Light, Piece } from '../../engine/renderer/Renderer';
+import { FILES as GIANT, place } from '../colossus/giant'; import { Camera, T as TAN, lift, mixShot, type Shot, type Spot, type V3 } from '../colossus/space'; import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat'; import { FAIR, type Cheats } from '../admin/cheats'; import { colours } from '../Encounter'; import { THEMES, lin } from '../levels/themes'; import { Marks } from '../Marks'; import { Hero, SHOULDER, type Keys } from '../player/Hero'; import { Limbs } from '../player/Limbs';
+import { Room, fire, song, type Gaze, type Stray } from './Room'; import { CHECKPOINTS, CHOIR, HALL, LOOK, SLABS, SOLID, WALLS } from './shape'; import { FILES as OWN, chest, undecided } from './undecided';
+const { sin, cos, abs, min, max, floor, hypot, PI, exp } = Math, ASP = 16 / 9;
+export const FILES: Record<string, string> = { ...OWN, ball: GIANT.ball, 'ball-far': GIANT['ball-far'], lid: GIANT.lid, 'lid-far': GIANT['lid-far'] };
+const WALK: Shot = { half: 116, x: 0, y: 76, yaw: -.05, pitch: .05, roll: 0 }, NEAR: Shot = { half: 64, x: 0, y: 26, yaw: .12, pitch: .02, roll: -.03 }, OVER: Shot = { half: 134, x: 0, y: 92, yaw: -.03, pitch: .07, roll: 0 }, SUNG: Shot = { half: 128, x: 0, y: 98, yaw: 0, pitch: .03, roll: 0 }, END: Shot = { half: 520, x: 60, y: 330, yaw: 0, pitch: -.1, roll: 0 };
+/** How the arrival goes: white, dots, ground. */ const ARRIVE = 2.6, FINALE = 6;
+const spot = (s: number): Spot => ({ p: [s, 0, 0], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] });
+/** They stand on both sides of nothing and keep their eyes shut. */ const WATCHERS: [number, number, number, number, number][] = []; for (let i = 0; i < 26; i++) { const k = (i * .618) % 1; WATCHERS.push([-260 + i * 150 + 60 * k, -70 - 90 * ((k * 7) % 1), -190 - 420 * ((k * 3) % 1), .25 * sin(i * 2.4), 1.05 + 1.2 * ((k * 5) % 1)]); }
+export class Unseen implements World {
+  time = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number) => void = () => {}; readonly places = ['hide']; readonly meshes = FILES; hero = new Hero(); health: number; deaths = 0; seconds = 0; heard: Event[] = []; still = false; cheats: Cheats = FAIR; room: Room; checkpoint = 0; since = 0;
+  /** What he looks at, on the road's plane. */ gaze: Gaze = null; /** Seconds since the last fire went out. */ ending = 0;
+  readonly camera = new Camera(); private shot: Shot = NEAR; private camS = 0; private wait = 0; private dark = 0; private white = 1; private hurt = 0; private jolt = 0; private limbs = new Limbs(); private none = new Limbs(); private marks = new Marks(500); private target: Target; private was = { ground: true, stride: 0, dash: false, winded: false }; private eyes = 0;
+  constructor(readonly level: Level = 'normal', private seed = 1, checkpoint = 0) {
+    this.health = this.max; const h = this.hero, me = this; h.sight = 260;
+    this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: (x, what) => me.blow(x, what), get power() { return me.cheats.power; } };
+    h.floor = (x, y) => this.room.floorAt(x, y); this.room = new Room(level, seed); this.restart(checkpoint, checkpoint === 0);
+  }
+  get max() { return LEVELS[this.level].lives; } get dying() { return this.hero.state === 'dead'; } get finished() { return this.ending > FINALE; } get ear() { return this.hero.x; }
+  get boss() { const c = this.room.choir; return c.on && !c.over ? { name: 'The Choir', phase: c.hp < c.full * .55 ? 'It wavers' : 'It sings', share: c.hp / c.full } : null; }
+  private restart(n: number, first = false) { const h = this.hero; this.checkpoint = n; this.room = new Room(this.level, this.seed + this.deaths * 77 + 1); this.room.skip(n); h.bounds = this.room.bounds; h.rise(CHECKPOINTS[n], first ? 210 : 0); h.grounded = !first; h.flung = first; h.shots = []; h.dir = 1; this.health = this.max; this.camS = h.x + (first ? 0 : 20); this.since = 0; this.shot = first ? NEAR : { ...WALK }; if (!first) this.white = 0; this.dark = first ? 0 : 1; this.aimCamera(); }
+  private say(kind: string, x: number, y = 0) { this.room.events.push({ kind, x, y }); }
+  private blow(from: number, what = 'Something') { if (this.ending || !this.hero.hit(from, this.cheats.immune)) return false; this.lose(what); return true; }
+  private lose(what: string) { const h = this.hero; this.cheats.struck?.(what, h.x, h.y); if (!this.cheats.immune) this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', h.x, h.y + 16); if (this.health <= 0) { h.die(); this.wait = 0; this.deaths++; this.say('death', h.x, h.y + 16); } }
+  aim(p: [number, number]): [number, number] { const h = this.hero, [x, y] = this.camera.pick(p, spot(h.x)); return [x, y - h.y - SHOULDER]; }
+  private aimCamera() { this.camera.aim(spot(this.camS), this.shot, ASP); }
+  private see(x: number, y: number, z = 0) { return this.camera.see(lift(spot(x), y, z)); }
+  step(dt: number, keys: Keys, _half: number) {
+    const h = this.hero, r = this.room, arriving = this.since < ARRIVE && this.checkpoint === 0 && this.deaths === 0; if (this.cheats.breath) h.stamina = 1; this.time += dt; this.since += dt; if (!this.ending) this.seconds += dt;
+    // With keys alone he looks along his gun.
+    const a = h.aim * PI / 8; this.gaze = this.ending || this.dying || arriving ? null : keys.aim ? [h.x + keys.aim[0], h.y + SHOULDER + keys.aim[1]] : [h.x + cos(a) * h.dir * 105, h.y + SHOULDER + sin(a) * 105];
+    r.look(this.gaze); const x0 = h.x; h.bounds = r.bounds; h.update(dt, this.ending || arriving ? {} : keys, 300, this.time);
+    if (arriving) { const k = min(1, this.since / 1.55); h.x = CHECKPOINTS[0]; h.y = 210 * (1 - k * k); h.vy = 0; if (k >= 1 && h.flung) { h.flung = false; h.y = 0; h.grounded = true; this.jolt = 5; } }
+    r.step(dt, this.target, this.gaze, !this.dying && !arriving); if (arriving && this.since >= 1.55 && this.since - dt < 1.55) this.say('land', h.x);
+    // A wall that is seen is a wall. One that isn't was never there.
+    WALLS.forEach((x, i) => { const t = r.walls[i]; if (h.y > 185 || this.dying) return; const side = x0 < x ? -1 : 1, reach = 13; if (t.solid >= .5 && abs(h.x - x) < reach) { const inside = abs(x0 - x) < reach - 3; h.x = inside ? x + (h.vx >= 0 ? reach : -reach) : x + side * reach; h.vx = 0; if (h.state === 'dash' || h.state === 'slide') this.say('blocked', x, h.y + 20); } else if (t.solid < .5 && (x0 - x) * (h.x - x) < 0) this.say('tunnel', x, h.y + 20); for (const s of h.shots) if (t.solid >= .5 && abs(s.x - x) < 8 && s.y < 188) s.dead = true; });
+    this.hurt = max(0, this.hurt - dt * 3); this.jolt *= 1 - 6 * dt; this.dark = max(0, this.dark - dt * 1.6); this.white = max(0, this.white - dt / .9);
+    if (h.y < -75 && !this.dying) { h.safe = 0; this.lose('Fell where nobody looked'); if (this.health > 0) { h.rise(r.firm(h.x), 30); h.grounded = false; } }
+    const c = CHECKPOINTS.reduce((q, x, i) => h.x > x && h.grounded ? i : q, 0); if (c > this.checkpoint && !this.dying) { this.checkpoint = c; this.health = this.max; this.say('checkpoint', h.x); }
+    if (r.done && !this.ending) this.ending = dt; else if (this.ending) this.ending += dt; if (this.ending > 1.6 && this.ending - dt <= 1.6) { this.say('giantRoar', h.x); this.jolt = 6; }
+    this.steps(dt); this.follow(dt, arriving); this.aimCamera(); for (const e of r.events) this.react(e); this.heard.push(...r.events); if (this.heard.length > 200) this.heard.splice(0, 100);
+    this.eyes += (clamp(r.looks / 34, 0, .8) - this.eyes) * min(1, dt * .8);
+    if (this.dying && (this.wait += dt) > 1.7) { this.heard.push({ kind: 'respawn', x: h.x, y: 0 }); this.restart(this.checkpoint); }
+  }
+  private steps(dt: number) { const h = this.hero, w = this.was; if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && abs(h.vx) > 40) { w.stride += abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded; }
+  private follow(dt: number, arriving: boolean) {
+    const h = this.hero, r = this.room, c = r.choir; let want = WALK, at = h.x + h.dir * 16 + clamp(h.vx * .22, -34, 34); if (arriving) { want = this.since > 1.5 ? WALK : NEAR; at = h.x; }
+    else if (this.ending) { want = this.ending > 1.4 ? END : SUNG; at = CHOIR.x; } else if (c.on) { want = SUNG; at = CHOIR.x + (h.x - CHOIR.x) * .3; } else if (h.x > 1070 && h.x < 1700) want = OVER; else if (r.hall.on) at = clamp(at, HALL.a + 190, HALL.b - 190);
+    this.camS += (at - this.camS) * min(1, dt * 3.6); this.shot = mixShot(this.shot, want, min(1, dt * (this.ending ? .9 : 1.7)));
+  }
+  private react(e: Event) {
+    const k = e.kind, puff = (x: number, y: number) => { const p = this.see(x, y); if (p.k > .3) this.onHit(p.x, p.y); }; if (k === 'hit') puff(e.x, e.y); if (k === 'enemyDie' || k === 'hurt') for (let i = 0; i < 3; i++) puff(e.x + i * 5 - 5, e.y + i * 4); if (k === 'boneLand') this.jolt = max(this.jolt, 2.5); if (k === 'eyeBurst') { this.jolt = 11; this.hurt = 1; for (let i = 0; i < 9; i++) puff(e.x + sin(i * 2.4) * 28, e.y + cos(i * 3.1) * 28); } if (k === 'choirFire') this.jolt = 3;
+  }
+  frame(look: Look, _half: number): Frame {
+    const T = THEMES.unseen, C = colours('unseen'), t = this.time, h = this.hero, r = this.room, cam = this.camera, m = this.marks, l: Light[] = [], meshes: Mesh[] = [], hot = lin(T.fire), pale = lin('#cfc8ff'), flick = .85 + .15 * sin(t * 9) * sin(t * 5.3), reach = this.shot.half * 2.2, open = this.ending ? ease((this.ending - 1.4) / 1.3) : 0; m.clear(); this.none.n = 0;
+    const light = (x: number, y: number, z: number, range: number, color: number[], k: number, air: number) => { const q = this.see(x, y, 0); if (l.length < 8 && abs(q.x) < 240 + range * q.k) l.push({ at: [q.x, q.y, z], range: range * q.k, color, k, air }); };
+    l.push({ at: [-60, 230, 60], range: 420, color: lin(T.key), k: .9, air: .01 }, { at: [230, 40, -20], range: 360, color: lin(T.fill), k: 1.1, air: .02 });
+    const g = h.build(this.limbs, 0, 0), sprites = h.sprites(t, 0, 0), q0 = this.see(h.x + h.dir * 9, h.y + 32); l.push({ at: [q0.x, q0.y, 66], range: 62, color: lin('#59e6ff'), k: .8 + h.fire * 1.5, air: .18 }); void g;
+    // The look itself is a pale light.
+    if (this.gaze) light(this.gaze[0], this.gaze[1], 52, LOOK * 2.7, pale, 1.25 + .7 * r.held, .3);
+    const put = (mesh: string, x: number, y: number, z = 0, o: Partial<Mesh> & { k?: number; turn?: number } = {}) => { const { k = 1, turn = 0, ...rest } = o, c = cos(turn), s = sin(turn); meshes.push({ mesh, model: place([x, y, z], [c, 0, -s], [0, 1, 0], [s, 0, c], [k, k, k]), tile: 90, ...rest }); };
+    // The road, in pieces of 200, cut where it isn't. While he arrives it still has to make up its mind.
+    const born = this.checkpoint === 0 && this.deaths === 0 ? ease((this.since - .5) / 1.1) : 1, rift = r.rift;
+    for (const [a, b] of SOLID) for (let x = a; x < b; x += 40) if (abs(x + 20 - this.camS) < reach + 60) { const torn = rift && x + 40 > rift.a && x < rift.b; put(`road${((floor(x / 40) % 5) + 5) % 5}`, x + 20, 0, 0, { solid: torn ? min(born, rift.thing.solid) : born, spread: [0, 5, 0] }); }
+    SLABS.forEach(([x, w, y], i) => { if (abs(x - this.camS) < reach + 80) { const s = r.slabs[i].solid; meshes.push({ mesh: 'slab', model: place([x, y - (s < .5 ? 0 : 0), 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [w / 48, 1, 1]), tile: 70, solid: s, spread: [0, 5, 0] }); } });
+    WALLS.forEach((x, i) => { if (abs(x - this.camS) < reach + 60) put('wall', x, 0, 0, { solid: r.walls[i].solid, spread: [7, 0, 0] }); });
+    for (const [x, y, z, turn, k] of WATCHERS) if (abs(x - this.camS) < reach * 3.4) this.watcher(meshes, x, y, z, turn, k, max(this.eyes * (.35 + .65 * ((x * .37) % 1 + 1) % 1), open), t);
+    for (const f of r.strays) this.stray(f, meshes, light, hot, flick);
+    const c = r.choir; if (this.camS > 2300) this.choir(meshes, m, light, hot, flick, c); void exp; void hypot;
+    this.flatten(this.limbs, m); for (const s of sprites) { const q = this.see(s.x, s.y); s.x = q.x; s.y = q.y; s.scale *= q.k; s.z *= min(1.4, q.k); }
+    if (this.ending) sprites.forEach(s => { s.glow = max(0, s.glow); });
+    const look0 = this.gaze ?? [h.x, h.y + 20]; const j = this.still ? 0 : this.jolt, focus = this.see(h.x, h.y + 24), sun: V3 = [0, .2, -.98];
+    return { marks: m, time: t, cam: 0, ground: -9999, pieces: [] as Piece[], limbs: this.limbs, foes: this.none, sprites, lights: l, colours: { ...C, win: [0, 160] }, hurt: min(1, this.hurt), beat: 0, focus: [focus.x, focus.y], calm: .1, fade: this.white > 0 ? -this.white : clamp(max(ease(this.dark), this.dying ? ease((this.wait - 1.2) / .5) : 0, this.ending ? ease((this.ending - FINALE + 1) / .8) : 0), 0, 1), shake: [sin(t * 91) * j, cos(t * 73) * j * .6],
+      scene: { meshes, pv: cam.pv, turn: [...cam.right, ...cam.up, ...cam.back], eye: cam.eye, far: cam.far, unit: 108 / (cam.far * TAN), lens: TAN, sun, sunSize: .2, fog: [-150, -420], eyes: new Array(9).fill(0), unseen: { gaze: [look0[0], look0[1], 0], reach: LOOK * 2, open } } };
+  }
+  /** A statue and its eye. open: 0 shut, 1 wide. */
+  private watcher(meshes: Mesh[], x: number, y: number, z: number, turn: number, k: number, open: number, t: number) {
+    const c = cos(turn), s = sin(turn), X: V3 = [c, 0, -s], Z: V3 = [s, 0, c], at = (a: number, b: number, d: number): V3 => [x + (a * c + d * s) * k, y + b * k, z + (d * c - a * s) * k]; meshes.push({ mesh: 'watcher', model: place([x, y, z], X, [0, 1, 0], Z, [k, k, k]), tile: 130 });
+    const o = at(0, 222, 10), e = k * .27, v = clamp(open * 1.5 - .3 * ((x * .013) % 1), 0, 1), heat = v * .9, roll = (a: number, h: number): Mesh => { const cr = cos(a), sr = sin(a); return { mesh: 'lid', model: place(o, [X[0] * h, 0, X[2] * h], [Z[0] * sr * h, cr * h, Z[2] * sr * h], [Z[0] * cr, -sr, Z[2] * cr], [e, e, e]), tile: 90, heat: [heat, heat, heat, 1] }; }, shut = .5 * (1 - v) - .1 * v; void t;
+    meshes.push({ mesh: 'ball', model: place(o, X, [0, 1, 0], Z, [e, e, e]), tile: 90, heat: [heat, heat, heat, 1] }, roll(shut, 1), roll(-shut * .8, -1));
+  }
+  private stray(f: Stray, meshes: Mesh[], light: (x: number, y: number, z: number, range: number, color: number[], k: number, air: number) => void, hot: number[], flick: number) {
+    if (f.state === 'ghost') { const sum = f.spots.reduce((a, s) => a + s.p, 0); for (const s of f.spots) { const p = s.p / sum, k = .3 + .35 * p + .2 * min(1, s.seen / .12); for (const q of undecided({ x: s.x, y: s.y, dir: Math.sign(this.hero.x - s.x) || 1, state: 'ghost', k: 0, time: this.time + s.p * 9, solid: 0 })) meshes.push({ ...q, solid: k, spread: [5 - 4 * p, 2, 0] }); light(s.x, s.y + 24, 50, 64, lin('#b8b0ff'), .5 + 1.6 * p, .1 + .25 * p); } return; }
+    const p = this.room.pose(f), [x, y] = chest(p); for (const q of undecided(p)) meshes.push(f.solid < 1 ? { ...q, solid: .3 + .7 * f.solid } : q); light(x, y, 60, 90, hot, (f.state === 'wind' ? 1.5 + 3 * p.k : f.state === 'leap' ? 4 : f.state === 'dead' ? 2 * (1 - p.k) : 1.4) * flick + f.pain * 2, f.state === 'leap' || f.state === 'wind' ? .45 : .2);
+  }
+  private choir(meshes: Mesh[], m: Marks, light: (x: number, y: number, z: number, range: number, color: number[], k: number, air: number) => void, hot: number[], flick: number, c: Room['choir']) {
+    const s = song(c, LEVELS[this.level].warn), t = this.time, X = CHOIR.x, dead = c.over > 0, drop = dead ? 260 * c.over * c.over : 0; if (this.ending < 2.2) { meshes.push({ mesh: 'choir', model: place([X + (c.pain ? sin(t * 90) * c.pain : 0), CHOIR.high - drop, 0]), tile: 80, solid: dead ? max(0, 1 - c.over) : 1 }); if (s.open > .05 && !dead) meshes.push({ mesh: 'flame', model: place([X, CHOIR.high, 2], undefined, undefined, undefined, [s.open, s.open, s.open]), tile: 40 }); }
+    for (const e of [-1, 1]) meshes.push({ mesh: 'ring', model: place([X + e * CHOIR.gate, CHOIR.sill - drop * .7, 0]), tile: 60, solid: dead ? max(0, 1 - c.over) : .3 + .7 * c.told }); if (dead) return;
+    if (s.open > 0) light(X, CHOIR.high - 8, 60, 130, hot, 3.6 * s.open * flick, .5 * s.open);
+    // The fire leaves each opening as rings, and where two crests cross it is bright.
+    if (s.fly > 0) for (const e of [-1, 1]) { const gx = X + e * CHOIR.gate; for (let i = 0; i < 4; i++) m.beam(X + e * 10, CHOIR.high - 14, gx, CHOIR.sill + 6, 3.5, 1); const lone = c.told; for (let w = 0; w < 5; w++) { const R = ((t * 1.7 + w / 5) % 1) * 118; if (R > 118 * s.fly && s.burn < .5) continue; const n = 5 + floor(R / 9); for (let i = 0; i <= n; i++) { const a = -PI / 2 + (i / n - .5) * PI * (1.02 - .82 * lone) + .02 * sin(t * 5 + i), px = gx + cos(a) * R * (1 - .5 * lone), py = CHOIR.sill - 6 + sin(a) * R; if (py < 4) continue; const b = lone > .5 ? 1 : .35 + 1.1 * fire(c, X + (px - X) * (1 + py / 260)); if (b > .5) m.bolt(px, py, cos(a), sin(a), 1.1 + 1.3 * b); } } }
+    if (s.burn > 0) { for (let x = X - 196; x <= X + 196; x += 9) { const f = fire(c, x) * s.burn; if (f > .22) m.fire(x, -3, 7, 6 + 46 * max(0, f - .18), x); } if (s.burn > .5) { const xs = c.told > .5 ? [-CHOIR.gate, CHOIR.gate] : [-1, 0, 1].map(i => c.shift + i * 88); for (const x of xs) light(X + x, 14, 62, 90, hot, 2.4 * flick, .35); } }
+  }
+  private flatten(limbs: Limbs, m: Marks) {
+    const d = limbs.data; for (let i = 0; i < limbs.n * 12; i += 4) { if (i % 12 === 8) continue; const q = this.see(d[i], d[i + 1]); d[i] = q.x; d[i + 1] = q.y; d[i + 2] *= q.k; d[i + 3] *= q.k; }
+    for (let i = 0; i < m.n * 8; i += 8) { const a = m.data, kind = a[i], q = this.see(a[i + 1], a[i + 2]); if (kind === 3) { const e = this.see(a[i + 4], a[i + 5]); a[i + 4] = e.x; a[i + 5] = e.y; } if (kind === 4) a[i + 4] *= q.k; a[i + 1] = q.x; a[i + 2] = q.y; a[i + 3] *= q.k; }
+  }
+}

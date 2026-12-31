@@ -1,12 +1,15 @@
 // The sky over the giants: a black sun, a storm that turns around it, and a sea of cloud with no ground under it. d: which way we look, in the world.
 uniform mat3 uSkyCam;uniform vec4 uSkyLens;uniform vec3 uSun;
 vec3 ahead(vec2 p){vec2 s=(p-uView.xy)/uView.zw;return normalize(uSkyCam*vec3(s*uSkyLens.xy,-1.));}
+#include "rift.glsl"
+#include "unseen.glsl"
 // Inside him there is no sun: only what glows at the bottom, a sick green nothing else in the game has. A sun of no size means inside.
 const vec3 BILE=vec3(.42,.72,.05);
 float pit(vec2 p){return acos(clamp(-ahead(p).z,-1.,1.));}
 vec3 below(vec2 p){float a=pit(p),t=uT;vec3 d=ahead(p);float g=atan(d.y,d.x),f=fbm(vec2(g*1.6+a*5.-t*.1,a*7.-t*.7)),beat=.8+.2*sin(t*1.9);return (BILE*(exp(-a*15.)*5.+exp(-a*6.)*.22*(.1+1.4*f))+vec3(.9,1.,.5)*exp(-a*30.)*5.)*beat+vec3(.028,.003,.014)*(.4+f);}
 float sunAngle(vec2 p){return acos(clamp(dot(ahead(p),uSun),-1.,1.));}
 vec3 abyss(vec2 p){
+ if(uTrip.x>=0.)return rift(p);if(uMind.w>0.)return unseen(p);
  if(uSkyLens.w<=0.)return below(p);
  vec3 d=ahead(p);float up=d.y,t=uT;
  vec3 sx=normalize(cross(vec3(0,1,0),uSun)),sy=cross(uSun,sx);vec2 q=vec2(dot(d,sx),dot(d,sy));float ang=acos(clamp(dot(d,uSun),-1.,1.)),g=atan(q.y,q.x),R=uSkyLens.w,x=ang-R;
@@ -25,9 +28,9 @@ vec3 abyss(vec2 p){
   vec3 k=uHazeOut*.05+uHazeOut*.5*smoothstep(.42,.85,f*.7+e*.4);k+=(vec3(.5,.03,.02)+uHazeIn*.55*smoothstep(.62,.8,f))*glint*smoothstep(.42,.72,f)*exp(up*3.4);float fl=step(.965,vn(vec2(floor(t*7.),3.)))*smoothstep(.5,.9,fbm(w*.35+floor(t*.7)*5.));k+=uVeinB*fl*.6;c=mix(c,k,low*smoothstep(R*.9,R*1.2,ang));}
  return c;}
 // The colour of the air in front of the giant: the same dark without the sun, or it would shine through him.
-vec3 gloom(vec2 p){if(uSkyLens.w<=0.)return below(p)*.55;vec3 d=ahead(p);float ang=acos(clamp(dot(d,uSun),-1.,1.));return mix(uHazeOut*.3,vec3(.06,.006,.014),exp(-ang*3.))*(.5+.5*smoothstep(-.4,.1,d.y));}
+vec3 gloom(vec2 p){if(uTrip.x>=0.)return riftAir(p);if(uMind.w>0.)return unseenAir(p);if(uSkyLens.w<=0.)return below(p)*.55;vec3 d=ahead(p);float ang=acos(clamp(dot(d,uSun),-1.,1.));return mix(uHazeOut*.3,vec3(.06,.006,.014),exp(-ang*3.))*(.5+.5*smoothstep(-.4,.1,d.y));}
 // The one burning light stands behind everything, so it draws edges; a cold breath of violet from above keeps the rest readable. open: how much of the way to the sun is free.
-vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){if(uSkyLens.w<=0.){ // lit from far below, in slow swallows that travel up past him
+vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){if(uTrip.x>=0.)return riftLight(g0,al,g2,gloss,p);if(uMind.w>0.)return unseenLight(g0,al,g2,gloss,p);if(uSkyLens.w<=0.){ // lit from far below, in slow swallows that travel up past him
   vec3 n=vec3(g0.xy,sqrt(max(0.,1.-dot(g0.xy,g0.xy)))),l=vec3(0,0,-1)*uSkyCam;vec2 c=uView.xy+l.xy/max(.1,-l.z)/uSkyLens.xy*uView.zw;vec2 to=normalize(c-p+1e-3);float f=max(0.,dot(n.xy,to)),dep=max(0.,-g0.z),wave=pow(.5+.5*sin(dep*.022-uT*2.4),6.),ed=pow(1.-n.z,1.6),near=.35+.65*smoothstep(1.1,.15,pit(p));
   vec3 H=normalize(vec3(to,.35)+vec3(0,0,1));float wet=pow(max(0.,dot(n,H)),mix(14.,60.,gloss));vec3 fl=normalize(vec3(-.3,.6,.7));
   float pale=abs(g2.z*8.-4.)<.5?1.:smoothstep(.55,.8,al.g/max(al.r,.002))*smoothstep(.02,.1,al.r);vec3 meat=mix(vec3(3.1,.14,.4),vec3(.55,.46,.38),pale),skin=al/(al+.22)*.5;

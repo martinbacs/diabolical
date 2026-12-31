@@ -1,6 +1,6 @@
 // Every animation frame the hero has. Legs and torso are separate, so he can run, crouch or fall while aiming anywhere.
 import { REST, type Pose } from './poses';
-const D = Math.PI / 180, { sin, cos, abs, PI } = Math, P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
+const D = Math.PI / 180, { sin, cos, abs, max, PI } = Math, P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
 /** ball: everything but the near arm and the rifle, which are the part called arm. */
 export type Part = 'legs' | 'torso' | 'all' | 'ball' | 'arm';
 export interface Clip { part: Part; poses: Pose[] }
@@ -42,6 +42,8 @@ export const CLIPS: Record<string, Clip> = {
   // Holding on with the far arm, so the near one can aim. Climbing is seen from behind: his back and the cell of light in it.
   climb: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => { const f = i / 8 * 2 * PI, u = sin(f), c = cos(f); return P({ hip: [.6 * u, 19.6], pelYaw: (-78 + 8 * u) * D, chestYaw: (-74 - 8 * u) * D, lean: 3 * u * D, headYaw: -58 * D, headTilt: 10 * D, gun: false, handF: [4.6, 10 + 3.2 * u, 7.5], footN: [5.4, 5.2 - 3.4 * u + 1.2 * abs(c), -30 * D], footF: [-5.6, 5.2 + 3.4 * u + 1.2 * abs(c), -150 * D], bendN: 20 * D, bendF: 160 * D }); }) },
   hang: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => { const f = i / 8 * 2 * PI, u = sin(f), c = cos(f); return P({ hip: [-1 + 1.4 * u, 17.6 + .5 * c], pelYaw: 30 * D, pelLean: (4 + 7 * u) * D, chestYaw: (-14 + 10 * u) * D, lean: (-3 + 5 * u) * D, headYaw: 14 * D, headTilt: 6 * D, gun: false, handF: [1.2, 17.4, 1], footN: [-4.6 + 4.6 * u, 2.6 + 1.4 * abs(u), (-52 + 10 * u) * D], footF: [-1.4 + 3 * sin(f - .7), 4.6 + abs(c), (-46 + 8 * u) * D], bendN: 10 * D, bendF: 16 * D }); }) },
+  // On the cable of his claw, one arm straight up: from swinging backwards to swinging forwards. His legs trail behind and one knee leads.
+  swing: { part: 'ball', poses: Array.from({ length: 7 }, (_, i) => { const u = (i - 3) / 3, b = max(0, u), a = max(0, -u), X = -2 - 3.8 * u; /* keeps his hand over his middle */ return P({ hip: [X + .4 * u, 17.8 + .4 * abs(u)], pelYaw: 30 * D, pelLean: (4 - 24 * b + 20 * a) * D, chestYaw: 6 * D, lean: (-2 - 7 * b + 9 * a) * D, headYaw: 14 * D, headTilt: (6 + 10 * b - 6 * a) * D, gun: false, handF: [1, 17.6, 1], footN: [X - 3.4 - 13 * b + 18 * a, 2.4 + 5.2 * b + 4.6 * a, (-54 - 34 * b + 66 * a) * D], footF: [X + 1.6 - 9 * b + 9 * a, 4.8 + 2 * b + 6 * a, (-44 - 26 * b + 54 * a) * D], bendN: (10 - 40 * b + 30 * a) * D, bendF: (24 + 6 * b + 30 * a) * D }); }) },
   // The long fall, seen from behind and above: he dives head first into the picture. Nine leans, left to right, then down to up; plunge has every one twice, so his limbs shake.
   plunge: { part: 'all', poses: [0, 1].flatMap(f => LEANS.map(l => dive(l, f, {}))) },
   plungeFire: { part: 'all', poses: LEANS.map(l => dive(l, 0, { kick: 1.9, open: 1, beat: 1 })) },

@@ -34,3 +34,17 @@ All of these are off until a level sets them.
 | `sight` | how far above and below him shots live |
 
 `on` says what he holds: `wall`, `bar`, `fall` or `flung`. `fired` lists the shots of this step with the muzzle. A pose with a `view` is carved from another side (`dive` and `limp` in `clips.ts`).
+
+### The hook claw
+
+`game/player/claw.ts` says what can be bitten and draws the claw. It is off while `hooks` is null.
+
+| Read or set | What it is |
+| --- | --- |
+| `hooks` | what can be bitten, set anew each step: `{ id, x, y, light? }`. They may move. Reach is `REACH` (170) from his shoulder |
+| `aimed` | the id the claw would go for now |
+| `on === 'rope'`, `claw` | he hangs from `claw.id` |
+| `yanked` | id of a `light` hook torn loose in this step |
+| `clawed` | `throw`, `bite`, `miss` or `leave` in this step, for sound |
+
+A ring 125 above the middle carries him over a gap of 200 from a run, landing at about 190 a second. With W held after the bite his feet are above 85 in under half a second when the ring hangs at 150. `drawRing` draws a ring.
