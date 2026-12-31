@@ -9,10 +9,10 @@ export const SAINT: Record<string, Sculpture> = {
 };
 export interface Pose { piece: string; x: number; y: number; angle: number; scale: number; mirror: number; z: number; flail: number }
 const { sin, cos, atan2, hypot, min, max } = Math, smooth = (x: number) => { x = max(0, min(1, x)); return x * x * (3 - 2 * x); };
-/** What a fight asks of the body. hands: palm positions, from the Saint's centre and the floor. jaw 0..1. bite: the skull leaves the body, hangs over x, comes down on it (down) and cracks its jaws (open). sunk 0..1: still below the floor. */
-export interface Doing { hands?: Record<number, { x: number; y: number; front: number }>; jaw?: number; bite?: { x: number; rise: number; down: number; open: number }; sunk?: number }
+/** What a fight asks of the body. hands: palm positions, from the Saint's centre and the floor. jaw 0..1. bite: the skull leaves the body, hangs over x, comes down on it (down) and cracks its jaws (open). sunk 0..1: still below the floor. lift: how far his body is above where it belongs; his hands stay. */
+export interface Doing { hands?: Record<number, { x: number; y: number; front: number }>; jaw?: number; bite?: { x: number; rise: number; down: number; open: number }; sunk?: number; lift?: number }
 export function poseSaint(t: number, X: number, G: number, S: number, look: [number, number], hurt: number, act: Doing = {}) {
-  const br = sin(t * .9), sway = sin(t * .37) * 5 + sin(t * .83) * 1.6, bx = X + sway * .4, by = G + 80 + br * 1.8 - (act.sunk ?? 0) * 230, out: Pose[] = [], sinew: [number, number, number, number][] = [];
+  const br = sin(t * .9), sway = sin(t * .37) * 5 + sin(t * .83) * 1.6, bx = X + sway * .4, by = G + 80 + br * 1.8 - (act.sunk ?? 0) * 230 + (act.lift ?? 0), out: Pose[] = [], sinew: [number, number, number, number][] = [];
   const add = (piece: string, x: number, y: number, angle: number, z: number, mirror = 1, scale = S, flail = 0) => out.push({ piece, x, y, angle, z, mirror, scale, flail });
   add('body', bx, by, sway * .0035, -14, 1, S, 1);
   const jawOpen = (act.jaw === undefined ? smooth(.5 + .75 * sin(t * .55) + hurt) : act.jaw) * 21 + 3 + sin(t * 7) * .35, tilt = sway * .012 + max(-.16, min(.16, (look[0] - X) * .0011)) + sin(t * .31) * .05 + hurt * .09 * sin(t * 40), hx = bx + sway + sin(t * .31) * 2, hy = by + 1.42 * S + br * 2.4 + hurt * 5, sk = S * .92;
