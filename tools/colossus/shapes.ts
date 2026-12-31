@@ -132,9 +132,14 @@ const halo: Shape = (x, y, z, r) => {
 };
 
 // ---------- its throat. The way down is -z
-const gullet: Shape = (x, y, z, r) => { // one ring of cartilage and the wet folds after it, from z=0 to -RIB
-  const a = atan2(y, x), l = hypot(x, y), k = ((-z / RIB) % 1 + 1) % 1, ring = exp(-(((k - .5) / .13) ** 2)), fold = .5 + .5 * sin(k * 2 * PI * 4), R = THROAT + 34 - 46 * ring - 13 * fold - 16 * sin(a * 3 + 1) - 9 * abs(sin(a * 12 + 2 * sin(k * 2 * PI))); r.add((R - l) * .7, ring > .4 ? BONE : SINEW);
-  for (let i = 0; i < 3; i++) { const g = i * 2.1 + .4 + .35 * sin(k * 2 * PI); r.add((hypot(x - cos(g) * (THROAT + 6), y - sin(g) * (THROAT + 6)) - 21 * (.85 + .15 * abs(sin(k * PI * 14)))) * .7, CABLE, 14); } for (let i = 0; i < 12; i++) { const g = i * .5236 + .2, q = THROAT - 26, len = 34 + 40 * h1(i + 5); r.add(cone(x, y, z, [cos(g) * q, sin(g) * q, -RIB * .5], [cos(g) * (q - len), sin(g) * (q - len), -RIB * .5 - 30], 12, 1.5), TOOTH, 9); } r.d = max(r.d, l - THROAT - 72); rough(r, x, y, z, .03, 9, 20);
+const gullet: Shape = (x, y, z, r) => { // one hoop of cartilage and the wet folds after it, from z=0 to -RIB. Both ends are plain circles, so a piece may be turned against the next.
+  const a = atan2(y, x), l = hypot(x, y), k = max(0, min(1, -z / RIB)), mid = sin(k * PI), away = -z - RIB * .5, pleat = abs(sin(a * 7 + 1.2 * sin(a * 2) + .8 * sin(k * 6))), R = THROAT + 26 - mid * (26 * pleat + 14 * sin(a * 3 + 1)) - 11 * sin(k * PI * 6) ** 2 * mid; r.add((R - l) * .7, SINEW);
+  // The hoop: knuckles of bone set side by side, each with a hook that points down the throat.
+  const N = 14, n = round(a / (2 * PI / N)), g = n * 2 * PI / N, c = cos(g), s = sin(g), u = x * c + y * s, v = y * c - x * s, h = h1((n + N) % N + 5), R0 = THROAT - 4 - 10 * h; r.add((hypot(l - THROAT - 2, away) - 26) * .8, BONE, 16); r.add(ell(u - R0, v, away, 30, 50, 34 + 8 * h) * .8, BONE, 7);
+  if (h > .3) { const q = R0 - 14, len = 36 + 42 * h; r.add(path(x, y, z, [[c * q, s * q, -RIB * .5], [c * (q - len * .7), s * (q - len * .7), -RIB * .5 - 14], [c * (q - len), s * (q - len), -RIB * .5 - 52 - 20 * h]], 19, 2, 1, 0), TOOTH, 8); }
+  // Cords climb from hoop to hoop.
+  for (let i = 0; i < 5; i++) { const e = i * 1.2566 + .3 + .3 * sin(k * PI); r.add((hypot(x - cos(e) * (THROAT + 40 - 46 * mid), y - sin(e) * (THROAT + 40 - 46 * mid)) - (i % 2 ? 11 : 17) * (.88 + .12 * abs(sin(k * PI * 14)))) * .7, i % 2 ? CABLE : SINEW, 12); }
+  r.d = max(r.d, l - THROAT - 72); rough(r, x, y, z, .03 * mid, 9, 20);
 };
 /** A sphincter of teeth with a hole in the middle. */
 const iris: Shape = (x, y, z, r) => { const l = hypot(x, y), a = atan2(y, x), n = round(a / (PI / 7)), g = n * PI / 7; r.add((hypot(max(0, 178 - l), z) - 40 - 8 * abs(sin(a * 14))) * .8, SINEW); r.add(cone(x, y, z, [cos(g) * 172, sin(g) * 172, 0], [cos(g) * (92 + 10 * (abs(n) % 2)), sin(g) * (92 + 10 * (abs(n) % 2)), -34], 30, 4), TOOTH, 12); r.add(cone(x, y, z, [cos(g) * 188, sin(g) * 188, 20], [cos(g) * 128, sin(g) * 128, 40], 16, 2), TOOTH, 9); rough(r, x, y, z, .04, 6, 14); };
