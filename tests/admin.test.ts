@@ -17,8 +17,8 @@ it('names every hit of the second zone, and shows where it was', () => {
   expect([...all]).toEqual(expect.arrayContaining(['Slapping hand', 'Hand that chases', 'Eye beam', 'Burning tear', 'The Breath', 'Wall of the throat', 'Stabbing ribs', 'Wave of blood', 'Its fist', 'Its claws', 'Its fire', 'Its jaws', 'Screaming dead'])); expect(all.has('Something')).toBe(false);
 }, 60000);
 it('names every hit of the third zone, and shows where it was', () => {
-  const all = new Set<string>(); for (const from of [2, 3]) for (const l of ['normal', 'nightmare'] as const) for (const bad of [true, false]) { const w = new Unseen(l, 5, from); watch(w, 80, i => { const k = seer(w); return bad ? i % 400 < 330 ? { aim: k.aim, strike: k.strike } : k : w.room.vigils.length && i % 1800 < 900 ? { aim: [0, 300] } : k; }).forEach((_, k) => all.add(k)); }
-  expect([...all]).toEqual(expect.arrayContaining(['The Undecided', 'The Vigil', 'The Vow', 'The Choir'])); expect(all.has('Something')).toBe(false);
+  const all = new Set<string>(); for (const from of [2, 3, 4]) for (const l of ['normal', 'nightmare'] as const) for (const bad of [true, false]) { const w = new Unseen(l, 5, from); watch(w, 80, i => { const k = seer(w); return bad ? i % 400 < 330 ? { aim: k.aim, strike: k.strike } : k : w.room.vigils.length && i % 1800 < 900 ? { aim: [0, 300] } : k; }).forEach((_, k) => all.add(k)); }
+  expect([...all]).toEqual(expect.arrayContaining(['The Undecided', 'The Vigil', 'The Vow', 'The Many', 'The Choir'])); expect(all.has('Something')).toBe(false);
 }, 60000);
 it('counts as many hits as a player would have taken', () => { const count = (immune: boolean) => { let n = 0; const r = new Run('normal', { saint: true }); r.cheats = { immune, power: 1, breath: false, struck: () => { n++; } }; for (let i = 0; i < 60 * 12; i++) { if (!immune) r.health = 3; r.step(DT, {}, 192); } return n; }, a = count(true), b = count(false); expect(a).toBeGreaterThan(1); expect(Math.abs(a - b)).toBeLessThanOrEqual(1); });
 it('more damage takes more, in every fight', () => {

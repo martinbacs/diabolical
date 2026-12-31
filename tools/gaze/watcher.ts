@@ -32,7 +32,7 @@ const jaw: Shape = (x, y, z, r) => { const s = abs(x); let d = ell(x, y + 9, z -
 /** The ball of its eye, 30 across half its middle, looking along +z: ivory with raised veins, an iris that burns in furrows, and a black slit. */
 const ball: Shape = (x, y, z, r) => {
   const q = hypot(x, y, z), a = atan2(y, x), u = hypot(x, y), bulge = z > 0 ? 2.2 * clamp((20 - u) / 8, 0, 1) : 0; if (z > 0 && u < 19) r.add(q - 30 - bulge + .9 * abs(sin(a * 13 + .25 * sin(u))) * clamp((u - 5) / 6, 0, 1), HEART); else r.add(q - 30, TOOTH);
-  if (z > 0) { r.add(hypot(u - 19.4, (q - 30.6) * 1.2) - 1.1, CABLE); r.add(max(abs(q - 32.4) - 1, (ell(x, y, 0, 4.6, 16, 9))) * .8, CABLE); }
+  if (z > 0) { r.add(hypot(u - 19.4, (q - 30.6) * 1.2) - 1.1, CABLE); const slit = max(ell(x, y, 0, 4.6, 16, 9), 20 - q); r.cut(slit, .4); if (slit < .7) r.m = CABLE; }
   for (let i = 0; i < 11; i++) { const g = i / 11 * PI * 2 + .3 * sin(i * 5), w = g + .16 * sin(u * .5 + i * 2); if (z > -6 && u > 20 && u < 30) r.add(max(hypot((atan2(sin(a - w), cos(a - w))) * u, q - 30) - .75 * clamp((u - 20) / 7, .3, 1), 0) * .8, SINEW, .4); }
 };
 const box = (shape: Shape, lo: P, hi: P, cell: number): Part => ({ shape, lo, hi, cell }); void min;

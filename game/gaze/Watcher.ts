@@ -15,7 +15,7 @@ export const BEAT = 60 / sheet.tracks.gates.bpm, HALL = WATCH.half;
 export type Attack = 'face' | 'nail' | 'ash' | 'fire' | 'walk' | 'shut';
 /** Seconds of build-up at Normal. */ export const WARN: Record<Attack, number> = { face: 1.5, nail: .95, ash: .8, fire: 1.3, walk: .5, shut: .6 };
 /** The two faces: how far from the middle, how high, how big. Unwatched, they settle themselves so long before the blow, and this long before it nothing can be changed any more. */ export const FACE = { x: 104, y: 122, r: 30, late: .75, lock: .45 };
-/** The living face burns where he stood and follows him, a little slower than he runs. */ export const STARE = { r: 17, speed: 88, lasts: 1.1, thin: 5 };
+/** The living face burns where he stood and follows him, a little slower than he runs. */ export const STARE = { r: 17, speed: 88, lasts: .8, thin: 3, lock: .38 };
 /** Ash: how fast, how thick, how high. */ export const ASH = { speed: 165, r: 8, high: 15 };
 /** The great eye, and its look on the floor: how wide, how fast it follows him, how fast it walks away. */ export const EYE = { y: 140, r: 32, wide: 40, speed: 70, walk: 84 };
 /** A nail: half its width, how long it hurts, how long it sticks, and how long the floor it broke is gone. */ export const NAIL = { r: 15, hurts: .16, stays: .5, gone: 2.6 };
@@ -74,7 +74,7 @@ export const piece = (x: number) => clamp(floor((x - X + HALL) / TILE), 0, TILES
 export const fire = (f: Fight, x: number) => cos(PI * (x - X - f.shift) / FIRE.apart) ** 2 * (1 - f.told) + lumps(x) * f.told;
 const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) => void> = {
   face(f, a, _L, h, dt) {
-    const u = a.t - a.warn; if (u < -STARE.r / 100 - .2) a.x = clamp(h.x, X - HALL + 14, X + HALL - 14); if (!a.both && f.phase === 0 && f.real === null && u > -FACE.late) settle(f, f.hp[f.side > 0 ? 1 : 0] > 0 ? f.side > 0 ? 1 : 0 : f.side > 0 ? 0 : 1);
+    const u = a.t - a.warn; if (u < -STARE.lock) a.x = clamp(h.x, X - HALL + 14, X + HALL - 14); if (!a.both && f.phase === 0 && f.real === null && u > -FACE.late) settle(f, f.hp[f.side > 0 ? 1 : 0] > 0 ? f.side > 0 ? 1 : 0 : f.side > 0 ? 0 : 1);
     if (u >= 0 && !a.n) { a.n = 1; const lives = a.both ? 2 : f.real; if (lives !== DEAD) { a.stare = a.x; say(f, 'gaze', a.x); } if (lives !== LIVING) { for (const d of [-1, 1]) f.ash.push({ x: X - d * (HALL + 14), d }); say(f, 'slam', X); } }
     if (a.stare !== null) { a.stare += clamp(h.x - a.stare, -STARE.speed * dt, STARE.speed * dt); if (near(h, a.stare, STARE.r) || glance(f, a.stare).some(([x, y]) => touches(h, x, y, STARE.thin))) h.blow(a.stare, 'Its burning look'); } a.done = u > (a.stare === null ? .4 : STARE.lasts);
   },
