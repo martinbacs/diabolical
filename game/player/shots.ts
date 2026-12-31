@@ -13,8 +13,8 @@ export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
     r.part([X - x * 3, Y - y * 3, 53], 2.2, [X + x * 2, Y + y * 2, 53], 1.5, BONE); for (const d of [-1, 1]) r.part([X + x * 2 - y * d * 1.4, Y + y * 2 + x * d * 1.4, 53], .9, [X + x * 6.5 - y * d * .4, Y + y * 6.5 + x * d * .4, 53], .25, BONE);
   }
 }
-/** Cold fire: every flame is one puff that swells as it goes out. Call it first, so that enemy fire is drawn over it. */
-export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) { for (const s of shots) if (s.gun?.id === 'flame') { const u = min(1, s.t / s.gun.life!); m.cold(ox + s.x, G + s.y, 5 + 9 * u, s.vx, s.vy, u, s.x * .013 + s.y * .017 - s.t * 4); } }
+/** Cold fire: a jet of puffs that swell as they go out, close enough together to be one flame. Call it first, so that enemy fire is drawn over it. */
+export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) { for (const s of shots) if (s.gun?.id === 'flame') for (let i = 2; i >= 0; i--) { const back = i * s.gun.gap / 3, t = s.t - back, u = min(1, t / s.gun.life!); if (t >= 0) m.cold(ox + s.x - s.vx * back, G + s.y - s.vy * back + 5 * u * u, 5 + 9 * u, s.vx, s.vy, u, s.x * .013 + s.y * .017 - s.t * 4 + i * .37); } }
 /** What sits at the mouth of the gun shows which weapon it is, before it is fired. */
 export function drawLoaded(r: Limbs, w: Weapon, m: V, x: number, y: number, t: number) {
   const at = (a: number, b: number, z = 58): V => [m[0] + x * a - y * b, m[1] + y * a + x * b, z]; if (w.id === 'flame') { const k = .6 + .4 * sin(t * 23) * sin(t * 13.7); for (const d of [-1, 1]) r.part(at(-3, d * 1.8), .9, at(1.5, d * 2.4), .4, BONE); r.part(at(0, 0, 60), 1.2, [m[0] + x * 2, m[1] + y * 2 + 2.5 + 2 * k, 60], .2, LIGHT, 0, .9); }
