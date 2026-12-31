@@ -9,7 +9,7 @@ export const MOUTH = 33, TALL = 172;
 export const BEARER = { walk: 36, near: 70, from: 165, lean: .75, tired: 1.5, fly: 1.05, g: 340, high: 47 };
 export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: isPest(s.kind) ? FIRST[s.kind] : s.kind === 'bearer' ? 'walk' : s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
 /** One moth of a flock that flies left, low between a and b. */
-export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({ ...hatch(id, { kind: 'moth', x, y: 160 }, x - 1), mode: 'swoop', hp: 2, vx: -speed, aim: [0, low], from: [a, b] });
+export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({ ...hatch(id, { kind: 'moth', x, y: 160 }, x - 1), mode: 'swoop', hp: 1.5, vx: -speed, aim: [0, low], from: [a, b] });
 /** Where a foe can be hurt, and whether it is open now. */
 export function heart(f: Foe): [number, number, number, boolean] | null {
   if (isPest(f.kind)) return weakness(f); if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'bearer') return [f.x, f.y + 22, 14, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 21, 14, true];

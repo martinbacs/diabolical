@@ -71,7 +71,8 @@ export class Hero {
     this.shown += max(-dt * 40, min(dt * 40, this.aim - this.shown));
     this.stride += this.vx * this.dir * dt / (this.fast ? STRIDE * 1.3 : STRIDE);
     this.dust = this.dust.filter(d => (d.t += dt, d.x += d.vx * dt, d.vx *= 1 - 5 * dt, d.t < .34));
-    this.fire = max(0, this.fire - dt * 7); this.pull(dt, k);
+    // The rifle's flash is gone before its next shot, or the gun would never seem to move.
+    this.fire = max(0, this.fire - dt * (this.weapons[this.hand]?.id === 'rifle' ? 12 : 7)); this.pull(dt, k);
     // What burst or struck in the last step is gone now. A missile that meets the ground stays one step longer, so that it can burst there.
     this.shots = this.shots.filter(s => !s.dead); for (const s of this.shots) { const g = s.gun; s.t += dt; seek(s, this.prey, dt); if (s.tail) { s.tail.unshift([s.x, s.y]); if (s.tail.length > 9) s.tail.pop(); } s.x += s.vx * dt; s.y += s.vy * dt; if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1)); if (g?.life && s.t > g.life) s.dead = s.burst = true; if (g?.blast && s.y <= this.floor(s.x, s.y + 8)) s.dead = true; }
     this.shots = this.shots.filter(s => !(s.dead && s.burst) && (s.dead || abs(s.x - this.x) < half * 2 + 40 && s.y > this.floor(s.x, s.y) - 4 && abs(s.y - this.y) < this.sight));
@@ -186,7 +187,7 @@ export class Hero {
     // The far rifle is not in the frame list: it always lies the same way from the near one.
     if (this.twin && this.hand) { const a = (i - 4) * PI / 8, [u, v] = this.split ? TWIN_AIR : TWIN; x += u * cos(a) - v * sin(a); y += u * sin(a) + v * cos(a); } return [(x + f[8]) * SIZE * this.dir, (y + f[9]) * SIZE];
   }
-  private count = 0;
+  private count = 0; /** He faces a boss: his Arsenal says so. */ duel = false;
   private shoot(hand: number, gun: Weapon) {
     this.fire = 1; this.hand = hand; const a = this.aim * PI / 8, [mx, my] = this.muzzle(); let ux = cos(a) * this.dir, uy = sin(a);
     // From the muzzle through the very point aimed at, unless that point is too close to the gun to be meant.
@@ -194,7 +195,9 @@ export class Hero {
     this.fired.push({ hand, gun, x: this.x + mx, y: this.y + my }); if (this.falling) return;
     // Flames waver a little. Everything else leaves straight for the point he aims at, seekers too; they bend afterwards.
     const n = this.count++, off = gun.id === 'flame' ? .07 * sin(n * 2.4) : 0; if (off) { const c = cos(off), q = sin(off); [ux, uy] = [ux * c - uy * q, ux * q + uy * c]; }
-    const s: Shot = { x: this.x + mx, y: this.y + my, vx: ux * gun.speed, vy: uy * gun.speed, t: 0 }; if (gun.id !== 'rifle') { s.gun = gun; s.power = gun.power; s.wide = gun.wide?.[0]; if (gun.turn) s.tail = []; } this.shots.push(s);
+    const [many, side] = gun.fan ?? [1, 0]; for (let i = 0; i < many; i++) {
+      const w = many > 1 ? side * (2 * i / (many - 1) - 1) : 0, c = cos(w), q = sin(w), s: Shot = { x: this.x + mx, y: this.y + my, vx: (ux * c - uy * q) * gun.speed, vy: (ux * q + uy * c) * gun.speed, t: 0, gun, power: gun.power * (this.duel ? gun.boss ?? 1 : 1), wide: gun.wide?.[0] }; if (gun.turn) s.tail = []; this.shots.push(s);
+    }
   }
   /** Flickers while he cannot be hurt. */
   private get blink() { return this.safe > 0 && this.state === 'free' && floor(this.safe * 24) % 4 === 1; }
@@ -240,8 +243,7 @@ export class Hero {
     for (const q of this.dust) if (q.t > 0) { const u = q.t / .34, X = ox + q.x, Y = G + q.y + 1.5 + u * 5; r.part([X, Y, 47], 1.9 * (1 - u), [X + q.vx * .05, Y + 1.5, 47], 1.2 * (1 - u), 2); }
     // A dash tears three threads of his light out behind him, and they fade just after it.
     if (this.trail > 0 && !this.falling) { const e = this.roll, k = this.trail; for (const [y, l, w] of this.grounded ? [[15, 26, .6], [9, 42, 1.1], [4, 30, .7]] : [[25, 32, .8], [19, 46, 1.2], [14, 28, .6]]) r.part([ox + this.x - e * 6, G + this.y + y, 36], w * k, [ox + this.x - e * (6 + l * k), G + this.y + y + 1, 34], .2, 6, 0, .75 * k); }
-    // Each shot is one heartbeat: a hard core with two strands wound around it.
-    for (const s of this.shots) if (s.gun) drawShot(r, s, ox, G); else { const L = hypot(s.vx, s.vy), x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; r.part([X, Y, 52], 2, [X - x * 15, Y - y * 15, 50], .2, 6, 0, 1); for (let i = 0; i < 2; i++) { const q = s.t * 26 + i * PI, u = sin(q) * 3.2, v = sin(q - 1.2) * 3.2; r.part([X - x * 2 - y * u, Y - y * 2 + x * u, 51], .8, [X - x * 9 - y * v, Y - y * 9 + x * v, 51], .2, 6, 0, .8); } }
+    for (const s of this.shots) drawShot(r, s, ox, G);
     const low = this.prone || this.state === 'slide' || this.state === 'dead'; return { slit: [ox + this.x + d * 3, G + this.y + (this.falling ? 0 : low ? 18 : 36), 60] as V, muzzle: m };
   }
 }

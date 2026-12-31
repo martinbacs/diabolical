@@ -51,7 +51,7 @@ const hold = (len: number, rise = 0.05, drop = 0.1) => (t: number) => min(1, t /
 export interface Sound { /** One maker, called once for each variation. */ make: (v: number, r: () => number) => Mono; takes: number; /** Easier on the ears: how much is left above about 1500 Hz, 0 to 1. Measured before the level is set. */ soft?: number; /** Loudness of its loudest tenth of a second, in LUFS. This is the balance between sounds; the player adds no volumes of its own. */ level: number; /** Keeps more of its low end: only for the few sounds that should be felt. */ deep?: boolean }
 export const SOUNDS: Record<string, Sound> = {
   // ---- The hero
-  shot: { takes: 4, level: -20, make: v => lowpass(warm(all(0.16, [blast(0.1, 9000, 700, 0.006, 0.013, v + 51), 2], [thump(60 + v * 3, 0.045, 110), 0.67], [crunch(0.07, 7, 1500, v + 52), 0.7]), 9), 7000) },
+  shot: { takes: 4, level: -22, make: v => lowpass(warm(all(0.1, [blast(0.07, 9000, 800, 0.004, 0.01, v + 51), 2], [thump(66 + v * 4, 0.028, 110), 0.75], [crunch(0.05, 6, 1700, v + 52), 0.7]), 9), 7000) },
   jump: { takes: 2, level: -25, make: v => all(0.25, [crunch(0.12, 6, 700, v + 53), 0.7], [lowpass(air(0.22, 500, 0.6, fall(0.05, 0.02), v + 54), 1300), 1.6], [thump(65, 0.04, 30), 0.7]) },
   land: { takes: 2, level: -22, make: v => warm(all(0.25, [thump(52, 0.06, 80), 1.4], [crunch(0.14, 12, 800, v + 55), 0.9]), 3) },
   step: { takes: 4, level: -31, make: v => all(0.12, [crunch(0.07, 5, 620 + v * 70, v + 20), 1], [thump(74 + v * 3, 0.022, 40), 0.7]) },
@@ -297,6 +297,8 @@ export const SOUNDS: Record<string, Sound> = {
   /** The big one leaves: a breech of bone slams back, and a heavy push of air goes away from him. */
   rocket: { takes: 3, level: -16, soft: 0.45, make: v => warm(all(0.48, [thump(46 + v * 2, 0.1, 130), 2], [bone(0.3 + v * 0.02, v + 1725), 1], [crunch(0.06, 8, 1000, v + 1728), 2], [blast(0.44, 3000, 260, 0.07, 0.11, v + 1731), 2.6, 0.012], [bone(0.24, v + 1734), 0.5, 0.17]), 5) },
   rocketBoom: { takes: 3, level: -12, deep: true, soft: 0.6, make: v => room(warm(all(0.9, [thump(38 + v, 0.18, 160), 2.4], [blast(0.7, 3600, 130, 0.05, 0.13, v + 1738), 2.8], [crunch(0.6, 60, 700 + v * 50, v + 1741, 1.4), 2], [bone(0.26, v + 1744), 0.8]), 6), 0.18, 1.2, 0.4, 1000) },
+  /** Nine at once: a flat, wide crack with bone splinters flying off it. */
+  scatter: { takes: 2, level: -17, soft: 0.4, make: v => lowpass(warm(all(0.56, [blast(0.22, 7000, 380, 0.012, 0.04, v + 1760), 2.4], [thump(52 + v * 4, 0.08, 120), 1.6], [crunch(0.52, 40, 1500, v + 1762, 1.2), 1.5, 0.015], [bone(0.4, v + 1764), 0.7, 0.03]), 7), 6500) },
   /** The small one leaves: a knuckle flicked off, and a thin dry hiss after it. */
   seeker: { takes: 4, level: -23, soft: 0.6, make: v => warm(all(0.22, [bone(0.86 + v * 0.06, v + 1748), 1.3], [thump(84 + v * 4, 0.025, 80), 0.9], [air(0.2, 1250 + v * 70, 1.1, t => min(1, t / 0.01) * exp(-t / 0.055), v + 1752), 1.8, 0.008]), 4) },
   seekerHit: { takes: 4, level: -17.5, soft: 0.5, make: v => warm(all(0.26, [crunch(0.05, 8, 1300 + v * 90, v + 1756), 2.4], [thump(62 + v * 3, 0.055, 120), 1.4], [blast(0.2, 3000, 400, 0.02, 0.035, v + 1760), 1.2], [bone(0.5, v + 1764), 0.6]), 5) },
