@@ -215,41 +215,55 @@ const fang: Shape = (x, y, z, r) => {
 // ---------- inside its chest. A wheel of ribs round the heart: he runs on the inside of the rim. Everything stands round 0,0; the rim is at CHEST.R, the picture looks along -z
 /** One twelfth of it, the part under the heart. */
 const chest: Shape = (x, y, z, r) => {
-  const l = hypot(x, y), a = atan2(x, -y), R = CHEST.R, v = a * l, deep = max(0, -z - 46), K = 430, q = clamp(deep / K, 0, .999), wall = (R + 26 * min(1, deep / 70)) * sqrt(1 - q * q), pleat = abs(sin(a * 36 + 1.6 * sin(deep * .012))), hide = 13 * pleat * min(1, deep / 60) + 9 * sin(deep * .05 + 2 * sin(a * 12)) * min(1, deep / 60);
+  const l = hypot(x, y), a = atan2(x, -y), R = CHEST.R, v = (((a / (PI / 12) + 40) % 1) - .5) * (PI / 12) * l, deep = max(0, -z - 46), K = 620, q = clamp(deep / K, 0, .999), wall = (R + 44 * min(1, deep / 70)) * sqrt(1 - q * q), pleat = abs(sin(a * 72 + 1.6 * sin(deep * .012))), hide = 13 * pleat * min(1, deep / 60) + 9 * sin(deep * .05 + 2 * sin(a * 24)) * min(1, deep / 60);
   // The flesh behind and the cut edge in front.
   r.add(max((wall + hide - l) * .72, z - 40, -z - K - 90), SINEW);
   // One great rib, from the rim up over the back to where they all meet.
   { const e = hypot((l - wall) , v * (1 + q)) - 23 * (1 - .5 * q) * (.88 + .12 * abs(sin(deep * .045))); r.add(max(e * .7, z + 30), BONE, 16); const s = hypot(l - wall + 4, abs(v) - 40 * (1 - q * .8)) - 8 * (1 - q * .6); r.add(max(s * .7, z + 40), CABLE, 9); }
   // The floor: worn plates of bone, level where he runs.
-  const u = (a / (PI / 12) + 40) % 1 - .5, id = floor(a / (PI / 12) + 40), top = R + 1.2 + 5 * step(.45, .5, abs(u)); r.add(max(top - l, l - R - 17, abs(z) - 40 + 4 * h1(id)) * .85, BONE, 5);
+  const u = (a / (PI / 24) + 40) % 1 - .5, id = floor(a / (PI / 24) + 40), top = R + 1.2 + 5 * step(.45, .5, abs(u)); r.add(max(top - l, l - R - 17, abs(z) - 40 + 4 * h1(id)) * .85, BONE, 5);
   // Its rim hangs in roots and knuckles, like something torn out of a jaw.
-  r.add(ell(l - R - 24, u * 65, z - 36, 19, 25, 14) * .8, BONE, 9); r.add((hypot(l - R - 50, z - 30) - 12 * (.8 + .2 * abs(sin(a * 60)))) * .7, CABLE, 12); for (const i of [-1, 0, 1]) { const g = i * .17 + .05; r.add(cone(l - R, (a - g) * R, z, [30, 0, 40], [78 + 22 * h1(i + 7), 9 * i, 52], 10, 1), TOOTH, 8); }
+  r.add(ell(l - R - 24, u * 73, z - 36, 19, 25, 14) * .8, BONE, 9); r.add((hypot(l - R - 50, z - 30) - 12 * (.8 + .2 * abs(sin(a * 60)))) * .7, CABLE, 12); for (const i of [-1.5, -.5, .5, 1.5]) { const g = i * .13 + .02; r.add(cone(l - R, (a - g) * R, z, [30, 0, 40], [78 + 22 * h1(i + 7), 9 * i, 52], 10, 1), TOOTH, 8); }
   r.d = max(r.d, (abs(a) - PI / 12 - .012) * l * .9, l - R - 125); rough(r, x, y, z, .035 * min(1, deep / 30), 5, 16);
 };
 /** What the wheel is grown into, one twelfth: folds of flesh all round it, further than the picture. */
 const flank: Shape = (x, y, z, r) => { const l = hypot(x, y), a = atan2(x, -y), k = clamp((l - CHEST.R - 100) / 500, 0, 1), f = abs(sin(l * .021 + 1.4 * sin(a * 12) + .7 * sin(a * 36))), g = abs(sin(a * 30 + l * .008 + sin(l * .02))); r.add((z - 26 - 120 * k * k + 34 * (1 - f) + 14 * (1 - g)) * .6, SINEW); r.d = max(r.d, -z - 90, CHEST.R + 96 - l, (abs(a) - PI / 12 - .008) * l * .9); for (const i of [-1, 0, 1]) { const q = i * .19 + .06, w = q + .06 * sin(l * .013 + i * 2); r.add(max((hypot((a - w) * l, z - 34 - 120 * k * k) - 13 - 5 * abs(sin(l * .05))) * .7, CHEST.R + 96 - l), i ? CABLE : BONE, 14); } };
-/** The heart. Round where he runs on it, with the face of something that never got out. */
-const core: Shape = (x, y, z, r) => {
-  const R = CHEST.r, a = atan2(y, x), l = hypot(x, y), flat = min(1, abs(z) / 46), fib = abs(sin(a * 13 + z * .055 + 1.2 * sin(z * .03 + a * 3))); let d = ell(x, y, z, R, R, R * .92) + flat * (5 * fib - 2) - 1; const u = abs(x), sx = sign(x) || 1;
-  // Hollow eyes, a mouth held open. The furnace shines out of them.
-  d = smax(d, -ell(u - 37 + .2 * (y - 20), y - 22, z - 88, 23, 15 + 3 * sx, 36), 9); d = smax(d, -ell(x - 3, y + 36, z - 84, 21, 34, 44), 10); d = smin(d, cone(u, y, z, [9, 34, 92], [62, 50, 70], 9, 8), 12); d = smin(d, cone(u, y, z, [52, 6, 78], [34, -62, 72], 8, 6), 14); r.add(d * .8, SINEW); r.add(ell(x, y, z, 78, 80, 74), HEART);
-  for (let i = 0; i < 7; i++) { const g = (i - 3) * .3; r.add(cone(x, y, z, [3 + sin(g) * 19, -8 - 5 * cos(g), 92], [3 + sin(g) * 15, -20 - 9 * h1(i), 95], 3.6, .6), TOOTH, 2); r.add(cone(x, y, z, [3 + sin(g) * 18, -66 + 4 * cos(g), 86], [3 + sin(g) * 15, -54 + 8 * h1(i + 9), 90], 3.6, .6), TOOTH, 2); }
-  // Cracks where it glows through, and vessels that crawl over it.
-  if (abs(r.d) < 14 && z > 8) { const g = abs(vn(x * .035, y * .035, z * .035) - .5); r.d += 6 * step(.05, 0, g); if (g < .022) r.m = HEART; } for (let i = 0; i < 6; i++) { const g = i * 1.047 + .5, p = (h: number, w: number): P => { const c = sqrt(max(0, 1 - h * h)); return [cos(g + w) * c * (R + 2), sin(g + w) * c * (R + 2), h * R * .94]; }; r.add(path(x, y, z, [p(.34, 0), p(.55, .25), p(.72, .1), p(.86, .4)], 7, 3, 7, .14), i % 2 ? CABLE : SINEW, 6); }
-  // What it hangs from.
-  for (let i = 0; i < 4; i++) { const g = i * PI / 2 + PI / 4; r.add(path(x, y, z, [[cos(g) * 40, sin(g) * 40, -60], [cos(g) * 62, sin(g) * 62, -104], [cos(g) * 104, sin(g) * 104, -128]], 27, 19, 7, .13), SINEW, 22); } rough(r, x, y, z, .06, 1.6 * flat, 7);
+/** The heart, awake: two lobes and a chin, a brow like a blade, and a mouth it was never meant to have. Its jaw and its eyes are pieces of their own. */
+const fiend: Shape = (x, y, z, r) => {
+  const u = abs(x), sx = sign(x) || 1, a = atan2(y, x), fib = abs(sin(a * 11 + z * .05 + 1.4 * sin(z * .03 + a * 3))); let d = ell(u - 36, y - 34, z + 14, 86, 84, 82); d = smin(d, ell(x + 5 * sin(y * .03), y + 14, z + 4, 92, 104, 88), 34); d += 4.5 * fib - 2;
+  // Brow, cheekbones, and hollows under them.
+  d = smin(d, cone(u, y, z, [6, 6, 104], [92, 64, 66], 15, 11), 12); d = smin(d, cone(u, y, z, [84, -8, 70], [58, -78, 70], 13, 8), 12); d = smax(d, -ell(u - 74, y + 52, z - 74, 20, 26, 26), 12);
+  d = smax(d, -ell(u - 46, y - 16 - .38 * (u - 46), z - 96, 31, 18, 34), 7); d = smax(d, -ell(u - 9, y + 20, z - 100, 6, 14, 26), 5); d = smax(d, -ell(x, y + 82, z - 62, 53, 46, 74), 9); r.add(d * .8, SINEW);
+  // The furnace behind the teeth.
+  r.add(ell(x, y + 46, z - 8, 56, 60, 48), HEART); for (let i = 0; i < 9; i++) { const g = (i - 4) * .27, q = h1(i * 3 + 5), w = i === 2 || i === 6 ? 1.7 : 1; r.add(cone(x, y, z, [sin(g) * 53, -39 - 4 * cos(g), 50 + cos(g) * 44], [sin(g) * 47, -56 - 13 * w - 7 * q, 58 + cos(g) * 44], 6.2, .8), TOOTH, 3); }
+  // Cracks where it glows through, vessels that crawl over it.
+  if (abs(r.d) < 12 && (z < 40 || y > 40)) { const g = abs(vn(x * .034 + 2, y * .034, z * .034) - .5); r.d += 6 * step(.05, 0, g); if (g < .02) r.m = HEART; }
+  r.add(path(u, y, z, [[20, 96, 62], [52, 112, 40], [84, 74, 44], [112, 34, 20], [100, -34, 26]], 8, 4, 9, .16), CABLE, 7); r.add(path(x, y, z, [[-6, 34, 98], [8, 62, 84], [-10, 90, 62], [4, 112, 26]], 6, 5, 7, .16), CABLE, 6);
+  // Torn off where it was rooted: the great vessels stand on it like horns, split at the ends. No two alike.
+  for (const [X, Y, Z, K, out] of [[62, 168, -20, 21, 34], [104, 118, -34, 14, 44], [22, 150, -46, 17, -4]] as const) { const long = sx > 0 ? 1 : .82, tip: P = [X + out, (Y + 34) * long, Z + 34]; r.add(path(u, y, z, [[X * .5, 70, Z], [X * 1.05, Y * .72, Z - 6], [X + out * .6, Y * long, Z + 8], tip], K, 3, 9, .2), CABLE, 16); for (const q of [-1, 1]) r.add(cone(u, y, z, [X + out * .5, Y * .93 * long, Z + 4], [X + out * .6 + q * 20, (Y + 22) * long, Z - 8 + 18 * q], K * .36, .8), SINEW, 8); }
+  void sx; rough(r, x, y, z, .05, 2.4, 8);
 };
-/** A valve of the heart, pointing up from y=0. Shut it is a knot of lips; open it burns inside. */
-const valve = (open: boolean): Shape => (x, y, z, r) => {
-  const l = hypot(x, z), a = atan2(z, x), k = clamp((y + 12) / 34, 0, 1), R = open ? 17 + 7 * k * k : 17 - 8 * k * k, lip = 2.2 * abs(sin(a * 5)); if (open) { r.add(max(abs(l - R) - 4 - lip, abs(y - 5) - 18) * .7, lip < .75 && y > -7 && y < 21 ? FIRE : SINEW); r.add(max(l - R + 2, abs(y - 5) - 9) * .8, FIRE); r.add((hypot(l - 24, y - 23) - 5 - lip) * .7, SINEW, 5); for (let i = 0; i < 7; i++) { const g = i * .8976; r.add(cone(x, y, z, [cos(g) * 25, 24, sin(g) * 25], [cos(g) * 20, 38 + 5 * h1(i), sin(g) * 20], 4, .6), TOOTH, 2); } }
-  else { r.add(max(l - R - lip, abs(y - 3) - 15) * .7, SINEW); r.add((ell(x, y - 18, z, 12, 7, 12) + 3 * abs(sin(a * 4))) * .7, SINEW, 6); } r.add((hypot(l - 20, y + 6) - 8 - lip) * .7, CABLE, 9);
+/** Its lower jaw. The hinge is at 0,0,0. */
+const maw: Shape = (x, y, z, r) => {
+  const u = abs(x); let d = cone(u, y, z, [72, 6, -6], [60, -42, 30], 15, 14); d = smin(d, cone(u, y, z, [60, -42, 30], [14, -64, 78], 14, 14), 14); r.add(d * .85, BONE); r.add(cone(u, y, z, [8, -66, 80], [4, -104, 92], 13, 2), BONE, 12); r.add(ell(x, y + 50, z - 26, 48, 9, 44), SINEW, 14); r.add(muscle(u, y, z, [80, 34, -14], [62, -34, 26], 11, 17, 10, 7), SINEW, 9);
+  for (let i = 0; i < 5; i++) { const g = i * .3 + .13, q = h1(i * 7 + 2), w = i === 1 ? 1.8 : 1, A: P = [sin(g) * 57, -44, 30 + cos(g) * 50]; r.add(cone(u, y, z, A, [A[0] * .9, A[1] + 16 * w + 10 * q, A[2] + 3], 6, .8), TOOTH, 3); } for (const i of [-1, 0, 1]) r.add(hose(x, y, z, [i * 26, -60, 70 - 14 * abs(i)], [i * 34 + 4, -108 - 16 * h1(i + 4), 60], 5, 1.5, 6, .2), SINEW, 7); rough(r, x, y, z, .06, 2, 7);
+};
+/** What lived in it. The flesh has split and stands round a starved skull like a hood. */
+const shade: Shape = (x, y, z, r) => {
+  const u = abs(x), sx = sign(x) || 1; let d = ell(u, y - 28, z + 4, 74, 92, 82); d = smin(d, ell(u, y + 26, z - 26, 56, 40, 52), 26); d = smin(d, cone(u, y, z, [4, 2, 98], [80, 52, 58], 13, 14), 10); d = smin(d, cone(u, y, z, [30, -20, 86], [80, -8, 34], 9, 11), 10); d = smax(d, -ell(u - 70, y + 44, z - 36, 24, 34, 44), 12); d = smax(d, -ell(u - 38, y - 12 - .4 * (u - 38), z - 90, 31, 23, 40), 7); d = smax(d, -max(cone(u, y, 0, [4, 0, 0], [11, -26, 0], 2, 6), 40 - z), 3); d = smax(d, -ell(x, y + 82, z - 56, 48, 44, 70), 8); r.add(d * .85, BONE);
+  r.add(ell(x, y + 34, z - 2, 48, 58, 44), HEART); for (let i = 0; i < 11; i++) { const g = (i - 5) * .24, q = h1(i * 5 + 1), w = i === 3 || i === 7 ? 1.9 : 1; r.add(cone(x, y, z, [sin(g) * 47, -40 - 3 * cos(g), 46 + cos(g) * 40], [sin(g) * 42, -58 - 15 * w - 8 * q, 52 + cos(g) * 42], 5, .6), TOOTH, 2); }
+  if (abs(r.d) < 10 && y > 20) { const g = abs(vn(x * .03 + 9, y * .03, z * .03) - .5); r.d += 5 * step(.035, 0, g); if (g < .013) r.m = HEART; }
+  // Horns grown from the skull, and the hood of torn heart behind.
+  r.add(path(u, y, z, [[46, 92, 14], [92, 128, 4], [126, 178, 26], [112, 226, 62]], 19, 2.5, 10, .2), BONE, 14); r.add(path(u, y, z, [[66, 60, 0], [120, 72, 6], [158, 108, 34]], 13, 1.5, 9, .2), BONE, 12);
+  // The heart it came out of, split down the front: its walls stand open round the skull like torn sleeves.
+  for (let i = 0; i < 5; i++) { const g = .5 - i * .5, c = cos(g), q = sin(g), w = 30 - 2 * i, L = 1 + .3 * h1(i * 7 + sx); const A: P = [30 + 30 * c, 6 + 40 * q, -58], B: P = [30 + 92 * c, 6 + 96 * q, -52], C: P = [30 + 128 * c * L, 6 + 146 * q * L - 10, -4], D: P = [30 + 118 * c * L, 0 + 176 * q * L - 30, 52 + 16 * i % 40]; r.add(path(u, y, z, [A, B, C, D], w, 2.5, 7, .26), SINEW, 14); r.add(path(u, y, z, [[B[0], B[1] - 14, B[2] + 26], [C[0], C[1] - 12, C[2] + 16], [D[0] - 6, D[1] - 22, D[2] - 6]], 6, 1.5, 6, .2), CABLE, 7); }
+  for (let i = 0; i < 5; i++) r.add(path(u, y, z, [[10 + 16 * i, -40 - 10 * i, -44], [16 + 22 * i, -130 + 6 * i, -56], [8 + 30 * i, -200 - 44 * h1(i + 2 * sx) + 22 * i, -34]], 12, 1.5, 9, .22), i % 2 ? SINEW : CABLE, 12); rough(r, x, y, z, .05, 2.2, 8);
 };
 /** A rib that has learnt to stab. Root at y=0, point at y=100. */
 const thorn: Shape = (x, y, z, r) => { const k = clamp(y / 100, 0, 1), a = atan2(z, x); r.add(max(hypot(x - 3 * sin(k * 3), z) - 13 * (1 - k) ** .7 * (1 - .12 * abs(sin(a * 3 + k * 5))) - .8, y - 100, -y - 14) * .75, BONE); r.add((hypot(x, y - 3, z) - 15 - 2 * sin(a * 5)) * .8, SINEW, 8); for (const [h, g] of [[34, 0], [54, 2.6], [72, 4.4]]) r.add(cone(x, y, z, [cos(g) * 5, h, sin(g) * 5], [cos(g) * 15, h + 14, sin(g) * 15], 4, .5), BONE, 3); };
 /** A vessel, from x=0 to 1000. */
 const vessel: Shape = (x, y, z, r) => { const a = atan2(z, y), k = x * .012; r.add(max(hypot(y, z) - 15 - 2.4 * sin(k) - 2 * abs(sin(a * 3 + x * .008)), -x, x - 1000) * .7, SINEW); for (const q of [0, 2.1, 4.2]) { const g = q + x * .006; r.add(max(hypot(y - cos(g) * 15, z - sin(g) * 15) - 4, -x, x - 1000) * .7, CABLE, 5); } };
 /** Clotted blood with something alight in it. */
-const clot: Shape = (x, y, z, r) => { const n = vn(x * .16 + 3, y * .16, z * .16); r.add((hypot(x, y, z) - 13 - 7 * (n - .4)) * .7, SINEW); r.add(hypot(x, y, z) - 12.6, HEART); for (let i = 0; i < 6; i++) { const g = i * 2.4, h = i / 3 - .83, c = sqrt(1 - h * h); r.add(cone(x, y, z, [cos(g) * c * 11, h * 11, sin(g) * c * 11], [cos(g) * c * 21, h * 21, sin(g) * c * 21], 4, .7), TOOTH, 3); } };
 
 export const PARTS: Record<string, Part> = {
   arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 }, palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 },
@@ -261,8 +275,8 @@ export const PARTS: Record<string, Part> = {
   body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
   halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
   caul: { shape: skin(false), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 }, torn: { shape: skin(true), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 }, knot: { shape: knot, lo: [-56, -56, -28], hi: [56, 56, 44], cell: 3.2 }, fang: { shape: fang, lo: [-48, -56, -48], hi: [48, 304, 76], cell: 4.6 },
-  chest: { shape: chest, lo: [-110, -380, -540], hi: [110, 0, 64], cell: 6 }, core: { shape: core, lo: [-122, -122, -150], hi: [122, 122, 112], cell: 4.2 }, flank: { shape: flank, lo: [-280, -960, -100], hi: [280, -320, 190], cell: 14 }, valve: { shape: valve(false), lo: [-34, -20, -34], hi: [34, 34, 34], cell: 2.4 }, gape: { shape: valve(true), lo: [-38, -20, -38], hi: [38, 48, 38], cell: 2.4 },
-  thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 }, vessel: { shape: vessel, lo: [-8, -30, -30], hi: [1008, 30, 30], cell: 4.4 }, clot: { shape: clot, lo: [-24, -24, -24], hi: [24, 24, 24], cell: 2.4 },
+  chest: { shape: chest, lo: [-190, -700, -740], hi: [190, 0, 64], cell: 9 }, fiend: { shape: fiend, lo: [-160, -130, -110], hi: [160, 216, 130], cell: 3.6 }, maw: { shape: maw, lo: [-104, -132, -40], hi: [104, 60, 110], cell: 3 }, shade: { shape: shade, lo: [-216, -250, -170], hi: [216, 250, 130], cell: 4 }, flank: { shape: flank, lo: [-370, -1300, -100], hi: [370, -620, 190], cell: 19 }, 
+  thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 }, vessel: { shape: vessel, lo: [-8, -30, -30], hi: [1008, 30, 30], cell: 4.4 }, 
 };
 // Rougher copies for far away: in the great look back a face is still smaller than a pixel. Deep.ts picks them by itself.
-for (const [name, cell] of Object.entries({ arm: 20, palm: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6, chest: 13, flank: 24, core: 9, vessel: 11, limb: 24 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };
+for (const [name, cell] of Object.entries({ arm: 20, palm: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6, chest: 18, flank: 32, fiend: 8, maw: 7, shade: 8.5, vessel: 11, limb: 24 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };

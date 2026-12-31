@@ -16,3 +16,7 @@ nav{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;padding:6px 16px
 /* The white he comes through on the way to the third zone. It covers the picture alone. */
 #white { pointer-events: none; background: #edfbff; width: min(100cqw, 177.78cqh); height: min(100cqh, 56.25cqw); margin: auto; position: absolute; inset: 0; }
 .version{position:absolute;top:12px;right:12px;padding:4px 12px;background:#050307d0;border-radius:4px;font-size:16px}
+/* What he carries. The brighter frame is the weapon he fired last, the one he would swap. */
+#arms{position:absolute;left:2.7cqw;top:calc(6.4cqh + 5.8cqw);display:flex;align-items:center;gap:.5cqw}#arms canvas{display:block;position:static;height:auto;image-rendering:pixelated}#arms span{display:grid;place-items:center;width:6.9cqw;height:3.3cqw;background:#07050ac4;border-bottom:max(2px,.18cqw) solid #3a3242}#arms span canvas{width:6.2cqw}#arms span.last{border-color:#59e6ff}#arms span.none{opacity:.45}#arms .nukes{display:flex;gap:.2cqw;margin-left:.4cqw}#arms .nukes canvas{width:2.5cqw}#arms canvas.new{animation:taken .5s steps(5)}@keyframes taken{0%{filter:brightness(6);transform:scale(1.35)}}
+#swap{position:absolute;inset:auto 0 13cqh;margin:0;text-align:center;font-size:clamp(13px,1.9cqw,25px);text-shadow:0 0 .6cqw #000,0 2px 0 #000;opacity:0;transition:opacity .15s}#swap.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#arms canvas.new{animation:none}#swap{transition:none}}

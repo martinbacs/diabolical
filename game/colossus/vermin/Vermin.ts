@@ -4,7 +4,7 @@
 //   lash     rears up and cracks over the top, or folds up and cracks low       lie flat, or jump
 //   molar    leaps to where he stood; its crown can't be hurt                   run underneath, and shoot the roots
 //   blister  hangs over him and drips; popped, it lets everything go            keep changing pace, and don't pop it overhead
-import { LEVELS, clamp, ease, touches, type Level, type Target } from '../../combat';
+import { LEVELS, clamp, ease, harm, touches, type Level, type Target } from '../../combat';
 import type { Foe, Yard } from '../../enemies/Brood';
 const { sin, cos, abs, sign, hypot, PI } = Math;
 export const TICK = { speed: 92, lead: .5, clench: .55, strike: .4, out: 1.5, sink: .45, half: 17, high: 58 };
@@ -89,8 +89,8 @@ export function stir(f: Foe, h: Target, w: Yard, dt: number) {
     }
   }
   const o = weakness(f), crown = f.kind === 'molar'; for (const b of h.shots) {
-    if (b.dead) continue; const on = o && hypot(b.x - o[0], b.y - o[1]) < o[2], hard = crown && abs(b.x - f.x) < 17 && b.y > f.y + MOLAR.hip + 4 && b.y < f.y + MOLAR.hip + 33; if (!on && !hard) continue; b.dead = true;
-    if (on && o[3]) { f.hp -= h.power ?? 1; f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y);
+    if (b.dead) continue; const on = o && hypot(b.x - o[0], b.y - o[1]) < o[2] + (b.wide ?? 0), hard = crown && abs(b.x - f.x) < 17 && b.y > f.y + MOLAR.hip + 4 && b.y < f.y + MOLAR.hip + 33; if (!on && !hard) continue; b.dead = true;
+    if (on && o[3]) { f.hp -= harm(h, b); f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y);
     if (f.hp <= 0) { f.gone = f.slain = true; say('enemyDie', f.x, o![1]); if (f.kind === 'blister') { say('blisterPop'); const n = w.level === 'normal' ? 5 : 7; for (let i = 0; i < n; i++) { const s = i - (n - 1) / 2; w.bolts.push({ x: f.x + s * 4, y: f.y - 4, vx: s * 34, vy: 70 - abs(s) * 14, r: BLISTER.drop, g: BLISTER.g, what: 'Burning drop' }); } } break; }
   }
 }

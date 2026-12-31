@@ -1,14 +1,12 @@
 // The Unhallowed: a slender assassin in black living armour, lit from inside through its gills and cracks.
 // His heart is a cell of cold light set in his spine, and the rifle fires his own pulse.
 import type { Sprite } from '../../engine/renderer/Sprites';
-import { HERO } from './sheet'; import type { Limbs, V } from './Limbs'; import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
+import { HERO } from './sheet'; import { WEAPONS, seek, type Shot, type Weapon } from '../weapons'; import { drawLoaded, drawShot } from './shots'; import type { Limbs, V } from './Limbs'; import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
 const { sin, cos, PI, hypot, min, max, abs, sign, round, floor } = Math;
 /** strike and strike2: fire the first and the second weapon; both together plant him where he is. hold: stand still and aim. dash: slide, or dash in the air. down on its own: lie flat. aim: from the shoulder to the point a mouse or stick aims at; it takes the place of up, down and facing. */
-export interface Keys { left?: boolean; right?: boolean; up?: boolean; down?: boolean; jump?: boolean; strike?: boolean; strike2?: boolean; hold?: boolean; dash?: boolean; sprint?: boolean; /** throws the hook claw */ claw?: boolean; aim?: [number, number] | null }
+export interface Keys { left?: boolean; right?: boolean; up?: boolean; down?: boolean; jump?: boolean; strike?: boolean; strike2?: boolean; hold?: boolean; dash?: boolean; sprint?: boolean; /** throws the hook claw */ claw?: boolean; /** picks up what lies there for the weapon he fired last */ swap?: boolean; /** sets off a nuke */ nuke?: boolean; aim?: [number, number] | null }
 /** Height above the feet that aiming is measured from. */ export const SHOULDER = 24;
-/** What a hand can hold. gap: seconds between shots. */ export interface Weapon { name: string; gap: number; speed: number }
-export const RIFLE: Weapon = { name: 'Rifle', gap: .13, speed: 330 };
-export interface Shot { x: number; y: number; vx: number; vy: number; t: number; dead?: boolean }
+export type { Shot, Weapon };
 /** World units per sculpture unit. He stands 40 tall. */
 const SIZE = 1.05, STRIDE = 50, RUN = 105, SPRINT = 150, GLIDE = 134, JUMP = 286, FALL = 620, DROP = 760, CUT = 1250, DASH = 370, DASH_TIME = .16, SLIDE = 275, SLIDE_SAFE = .2, CRAWL = 34, TORSO_HIP = 20.6;
 /** Share of the stamina bar that one slide or one air dash takes. */ export const COST = .4;
@@ -30,19 +28,19 @@ export class Hero {
   /** A sideways wind, units a second. */ gust = 0; /** Gravity, 1 is normal. */ gravity = 1; /** How far from him his shots live, up and down. */ sight = 230;
   /** The long fall, seen from behind: he steers inside a circle around 0,0 or a window while the world rushes by. x and y are the middle of his body. His shots are left to the level: see fired. */ falling: { r: number } | { x: [number, number]; y: [number, number] } | null = null;
   /** Thrown: he hangs limp and turns over. The level moves him; he can still shoot. */ flung = false;
-  /** Every shot of this step: which hand, and where the muzzle is. */ fired: { hand: number; x: number; y: number }[] = [];
+  /** Every shot of this step: which hand and weapon, and where the muzzle is. */ fired: { hand: number; gun: Weapon; x: number; y: number }[] = []; /** What a seeker can go after: x, y of everything that can be hurt now. The level fills it in before each step. */ prey: readonly (readonly number[])[] = []; /** Seconds in which a nuke shields him. */ ward = 0;
   /** Holding on: to a wall, a bar, or nothing but air in the long fall. */ on: 'wall' | 'bar' | 'fall' | 'flung' | 'rope' | null = null; private slip = 0; private crept = 0; private drift = 0;
   state: State = 'free'; /** seconds in this state */ since = 0; /** seconds left without being hurt */ safe = 0; prone = false;
   /** aim in steps of 22.5 degrees, -4 straight down to 4 straight up: wanted (a mouse lands between steps), and shown */ aim = 0; private shown = 0;
   private stride = 0; private air = 0; private open = false; private landed = 1; private held: Keys = {}; private want = 0; private mark: [number, number] | null = null;
   /** Breath for sprinting, 0 to 1. */ stamina = 1; /** Ran it empty: no sprint until some of it is back. */ winded = false; sprinting = false; /** Above 0 for a moment after he asked for a slide or dash he had no breath for. */ refused = 0;
-  /** Left and right hand. With nothing in the second he can't fire two. */ weapons: [Weapon, Weapon | null] = [RIFLE, RIFLE]; /** Firing both: he stands, or goes straight up and down. */ twin = false; /** the hand that fired last */ private hand = 0; private cool = [0, 0];
+  /** Left and right hand. With nothing in the second he can't fire two. */ weapons: [Weapon, Weapon | null] = [WEAPONS.rifle, null]; /** Firing both: he stands, or goes straight up and down. */ twin = false; /** the hand that fired last */ hand = 0; private cool = [0, 0];
   private breath = 0; private rest = 0; private wantDash = 0; private armed = 0; /** his one dash in this jump is used */ private dashed = false; private trail = 0; /** in the air because he jumped */ private leap = false; /** in the air because the ground ended */ private edge = false; /** took off sprinting */ swift = false;
   /** which way he somersaults and dashes; his gun may point the other way */ private roll = 1; private dust: { x: number; y: number; vx: number; t: number }[] = [];
   /** The part that can be hit: centre and half size. Shoulders, blades and gun never count. */
   get box(): [number, number, number, number] { if (this.immune) return [this.x, -1e5, 0, 0]; if (this.on) return this.on === 'fall' ? [this.x, this.y, 8, 7] : this.on === 'flung' ? [this.x, this.y + 24, 7, 7] : this.on === 'rope' ? [this.x, this.y + MID, 5, 9] : [this.x, this.y + 23, 5, 11]; const low = this.prone || this.state === 'slide'; return low ? [this.x, this.y + 6, 5, 6] : !this.grounded && !this.open ? [this.x, this.y + 19, 5, 7] : [this.x, this.y + 14, 5, 11]; }
   /** Nothing can touch him: all through an air dash, and in the first part of a slide. */
-  get immune() { return this.state === 'dash' || this.state === 'slide' && this.since < SLIDE_SAFE; }
+  get immune() { return this.ward > 0 || this.dodging; } private get dodging() { return this.state === 'dash' || this.state === 'slide' && this.since < SLIDE_SAFE; }
   /** A blow from the given side. Returns false while he cannot be hurt. ghost: he only flickers, and counts as hit. */
   hit(from: number, ghost = false): boolean { if (this.safe > 0 || this.immune || this.state === 'dead') return false; if (ghost) { this.safe = 1.6; return true; } this.go('hurt'); this.drop(); this.safe = 1.6; this.vx = (sign(this.x - from) || -this.dir) * 90; this.vy = 120; this.on = null; this.slip = .45; this.drift = 0; this.grounded = false; this.open = true; this.prone = this.leap = this.edge = this.sprinting = false; return true; }
   die() { if (this.state !== 'dead') { this.go('dead'); this.drop(); this.on = null; this.vx = -this.dir * 60; this.prone = false; this.open = true; } }
@@ -51,7 +49,7 @@ export class Hero {
   private go(s: State) { this.state = s; this.since = 0; }
   update(dt: number, k: Keys, half: number, t: number) {
     const was = this.held, way = (k.right ? 1 : 0) - (k.left ? 1 : 0), both = this.both(k), w = both ? 0 : way, v = (k.up ? 1 : 0) - (k.down ? 1 : 0), ground = this.grounded, free = this.state === 'free', tap = (n: keyof Keys) => !!k[n] && !was[n];
-    this.held = { ...k }; this.fired = []; this.since += dt; this.safe = max(0, this.safe - dt); this.rest = max(0, this.rest - dt); this.refused = max(0, this.refused - dt); this.slip = max(0, this.slip - dt); this.trail = this.immune ? 1 : max(0, this.trail - dt * 7); this.armed = (k.strike || k.strike2 && this.weapons[1]) && free ? .3 : max(0, this.armed - dt);
+    this.held = { ...k }; this.fired = []; this.since += dt; this.safe = max(0, this.safe - dt); this.rest = max(0, this.rest - dt); this.refused = max(0, this.refused - dt); this.slip = max(0, this.slip - dt); this.ward = max(0, this.ward - dt); this.trail = this.dodging ? 1 : max(0, this.trail - dt * 7); this.armed = (k.strike || k.strike2 && this.weapons[1]) && free ? .3 : max(0, this.armed - dt);
     // A press is remembered for a moment, so one that comes just before landing still counts.
     this.want = tap('jump') ? .12 : max(0, this.want - dt); this.wantDash = tap('dash') ? .12 : max(0, this.wantDash - dt);
     if (this.state === 'hurt' && this.since > .38) this.go('free'); if (this.state === 'slide' && this.since > .34) this.go('free');
@@ -74,7 +72,9 @@ export class Hero {
     this.stride += this.vx * this.dir * dt / (this.fast ? STRIDE * 1.3 : STRIDE);
     this.dust = this.dust.filter(d => (d.t += dt, d.x += d.vx * dt, d.vx *= 1 - 5 * dt, d.t < .34));
     this.fire = max(0, this.fire - dt * 7); this.pull(dt, k);
-    this.shots = this.shots.filter(s => (s.t += dt, s.x += s.vx * dt, s.y += s.vy * dt, !s.dead && abs(s.x - this.x) < half * 2 + 40 && s.y > this.floor(s.x, s.y) - 4 && abs(s.y - this.y) < this.sight));
+    // What burst or struck in the last step is gone now. A missile that meets the ground stays one step longer, so that it can burst there.
+    this.shots = this.shots.filter(s => !s.dead); for (const s of this.shots) { const g = s.gun; s.t += dt; seek(s, this.prey, dt); if (s.tail) { s.tail.unshift([s.x, s.y]); if (s.tail.length > 9) s.tail.pop(); } s.x += s.vx * dt; s.y += s.vy * dt; if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1)); if (g?.life && s.t > g.life) s.dead = s.burst = true; if (g?.blast && s.y <= this.floor(s.x, s.y + 8)) s.dead = true; }
+    this.shots = this.shots.filter(s => !(s.dead && s.burst) && (s.dead || abs(s.x - this.x) < half * 2 + 40 && s.y > this.floor(s.x, s.y) - 4 && abs(s.y - this.y) < this.sight));
   }
   /** Lets go of the claw without a leap. */ private drop() { if (this.claw && this.claw.state !== 'back') { this.claw.state = 'back'; this.claw.t = 0; this.claw.id = null; } if (this.on === 'rope') { this.on = null; this.slip = .15; } this.loose = false; }
   /** The hook claw. A press throws it. On the cable he swings; left and right give it more, up and down wind it. Space leaps off, another press goes on to the next hook, and if he kept the key down, letting go lets go. True while he hangs. */
@@ -186,11 +186,15 @@ export class Hero {
     // The far rifle is not in the frame list: it always lies the same way from the near one.
     if (this.twin && this.hand) { const a = (i - 4) * PI / 8, [u, v] = this.split ? TWIN_AIR : TWIN; x += u * cos(a) - v * sin(a); y += u * sin(a) + v * cos(a); } return [(x + f[8]) * SIZE * this.dir, (y + f[9]) * SIZE];
   }
+  private count = 0;
   private shoot(hand: number, gun: Weapon) {
     this.fire = 1; this.hand = hand; const a = this.aim * PI / 8, [mx, my] = this.muzzle(); let ux = cos(a) * this.dir, uy = sin(a);
     // From the muzzle through the very point aimed at, unless that point is too close to the gun to be meant.
     if (this.mark && !this.prone && hypot(...this.mark) > 55) { const X = this.mark[0] - mx, Y = this.mark[1] + SHOULDER - my, L = hypot(X, Y); ux = X / L; uy = Y / L; }
-    this.fired.push({ hand, x: this.x + mx, y: this.y + my }); if (!this.falling) this.shots.push({ x: this.x + mx, y: this.y + my, vx: ux * gun.speed, vy: uy * gun.speed, t: 0 });
+    this.fired.push({ hand, gun, x: this.x + mx, y: this.y + my }); if (this.falling) return;
+    // Seekers leave to the side, left and right in turn, and bend in. Flames waver a little.
+    const n = this.count++, off = gun.turn ? n % 2 ? .5 : -.5 : gun.id === 'flame' ? .07 * sin(n * 2.4) : 0; if (off) { const c = cos(off), q = sin(off); [ux, uy] = [ux * c - uy * q, ux * q + uy * c]; }
+    const s: Shot = { x: this.x + mx, y: this.y + my, vx: ux * gun.speed, vy: uy * gun.speed, t: 0 }; if (gun.id !== 'rifle') { s.gun = gun; s.power = gun.power; s.wide = gun.wide?.[0]; if (gun.turn) s.tail = []; } this.shots.push(s);
   }
   /** Flickers while he cannot be hurt. */
   private get blink() { return this.safe > 0 && this.state === 'free' && floor(this.safe * 24) % 4 === 1; }
@@ -201,7 +205,7 @@ export class Hero {
   /** The arm with the rifle is drawn apart from his body. */ private get split() { return !!this.on || this.curled; } private get arm(): [number, number] { const o = ARMS[this.on ?? 'spin'] ?? ARMS.spin; if (this.on !== 'rope') return o; const a = this.tilt * this.dir, x = o[0] - 2.9 - 2 * this.trailing, y = o[1] + 31.7 - MID / SIZE; return [x * cos(a) - y * sin(a) + 2.9, x * sin(a) + y * cos(a) + MID / SIZE - 31.7]; }
   private torso(fire: boolean) { return (this.fast ? 'dive' : this.running ? 'lean' : 'aim') + (fire ? 'Fire' : ''); }
   private legs(t: number) { if (!this.grounded) return this.vy > 30 ? clip('rise', 0) : clip('fall', this.vy < -160 ? 1 : 0); if (this.running) return clip(this.fast ? 'sprint' : 'run', (this.stride % 1 + 1) % 1 * 12); return this.landed < .09 ? clip('land', 0) : clip('stand', t * 3.2 % 4); }
-  private last = 0;
+  private last = 0; private breathing = 0;
   /** How far this frame's hips are from where the torso was carved. */
   private waist(): [number, number] { const f = HERO.frames[this.legs(this.last)]; return [f[6], f[7] - TORSO_HIP]; }
   /** Pose now, as sheet frames: one whole body, or legs and torso. */
@@ -231,12 +235,13 @@ export class Hero {
     r.n = 0; const d = this.dir;
     const a = this.aim * PI / 8, [mx, my] = this.muzzle(), m: V = [ox + this.x + mx, G + this.y + my, 60], ux = cos(a) * d, uy = sin(a);
     if (this.fire > .35 && this.state === 'free' && !this.falling) { const k = this.fire; r.part([m[0] - ux * 3, m[1] - uy * 3, 62], 2.6 * k, [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62], .3, 6, 0, 1); for (const s of [1, -1]) r.part([m[0] - ux * 2, m[1] - uy * 2, 61], 1.3 * k, [m[0] + (ux * 3 - uy * 6 * s) * k, m[1] + (uy * 3 + ux * 6 * s) * k, 61], .2, 6, 0, 1); }
+    if (this.state === 'free' && !this.falling && !this.blink) drawLoaded(r, this.weapons[this.hand] ?? this.weapons[0], m, ux, uy, this.breathing += .016);
     if (this.claw) { const [x, y] = this.fist; drawClaw(r, this.claw, [ox + x, G + y, 40], ox, G); }
     for (const q of this.dust) if (q.t > 0) { const u = q.t / .34, X = ox + q.x, Y = G + q.y + 1.5 + u * 5; r.part([X, Y, 47], 1.9 * (1 - u), [X + q.vx * .05, Y + 1.5, 47], 1.2 * (1 - u), 2); }
     // A dash tears three threads of his light out behind him, and they fade just after it.
     if (this.trail > 0 && !this.falling) { const e = this.roll, k = this.trail; for (const [y, l, w] of this.grounded ? [[15, 26, .6], [9, 42, 1.1], [4, 30, .7]] : [[25, 32, .8], [19, 46, 1.2], [14, 28, .6]]) r.part([ox + this.x - e * 6, G + this.y + y, 36], w * k, [ox + this.x - e * (6 + l * k), G + this.y + y + 1, 34], .2, 6, 0, .75 * k); }
     // Each shot is one heartbeat: a hard core with two strands wound around it.
-    for (const s of this.shots) { const L = hypot(s.vx, s.vy), x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; r.part([X, Y, 52], 2, [X - x * 15, Y - y * 15, 50], .2, 6, 0, 1); for (let i = 0; i < 2; i++) { const q = s.t * 26 + i * PI, u = sin(q) * 3.2, v = sin(q - 1.2) * 3.2; r.part([X - x * 2 - y * u, Y - y * 2 + x * u, 51], .8, [X - x * 9 - y * v, Y - y * 9 + x * v, 51], .2, 6, 0, .8); } }
+    for (const s of this.shots) if (s.gun) drawShot(r, s, ox, G); else { const L = hypot(s.vx, s.vy), x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; r.part([X, Y, 52], 2, [X - x * 15, Y - y * 15, 50], .2, 6, 0, 1); for (let i = 0; i < 2; i++) { const q = s.t * 26 + i * PI, u = sin(q) * 3.2, v = sin(q - 1.2) * 3.2; r.part([X - x * 2 - y * u, Y - y * 2 + x * u, 51], .8, [X - x * 9 - y * v, Y - y * 9 + x * v, 51], .2, 6, 0, .8); } }
     const low = this.prone || this.state === 'slide' || this.state === 'dead'; return { slit: [ox + this.x + d * 3, G + this.y + (this.falling ? 0 : low ? 18 : 36), 60] as V, muzzle: m };
   }
 }
