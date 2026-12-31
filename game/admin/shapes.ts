@@ -17,7 +17,7 @@ const brood = (foes: readonly Foe[], bolts: readonly Bolt[]): Shape[] => [...foe
 function road(r: Run): Shape[] {
   const out = brood(r.foes, r.bolts); for (const c of r.coals) out.push(spot('Falling coal', c.x, 18, -80, 24, true)); for (const f of r.fires) out.push(spot('Fire on the floor', f.x, 13, -80, 7, f.t <= .1));
   for (const x of Zone.VENTS) { const c = r.vent(x); if (c > 1.2 && c < 2.35) out.push(spot('Fire vent', x, 13, -80, 46, c <= 1.65)); }
-  Zone.LUNGS.forEach((l, i) => { const s = r.lungs[i], y = Lungs.top(l, r.time); if (s.ash >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high * Lungs.ashes(s))); else if (s.cough >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high, true)); });
+  Zone.LUNGS.forEach((l, i) => { const s = r.lungs[i], y = Lungs.top(l, r.time, s); if (s.ash >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high * Lungs.ashes(s))); else if (s.cough >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high, true)); });
   const s = r.slam; if (s) { const u = s.t - s.at; if (u > -.27 && u < .2) out.push(spot(s.nth === undefined ? 'Hand from above' : 'Hand on the bridge', u < 0 ? s.x : s.hx, 25, -80, (u < 0 ? 0 : s.hy) + 14, u < 0)); } return out;
 }
 function saint(f: Saint.Fight): Shape[] {
@@ -34,7 +34,7 @@ function climb(w: Colossus): Shape[] {
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {
-  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = f.bolts.map(b => ball('Teeth', b.x, b.y, b.r)); for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
+  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = f.teeth.map(q => spot('Teeth', home(q.x), Crown.TEETH.r + 5, -8, Crown.TEETH.high, true)); for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
   for (const a of f.attacks) {
     const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Eye beam', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6 && u < .14) for (const q of FINGERS) out.push(spot('Slapping hand', x + q, FINGER + 5, -80, TALL, u < 0));
     if (a.kind === 'breath' && u < a.long) { const e = u < 0 ? x + a.dir * Crown.BREATH.mouth : home(a.edge), [p, q] = [e + a.dir * 5, e - a.dir * Crown.BREATH.tail]; if (u >= 0 || u > -1) out.push({ name: 'The Breath', by: 'feet', area: box(Math.min(p, q), Math.max(p, q), -80, Crown.BREATH.high), coming: u < 0 }); }

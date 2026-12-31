@@ -30,8 +30,8 @@ vec3 gloom(vec2 p){if(uSkyLens.w<=0.)return below(p)*.55;vec3 d=ahead(p);float a
 vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){if(uSkyLens.w<=0.){ // lit from far below, in slow swallows that travel up past him
   vec3 n=vec3(g0.xy,sqrt(max(0.,1.-dot(g0.xy,g0.xy)))),l=vec3(0,0,-1)*uSkyCam;vec2 c=uView.xy+l.xy/max(.1,-l.z)/uSkyLens.xy*uView.zw;vec2 to=normalize(c-p+1e-3);float f=max(0.,dot(n.xy,to)),dep=max(0.,-g0.z),wave=pow(.5+.5*sin(dep*.022-uT*2.4),6.),ed=pow(1.-n.z,1.6),near=.35+.65*smoothstep(1.1,.15,pit(p));
   vec3 H=normalize(vec3(to,.35)+vec3(0,0,1));float wet=pow(max(0.,dot(n,H)),mix(14.,60.,gloss));vec3 fl=normalize(vec3(-.3,.6,.7));
-  float pale=smoothstep(.1,.4,dot(al,vec3(.34)));vec3 meat=mix(vec3(4.2,.16,.62),vec3(.34,.3,.24),pale),skin=al/(al+.22)*.5;
-  return (BILE*(skin*f*.1+wet*gloss*gloss*(.04+.22*wave)+f*ed*(.16+.12*wave))*near+meat*(skin*(max(0.,dot(n,fl))*1.1+f*(.9+2.6*wave))+pow(max(0.,dot(n,normalize(fl+vec3(0,0,1)))),40.)*gloss*.22)*exp(-dep*.006))*g2.y*(.4+.6*g2.y)*(1.-step(.25,g2.x));}
+  float pale=abs(g2.z*8.-4.)<.5?1.:smoothstep(.55,.8,al.g/max(al.r,.002))*smoothstep(.02,.1,al.r);vec3 meat=mix(vec3(3.1,.14,.4),vec3(.55,.46,.38),pale),skin=al/(al+.22)*.5;
+  return (BILE*(skin*f*.1+wet*gloss*gloss*(.04+.22*wave)+f*ed*(.16+.12*wave))*near+meat*(skin*(max(0.,dot(n,fl))*1.1+f*(.9+2.6*wave))+pow(max(0.,dot(n,normalize(fl+vec3(0,0,1)))),40.)*gloss*.22)*exp(-dep*.0035)*mix(1.,.1,smoothstep(-6.,45.,g0.z)))*g2.y*(.4+.6*g2.y)*(1.-step(.25,g2.x));}
  vec3 L=uSun*uSkyCam;vec2 s=L.xy;float back=smoothstep(.35,-.5,L.z),z=sqrt(max(0.,1.-dot(g0.xy,g0.xy))),e=pow(1.-z,2.2),f=max(0.,dot(normalize(g0.xy+1e-4),normalize(s+1e-4)));vec3 n=vec3(g0.xy,z);
  float side=max(0.,dot(n,L))*(1.-back),far=exp(min(0.,g0.z)*.004);vec3 c=(uHazeIn*(.18+1.2*e)*f*e*back*(.25+3.2*open)+uHazeIn*side*.22)*g2.y*(.25+.75*far);
  vec3 up=normalize(vec3(-.25*sign(s.x),.75,.6));float w=max(0.,dot(n,up)),h=pow(w,mix(8.,38.,gloss));c+=vec3(.34,.24,.8)*(al*w*1.5+h*gloss*.11)*g2.y*g2.y*far;return c*(1.-step(.25,g2.x));}

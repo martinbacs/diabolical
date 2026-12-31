@@ -9,20 +9,22 @@ Skin at(vec2 u){vec4 a=texture(uHA,u),b=texture(uHB,u),c=texture(uHC,u);return S
 vec3 lay(float size,float k,vec3 n,inout float ao,inout vec3 al,inout float gl,out float fl){vec3 w=abs(vON);w.x*=.9;vec3 q=vO/size;w+=.16*(vn3(q*5.)-.5);vec3 t,b;vec2 u;if(w.z>w.x&&w.z>w.y){u=q.xy;t=vec3(1,0,0);b=vec3(0,1,0);}else if(w.y>w.x){u=q.xz;t=vec3(1,0,0);b=vec3(0,0,1);}else{u=q.zy;t=vec3(0,0,1);b=vec3(0,1,0);}Skin s=at(u);ao*=mix(1.,s.ao,k);al=mix(al,al*(.12+4.6*s.c),k);gl=mix(gl,s.g,k*.6);fl=s.f;return n+(t*s.n.x+b*s.n.y)*k;}
 void main(){
  vec3 n=normalize(vN),on=vec3(0),V=vW-uEye;float w=-dot(V,uCamera[2]),px=w/uFar/max(uUnit,1e-4)*.6;int m=vM;
- vec3 al=vec3(1);float ao=vAO*vAO,gl=.6,em=0.,fl=0.,f1,f2,f3;bool plain=m==5||m==7||m==8;float kt=m==4?.25:m==3?.4:1.;
+ vec3 al=vec3(1);float ao=vAO*vAO,gl=.6,em=0.,fl=0.,f1,f2,f3;bool plain=m==5||m==7||m==8;// A gate in the throat is bare muscle, so that its shape reads at once.
+ bool gate=uDim>1.;float kt=(m==4?.25:m==3?.4:1.)*(gate?.3:1.);
  // Each size fades in as its details become larger than a pixel.
  if(!plain){on=lay(uTile,kt*.95*smoothstep(uTile*.05,uTile*.012,px),on,ao,al,gl,f1);on=lay(uTile*6.3,kt*.85*smoothstep(uTile*.3,uTile*.08,px)*smoothstep(uTile*.0012,uTile*.007,px),on,ao,al,gl,f2);on=lay(uTile*31.,kt*.6*smoothstep(uTile*.012,uTile*.05,px),on,ao,al,gl,f3);fl=mix(f1,f2,smoothstep(uTile*.01,uTile*.05,px));}
  vec3 c;float r=vn3(vO/uTile*2.3+7.),r2=vn3(vO/uTile*vec3(9.,3.,9.));
  if(m==1||m==6){c=mix(vec3(.05,.045,.055),vec3(.25,.23,.24),r*r*1.1);c=mix(c,vec3(.05,.03,.04),smoothstep(.55,.8,r2)*.5);gl=max(gl,.45);if(m==6)c*=.5;}
+ else if(gate&&m==2)c=mix(vec3(.17,.026,.065),vec3(.42,.12,.17),r2),gl=.95;
  else if(m==2){c=mix(vec3(.03,.016,.026),vec3(.14,.045,.05),r2);c=mix(c,vec3(.2,.13,.12),smoothstep(.6,.8,r)*.35);gl=.85;}
  else if(m==3){c=mix(vec3(.02,.02,.028),vec3(.09,.085,.1),r);gl=.95;}
  else if(m==4){c=mix(vec3(.28,.2,.13),vec3(.8,.72,.55),r);gl=.9;}
  else if(m==5){float v=vn3(vO*.05+vec3(0,-uT*.7,uT*.2)),v2=vn3(vO*.14+vec3(uT*.3,-uT*1.6,0));em=.35+.65*smoothstep(.35,.75,v*.6+v2*.4);c=vec3(.1,.02,.01);ao=1.;}
  else if(m==8){float v=vn3(vO*.006+vec3(0,-uT*.35,0)),v2=vn3(vO*.019+vec3(uT*.2,-uT*.8,0));em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;}
  else{ // An eye: a wet ball with a burning well in it, a slit across the opening of the lids. It looks where the camera looks, which is always him.
-  int i=vO.y>140.?2:vO.x<0.?0:1;float h=i==0?uHeat.x:i==1?uHeat.y:uHeat.z,turn=i==0?-.5:i==1?.5:1.5708;vec3 E=vec3(uEyes[i].xy,i==2?312.:296.),u=normalize(vO-E);
-  mat3 M=mat3(uModel);vec3 him=(uEye-uCamera[2]*uFar-uModel[3].xyz)*M-E,g=normalize(normalize(him)*vec3(.8,.8,1.)+vec3(0,0,.35)),v=normalize((uEye-uModel[3].xyz)*M-vO);
-  g=normalize(g+.02*vec3(sin(uT*2.1+sin(uT*5.3)),cos(uT*1.7),0.));vec3 ax=vec3(cos(turn),sin(turn),0),ex=normalize(ax-g*dot(ax,g)),ey=cross(g,ex);
+  float h=uHeat.x;vec3 u=normalize(vO);
+  mat3 M=mat3(uModel);vec3 him=(uEye-uCamera[2]*uFar-uModel[3].xyz)*M,g=normalize(normalize(him)*vec3(.8,.8,1.)+vec3(0,0,.45)),v=normalize((uEye-vW)*M);
+  g=normalize(g+.02*vec3(sin(uT*2.1+sin(uT*5.3)),cos(uT*1.7),0.));vec3 ax=vec3(1,0,0),ex=normalize(ax-g*dot(ax,g)),ey=cross(g,ex);
   // The iris lies deep under the wet surface, so it slides when we move.
   vec3 k=u-v*.34*max(0.,dot(u,g));vec2 q=vec2(dot(k,ex),dot(k,ey))+.22*vec2(dot(v,ex),dot(v,ey));float d=length(q),a=atan(q.y,q.x);gl=1.;ao=mix(vAO,1.,.35);
   if(h>=0.){float slit=abs(q.x)/(.035+.15*h*(.8+.2*sin(uT*1.3))*sqrt(max(0.,1.-q.y*q.y*2.6))),fib=vn(vec2(a*11.,d*3.-uT*.35))*.65+vn(vec2(a*27.,d*7.))*.45,iris=smoothstep(.86,.78,d)*smoothstep(.85,1.25,slit);
