@@ -3,6 +3,7 @@
 export const WOUNDS: [number, number][] = [[665, 885], [1010, 1068], [1955, 2016], [2170, 2234], [2440, 2600], [2850, 3010], [3214, 3280]];
 /** Hoops of rib over the road: where, and how much higher than the lowest. Iron rings hang from some of them. */
 export const HOOPS: [number, number][] = [[230, 0], [797, 45], [1252, 10], [1537, 80], [2097, 0], [2542, 45], [2952, 45], [3450, 0]];
+/** This one is snapped off at its top, so that nothing stands in front of the fight on the raised arm. */ export const BROKEN = 3;
 /** The rings he can hook: along the road, above it. A hoop leans back, so its top is 22 before its foot. */
 export const RINGS: [number, number][] = [[775, 128], [1515, 160], [2520, 132], [2930, 132]];
 /** The arm: wrist at 0. The elbow bends between these two. */
