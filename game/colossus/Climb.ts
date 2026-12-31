@@ -11,9 +11,10 @@ export const CHECKPOINTS = [START, 905, 1345, 1735];
 export const ARENA = { x: 1515, half: 178, from: 1420, turn: 9, /** Seconds of the turn in which nothing attacks, so that he can look. */ still: 5 };
 export const RAKE = { from: 1790, behind: 330, speed: 94, reach: FINGERS[3] + FINGER };
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }), A = ARENA.x;
-const SPAWNS: Spawn[] = [at('husk', 330), at('husk', 440), at('moth', 520, { deep: true, y: 150 }), at('husk', 575), at('husk', 1270), at('husk', 1330),
-  at('throat', 1880), at('moth', 2060, { deep: true, y: 160 }), at('husk', 2125), at('husk', 2300), at('throat', 2335), at('moth', 2520, { deep: true, y: 150 }), at('husk', 2705), at('moth', 2880, { deep: true, y: 150 }), at('husk', 2925), at('husk', 3105)];
-export const WAVES: Spawn[][] = [[at('husk', A + 330), at('husk', A - 330), at('moth', A + 90, { y: 230 })], [at('throat', A - 95), at('husk', A + 340), at('husk', A + 400), at('moth', A - 120, { deep: true, y: 170 })], [at('throat', A + 110), at('moth', A - 160, { y: 230 }), at('moth', A + 170, { y: 240 }), at('husk', A - 340), at('husk', A + 360)]];
+/** Each creature is met alone first. In the chase nobody has time to kill them, only to pass them. */
+const SPAWNS: Spawn[] = [at('tick', 330), at('tick', 455), at('tick', 560),
+  at('sty', 1880), at('blister', 2075, { y: 135 }), at('molar', 2330), at('sty', 2700), at('blister', 2770, { y: 135 }), at('tick', 3075), at('lash', 3260)];
+export const WAVES: Spawn[][] = [[at('sty', A + 90)], [at('molar', A - 330), at('molar', A + 330)], [at('lash', A + 300), at('blister', A - 110, { y: 175 })], [at('sty', A - 100), at('molar', A + 340), at('tick', A + 150)]];
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
 const REST: Pose = { fore: 0, elbow: .82 }, STEEP: Pose = { fore: 1.5, elbow: -.5 }, BENDS: [number, Pose][] = [[1700, STEEP], [2150, { fore: 1.2, elbow: -.75 }], [2650, { fore: .8, elbow: .1 }], [3150, { fore: .45, elbow: .55 }]];
 const mix = (a: Pose, b: Pose, k: number): Pose => ({ fore: a.fore + (b.fore - a.fore) * k, elbow: a.elbow + (b.elbow - a.elbow) * k });
@@ -61,7 +62,7 @@ export class Climb {
       if (h.x - this.rake < 9 && h.blow(this.rake, 'Hand that chases')) this.rake -= 170; for (const f of y.foes) if (!f.gone && !f.depth && f.x < this.rake + 4 && f.y < 150) { f.gone = f.slain = true; say('enemyDie', f.x, f.y + 12); }
     }
     for (const f of [...y.foes]) if (!f.gone) live(f, h, y, dt); y.foes = y.foes.filter(f => !f.gone && f.x > h.x - 700);
-    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x, 'Throat spit'); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -50 && b.y < 320);
+    for (const b of y.bolts) { b.vy -= (b.g ?? 0) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x, b.what ?? 'Throat spit'); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -50 && b.y < 320);
     if (h.x > TOP && alive) this.done = true;
   }
   /** Out of a wound: ahead of it when the hand is coming, so one mistake costs one hit. */

@@ -1,6 +1,6 @@
 import type { Lung } from './lungs';
 // The Procession, as data. x runs along the road, y is height above it. Nothing here draws or decides.
-export type Kind = 'husk' | 'moth' | 'throat' | 'cocoon';
+export type Kind = 'husk' | 'moth' | 'throat' | 'cocoon' | /* the giant's own, see game/colossus/vermin */ 'tick' | 'sty' | 'lash' | 'molar' | 'blister';
 export interface Spawn { kind: Kind; x: number; y?: number; /** a moth that comes out of the background */ deep?: boolean; /** comes from behind the hero */ behind?: boolean }
 export interface Ambush { x: number; waves: Spawn[][] }
 export const START = 40, END = 3895, GATE = 3760;
