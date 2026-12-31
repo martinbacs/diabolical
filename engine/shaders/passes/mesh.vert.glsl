@@ -4,8 +4,8 @@ uniform mat4 uModel,uPV;uniform vec3 uLo,uSize,uEye;uniform vec4 uBend;
 out vec3 vO,vW,vN,vON;out float vAO;flat out int vM;
 #ifdef GHOST
 // Not settled: the shape breathes in slow standing waves, stands in several places at once, and on its way to being real it is first hewn in rough blocks.
-uniform float uSolid,uTime;uniform vec4 uCopy;
-vec3 loose(vec3 w,vec3 m){float o=1.-uSolid,s=sin(3.14159*clamp(uSolid*1.15,0.,1.)),a=sin(w.y*.11+uTime*1.3+uCopy.w*2.1)*sin(w.x*.09-uTime*.9+uCopy.w)+.5*sin(w.x*.23+w.y*.19+uTime*2.1);
+uniform float uSolid,uTime,uHint;uniform vec4 uCopy;
+vec3 loose(vec3 w,vec3 m){float o=1.-uSolid,s=uHint>0.?0.:sin(3.14159*clamp(uSolid*1.15,0.,1.)),a=sin(w.y*.11+uTime*1.3+uCopy.w*2.1)*sin(w.x*.09-uTime*.9+uCopy.w)+.5*sin(w.x*.23+w.y*.19+uTime*2.1);
  w+=m*a*(uCopy.w==0.?1.1:2.4)*o*o;w=mix(w,(floor(w/5.)+.5)*5.,s*.8);return w+uCopy.xyz*o*o;}
 #endif
 vec2 wind(float z){return vec2(sin(z*.00115)*330.+sin(z*.0031+1.)*70.,cos(z*.00093+.6)*300.+sin(z*.0027)*80.);}
