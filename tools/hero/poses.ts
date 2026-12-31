@@ -5,7 +5,7 @@ export interface Pose {
   /** pelvis height and shift */ hip: [number, number]; pelYaw: number; pelLean: number;
   chestYaw: number; lean: number; headYaw: number; headTilt: number;
   /** ankles, relative to x=0 at floor level, and the angle of each sole */ footN: [number, number, number]; footF: [number, number, number];
-  aim: number; kick: number; open: number; beat: number; gun: boolean; bendN?: number; bendF?: number; handN?: V; handF?: V; spin?: number; drop?: number; chestX?: number; reach?: number; spine?: number; /** a rifle in each hand; which one has just kicked */ twin?: 'near' | 'far'; /** 0 alight, 1 burnt out */ out?: number;
+  aim: number; kick: number; open: number; beat: number; gun: boolean; bendN?: number; bendF?: number; handN?: V; handF?: V; spin?: number; drop?: number; chestX?: number; reach?: number; spine?: number; /** how far apart the ankles are, half of it */ spread?: number; /** the viewer's right, up and away, in his own space; without it he is seen from the side */ view?: [V, V, V]; /** a rifle in each hand; which one has just kicked */ twin?: 'near' | 'far'; /** 0 alight, 1 burnt out */ out?: number;
 }
 /** Where the far rifle lies, seen from the near one: along the barrel, and above it. The game uses the same numbers. */ export const TWIN = [2.5, 6.4] as const;
 const D = PI / 180;
@@ -29,7 +29,7 @@ export function solve(q: Pose) {
   const neck = put(chest, cm, [.4, 5.2, 0]), aimLook = q.gun ? q.aim * .42 : 0, hm = frame(q.headYaw, q.headTilt + aimLook + q.lean * .3), head = put(neck, hm, [.9, 3.3, 0]);
   const all: [number, V][] = [[0, hip], [1, chest], [2, head]];
   ([[4, -1, q.footN, q.bendN], [8, 1, q.footF, q.bendF]] as const).forEach(([i, s, f, b]) => {
-    const h = put(hip, pm, [0, -.7, s * 2.5]), dip = min(-2.75, ...[[7.9, -2.6], [-4.3, -2.4], [3, -2.75]].map(([u, v]) => u * sin(f[2]) + v * cos(f[2]))), a: V = [f[0], max(f[1], -dip), s * 2.8], bend: V = [cos(b ?? 0), sin(b ?? 0), s * .12], k = joint(h, a, 9.3, 9.3, bend);
+    const h = put(hip, pm, [0, -.7, s * 2.5]), dip = min(-2.75, ...[[7.9, -2.6], [-4.3, -2.4], [3, -2.75]].map(([u, v]) => u * sin(f[2]) + v * cos(f[2]))), a: V = [f[0], max(f[1], -dip), s * (q.spread ?? 2.8)], bend: V = [cos(b ?? 0), sin(b ?? 0), s * .12], k = joint(h, a, 9.3, 9.3, bend);
     all.push([i, h], [i + 1, k.mid], [i + 2, k.end]); const g = f[2] + spin; set(i + 3, [cos(g), sin(g), 0]);
   });
   // The rifle turns about a point in front of the breastbone, so every angle keeps both hands on it.
@@ -47,6 +47,6 @@ export function solve(q: Pose) {
   all.forEach(([i, v]) => set(i, turn(v)));
   const tm = (m: V[]) => spin ? m.map(([x, y, z]) => [x * cos(spin) - y * sin(spin), x * sin(spin) + y * cos(spin), z] as V) : m;
   mat(0, tm(pm)); mat(3, tm(cm)); mat(6, tm(hm)); mat(9, tm(gm)); set(25, [q.beat, q.open, q.gun ? q.twin ? 2 : 1 : 0, q.out ?? 0]);
-  const at = (o: V, l: V) => { const v = turn(put(o, gm, l)); return [v[0], v[1]] as [number, number]; };
+  const at = (o: V, l: V) => { const v = turn(put(o, gm, l)); if (q.view) { const [r, u] = q.view, y = v[1] - 24; return [v[0] * r[0] + y * r[1] + v[2] * r[2], v[0] * u[0] + y * u[1] + v[2] * u[2] + 24] as [number, number]; } return [v[0], v[1]] as [number, number]; };
   return { J, M, muzzle: at(g, [21, 1.9, 0]) };
 }
