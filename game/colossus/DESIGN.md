@@ -43,4 +43,14 @@ export function step(f: Fight, hero: Target, dt: number, cam: number): void   //
 - The hero's shots fly in the flat plane. `eyeOnPlane(eye, face, cam)` says where an eye seems to be there; a shot near that point hits it.
 - `face` is where on the halo the head looks. It follows the hero with limited speed, so he can outrun its gaze.
 - The view is about 610 wide and 344 high there, so he is smaller than in the first zone and there is more room.
-- Attacks that are planned: **Gaze** (a burning eye drags a beam along the halo: jump it), **Weeping** (burning skulls fall where he is heading), **Breath** (it inhales, then fire floods the halo in front of the mouth and follows him: run round the head), **Fingers** (the hand of part 2 lands across the halo; `FINGERS`, `FINGER` in `shape.ts`). Phases follow the number of eyes left.
+- Every step: he moves, then add `fight.wind * dt` to his x, then `step()`. The Breath draws him in and then drives him along the halo.
+- `heat` is how bright each eye burns, and only a burning eye can be hurt (`targets()`). `jaw` 0..1, `nod` and `lean` -1..1.
+- The attacks, all in `attacks` with `t` and the moment they strike, `warn`:
+  - **Gaze:** `x` is where the beam of `eye` touches the halo, from `warn` on. Jump it.
+  - **Weeping:** `coals` fall from `eye`, which is a burst socket once there is one. Change pace.
+  - **Teeth:** `bolts` from the mouth, aimed at him.
+  - **Slap:** four fingers at `x + FINGERS`, down at `warn`. One is always above him; step beside it.
+  - **Breath:** `x` is where the mouth points, `edge` the front of the fire, `dir` its way round. Behind the edge everything burns for `BREATH.tail`. It is a little slower than a man running with its wind behind him. Run round the head and jump the gaps.
+- When an eye bursts, the others fill again and the next phase begins. A burst eye clears the air.
+- Falling through a gap belongs to the zone: `firm(s)` says where to put him back.
+- Bars, beats and `pulse` work as in `SaintFight.ts`.
