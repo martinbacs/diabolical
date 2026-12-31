@@ -61,13 +61,15 @@ export class Deep {
     const seen: { m: Mesh; g: Loaded; near: number; parts: Loaded['parts'] }[] = [], view = (m: Mesh, g: Loaded) => { let near = Infinity; const parts = g.parts.filter(p => { const d = sight(m, p, s.pv); if (d !== null && d < near) near = d; return d !== null; }); return { m, g, near, parts }; };
     for (const m of s.meshes) { const g = this.made.get(m.mesh); if (!g || sight(m, g, s.pv) === null) continue; const one = view(m, g), far = this.made.get(m.mesh + FAR), line = 2 * s.lens * one.near / 360; if (one.parts.length) seen.push(far && far.cell < line * (ROUGH[m.bend?.[0] ?? 0]) ? view(m, far) : one); }
     seen.sort((a, b) => a.near - b.near); this.drawn = 0; for (const { m, g, parts } of seen) {
+      // A mirrored copy, like the other hand, turns its faces inside out.
+      const o = m.model, mirrored = o[0] * (o[5] * o[10] - o[6] * o[9]) - o[4] * (o[1] * o[10] - o[2] * o[9]) + o[8] * (o[1] * o[6] - o[2] * o[5]) < 0; gl.frontFace(mirrored ? gl.CW : gl.CCW);
       gl.bindVertexArray(g.vao); const solid = m.solid ?? 1, u = { uModel: m.model as Float32Array, uPV: s.pv, uLo: g.lo, uSize: g.size, uEye: s.eye, uBend: m.bend ?? [0, 0, 0, 0], uHA: this.hide[0], uHB: this.hide[1], uHC: this.hide[2], uCamera: s.turn, uEyes: s.eyes, uHeat: m.heat ?? [0, 0, 0, 1], uFog: s.fog, uT: T, uFar: s.far, uUnit: s.unit, uTile: m.tile ?? 210, uDim: m.dim ?? 1, uPale: m.pale ?? 0 };
       const parcelsOf = () => { for (let i = 0; i < parts.length;) { const from = parts[i].from; let n = parts[i++].n; while (i < parts.length && parts[i].from === from + n) n += parts[i++].n; gl.drawElements(gl.TRIANGLES, n, g.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, from * (g.big ? 4 : 2)); this.drawn += n / 3; } };
       if (solid >= 1) { this.mesh.use(u); parcelsOf(); continue; }
       const [x, y, z] = m.spread ?? [11, 3, 0], look2 = s.unseen, gaze = look2 ? [...look2.gaze, look2.reach] : [m.model[12], m.model[13], m.model[14], 60];
       for (let i = 0; i < 3; i++) { const a = i * 2.4 + T * .7, k = i ? 1 : 0; this.ghost.use({ ...u, uSolid: solid, uFades: m.fades ? 1 : 0, uTime: T, uCell: t.h / look.worldRes, uGaze: gaze, uCopy: [Math.cos(a) * x * k + (i === 1 ? x : -x) * k * .6, Math.sin(a * 1.3) * y * k, z * Math.sin(a) * k, i] }); parcelsOf(); }
     }
-    gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); to.bind(); gl.bindVertexArray(this.flat ??= gl.createVertexArray()!); this.pixel.use({ uA: t.tex[0], uB: t.tex[1], uC: t.tex[2], uRes: t.res, uGrid: look.worldRes, uInner: look.inner }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.frontFace(gl.CCW); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); to.bind(); gl.bindVertexArray(this.flat ??= gl.createVertexArray()!); this.pixel.use({ uA: t.tex[0], uB: t.tex[1], uC: t.tex[2], uRes: t.res, uGrid: look.worldRes, uInner: look.inner }); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /** Triangles in the last picture. */ drawn = 0; private flat: WebGLVertexArrayObject | null = null;
 }
