@@ -3,13 +3,20 @@ import type { Mesh, Scene } from '../../engine/renderer/Deep'; import type { Lig
 export const FILES = Object.fromEntries(Object.entries(import.meta.glob<string>('../../assets/colossus/*.bin', { eager: true, query: '?url', import: 'default' })).map(([p, u]) => [p.split('/').pop()!.replace('.bin', ''), u]));
 /** Column by column: right, up, towards us, place. */ export const place = (p: V3, x: V3 = [1, 0, 0], y: V3 = [0, 1, 0], z: V3 = [0, 0, 1], k: V3 = [1, 1, 1]) => [x[0] * k[0], x[1] * k[0], x[2] * k[0], 0, y[0] * k[1], y[1] * k[1], y[2] * k[1], 0, z[0] * k[2], z[1] * k[2], z[2] * k[2], 0, p[0], p[1], p[2], 1];
 export const at = (q: Spot, x = 0, y = 0, z = 0, k = 1) => place(add(add(add(q.p, q.t, x), q.u, y), q.n, z), q.t, q.u, q.n, [k, k, k]);
-export interface Head { /** turned to the side, nodding, leaning, in radians */ yaw: number; pitch: number; roll: number; jaw: number; /** three eyes, under 0 is burst */ eyes: [number, number, number]; push?: number }
+export interface Head { /** turned to the side, nodding, leaning, in radians */ yaw: number; pitch: number; roll: number; jaw: number; /** three eyes, under 0 is burst */ eyes: [number, number, number]; push?: number; /** seconds; without it the giant never blinks */ time?: number }
 /** The part of the head's space a point is in, turned into the world. */
 export function onHead(h: Head, [x, y, z]: V3): V3 { const cr = Math.cos(h.roll), sr = Math.sin(h.roll), cp = Math.cos(h.pitch), sp = Math.sin(h.pitch), cy = Math.cos(h.yaw), sy = Math.sin(h.yaw); [x, y] = [x * cr - y * sr, x * sr + y * cr]; [y, z] = [y * cp - z * sp, y * sp + z * cp]; [x, z] = [x * cy + z * sy, z * cy - x * sy]; const p = h.push ?? 0; return [HEAD[0] + x + sy * p, HEAD[1] + y, HEAD[2] + z + cy * p]; }
 export const HINGE: V3 = [0, -130, -20];
 export function head(h: Head, heart = 1): Mesh[] {
   const o = onHead(h, [0, 0, 0]), axes = (q: Head, from: V3) => ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map(a => sub(onHead(q, a), from)) as [V3, V3, V3], heat: [number, number, number, number] = [...h.eyes, heart], low = { ...h, pitch: h.pitch + h.jaw * .62 };
-  return [{ mesh: 'skull', model: place(o, ...axes(h, o)), heat }, { mesh: 'jaw', model: place(onHead(h, HINGE), ...axes(low, onHead(low, [0, 0, 0]))), heat }];
+  return [{ mesh: 'skull', model: place(o, ...axes(h, o)), heat }, { mesh: 'jaw', model: place(onHead(h, HINGE), ...axes(low, onHead(low, [0, 0, 0]))), heat }, ...h.eyes.flatMap((v, i) => eye(h, i, v, heart))];
+}
+/** Where each eye lies, how far its slit is turned, and its size. */ const PITS: [V3, number, number][] = [[[-168, 45, 296], -.5, 1], [[168, 45, 296], .5, 1], [[0, 215, 312], Math.PI / 2, 1.16]];
+/** A ball and two lids that roll over it. The hotter an eye burns, the wider it is torn open; a burst one hangs. */
+function eye(h: Head, i: number, heat: number, heart: number): Mesh[] {
+  const [c, a, k] = PITS[i], t = (h.time ?? 0) + i * .13, blink = h.time === undefined || heat > .5 ? 0 : Math.max(0, 1 - Math.abs((t % 4.7) - .12) / .12), wide = heat < 0 ? .3 : heat === 0 ? 0 : (.45 + .55 * Math.min(1, heat)) * (1 - blink), ca = Math.cos(a), sa = Math.sin(a), o = onHead(h, [0, 0, 0]);
+  const part = (mesh: string, roll: number, half: number): Mesh => { const cr = Math.cos(roll), sr = Math.sin(roll), put = ([x, y, z]: V3): V3 => { x *= half; y *= half; [y, z] = [y * cr - z * sr, y * sr + z * cr]; return sub(onHead(h, [x * ca - y * sa, x * sa + y * ca, z]), o); }; return { mesh, model: place(onHead(h, c), put([1, 0, 0]), put([0, 1, 0]), put([0, 0, 1]), [k, k, k]), heat: [heat, heat, heat, heart], tile: 90 }; };
+  const shut = .5 * (1 - wide) - .1 * wide; return [part('ball', 0, 1), part('lid', shut, 1), part('lid', heat < 0 ? -.1 : -shut * .8, -1)];
 }
 /** The furnace shining out of its open mouth, for the lights of the frame. */
 export function breath(cam: Camera, h: Head, heart = 1, time = 0): Light { const p = onHead(h, [0, -290 - 90 * h.jaw, 330]), q = cam.see(p), u = q.z; return { at: [q.x, q.y, u < 0 ? -170 * Math.log(1 - u / 170) : Math.min(u, 95)], range: Math.max(1, 520 * q.k), color: [1, .22, .03], k: q.k > 0 ? 5 * heart * h.jaw * (.85 + .15 * Math.sin(time * 9 + Math.sin(time * 23))) : 0, air: .25 * h.jaw }; }

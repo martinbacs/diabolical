@@ -51,12 +51,18 @@ const claw: Shape = (x, y, z, r) => {
 const limb: Shape = (x, y, z, r) => { r.add(muscle(x, y, z, [0, 0, 0], [1000, 0, 0], 185, 225, 150, 17, .16), SINEW); r.add(ell(x, y, z, 225, 215, 215), BONE, 70); r.add(ell(x - 1000, y, z, 190, 175, 175), BONE, 60); for (let i = 0; i < 4; i++) { const g = i * 1.571 + .5; r.add(hose(x, y, z, [60, cos(g) * 205, sin(g) * 205], [940, cos(g + .9) * 172, sin(g + .9) * 172], 38, 27, 24, .16), CABLE, 20); } for (let i = 0; i < 6; i++) r.add(cone(x, y, z, [130 + i * 148, 190, 0], [90 + i * 148, 330 - 18 * i, -20], 34, 4), BONE, 26); rough(r, x, y, z, .016, 22, 50); };
 
 // ---------- the head. Middle of the skull at the origin
-/** An eye that is a mouth: a burning ball deep in a pit, behind two lids of bone that end in teeth. a turns the slit, open is half its height. */
-const lids = (r: Blend, x: number, y: number, z: number, a: number, R: number, open: number, wide: number, seed: number) => {
-  const c = cos(a), n = sin(a), p = x * c + y * n, q = y * c - x * n, bow = open * max(0, 1 - (p / wide) ** 2) ** .6, l = hypot(p, q * 1.05, z), lid = smax(abs(l - R - 15) - 12, bow - abs(q), 9); if (l > R + 90) return; r.add(l - R + 10, EYE); r.add(max(lid, -z - 60), BONE, 46);
-  // Skin of bone, folded round the pit again and again.
-  { const f = hypot(p / (wide + 14), q / (open + 48)); if (f < 2.1 && r.d < 30 && z > -60) r.d += 11 * (.5 + .5 * sin(f * 17)) * step(.85, 1, f) * step(2.1, 1.3, f); }
-  for (let i = -3; i <= 3; i++) for (const e of [-1, 1]) { const u = (i + .25 * e) * wide / 3.9, b = open * max(0, 1 - (u / wide) ** 2) ** .6, d = sqrt(max(0, (R + 18) ** 2 - u * u - b * b)); r.add(cone(p, q * e, z, [u, b + 7, d], [u * .92, b * (.34 + .3 * h1(i * 3 + e + seed)), d + 13], 9.5, 1.5), TOOTH, 5); }
+/** The pit an eye lies in, with skin of bone folded round it again and again. The eye itself is made apart, finer, so that its lids can move. a turns the slit, open is half its height. */
+const pit = (r: Blend, x: number, y: number, z: number, a: number, R: number, open: number, wide: number) => {
+  const c = cos(a), n = sin(a), p = x * c + y * n, q = y * c - x * n, l = hypot(p, q, z); if (l > R + 110) return; const gap = open + 34, bow = gap * max(0, 1 - (p / (wide + 8)) ** 2) ** .5; r.add(max(smax(abs(l - R - 16) - 12, bow - abs(q), 9), -z - 60), BONE, 46);
+  const f = hypot(p / (wide + 14), q / (open + 48)); if (f < 2.1 && r.d < 30 && z > -60) r.d += 11 * (.5 + .5 * sin(f * 17)) * step(.85, 1, f) * step(2.1, 1.3, f);
+};
+/** The ball of an eye, 48 across its middle. */ const ball: Shape = (x, y, z, r) => { r.add(hypot(x, y, z) - 49, EYE); };
+/** The upper lid, wide open. Turned half round it is the lower one, and the teeth of the two fit between each other. It rolls about x. */
+const lid: Shape = (x, y, z, r) => {
+  const l = hypot(x, y, z), bow = 27 * max(0, 1 - (x / 84) ** 2) ** .6, edge = exp(-(((y - bow - 5) / 5) ** 2)), wrinkle = 2.6 * abs(sin((y - bow) * .19 + .5 * sin(x * .07))) * step(4, 14, y - bow); r.add(max(smax(abs(l - 61 + wrinkle) - 6.5 - 3.5 * edge, bow - y, 5), -z - 26, y - 63), BONE);
+  // Raw flesh on the inside of the rim, and teeth where lashes would be.
+  { const q = max(-1, min(1, x / 80)), b = 27 * max(0, 1 - (q * 80 / 84) ** 2) ** .6, d = sqrt(max(0, 58 ** 2 - (q * 80) ** 2 - b * b)); if (l < 90) r.add(hypot(x - q * 80, y - b + .5, z - d + 3) - 4.2, SINEW, 4); }
+  for (let i = -4; i <= 4; i++) { const u = (i + .25) * 14.6, h = h1(i + 21); if (abs(u) > 58) continue; const b = 27 * (1 - (u / 84) ** 2) ** .6, d = sqrt(max(0, 63 ** 2 - u * u - b * b)), t = 11 + 13 * h * (1 - abs(u) / 90); r.add(cone(x, y, z, [u, b + 7, d], [u * .96, b - t * .55, d + 6], 5.2, 2.6), TOOTH, 3); r.add(cone(x, y, z, [u * .96, b - t * .55, d + 6], [u * .93, b - t, d + 4], 2.6, .5), TOOTH, 1); }
 };
 /** A long finger of bone, knuckle by knuckle, ending in a nail. */
 const finger = (r: Blend, x: number, y: number, z: number, pts: P[], ra: number, rb: number, nail: P, k = 18) => { for (let i = 0; i + 1 < pts.length; i++) { const a = mix(ra, rb, i / (pts.length - 1)), b = mix(ra, rb, (i + 1) / (pts.length - 1)); line2(r, x, y, z, pts[i], pts[i + 1], a, b, k); const q = pts[i + 1]; r.add(ell(x - q[0], y - q[1], z - q[2], b * 1.25, b * 1.2, b * 1.25), BONE, k); } const e = pts[pts.length - 1]; r.add(cone(x, y, z, e, nail, rb * 1.05, 2), TOOTH, 6); };
@@ -72,7 +78,7 @@ const skull: Shape = (x, y, z, r) => {
   d = smax(d, -max(cone(u, y, 0, [15, 4, 0], [43, -132, 0], 7, 25), 262 - z), 10); if (y < -150 && y > -330 && z > 120) d += 9 * abs(sin(atan2(u, z - 90) * 9.5)) * step(-150, -215, y); d = smax(d, -ell(u, y + 345, z - 190, 128, 130, 235), 24); r.add(d * .82, BONE); r.add(ell(u, y + 40, z + 120, 215, 320, 240), SINEW, 40);
   // Grooves worn by weeping, from the eyes to the teeth, and wrinkles packed above the brow.
   if (r.d < 30 && z > 120) { if (y < 0 && y > -260) r.d += 9 * exp(-(((u - 128 - .16 * y - 10 * sin(y * .04)) / 13) ** 2)); if (y > 120 && y < 420) r.d += 6 * abs(sin((y - .52 * u) * .062 + .8 * sin(u * .02))) * step(420, 330, y); }
-  lids(r, u - 168, y - 45, z - 296, .5, 58, 24, 84, sx * 7); lids(r, u, y - 215, z - 312, PI / 2, 62, 25, 104, 3);
+  pit(r, u - 168, y - 45, z - 296, .5, 58, 24, 84); pit(r, u, y - 215, z - 312, PI / 2, 66, 28, 104);
   // Needles, two rows, none like its neighbour.
   for (let i = 0; i < 10; i++) { const g = i * .165 + .05, q = h1(i * 3 + 2 * sx + 5), long = i === 3 ? 215 : 74 + 105 * q * q, a: P = [sin(g) * 124, -226 + 7 * i, 192 + cos(g) * 162]; r.add(cone(u, y, z, a, [a[0] * (.9 + .16 * q), a[1] - long - 34, a[2] + 30 - 30 * q], i === 3 ? 19 : 14, 1.5), TOOTH, 7); } for (let i = 0; i < 6; i++) { const g = i * .25 + .14, a: P = [sin(g) * 92, -236, 170 + cos(g) * 130]; r.add(cone(u, y, z, a, [a[0], a[1] - 60 - 40 * h1(i + 31 * sx), a[2] - 30], 13, 1.5), TOOTH, 6); }
   // Torn cheeks.
@@ -142,14 +148,28 @@ const gullet: Shape = (x, y, z, r) => { // one hoop of cartilage and the wet fol
   r.d = max(r.d, l - THROAT - 72); rough(r, x, y, z, .03 * mid, 9, 20);
 };
 /** A sphincter of teeth with a hole in the middle. */
-const iris: Shape = (x, y, z, r) => { const l = hypot(x, y), a = atan2(y, x), n = round(a / (PI / 7)), g = n * PI / 7; r.add((hypot(max(0, 178 - l), z) - 40 - 8 * abs(sin(a * 14))) * .8, SINEW); r.add(cone(x, y, z, [cos(g) * 172, sin(g) * 172, 0], [cos(g) * (92 + 10 * (abs(n) % 2)), sin(g) * (92 + 10 * (abs(n) % 2)), -34], 30, 4), TOOTH, 12); r.add(cone(x, y, z, [cos(g) * 188, sin(g) * 188, 20], [cos(g) * 128, sin(g) * 128, 40], 16, 2), TOOTH, 9); rough(r, x, y, z, .04, 6, 14); };
+const iris: Shape = (x, y, z, r) => { // a wall of muscle drawn together round a hole of radius 84, pleated like something that swallows
+  const l = hypot(x, y), a = atan2(y, x), k = max(0, min(1, (l - 100) / 170)), pull = 1 - k, pleat = abs(sin(a * 13 + .6 * sin(a * 3))) ** .7, bulge = 20 + 34 * sin(min(1, k * 1.25) * PI) + 10 * pull;
+  r.add(max(abs(z - 26 * k) - bulge + 13 * (1 - pleat) * (.35 + pull) + 4 * sin(l * .16 + 2 * sin(a * 5)), 110 - l) * .62, SINEW); r.add((hypot(l - 118, z - 6) - 25 - 6 * pleat) * .75, SINEW, 18);
+  // Three rows of teeth, the inner ones longest, none like its neighbour.
+  for (const [N, R, T, Z, w, o] of [[17, 112, 90, 12, 11, 0], [17, 128, 104, 30, 10, .5], [23, 158, 146, 62, 9, .2]]) { const n = round(a / (2 * PI / N) - o) + o, g = n * 2 * PI / N, h = h1(((round(n - o) + N) % N) + N), t = T + 8 * h; r.add(cone(x, y, z, [cos(g) * R, sin(g) * R, Z - 8], [cos(g) * t, sin(g) * t, Z + 16 + 10 * h], w, 1.2), TOOTH, 5); }
+  // Cords that hold it to the wall.
+  for (let i = 0; i < 7; i++) { const g = i * .8976 + .2; r.add(path(x, y, z, [[cos(g) * 268, sin(g) * 268, 78], [cos(g + .16) * 205, sin(g + .16) * 205, 66], [cos(g + .05) * 150, sin(g + .05) * 150, 34]], 13, 7, 8, .12), i % 3 ? SINEW : CABLE, 14); }
+  r.d = max(r.d, 86 - l); rough(r, x, y, z, .03, 5, 12);
+};
 /** Half the way closed by a slab of tongue. It fills everything under y=-6. */
-const flap: Shape = (x, y, z, r) => { const edge = y + 34 + 12 * sin(x * .045) + 6 * sin(x * .11); r.add(smax(max(abs(z + 20 * cos(x * .012)) - 34 - 8 * abs(sin(x * .05)) + 5 * sin(y * .12), hypot(x, y) - THROAT - 25), edge, 34) * .8, SINEW); const n = round(x / 38); if (abs(n) < 6) { r.add(cone(x, y, z, [n * 38, -44, 14], [n * 38 + 4 * sin(n * 3), -8 - 12 * h1(n + 9), 22], 13, 2), TOOTH, 9); r.add(ell(x - n * 38, y + 88 + 16 * (abs(n) % 2), z - 38, 13, 18, 12), BONE, 10); } for (let i = 0; i < 4; i++) r.add(path(x, y, z, [[-180 + 120 * i, -230, 34], [-120 + 80 * i, -140, 46], [-150 + 100 * i, -52, 36]], 13, 6, 9, .16), CABLE, 9); rough(r, x, y, z, .035, 8, 18); };
+const flap: Shape = (x, y, z, r) => {
+  const lip = -20 - 9 * abs(sin(x * .03)) - 5 * sin(x * .083 + 1), dep = max(0, lip - y), strand = abs(sin(x * .075 + .9 * sin(y * .02))), thick = 26 + 30 * sin(min(1, dep / 150) * PI * .5) - 11 * (1 - strand) * min(1, dep / 40) + 4 * sin(dep * .13); r.add(smax(max(abs(z - 14 * cos(x * .012)) - thick, hypot(x, y) - THROAT - 45), y - lip, 26) * .7, SINEW);
+  // The edge is a swollen lip with a row of teeth standing on it.
+  r.add((hypot(y - lip + 12, z - 6 - 14 * cos(x * .012)) - 21 - 4 * strand) * .75, SINEW, 14); const n = round(x / 27), h = h1(n + 40); if (abs(n) < 9) { r.add(cone(x, y, z, [n * 27, lip - 8, 16], [n * 27 + 9 * (h - .5), -8 - 5 * h, 30 + 8 * h], 11, 1.2), TOOTH, 6); const m = round(x / 27 - .5) + .5; r.add(cone(x, y, z, [m * 27, lip - 30, 34], [m * 27, lip - 10 + 6 * h1(m + 9), 62], 10, 1.2), TOOTH, 6); }
+  for (let i = 0; i < 5; i++) r.add(path(x, y, z, [[-210 + 105 * i, -250, 60], [-150 + 74 * i, -150, 66], [-170 + 84 * i, -56, 44]], 15, 7, 9, .12), i % 2 ? SINEW : CABLE, 14); rough(r, x, y, z, .03, 6, 14);
+};
 
 export const PARTS: Record<string, Part> = {
   arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 }, palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 },
   claw: { shape: claw, lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 }, limb: { shape: limb, lo: [-260, -300, -270], hi: [1220, 380, 270], cell: 17 },
   skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 }, jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
+  ball: { shape: ball, lo: [-56, -56, -20], hi: [56, 56, 56], cell: 4.6 }, lid: { shape: lid, lo: [-84, -16, -34], hi: [84, 74, 84], cell: 3 },
   body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
-  halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 9 }, iris: { shape: iris, lo: [-260, -260, -60], hi: [260, 260, 70], cell: 7 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 30, 80], cell: 7 },
+  halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 9 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
 };
