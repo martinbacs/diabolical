@@ -31,6 +31,7 @@ void paint(){
   float h=1.22-length(vec2(q.x*(1.+up*.12),q.y>0.?q.y*.46:q.y))+(n-.5)*(.55+up*.75);h-=sinew(vec2(q.x*1.7+s*9.,v.y*1.1-T*3.6))*.5;vec4 f=ramp(h);
   if(r<5.5){ // small ones stay apart from each other: little skulls, lit from inside, no long flames
    float l=min(length((v-vec2(0.,.15))/vec2(.86,.82)),length((v+vec2(0.,.5))/vec2(.55,.5)));f=ramp(min((1.12-l)*2.+(n-.5)*.35,1.1));vec2 e=vec2(abs(v.x)-.34,v.y-.08);if(length(e/vec2(.24,.26))<1.||abs(v.x)<.3&&abs(v.y+.55)<.13)f=vec4(uFire*.05,1.);}
+  else if(r<7.)f=ramp(h*1.2+.12); // a coal: too small for a face, so it is all heat
   else{vec2 u=rot(.3*sin(T*2.6+s*20.))*v*1.06;float bite=.5+.5*sin(T*7.+s*9.),skull=min(blob(u-vec2(0.,.26),vec2(.7,.66)),min(blob(vec2(abs(u.x)-.36,u.y+.12),vec2(.3,.22)),max(abs(u.x)/(.42+.18*(u.y+.6)),abs(u.y+.52+.1*bite)/(.42+.1*bite))));
    if(skull<1.){float hole=holes(u,bite),crack=abs(vn(u*3.3+s*40.)-.5),edge=smoothstep(.62,1.,skull);vec3 bone=mix(vec3(.018,.01,.012),uFire*.42,edge*(.35+.65*smoothstep(-.7,.6,-u.y)));bone+=uFire*1.1*step(crack,.035)*(1.-edge);
     if(hole<1.)bone=u.y>-.12&&hole<.3?mix(warm,vec3(1.,.86,.62),.55)*2.6:hole<.62?uFire*1.25:uFire*.28;else if(hole<1.22)bone=vec3(.004,.001,.003);f=vec4(bone,1.);}}
