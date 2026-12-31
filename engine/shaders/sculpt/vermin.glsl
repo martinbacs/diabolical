@@ -74,5 +74,9 @@ vec2 blister(vec3 p){ // a sack of burning water with a child's face pressed aga
  return rough(r,p,8.,.03);
 }
 vec2 map(vec3 p){return uPiece==0?mound(p):uPiece==1?spike(p):uPiece==2?tick(p):uPiece==3?sty(p):uPiece==4?orb(p):uPiece==5?lid(p):uPiece==6?lash(p):uPiece==7?barb(p):uPiece==8?molar(p):uPiece==9?root(p):blister(p);}
+#define skin plainSkin
 #include "skin.glsl"
+#undef skin
+// Paler than the giant they live on, and hot along their outline, so that they stand out from its skin at any size.
+void skin(vec3 p,vec3 n,float m,float ao,float cav,out vec3 a,out float g,out float e){plainSkin(p,n,m,ao,cav,a,g,e);if(m>4.5&&m<5.5)return;float l=dot(a,vec3(.3,.6,.1));a=min(mix(vec3(l),a,.72)*(m>1.5&&m<3.5?2.1:1.55)+.015,vec3(.95));float r=1.-abs(n.z);e=max(e,.34*r*r*r*smoothstep(-.6,.5,n.y+.2));}
 #include "bake.glsl"

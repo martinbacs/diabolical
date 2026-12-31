@@ -70,7 +70,7 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 | Turning | 1337..1693 | Waves of the new creatures. The second kind comes in here. |
 | Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. The third kind sits on the ribs. |
 | Crown | halo | The same flat palm comes back, and hooks hang from the fingers of the crown. |
-| Swallowed | throat | A creature of its own in place of the moths. |
+| Swallowed | throat | No creatures: they made it hard to tell what to dodge. |
 
 **Who owns what.** The hook, its cable, poses and movement: `game/player` (hero). The creatures: `game/colossus/vermin/` (enemies). `CrownFight.ts` and the places of its hooks: boss fights. Everything else here, and where all of it stands on the road: the zone.
 
