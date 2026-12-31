@@ -6,6 +6,7 @@ import sheet from '../game/audio/tracks.json';
 import { SOUNDS } from '../tools/audio/sounds';
 import zone from '../tools/audio/zone';
 import boss from '../tools/audio/boss';
+import gates, { unseen } from '../tools/audio/gates';
 
 describe('music timing', () => {
   it('plays the intro once, then repeats the loop', () => { expect(position(1, 0, 4, 10)).toBe(1); expect(position(9.5, 0, 4, 10)).toBe(9.5); expect(position(11, 0, 4, 10)).toBe(5); expect(position(17, 0, 4, 10)).toBe(5); });
@@ -16,6 +17,7 @@ describe('music timing', () => {
 describe('audio files', () => {
   const names = readdirSync('assets/audio/sfx').map(f => f.replace(/\.\w+$/, ''));
   it('has every take of every sound, and rules for each', () => { expect(Object.keys(EFFECTS).sort()).toEqual(Object.keys(SOUNDS).sort()); expect(names.sort()).toEqual(Object.entries(SOUNDS).flatMap(([n, s]) => Array.from({ length: s.takes }, (_, i) => n + (i + 1))).sort()); });
-  it('has a timing sheet that matches the scores', () => { for (const [id, t] of Object.entries({ zone, boss })) { const s = sheet.tracks[id as 'zone']; expect(s.bpm).toBe(t.bpm); expect(s.sections).toEqual(t.sections); expect(existsSync(`assets/audio/${id}.mp3`)).toBe(true); } });
-  it('stays small enough for a web page', () => { let n = 0; for (const f of ['zone.mp3', 'boss.mp3', 'ambience.mp3', ...readdirSync('assets/audio/sfx').map(x => `sfx/${x}`)]) n += readFileSync(`assets/audio/${f}`).length; expect(n).toBeLessThan(12e6); });
+  it('has a timing sheet that matches the scores', () => { for (const [id, t] of Object.entries({ zone, boss, gates })) { const s = sheet.tracks[id as 'zone']; expect(s.bpm).toBe(t.bpm); expect(s.sections).toEqual(t.sections); expect(existsSync(`assets/audio/${id}.mp3`)).toBe(true); } });
+  it('has a blurred twin of the third track, bar for bar the same', () => { expect(existsSync(`assets/audio/${sheet.tracks.gates.unseen}.mp3`)).toBe(true); expect([unseen.bpm, unseen.bars, unseen.sections]).toEqual([gates.bpm, gates.bars, gates.sections]); });
+  it('stays small enough for a web page', () => { let n = 0; for (const f of ['zone.mp3', 'boss.mp3', 'gates.mp3', 'gatesUnseen.mp3', 'ambience.mp3', ...readdirSync('assets/audio/sfx').map(x => `sfx/${x}`)]) n += readFileSync(`assets/audio/${f}`).length; expect(n).toBeLessThan(12e6); });
 });

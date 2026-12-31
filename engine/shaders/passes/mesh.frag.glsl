@@ -1,13 +1,19 @@
 #include "../common/noise.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO,vW,vN,vON;in float vAO;flat in int vM;
-uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim;
+uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
+#ifdef GHOST
+#include "psi.glsl"
+#endif
 struct Skin{vec2 n;float ao,g,f;vec3 c;};
 Skin at(vec2 u){vec4 a=texture(uHA,u),b=texture(uHB,u),c=texture(uHC,u);return Skin(a.xy/max(a.a,.01),c.g,b.a,c.a,b.rgb*b.rgb);}
 // Laid on from the side the surface faces most; the edges between sides are torn by noise.
 vec3 lay(float size,float k,vec3 n,inout float ao,inout vec3 al,inout float gl,out float fl){vec3 w=abs(vON);w.x*=.9;vec3 q=vO/size;w+=.16*(vn3(q*5.)-.5);vec3 t,b;vec2 u;if(w.z>w.x&&w.z>w.y){u=q.xy;t=vec3(1,0,0);b=vec3(0,1,0);}else if(w.y>w.x){u=q.xz;t=vec3(1,0,0);b=vec3(0,0,1);}else{u=q.zy;t=vec3(0,0,1);b=vec3(0,1,0);}Skin s=at(u);ao*=mix(1.,s.ao,k);al=mix(al,al*(.12+4.6*s.c),k);gl=mix(gl,s.g,k*.6);fl=s.f;return n+(t*s.n.x+b*s.n.y)*k;}
 void main(){
+#ifdef GHOST
+ if(ghost())return;
+#endif
  vec3 n=normalize(vN),on=vec3(0),V=vW-uEye;float w=-dot(V,uCamera[2]),px=w/uFar/max(uUnit,1e-4)*.6;int m=vM;
  vec3 al=vec3(1);float ao=vAO*vAO,gl=.6,em=0.,fl=0.,f1,f2,f3;bool plain=m==5||m==7||m==8;// A gate in the throat is bare muscle, so that its shape reads at once.
  bool gate=uDim>1.;float kt=(m==4?.25:m==3?.4:1.)*(gate?.3:1.);
@@ -20,7 +26,7 @@ void main(){
  else if(m==3){c=mix(vec3(.02,.02,.028),vec3(.09,.085,.1),r);gl=.95;}
  else if(m==4){c=mix(vec3(.28,.2,.13),vec3(.8,.72,.55),r);gl=.9;}
  else if(m==5){float v=vn3(vO*.05+vec3(0,-uT*.7,uT*.2)),v2=vn3(vO*.14+vec3(uT*.3,-uT*1.6,0));em=.35+.65*smoothstep(.35,.75,v*.6+v2*.4);c=vec3(.1,.02,.01);ao=1.;}
- else if(m==8){float v=vn3(vO*.006+vec3(0,-uT*.35,0)),v2=vn3(vO*.019+vec3(uT*.2,-uT*.8,0));em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;}
+ else if(m==8){float q=uTile<100.?pow(210./uTile,2.):1.,v=vn3(vO*.006*q+vec3(0,-uT*.35,0)),v2=vn3(vO*.019*q+vec3(uT*.2,-uT*.8,0));/* small bodies burn in small patches */em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;}
  else{ // An eye: a wet ball with a burning well in it, a slit across the opening of the lids. It looks where the camera looks, which is always him.
   float h=uHeat.x;vec3 u=normalize(vO);
   mat3 M=mat3(uModel);vec3 him=(uEye-uCamera[2]*uFar-uModel[3].xyz)*M,g=normalize(normalize(him)*vec3(.8,.8,1.)+vec3(0,0,.45)),v=normalize((uEye-vW)*M);
@@ -31,7 +37,8 @@ void main(){
    float web=smoothstep(.1,.0,abs(vn(u.xy*7.+3.*vn(u.yx*4.))-.5));c=mix(vec3(.12,.035,.045),vec3(.3,.01,.015),web)*smoothstep(.75,.95,d)*(1.-.5*smoothstep(.9,1.2,d));
    em=iris*step(.02,h)*(.18+.8*h)*(.32+.75*fib)*mix(1.25,.5,smoothstep(.12,.8,d));em=max(em,h*.98*smoothstep(1.7,1.12,slit)*smoothstep(.95,1.1,slit)*smoothstep(.8,.5,d));}
   else{float w2=vn3(u*4.+uT*.1);c=vec3(.12,.02,.02)*w2;em=smoothstep(.62,.8,w2)*.55*max(0.,2.+h);n=normalize(n+.8*(vec3(w2,r,r2)-.5));}}
+ if(uPale>0.){c=mix(c,vec3(.34,.35,.42)*(.55+.9*r2),uPale);al=mix(al,vec3(1.3*max(al.r,al.g)),uPale);em*=1.-uPale;}// Not real yet: ash all through, and nothing in it burns.
  n=normalize(n+on*1.05);vec3 e=n*uCamera;if(e.z<.03)e.z=.03;e=normalize(e);
  // Depth is squeezed the further away it is, so light still reaches the giant. Clouds swallow what is low.
  float z=(uFar-w)*uUnit;z=z<0.?-170.*log(1.-z/170.):min(z,95.);z-=1100.*smoothstep(uFog.x,uFog.y,vW.y+260.*(fbm(vW.xz*.0011+uT*.02)-.5));
- o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(m)/8.,fl);}
+ o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:m)/8.,fl);}
