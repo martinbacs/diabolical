@@ -3,15 +3,19 @@ import { DROPS, NUKE, type Gun, type Shot, type Weapon } from '../weapons'; impo
 const { sin, cos, PI, hypot, min, max } = Math; const DARK = 1, BONE = 3, TEAL = 5, LIGHT = 6;
 /** Missiles and seekers. Flames are drawn by drawFlames, the rifle's pulse by the hero himself. */
 export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
-  const L = hypot(s.vx, s.vy) || 1, x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; if (s.gun!.id === 'missile') {
-    // A spike of black steel around a cell of his light. Its fins are blades, and it leaves a hard, stuttering flame.
-    const k = .7 + .3 * sin(s.t * 70), at = (a: number, b: number, z = 52): V => [X + x * a - y * b, Y + y * a + x * b, z]; r.part(at(-7, 0), 2.6, at(5, 0), 2.3, DARK); r.part(at(5, 0), 2.2, at(11, 0), .3, BONE); r.part(at(-3, 0, 55), 1.1, at(3, 0, 55), 1.1, LIGHT, 0, 1);
-    for (const d of [-1, 1]) r.part(at(-4, d * 1.5), 1.2, at(-9.5, d * 5), .3, TEAL); r.part(at(-8, 0, 51), 2.3, at(-14 - 9 * k, 0, 50), .3, LIGHT, 0, 1); for (const d of [-1, 1]) r.part(at(-8, d * .8, 50), 1, at(-12 - 5 * k, d * 3.2 * k, 50), .2, LIGHT, 0, .7);
-  } else if (s.tail) {
-    // Something alive: a pale head with a hook for a jaw, and a thread of light that swims after it.
-    const p: [number, number][] = [[s.x, s.y], ...s.tail]; for (let i = 1; i < p.length; i++) { const u = i / 9, w = (q: number) => sin(s.t * 34 - q * 1.1) * 2.4 * min(1, q / 3), [ax, ay] = p[i - 1], [bx, by] = p[i]; r.part([ox + ax - y * w(i - 1), G + ay + x * w(i - 1), 50], max(.25, 1.7 * (1 - u)), [ox + bx - y * w(i), G + by + x * w(i), 50], max(.2, 1.7 * (1 - u) - .2), LIGHT, 0, 1 - .7 * u); }
-    r.part([X - x * 3, Y - y * 3, 53], 2.2, [X + x * 2, Y + y * 2, 53], 1.5, BONE); for (const d of [-1, 1]) r.part([X + x * 2 - y * d * 1.4, Y + y * 2 + x * d * 1.4, 53], .9, [X + x * 6.5 - y * d * .4, Y + y * 6.5 + x * d * .4, 53], .25, BONE);
+  const L = hypot(s.vx, s.vy) || 1, x = s.vx / L, y = s.vy / L, X = ox + s.x, Y = G + s.y; if (s.gun!.id === 'missile') rocket(r, X, Y, x, y, 1.25, s.t);
+  else if (s.tail) {
+    // Short puffs of exhaust stay behind on the way it came, so that its turns can be seen. They stand still and never join up: a line that wags makes it an animal.
+    for (let i = 2; i < s.tail.length - 1; i += 2) { const [ax, ay] = s.tail[i], [bx, by] = s.tail[i + 1], u = i / 9; r.part([ox + ax, G + ay, 48], 1.3 - u * .7, [ox + bx, G + by, 48], 1.1 - u * .7, LIGHT, 0, .75 - .7 * u); }
+    rocket(r, X, Y, x, y, .92, s.t);
   }
+}
+/** A rocket: pointed nose, straight body with a band of his light, fins and a hard flame. k: size. The seeker's is the small one. */
+function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number, t: number) {
+  const f = .7 + .3 * sin(t * 70), at = (a: number, b: number, z = 52): V => [X + (x * a - y * b) * k, Y + (y * a + x * b) * k, z], w = 2.3 * k;
+  r.part(at(-7, 0), w, at(4, 0), w, DARK); r.part(at(4, 0), w, at(11, 0), .3, BONE); r.part(at(1.6, 0, 55), 1.5 * k, at(2.6, 0, 55), 1.5 * k, LIGHT, 0, 1);
+  for (const d of [-1, 1]) { r.part(at(-3.5, d * 1.6), 1.1 * k, at(-9.5, d * 6), .5, TEAL); r.part(at(-9.5, d * 6), .5, at(-8, d * 1.4), .9 * k, TEAL); }
+  r.part(at(-8.5, 0, 51), 1.9 * k, at(-13 - 7 * f, 0, 50), .3, LIGHT, 0, 1);
 }
 /** Cold fire: a jet of puffs that swell as they go out, close enough together to be one flame. Call it first, so that enemy fire is drawn over it. */
 export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) { for (const s of shots) if (s.gun?.id === 'flame') for (let i = 2; i >= 0; i--) { const back = i * s.gun.gap / 3, t = s.t - back, u = min(1, t / s.gun.life!); if (t >= 0) m.cold(ox + s.x - s.vx * back, G + s.y - s.vy * back + 5 * u * u, 5 + 9 * u, s.vx, s.vy, u, s.x * .013 + s.y * .017 - s.t * 4 + i * .37); } }
@@ -19,7 +23,7 @@ export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) { for
 export function drawLoaded(r: Limbs, w: Weapon, m: V, x: number, y: number, t: number) {
   const at = (a: number, b: number, z = 58): V => [m[0] + x * a - y * b, m[1] + y * a + x * b, z]; if (w.id === 'flame') { const k = .6 + .4 * sin(t * 23) * sin(t * 13.7); for (const d of [-1, 1]) r.part(at(-3, d * 1.8), .9, at(1.5, d * 2.4), .4, BONE); r.part(at(0, 0, 60), 1.2, [m[0] + x * 2, m[1] + y * 2 + 2.5 + 2 * k, 60], .2, LIGHT, 0, .9); }
   else if (w.id === 'missile') { r.part(at(-4, 0), 2.4, at(1, 0), 2.4, DARK); r.part(at(1, 0), 1.9, at(5.5, 0), .3, BONE); r.part(at(-1, 0, 61), .8, at(1, 0, 61), .8, LIGHT, 0, .8); }
-  else if (w.id === 'seeker') for (let i = -1; i <= 1; i++) { const a = i * .55 + .12 * sin(t * 5 + i * 2); r.part(at(-1, i * 1.3), .9, at(-1 + 6 * cos(a), i * 1.3 + 6 * sin(a)), .25, i ? BONE : LIGHT, 0, i ? 0 : 1); }
+  else if (w.id === 'seeker') for (const d of [-1, 1]) { r.part(at(-4, d * 1.9), 1.5, at(1.5, d * 1.9), 1.6, DARK); r.part(at(1.5, d * 1.9), 1.4, at(5.5, d * 1.9), .3, BONE); r.part(at(-1.5, d * 1.9, 61), .7, at(-.5, d * 1.9, 61), .7, LIGHT, 0, .9); }
 }
 /** Something that lies there for him: the thing itself, held up in a claw of bone, turning slowly in its own light. */
 export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: number, t: number, fade: number) {
@@ -28,7 +32,7 @@ export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: 
   if (what === 'rifle') { r.part(p(-9, -1), 1.9, p(3, 0), 1.7, DARK); r.part(p(3, 0), 1, p(11, .5), .8, TEAL); r.part(p(-3, -1), 1.3, p(-5, -5), .8, DARK); r.part(p(-4, .4, 44), .7, p(3, .6, 44), .7, LIGHT, 0, 1); }
   else if (what === 'flame') { r.part(p(-7, -3), 2.6, p(0, -2), 2, DARK); r.part(p(0, -2), 1.5, p(5, 0), 1.7, BONE); m.cold(x + 8, h + 5, 6, 1, 2.2, .35, .3); }
   else if (what === 'missile') { r.part(p(-7, -4), 2.6, p(2, 1), 2.4, DARK); r.part(p(2, 1), 2.2, p(9, 5), .3, BONE); r.part(p(-5, -1), 1, p(-10, 0), .3, TEAL); r.part(p(-5, -5), 1, p(-6, -9), .3, TEAL); r.part(p(-3, -1.8, 44), 1, p(0, 0, 44), 1, LIGHT, 0, 1); }
-  else if (what === 'seeker') { for (let i = 0; i < 9; i++) { const a = t * 2.4 - i * .62, b = a - .62, R = 7.5 - i * .45; r.part(p(cos(a) * R, sin(a) * R), 2 - i * .19, p(cos(b) * (R - .45), sin(b) * (R - .45)), 1.8 - i * .19, i ? LIGHT : BONE, 0, i ? 1 - i * .07 : 0); } }
+  else if (what === 'seeker') for (const [a, b] of [[-3, 3.5], [2, -2.5]]) { const q = (u: number, v: number, z = 42) => p(a + u * .9 - v * .42, b + u * .42 + v * .9, z); r.part(q(-6, 0), 1.7, q(3, 0), 1.9, DARK); r.part(q(3, 0), 1.7, q(8.5, 0), .3, BONE); for (const d of [-1, 1]) r.part(q(-3.5, d), 1, q(-8.5, d * 4.4), .5, TEAL); r.part(q(.4, 0, 46), 1.1, q(1.2, 0, 46), 1.1, LIGHT, 0, 1); }
   else { const k = .5 + .5 * sin(t * 4.4); r.part(p(0, 0, 38), 5.4, p(0, .1, 38), 5.4, DARK); r.part(p(0, 0, 45), 2.4 + k, p(0, .1, 45), 2.4 + k, LIGHT, 0, 1); for (let i = 0; i < 6; i++) { const a = i * PI / 3 + t * .5; r.part(p(cos(a) * 5, sin(a) * 5, 40), 1.3, p(cos(a) * 9.5, sin(a) * 9.5, 40), .25, BONE); } }
 }
 /** A missile that has burst. t: seconds since. */
