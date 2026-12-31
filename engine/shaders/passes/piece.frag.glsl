@@ -1,6 +1,6 @@
 #include "../common/noise.glsl"
 #include "../common/living.glsl"
-in vec2 L;uniform sampler2D uA,uB,uC;uniform vec4 uView,uBox,uPose;uniform vec2 uRes;uniform float uMirror,uT,uZ,uGrid,uInner,uWarp,uDisp,uFlail,uKeen;uniform vec2 uLip;
+in vec2 L;uniform sampler2D uA,uB,uC;uniform vec4 uView,uBox,uPose;uniform vec2 uRes;uniform float uMirror,uT,uZ,uGrid,uInner,uWarp,uDisp,uFlail,uKeen,uChar;uniform vec2 uLip;
 #include "../common/wounds.glsl"
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 vec2 wp(vec2 l){ // tissue never quite stops moving
@@ -20,6 +20,13 @@ void main(){
  vec4 b=textureLod(uA,k,0.);if(b.a<.9)b=a,k=s; b/=b.a;
  vec2 n=b.xy*vec2(uMirror,1);float c=cos(uPose.z),q=sin(uPose.z);n=mat2(c,q,-q,c)*n;float z=a.z/a.a+uZ;
  gl_FragDepth=clamp(.5-z/1200.,0.,1.);vec2 l=uBox.xy+(k*2.-1.)*uBox.zw,t=texel(l,uPose.w),kt=(t-uBox.xy)/uBox.zw*.5+.5;if(textureLod(uA,kt,0.).a<.9)kt=k;o0=vec4(n,z,1);o1=textureLod(uB,kt,0.);o2=textureLod(uC,k,0.);if(uKeen<.5||own)living(t,o0,o1,o2);if(uTorn>0.)wounds(t,mat2(c,q,-q,c)*mat2(uMirror,0,0,1),o0,o1,o2);
+ if(uChar>0.&&(uKeen<.5||own)){ // burnt: from the hollows outwards the bone is coal, and a low red heat is left in its cracks
+  float g=lum(o1.rgb),low=vn(t*2.3+5.),c0=clamp(uChar*1.9-low*.9-o2.y*.25*(1.-uChar),0.,1.),r0=1.-abs(2.*vn(t*5.+2.*vn(t*3.))-1.),crack=pow(r0,16.)*c0*step(o2.x,.3);
+  o1.rgb=mix(o1.rgb,vec3(.13,.1,.115)*(.35+1.5*g),c0*.94);o1.a=mix(o1.a,.75,c0);o2.x=max(o2.x,crack*.42*(.7+.3*sin(uT*1.3+low*9.)));
+ }
+ if(uChar<0.&&(uKeen<.5||own)){ // burnt clean: white bone, with soot in every hollow
+  float g=lum(o1.rgb),soot=smoothstep(.75,.3,o2.y)*.8+pow(1.-abs(2.*vn(t*4.+2.*vn(t*3.+9.))-1.),14.)*.7;o1.rgb=mix(o1.rgb,mix(vec3(.8,.75,.68)*(.62+.45*g),vec3(.1,.07,.07),clamp(soot,0.,1.)),-uChar*(1.-step(.5,o2.x)));
+ }
  if(uKeen>0.){ // calm, pale, and hot along its edge, most where the edge looks up
   float g=lum(o1.rgb*o1.rgb),up=smoothstep(-.6,.7,n.y),rim=1.-min(min(here(S+gx),here(S-gx)),min(here(S+gy),here(S-gy)));o0.w=1.+uKeen*(own?mix(.62,.85,lip):1.);
   if(own){vec3 al=o1.rgb*o1.rgb;float k=uKeen*lip;o1.rgb=mix(o1.rgb,sqrt(clamp(al*vec3(1.5,.4,.3)+vec3(.13,.008,.004)*o2.y,0.,1.)),k);/* the end that strikes glows, in patches, like iron out of the fire */up=k*(.45+.75*vn(S*5.+vec2(0.,uT*1.3)));}

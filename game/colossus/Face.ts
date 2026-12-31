@@ -48,7 +48,7 @@ export class Face {
   /** Which eye that is: the nearest at first; when that one is gone, the one in its forehead. */ which(f: Crown.Fight) { return f.phase === 0 ? f.side < 0 ? 1 : 0 : 2; }
   /** The hole where its eye was, once it burns. */ hole(f: Crown.Fight): V3 | null { return this.form(f) === 1 && this.burst >= 0 ? this.on(this.look(f, 0), [this.burst ? 184 : -184, 44, 250]) : null; }
   /** Between its teeth, in the world. */ mouth(f: Crown.Fight, end = 0): V3 { return this.on(this.look(f, end), [0, -150, 270]); }
-  /** Which of its three faces it wears: whole, broken open where its eye burst, or naked horn and teeth. The new one shows once the picture is covered. */ form(f: Crown.Fight) { return f.change > UNDER ? f.phase - 1 : f.phase; }
+  /** Which of its three faces it wears: whole, broken open where its eye burst, or naked horn and teeth. The new one shows once the picture is covered. */ form(f: Crown.Fight) { return f.phase - +(this.old && f.phase > 0); } /** The picture has not covered it yet. */ old = false;
   draw(f: Crown.Fight, clear: Clear, g: Blood, end: number): Mesh[] {
     const q = this.look(f, end), out: Mesh[] = [], t = this.t, bite = f.attacks.find(a => a.kind === 'bite'), axis = (low = 0): [V3, V3, V3] => { const o = this.on(q, [0, 0, 0], low); return ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map(a => { const p = this.on(q, a, low); return [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; }) as [V3, V3, V3]; };
     if (q.y > -330) {
@@ -67,5 +67,5 @@ export class Face {
     return out;
   }
 }
-const SKULLS = ['skull', 'skull-torn', 'skull-bare']; /** Seconds of the pause between two phases that are left when its face changes. */ const UNDER = 1.75;
+const SKULLS = ['skull', 'skull-torn', 'skull-bare'];
 /** From the front of its mouth to the middle of its head. */ export const REACH = 104; const DIGIT = .85;
