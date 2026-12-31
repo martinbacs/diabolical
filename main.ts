@@ -35,7 +35,7 @@ function each() {
   for (const e of run.heard) {
     if (run instanceof Unseen) { audio.play(DEEP_SOUND[e.kind] ?? e.kind, e.x); if (e.kind === 'bossRise') say('The Choir', 3); if (e.kind === 'choirWake') say('The Watcher', 3); if (e.kind === 'manyWake') say('The Many', 3); continue; }
     audio.play(e.kind, e.x, e.level); if (e.kind === 'phase') audio.phase(e.x); if (e.kind === 'bossRise') audio.phase(run.fight?.phase ?? 0); if (run instanceof Colossus) { if (e.kind === 'giantRoar' && run.climb.part === 'reveal') say('The One Who Kneels', 3.6); if (e.kind === 'crown') { audio.phase(e.x); say(run.boss!.phase); } if (e.kind === 'phase') say(run.boss!.phase); if (e.kind === 'worldTurn') void audio.prepare('boss'); continue; } if (e.kind === 'checkpoint' && run.checkpoint === CHECKPOINTS.length - 1) void audio.prepare('boss');
-    if (e.kind === 'checkpoint') say('The candle takes your name'); if (e.kind === 'phase') say(run.boss!.phase); if (e.kind === 'bossRise') say(run.boss!.name, 3.4); if (e.kind === 'clear') say('The road opens'); } run.heard.length = 0;
+    if (e.kind === 'clawKey') say('E throws the claw', 4); if (e.kind === 'checkpoint') say('The candle takes your name'); if (e.kind === 'phase') say(run.boss!.phase); if (e.kind === 'bossRise') say(run.boss!.name, 3.4); if (e.kind === 'clear') say('The road opens'); } run.heard.length = 0;
   hud.classList.toggle('away', run instanceof Run && (!!run.last || !!run.grasp) || run instanceof Colossus && run.scene === 'cast');
   arms.show(run.kit, run.hero); run.kit.endless = admin.on && admin.nukes;
   const b = run.boss, k = `${run.health}/${run.max}/${b?.share}/${b?.phase}`; if (k !== shown) {

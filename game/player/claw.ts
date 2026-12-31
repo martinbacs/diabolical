@@ -22,10 +22,10 @@ export function drawClaw(r: Limbs, c: Claw, from: V, ox: number, G: number) {
   const open = c.state === 'out' ? 1 : c.load || c.state === 'held' ? .1 : .5, turn = atan2(uy, ux); r.part([X - ux * 6, Y - uy * 6, 60], 2.4, [X - ux, Y - uy, 60], 1.7, 1, 3); r.part([X - ux * 4, Y - uy * 4, 62], 1.1, [X - ux * 2, Y - uy * 2, 62], 1, 6, 0, 1);
   for (const s of [-1, 0, 1]) { const p = turn + s * (.62 + .5 * open), q = turn - s * (.62 - .75 * open), k: V = [X + cos(p) * 6.5, Y + sin(p) * 6.5, 61 - abs(s)]; r.part([X - ux * 2, Y - uy * 2, 60], 1.7, k, 1.5, 2); r.part(k, 1.5, [k[0] + cos(q) * 6.5, k[1] + sin(q) * 6.5, 61], .35, 3); }
 }
-/** A ring of old iron through a strap of hide, for places that have none of their own. x, y: where the claw bites. lit: 1 when the claw would go there. pull: how hard he hangs in it, sideways. */
-export function drawRing(r: Limbs, x: number, y: number, t: number, lit = 0, pull = 0, long = 26) {
-  const a = sin(t * 1.3 + x) * .07 + pull, R = 5.8, cx = x, cy = y + R - .5, up = cy + R, hang: V = [cx + sin(a) * long, up + cos(a) * long, 26], knot: V = [cx + sin(a) * 6, up + 5, 31];
+/** A ring of old iron through a strap of hide, for places that have none of their own. big: above 1 also worn pale, for dark places. x, y: where the claw bites. lit: 1 when the claw would go there. pull: how hard he hangs in it, sideways. */
+export function drawRing(r: Limbs, x: number, y: number, t: number, lit = 0, pull = 0, long = 26, big = 1) {
+  const a = sin(t * 1.3 + x) * .07 + pull, R = 5.8 * big, cx = x, cy = y + R - .5, up = cy + R, hang: V = [cx + sin(a) * long, up + cos(a) * long, 26], knot: V = [cx + sin(a) * 6, up + 5, 31];
   // Two sinews pulled together into a knot, worn thin where the iron has cut in.
   for (const d of [-1, 1]) { r.part([hang[0] + d * 6, hang[1], 24], 3.4, [knot[0] + d * .8, knot[1] + 3, 30], 1.4, d < 0 ? 4 : 2, 7); r.part([knot[0] + d * 2, knot[1], 32], 1.5, [cx + d * .8, up - 1.6, 36], .9, 4); } r.part(knot, 2.6, [knot[0], knot[1] + 3, 32], 2, 4, 3);
-  for (let i = 0; i < 12; i++) { const p = (k: number): V => { const g = (k / 12 + .25) * 2 * PI + a; return [cx + cos(g) * R, cy + sin(g) * R, 34 + 3 * cos(g)]; }, w = (k: number) => .8 + .75 * sin(k / 12 * PI), low = i > 3 && i < 8; r.part(p(i), w(i), p(i + 1), w(i + 1), i % 4 === 2 ? 1 : 2); if (lit > 0 && low) r.part([p(i)[0], p(i)[1], 38], .55 * lit, [p(i + 1)[0], p(i + 1)[1], 38], .55 * lit, 6, 0, lit); }
+  for (let i = 0; i < 12; i++) { const p = (k: number): V => { const g = (k / 12 + .25) * 2 * PI + a; return [cx + cos(g) * R, cy + sin(g) * R, 34 + 3 * cos(g)]; }, w = (k: number) => (.8 + .75 * sin(k / 12 * PI)) * big, low = i > 3 && i < 8; r.part(p(i), w(i), p(i + 1), w(i + 1), i % 4 === 2 ? 1 : big > 1 ? 3 : 2); if (lit > 0 && low) r.part([p(i)[0], p(i)[1], 38], .55 * lit, [p(i + 1)[0], p(i + 1)[1], 38], .55 * lit, 6, 0, lit); }
 }

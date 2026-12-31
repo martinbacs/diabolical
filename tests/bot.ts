@@ -1,5 +1,5 @@
 // A simple player, for proving the run can be finished and for filming it.
-import type { Run } from '../game/Run'; import { Hero, type Keys } from '../game/player/Hero'; import { heart } from '../game/enemies/Brood'; import { floorAt, CHASE, LUNGS, SEGMENTS } from '../game/zone/level'; import { THROW } from '../game/zone/lungs'; import { step, targets, MOUTH } from '../game/bosses/SaintFight'; import type { Target } from '../game/combat';
+import type { Run } from '../game/Run'; import { Hero, type Keys } from '../game/player/Hero'; import { heart } from '../game/enemies/Brood'; import { floorAt, furnace, CHASE, FURNACE, LUNGS, RINGS, SEGMENTS } from '../game/zone/level'; import { THROW } from '../game/zone/lungs'; import { step, targets, MOUTH } from '../game/bosses/SaintFight'; import type { Target } from '../game/combat';
 const DT = 1 / 60;
 export const target = (h: Hero, blow: () => void): Target => ({ feet: h, get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: () => { if (h.immune) return false; blow(); return true; } });
 export const copy = (h: Hero): Hero => { const c = Object.create(Hero.prototype); for (const [k, v] of Object.entries(h)) c[k] = typeof v === 'function' ? v : structuredClone(v); return c; };
@@ -18,6 +18,12 @@ export class Crosser {
     this.was = h.vy; return { right: d > 3, left: d < -3, jump, sprint: sprint && h.x > BRIDGE && h.x < CHASE.at.at(-1)! };
   }
 }
+/** Over the pits with iron rings: throws the claw from the edge, winds up, swings, and goes from ring to ring. Before the furnace he waits until it has just burned, unless told not to. */
+export function swing(r: Run, wait = true): Keys | null {
+  const h = r.hero, i = SEGMENTS.findIndex(([a, b], n) => n >= SEGMENTS.length - 3 && n < SEGMENTS.length - 1 && h.x > b - 40 && h.x < SEGMENTS[n + 1][0]); if (i < 0) return null; const a = SEGMENTS[i][1], b = SEGMENTS[i + 1][0], hot = a === FURNACE.a;
+  if (h.on === 'rope') { const ring = RINGS.find(q => q.id === h.claw!.id)!, next = RINGS.find(q => q.x > ring.x && q.x < b), far = h.x > ring.x + 25 && h.vx > 40, k: Keys = { up: hot, claw: false, right: h.vx >= 0 || h.x < ring.x - 50, left: h.vx < 0 && h.x > ring.x - 50 }; if (next) return far && r.hero.aimed === next.id ? { right: true, up: true, claw: true } : { ...k, claw: false }; return far && b - h.x < 95 ? { right: true, jump: true } : k; }
+  if (!h.grounded) return { right: true, jump: h.vy > 0, claw: h.y < 60 && !h.claw && h.x < b - 60 }; if (h.x < a - 12) return { right: true }; return hot && wait && furnace(r.time) > -.97 ? {} : { claw: !h.claw, right: false };
+}
 let held: Keys = {}, crosser = new Crosser();
 // In the boss room it looks a second ahead at six ways to move, twice, and takes the one that stays unhurt longest.
 function look(r: Run): Keys {
@@ -33,7 +39,7 @@ export function bot(r: Run, i: number): Keys {
     if (near?.o) { k.aim = [near.o[0] - h.x, near.o[1] - h.y - 24]; k.strike = near.o[3]; } const blocked = near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 70 && Math.abs(near.f.y - h.y) < 30;
     if (r.locked) { if (h.x < 1768) k.right = true; else if (h.x > 1888) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; } else if (!blocked || !h.grounded) k.right = true; k.jump = h.grounded ? pit && wide || (pit || threat) && i % 8 < 5 : h.vy > 0; k.sprint = wide;
     // Over the lungs, and along the bridge.
-    if (i === 0) crosser = new Crosser(); const c = crosser.keys(h); if (!h.grounded && floorAt(h.x, h.y, r.time) === -Infinity && PIT.some(l => Math.abs(l.x - h.x) < 100) || h.x > BRIDGE && h.x < CHASE.at.at(-1)!) Object.assign(k, c);
+    if (i === 0) crosser = new Crosser(); const c = crosser.keys(h); if (!h.grounded && floorAt(h.x, h.y, r.time) === -Infinity && PIT.some(l => Math.abs(l.x - h.x) < 100) || h.x > BRIDGE && h.x < CHASE.at.at(-1)!) Object.assign(k, c); const s = swing(r); if (s) { delete k.right; delete k.left; delete k.jump; Object.assign(k, s); }
   } else if (r.fight) {
     const f = r.fight, o = targets(f)[0] ?? [...MOUTH, 1]; if (i % 6 === 0) held = look(r); Object.assign(k, held); k.aim = [o[0] - h.x, o[1] - h.y - 24]; k.strike = true;
   } return k;

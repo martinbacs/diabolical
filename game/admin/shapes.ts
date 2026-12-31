@@ -12,12 +12,13 @@ export interface Shape {
 const TALL = 220, box = (x0: number, x1: number, y0: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const ball = (name: string, x: number, y: number, r: number, more: Partial<Shape> = {}): Shape => ({ name, by: 'body', circle: [x, y, r], ...more });
 const spot = (name: string, x: number, wide: number, y0: number, y1: number, coming = false): Shape => ({ name, by: 'feet', area: box(x - wide, x + wide, y0, y1), coming });
-const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'normal'): Shape[] => [...foes.flatMap(f => isPest(f.kind) ? pests(f, level) : f.kind === 'husk' ? [ball('Husk', f.x, f.y + 13, 9)] : f.kind === 'throat' ? [ball('Throat', f.x, f.y + 13, 10)] : f.kind === 'cocoon' ? [ball('Cocoon', f.x, f.y - 26, 12)] : f.mode === 'swoop' ? [ball('Flock', f.x, f.y, 7)] : f.mode !== 'far' ? [ball('Moth', f.x, f.y, 8)] : f.depth < .45 ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)] : []), ...bolts.map(b => ball(b.what ?? 'Throat spit', b.x, b.y, b.r))];
+const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'normal'): Shape[] => [...foes.flatMap(f => isPest(f.kind) ? pests(f, level) : f.kind === 'husk' ? [ball('Husk', f.x, f.y + 13, 9)] : f.kind === 'bearer' ? [ball('Bearer', f.x, f.y + 17, 9)] : f.kind === 'throat' ? [ball('Throat', f.x, f.y + 13, 10)] : f.kind === 'cocoon' ? [ball('Cocoon', f.x, f.y - 26, 12)] : f.mode === 'swoop' ? [ball('Flock', f.x, f.y, 7)] : f.mode !== 'far' ? [ball('Moth', f.x, f.y, 8)] : f.depth < .45 ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)] : []), ...bolts.map(b => ball(b.what ?? 'Throat spit', b.x, b.y, b.r))];
 
 function road(r: Run): Shape[] {
   const out = brood(r.foes, r.bolts); for (const c of r.coals) out.push(spot('Falling coal', c.x, 18, -80, 24, true)); for (const f of r.fires) out.push(spot('Fire on the floor', f.x, 13, -80, 7, f.t <= .1));
   for (const x of Zone.VENTS) { const c = r.vent(x); if (c > 1.2 && c < 2.35) out.push(spot('Fire vent', x, 13, -80, 46, c <= 1.65)); }
   Zone.LUNGS.forEach((l, i) => { const s = r.lungs[i], y = Lungs.top(l, r.time, s); if (s.ash >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high * Lungs.ashes(s))); else if (s.cough >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high, true)); });
+  { const F = Zone.FURNACE, k = Zone.furnace(r.time); if (k > -.7) out.push({ name: 'The furnace', by: 'feet', area: box(F.a + 6, F.b - 6, -80, F.high * Math.max(k, .02)), coming: k <= 0 }); }
   const s = r.slam; if (s) { const u = s.t - s.at; if (u > -.27 && u < .2) out.push(spot(s.nth === undefined ? 'Hand from above' : 'Hand on the bridge', u < 0 ? s.x : s.hx, 25, -80, (u < 0 ? 0 : s.hy) + 14, u < 0)); } return out;
 }
 function saint(f: Saint.Fight): Shape[] {
