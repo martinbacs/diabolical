@@ -74,7 +74,7 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 | Where | s | What happens |
 |---|---|---|
 | After the reveal | 665..885 | A wound too wide to jump, with a rib arching over it. Two wells throw blood up beside the ring at a slow beat (`WELLS`), so the swing has to be timed. He learns the hook. |
-| Offering | 60..590 | The gravedigger, alone, then two; the cantor. The reveal waits until they are dead. |
+| Offering | 60..590 | The hound, alone, then two; the cantor. The reveal waits until they are dead. |
 | Swat | 900..1295 | Three slaps: four fingers, stand between them. Its vermin come from both sides meanwhile (`CROWD`), and it strikes them too. Then the hand lies down flat ahead of him and wipes the road clean, no gaps (`WIPE`). He hangs from the ring above, wound up short with W, and it passes under him. |
 | Turning | 1337..1693 | Six waves; from the fourth on the next comes before the last is dead. Who dies in the second half starts there again (`HALF`). |
 | Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. A well in each. |
@@ -91,26 +91,29 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 
 | Creature | What it does | What gives it away | The answer | Asked again at the head by |
 |---|---|---|---|---|
-| Tick (gravedigger) | Crawls up in the open, leaps head first into the skin and bursts out below him as spikes | The leap; its comb coming up through the skin | Be somewhere else, shoot it before the leap or while it hangs there dizzy. Out of sight for .8 s at most | The slap |
+| Tick (hound) | Crawls up in the open, leaps head first into the skin and bursts out below him as spikes | The leap; its comb coming up through the skin | Be somewhere else, shoot it before the leap or while it hangs there dizzy. Out of sight for .8 s at most | The slap |
 | Cantor | Three drops of blood circle it as a shield; it throws them one by one, then comes down and drinks new ones | It draws the drop back out of its circle | Shoot past the drops or through them (two shots each); it is bare while it drinks | |
-| Twins | Two girls swing a rope of blood, faster and faster | The rope itself, their bodies, the sound of each turn | Jump when it comes round. Kill one and the other is pulled off her feet, then runs at him | |
+| Twins | Two imps swing a rope of blood, faster and faster | The rope itself, their bodies, the sound of each turn | Jump when it comes round. Kill one and the other is pulled off its feet, then runs at him | |
 | Glutton | Opens a hole in space: draws in him, his shots, everything that flies; then throws up drops in an arc | It rears and gapes | Run against it, or feed it: hurt twice while it draws in, and if it dies then it takes the others with it. The arc passes over whoever stands under its chin | |
 | Sty | Whatever its eye looks at burns, from its foot outwards | Lids peel open, the eye rolls to the ground | Jump the flames. Only an open eye can be hurt | The gaze, the burning eyes |
 | Lash | One long whip, high or low | High: reared up tall behind it. Low: folded up in front of it | Lie flat, or jump | The teeth |
 | Molar | Leaps to where he stood | Squats until its roots splay | Run underneath. The crown turns shots away, the roots don't | The slap |
 | Blister | Floats over him and drips; popped, it lets everything go | It swells and a drop grows below it | Change pace, and pop it when it isn't overhead | The weeping |
 
-Their bodies are meshes in pieces (`tools/colossus/vermin.ts`, carve with `npm run giant -- p-crown`), posed in `vermin/bodies.ts`. The first ones were things (a mound, a ball on a stalk, a box) in the giant's own red. Now each is somebody, with one big pale face or shell, burning eyes, and a violet body, a colour nothing else in this zone has:
+Their bodies are one kit of bones (`tools/colossus/vermin.ts`, carve with `npm run giant -- p-skull`), posed in `vermin/bodies.ts`, with `SIZE` for how large each stands. They are demons grown out of the giant's own flesh and bone: horns, jaws, ribs, small deep eyes. Lean and pointed, never round and smooth, never cute. Bone and dark flesh are calm, ember eyes are awake, and only what hurts right now burns white. A detail thinner than two units is noise at game size, so few and thick bones:
 
 | Creature | Who it is |
 |---|---|
-| Tick | The gravedigger: a skull with a spade for a jaw. Swims through the skin like a crocodile; after its strike it is stuck to the waist and dizzy |
-| Sty | A nun without eyes who holds up the one she found. Her fingers are its lids |
-| Lash | A dancer bent over backwards on all fours. The whip is her own spine |
-| Molar | A hermit that is all jaw and wears a tooth for a house |
-| Blister | A crowned child with a belly of fire too heavy for its wings. It presses the belly before it drips |
+| Tick | A horned hound, long skull low over the ground. Bursts up as bone thorns; after its strike it is stuck to the hips and claws at the ground |
+| Sty | A horned priest on its knees. It doesn't look: it lifts up what looks, an eye in a ring of thorns |
+| Lash | Bent over backwards on all fours, its head hanging upside down. The whip is its own gut and spine, with a horn for a blade |
+| Molar | A starved bearer under the horned skull of something far larger |
+| Blister | A gargoyle with torn wings that can keep nothing down. Its ribs heave and the blood gathers in its jaws before it falls |
+| Cantor | A goat skull and rags, hanging in the air as if nailed there. Throws its head back to sing |
+| Twins | Two imps with ram's horns and one gut between them |
+| Glutton | Jaws of ribs from hip to shoulder, and what little body it needs to carry them |
 
-All of them climb out of the skin, open their eyes wide on seeing him, follow him with their heads, blink, wince, laugh when he is hurt, and take most of a second to die. `Keeper` holds these feelings; the rules know nothing of them. `Mesh.own` gives small creatures clean colours instead of the giant's.
+All of them climb out of the skin, follow him with their heads, wince, open their jaws when he bleeds, and take most of a second to die. `Keeper` holds these feelings; the rules know nothing of them. `Mesh.own` gives small creatures clean colours instead of the giant's.
 
 `whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.
 
@@ -118,7 +121,7 @@ All of them climb out of the skin, open their eyes wide on seeing him, follow hi
 
 Rules in Fall.ts and Heart.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Colossus.ts joins them.
 
-- **7, the fall.** No creatures. A glide more than a plunge (320 to 430 units a second, 46 seconds; it was 700 to 1360 in 30). What has a hole is steered through (iris, flap, a ring of hanging clots), what has none is shot open: a skin tears when its knots are burst, clenched teeth break one by one. From the first ring of clots on more and more of it turns (`spin`); `home` is how it stands when he gets there. `Fall.COURSE` is the list, in seconds.
+- **7, the fall.** No creatures. A plunge of 46 seconds, 620 to 860 units a second (700 to 1360 was too fast to play, 320 to 430 felt like floating). The gates are set in seconds, so the speed takes no time to react; shreds rushing past along the walls, the shaking and the wind sell it. What has a hole is steered through (iris, flap, a ring of hanging clots), what has none is shot open: a skin tears when its knots are burst, clenched teeth break one by one. From the first ring of clots on more and more of it turns (`spin`); `home` is how it stands when he gets there. `Fall.COURSE` is the list, in seconds.
 - **8, what lived in its heart.** The throat runs on into its chest, and gravity swings round. He runs on the inside of a wheel of ribs (once round is about 3500 units). The heart hangs in the middle in its vessels, dead to look at; it comes down, opens its eyes and roars. After the first phase the spirit tears its way out of it, and after each phase it throws him across the wheel. Everything that hurts comes from its body: hands, mouth, jaws, and in the end the ribs it tightens. Each phase is one idea with three patterns, always in the same order, on the beat of the boss track; from the second time round each has one twist (`then` in `PHASES`). Its idea: the room is its body. Only what glows can be hurt: its mouth when it uses its mouth, its eyes when it uses its hands or its teeth are stuck. A whole pattern without a hit leaves it spent and open for three beats, at double damage. No hooks, no second place to stand. tests/heart-ways-* prove a way through every pattern, plain and twisted, without a dash.
 - **Its vessels** (`VESSELS`). Ten arteries hang from the heart to mouths in the floor, there from the start. When it squeezes (`pump`, seen in the heart and as a lump running down each vessel) blood is spat out of the mouths `VESSELS.run` beats later (`drops`, `SPIT`), every second time between those of the last. In the first phase only as an attack of its own (`pulse`), from the second on every `PUMP` beats under everything else. A vessel can be shot through at its knot: that place is quiet until it has grown back after `VESSELS.back` beats. Those shots do not hurt the heart, so he chooses: the heart now, or a place to stand in later.
 - The dead it screams out (`SOULS`) come as a wall too close to slip through everywhere; he shoots himself a hole. The next wall flies through the gaps of the last.
