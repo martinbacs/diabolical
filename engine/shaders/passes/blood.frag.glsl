@@ -15,14 +15,14 @@ void paint(){
   h=join(h,lump(d,vec2(0),.78),.25);h=min(h*1.25,h*.9+.12);if(sit>.5&&q.y<-r*.72-1.5*vn(vec2(q.x*.6,s*9.)))discard;
   float split=abs(vn(d*2.6+s*50.)-.5)+.02;float w=.015+.1*swell;if(h>.34&&split<w)h=split<w*.55?.1:.22;
  }else if(k==2){ // what pours out of its mouth: a rope of slime with lumps going down it, and threads beside it
-  vec2 d=b.xy-c;float L=max(length(d),.01);d/=L;float x=dot(q,d),y=dot(q,vec2(-d.y,d.x)),u=x/L;if(x<-r||x>L+r*.4)discard;
+  vec2 d=b.xy-c;float L=max(length(d),.01);d/=L;float x=dot(q,d),y=dot(q,vec2(-d.y,d.x)),u=max(0.,x/L);if(x<-r*.5||x>L+r*.4)discard;
   y+=(vn(vec2(x*.03-T*3.,s*9.))-.5)*r*1.1*min(1.,u*4.);float lumps=vn(vec2(x*.055-T*7.,s*13.)),R=r*(.25+.45*smoothstep(0.,.3,u)+.75*lumps*b.z*min(1.,u*5.)+.4*u*u);h=(1.-abs(y)/R)*1.15;
-  for(int i=0;i<3;i++){float j=float(i)-1.,Y=y-r*(1.15*j+.35*sin(x*.03-T*5.+j*3.+s*9.)),R2=r*.2*(.3+vn(vec2(x*.09-T*9.,j*7.+s*5.)))*b.z;h=max(h,(1.-abs(Y)/max(R2,.2))*.6);}h=min(h,(x+r)/r);
+  for(int i=0;i<3;i++){float j=float(i)-1.,Y=y-r*(1.15*j+.35*sin(x*.03-T*5.+j*3.+s*9.)),R2=r*.2*(.3+vn(vec2(x*.09-T*9.,j*7.+s*5.)))*b.z;h=max(h,(1.-abs(Y)/max(R2,.2))*.6);}h=min(h,(x+r*.5)/r+.05);
  }else if(k==3){ // a wave of it running along the ground: steep in front, its lip hanging over
   float H=b.x,u=q.x*b.y/r,y=q.y/H;y+=(vn(vec2(q.x*.12-T*4.*b.y,s*7.))-.5)*.16;
   float top=u>0.?1.-pow(max(0.,u)/.95,2.2):exp(u*1.15)*(.86+.14*cos(u*5.+T*7.));h=(top-y)*.75;h=max(h,lump(vec2(u,y),vec2(.55,.86+.05*sin(T*11.)),.42)*.9);h-=.8*smoothstep(.46,.2,length(vec2((u-.78)*1.1,(y-.42)*1.15)));if(q.y<-2.-3.*vn(vec2(q.x*.4,s*8.)))discard;
  }else if(k==4){ // a tile of it. Tiles fit together: everything goes by the place along the road, b.y, in halves of a tile. It hangs over the front edge in threads
-  float at=q.x/r;if(abs(at)>1.02)discard;float w=b.y+at,H=mix(b.x,b.w,at*.5+.5);float top=H*(.8+.2*sin(w*2.1-T*5.)+.35*(vn(vec2(w*2.3-T*2.2,3.))-.5)),
+  s=.37;float at=q.x/r;if(abs(at)>1.02)discard;float w=b.y+at,H=mix(b.x,b.w,at*.5+.5);float top=H*.9+min(H,26.)*(.14*sin(w*1.1-T*5.)+.42*(vn(vec2(w*1.25-T*2.2,3.))-.5)),
    thread=pow(vn(vec2(w*3.1,8.)),2.)*(17.+5.*sin(T*2.+w*4.))+2.5;h=min((top-q.y)/9.,(q.y+thread)/5.);if(H<.3)h=-1.;h+=.12*(vn(vec2(w*5.-T*3.,q.y*.2))-.5);
   if(h>.4&&abs(fract((q.y+4.*vn(vec2(w*1.6-T,5.)))*.075-T*.5)-.5)<.035)h=.3;
  }else{ // it shoots up out of the deep: a column that thins, with a heavy torn head

@@ -37,11 +37,11 @@ function climb(w: Colossus): Shape[] {
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {
-  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = []; for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
+  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = []; for (const g of f.globs) { const y = Crown.ground(f, g.x, Crown.WIPE.back), low = Math.max(0, y); out.push(spot(g.small ? 'Cough' : 'Tear', home(g.x), g.small ? Crown.COUGH.r : 18, low - 8, low + 24, true)); } for (const c of f.clots) out.push(spot('Lump of blood', home(c.x), Crown.CLOT.r + 2, -8, Crown.CLOT.high, c.t <= .25)); for (const q of f.drops) out.push(ball('Spray', home(q.x), q.y, 4));
   for (const a of f.attacks) {
-    const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Eye beam', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6 && u < .14) for (const q of FINGERS) out.push(spot('Slapping hand', x + q, FINGER + 5, -80, TALL, u < 0));
+    const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Jet from its eye', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6) { const v = u - Math.max(0, a.n - 1) * Crown.DRUM.gap * Crown.BEAT, up = v < 0 || v >= .14; if (!up || a.n < a.times) for (const q of FINGERS) out.push(spot('Slapping hand', x + (up ? Crown.feels(a) : 0) + q, FINGER + 5, -80, TALL, up)); }
     if (a.kind === 'wipe' && a.t > a.warn * .4 && (!a.hit || a.t - a.warn < Crown.WIPE.go)) { const q = x - a.dir * Crown.WIPE.wide; out.push({ name: 'Dragging hand', by: 'feet', area: box(Math.min(x, q), Math.max(x, q), -80, Crown.WIPE.back - 2), coming: !a.hit }); }
-    if (a.kind === 'breath' && u < a.long) { const e = u < 0 ? x + a.dir * Crown.BREATH.mouth : home(a.edge), [p, q] = [e + a.dir * 5, e - a.dir * Crown.BREATH.tail]; if (u >= 0 || u > -1) out.push({ name: 'The Breath', by: 'feet', area: box(Math.min(p, q), Math.max(p, q), -80, Crown.BREATH.high), coming: u < 0 }); }
+    if (a.kind === 'spew' && u < a.long) { const e = u < 0 ? x + a.dir * Crown.FLOOD.mouth : home(a.edge), [p, q] = [e + a.dir * 5, e - a.dir * Crown.FLOOD.tail]; if (u > -1) out.push({ name: 'What it brings up', by: 'feet', area: box(Math.min(p, q), Math.max(p, q), -80, Crown.depth(0)), coming: u < 0 }); }
   } return out;
 }
 // The next thing across the throat, drawn where he is.
