@@ -38,6 +38,7 @@ function crown(w: Colossus): Shape[] {
   const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = f.teeth.map(q => spot('Teeth', home(q.x), Crown.TEETH.r + 5, -8, Crown.TEETH.high, true)); for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
   for (const a of f.attacks) {
     const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Eye beam', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6 && u < .14) for (const q of FINGERS) out.push(spot('Slapping hand', x + q, FINGER + 5, -80, TALL, u < 0));
+    if (a.kind === 'wipe' && a.t > a.warn * .4 && (!a.hit || Crown.wiped(a) < 30)) { const q = x - a.dir * Crown.WIPE.wide; out.push({ name: 'Wiping hand', by: 'feet', area: box(Math.min(x, q), Math.max(x, q), -80, Crown.WIPE.low), coming: !a.hit }); }
     if (a.kind === 'breath' && u < a.long) { const e = u < 0 ? x + a.dir * Crown.BREATH.mouth : home(a.edge), [p, q] = [e + a.dir * 5, e - a.dir * Crown.BREATH.tail]; if (u >= 0 || u > -1) out.push({ name: 'The Breath', by: 'feet', area: box(Math.min(p, q), Math.max(p, q), -80, Crown.BREATH.high), coming: u < 0 }); }
   } return out;
 }

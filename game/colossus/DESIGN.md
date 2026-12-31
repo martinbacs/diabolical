@@ -51,6 +51,7 @@ export function step(f: Fight, hero: Target, dt: number, cam: number): void   //
   - **Weeping:** `coals` fall from `eye`, which is a burst socket once there is one. Change pace.
   - **Teeth:** a row of `teeth` over the edge of the halo, landing together. Jump them.
   - **Slap:** four fingers at `x + FINGERS`, down at `warn`. One is always above him; step beside it.
+  - **Wipe:** the flat hand of the climb, from `x` back over `WIPE.wide`, `WIPE.low` high, burning along its whole width. The crown's fingers let rings down (`rings` 0..1, `hooks()` for his claw) and take them back when it has passed. Hang from one.
   - **Breath:** `x` is where the mouth points, `edge` the front of the fire, `dir` its way round. Behind the edge everything burns for `BREATH.tail`. It is a little slower than a man running with its wind behind him. Run round the head and jump the gaps.
 - When an eye bursts, the others fill again and the next phase begins. A burst eye clears the air.
 - Falling through a gap belongs to the zone: `firm(s)` says where to put him back.
