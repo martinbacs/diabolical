@@ -1,7 +1,7 @@
 #include "../common/noise.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO,vW,vN,vON;in float vAO;flat in int vM;
-uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn;
+uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 #ifdef GHOST
 #include "psi.glsl"
@@ -40,7 +40,7 @@ void main(){
  if(uPale>0.){c=mix(c,vec3(.34,.35,.42)*(.55+.9*r2),uPale);al=mix(al,vec3(1.3*max(al.r,al.g)),uPale);em*=1.-uPale;}// Not real yet: ash all through, and nothing in it burns.
  // Small creatures keep clean, clear colours of their own: ivory, linen and near-black, with only a little of the giant's skin on them.
  if(uOwn>0.&&m!=8&&m!=5){vec3 w=m==4?mix(vec3(.27,.17,.13),vec3(.6,.5,.37),smoothstep(.25,.85,ao))*(.62+.5*smoothstep(.3,.62,r)):m==6?mix(vec3(.22,.17,.23),vec3(.66,.6,.6),smoothstep(.3,.9,ao)):m==1?vec3(.42,.31,.42):m==2?mix(vec3(.2,.08,.33),vec3(.5,.24,.62),r2):vec3(.022,.018,.026);c=mix(c,w,uOwn);al=mix(al,vec3(1),uOwn*.75);on*=1.-.6*uOwn;gl=mix(gl,m==4?.75:m==6?.2:.95,uOwn);}
- n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);em=max(em,uOwn*.42*q*q*smoothstep(-.3,.7,e.y));}if(e.z<.03)e.z=.03;e=normalize(e);
+ n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);em=max(em,uOwn*.42*q*q*smoothstep(-.3,.7,e.y));if(uGlow>0.){em=max(em,uGlow*(.8+.2*q)*mix(.45,1.,smoothstep(.1,.6,ao)));c=mix(c,vec3(1.,.8,.55),.7*min(uGlow,1.));}}if(e.z<.03)e.z=.03;e=normalize(e);
  // Depth is squeezed the further away it is, so light still reaches the giant. Clouds swallow what is low.
  float z=(uFar-w)*uUnit;z=z<0.?-170.*log(1.-z/170.):min(z,95.);z-=1100.*smoothstep(uFog.x,uFog.y,vW.y+260.*(fbm(vW.xz*.0011+uT*.02)-.5));
  o0=vec4(e.xy,z,1);o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:m)/8.,fl);}
