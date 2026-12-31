@@ -1,11 +1,11 @@
 // Plays one attack of the Saint with the real hero, from standing still, to prove it can be dodged and that it is not harmless.
 import { expect, it } from 'vitest';
-import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, WARN, type Attack, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
+import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, LUNGS, WARN, type Attack, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
 const DT = 1 / 60, REACT = .3; export const STARTS = Array.from({ length: 21 }, (_, i) => -170 + i * 17);
 type Plan = (u: number, s: Fight, h: Hero) => Keys;
 const hero = (x: number) => { const h = new Hero(); h.x = x; h.bounds = [-176, 176]; return h; };
-export function survives(level: Level, kind: Attack, x: number, plan: Plan) {
-  const s = begin(level, 0, kind), h = hero(x); let hit = false, began = -1; const t = target(h, () => { hit = true; }); s.wait = 0;
+export function survives(level: Level, kind: Attack, x: number, plan: Plan, lungs = true) {
+  const s = begin(level, 0, kind), h = hero(x); let hit = false, began = -1; const t = target(h, () => { hit = true; }); s.wait = 0; if (!lungs) t.feet = undefined;
   for (let i = 0; i < 60 * 14; i++) { const u = began < 0 ? -1 : (i - began) * DT - REACT; h.update(DT, u >= 0 ? plan(u, s, h) : {}, 192, s.t); step(s, t, DT); s.wait = 99; if (hit) return false; if (began < 0 && s.attacks.length) began = i; if (began >= 0 && !s.attacks.length && !s.bolts.length && !s.coals.length && !s.fires.length && !s.waves.length) return true; }
   return true;
 }
@@ -18,13 +18,26 @@ function ahead(): Plan {
   let n = 0, pick: Keys = {}; const moves = [-1, 0, 1].flatMap(d => [{ ...go(d) }, { ...go(d), jump: true }]);
   return (_, s, h) => { if (n++ % 6) return pick; let top = -1; for (const a of moves) for (const b of moves) for (const c of moves) { const q = structuredClone(s), g = copy(h); let hit = false, i = 0; const t = target(g, () => { hit = true; }); for (; i < 75 && !hit; i++) { g.update(DT, i < 9 ? a : i < 24 ? b : i < 45 ? c : {}, 192, q.t); step(q, t, DT); } if (i > top) { top = i; pick = a; if (i === 75 && !hit) return pick; } } return pick; };
 }
+// The way of the road: onto the nearer lung, and wait. And at full speed to the hand he holds out.
+const near = (h: Hero, x: number, more: Keys = {}): Keys => ({ ...go(Math.abs(x - h.x) < 5 ? 0 : x - h.x), ...more });
+const onLung: Plan = (_, s, h) => s.attacks[0]?.kind === 'tide' ? near(h, h.x < 0 ? LUNGS[0] : LUNGS[1]) : {}, toHand: Plan = (_, s, h) => s.attacks[0]?.kind === 'offering' ? near(h, s.attacks[0].x, { sprint: true }) : {};
 function* plans(): Generator<Plan> {
-  rings = []; yield follow; for (const a of [-1, 1, 0]) for (const t of [.15, .3, .45, .6, .9, 1.3, 2, 9]) for (const b of [0, -a || 1]) for (const j of jumps) for (const j2 of [null, 1, 1.4]) { if (j === null && j2) continue; yield u => ({ ...go(u < t ? a : b), jump: j !== null && (u >= j && u < j + .3 || !!j2 && u >= j + j2 && u < j + j2 + .3) }); }
+  rings = []; yield onLung; yield toHand; yield follow; for (const a of [-1, 1, 0]) for (const t of [.15, .3, .45, .6, .9, 1.3, 2, 9]) for (const b of [0, -a || 1]) for (const j of jumps) for (const j2 of [null, 1, 1.4]) { if (j === null && j2) continue; yield u => ({ ...go(u < t ? a : b), jump: j !== null && (u >= j && u < j + .3 || !!j2 && u >= j + j2 && u < j + j2 + .3) }); }
   for (const p of [.5, .8, 1.2]) for (const a of [-1, 1]) yield u => go(Math.floor(u / p) % 2 ? -a : a); yield ahead();
 }
 export function fair(level: Level) {
   for (const kind of Object.keys(WARN) as Attack[]) {
     it(`${level} ${kind}: can be dodged from every spot after ${REACT} s`, () => { const bad = STARTS.filter(x => { for (const p of plans()) if (survives(level, kind, x, p)) return false; return true; }); expect(bad).toEqual([]); }, 120000);
-    it(`${level} ${kind}: hits a player who stands still`, () => { expect(STARTS.filter(x => survives(level, kind, x, () => ({})))).toEqual([]); });
+    it(`${level} ${kind}: hits a player who stands still`, () => { /* unless what he stands on throws him over the wall */ expect(STARTS.filter(x => !(kind === 'tide' && LUNGS.some(l => Math.abs(x - l) < 30)) && survives(level, kind, x, () => ({})))).toEqual([]); });
   }
+}
+/** What the road teaches is asked for here, and nothing else will do. */
+export function lessons(level: Level) {
+  it(`${level}: the wall of ash is passed on either lung, from everywhere, and by no jump, dash or run`, () => {
+    for (const x of STARTS) expect(survives(level, 'tide', x, onLung), `lung from ${x}`).toBe(true);
+    for (const x of [-170, -30, 0, 30, 170]) for (const at of [.9, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7]) for (const lag of [.1, .25, .4]) for (const d of [-1, 1]) expect(survives(level, 'tide', x, u => ({ jump: u > at && u < at + .4, dash: u > at + lag && u < at + lag + .1, ...(u > at + lag - .05 && u < at + lag + .1 ? go(d) : {}) }), false), `jump and dash from ${x}, ${at}, ${lag}`).toBe(false);
+  });
+  it(`${level}: his weight is escaped at a sprint and not at a run`, () => {
+    for (const x of STARTS) { expect(survives(level, 'offering', x, toHand), `sprint from ${x}`).toBe(true); expect(survives(level, 'offering', x, (u, s, h) => ({ ...toHand(u, s, h), sprint: false })), `run from ${x}`).toBe(false); }
+  });
 }

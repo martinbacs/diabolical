@@ -1,7 +1,7 @@
 // A simple player, for proving the run can be finished and for filming it.
 import type { Run } from '../game/Run'; import { Hero, type Keys } from '../game/player/Hero'; import { heart } from '../game/enemies/Brood'; import { floorAt, CHASE, LUNGS, SEGMENTS } from '../game/zone/level'; import { THROW } from '../game/zone/lungs'; import { step, targets, MOUTH } from '../game/bosses/SaintFight'; import type { Target } from '../game/combat';
 const DT = 1 / 60;
-export const target = (h: Hero, blow: () => void): Target => ({ get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: () => { if (h.immune) return false; blow(); return true; } });
+export const target = (h: Hero, blow: () => void): Target => ({ feet: h, get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: () => { if (h.immune) return false; blow(); return true; } });
 export const copy = (h: Hero): Hero => { const c = Object.create(Hero.prototype); for (const [k, v] of Object.entries(h)) c[k] = typeof v === 'function' ? v : structuredClone(v); return c; };
 const PIT = LUNGS.filter(l => floorAt(l.x, 0) === -Infinity), BRIDGE = CHASE.at[0] - 110;
 /** How far to steer, over a pit of lungs: to the lung he can come down on, or past the edge. */
