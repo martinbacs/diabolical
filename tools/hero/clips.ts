@@ -18,6 +18,12 @@ const torso = (o: Partial<Pose>, fire: boolean): Clip => ({ part: 'torso', poses
 // Knees to his chest, rifle held close.
 const tuck = (spin: number): Pose => P({ hip: [0, 16], pelLean: 34 * D, lean: -44 * D, spine: 7.2, headTilt: -26 * D, footN: [3.4, 7.8, -30 * D], footF: [5.4, 9.4, -30 * D], bendN: 40 * D, bendF: 40 * D, aim: -62 * D, reach: -.6, spin });
 const kneel: Partial<Pose> = { hip: [-1, 10.6], pelLean: 4 * D, footN: [-7.6, 3.3, -48 * D], footF: [7.4, 2.75, 0], bendN: -20 * D, bendF: 60 * D };
+type M3 = NonNullable<Pose['view']>;
+// Turns the viewer: bank in the picture, then sideways, then up or down.
+const look = (tilt: number, side: number, bank: number): M3 => { const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v * cos(t) + b[i] * sin(t)) as [number, number, number], neg = (a: number[]) => a.map(v => -v); let r = [0, 0, -1], d = [sin(tilt), cos(tilt), 0], u = [-cos(tilt), sin(tilt), 0]; [r, d] = [mix(r, neg(d), side), mix(d, r, side)]; [r, u] = [mix(r, u, bank), mix(u, neg(r), bank)]; return [r, u, d] as M3; };
+const LEANS: [number, number][] = [-1, 0, 1].flatMap(y => [-1, 0, 1].map(x => [x, y] as [number, number]));
+const dive = ([x, y]: [number, number], f: number, o: Partial<Pose>): Pose => P({ hip: [0, 20.6], pelYaw: 0, chestYaw: 0, headYaw: 0, pelLean: 8 * D, lean: 12 * D, headTilt: 26 * D, footN: [-9 - f, 6.4 + f * 1.4, -96 * D], footF: [-10.5 + f, 8.4 - f * 1.4, -110 * D], bendN: -30 * D, bendF: -30 * D, spread: 5.5, aim: 74 * D, handF: [2 + f, 6.5 - f * 1.6, 14], view: look((44 - 17 * y) * D, 16 * x * D, 24 * x * D), ...o });
+const limp = (i: number): Pose => { const f = i / 8 * 2 * PI, s = sin(f), c = cos(f); return P({ hip: [0, 20.6], pelYaw: 20 * D, chestYaw: (10 + 16 * s) * D, pelLean: 10 * D, lean: (22 + 8 * c) * D, headTilt: (22 + 14 * s) * D, footN: [7 + 3 * c, 5 + 2 * s, 20 * D], footF: [-6 + 3 * s, 7 - 2 * c, -50 * D], bendN: 20 * D, bendF: 20 * D, spread: 4, aim: (-50 + 24 * s) * D, handF: [-3 + 3 * c, 8 + 3 * s, 13], view: look(90 * D + f, .5 * s, f) }); };
 export const CLIPS: Record<string, Clip> = {
   stand: { part: 'legs', poses: [0, .25, .55, .25].map(d => P({ hip: [0, 20.6 - d] })) },
   run: { part: 'legs', poses: run },
@@ -33,6 +39,15 @@ export const CLIPS: Record<string, Clip> = {
   twinNear: { part: 'torso', poses: AIMS.map(aim => P({ aim, twin: 'near', kick: 1.9, open: 1, beat: 1, lean: -9 * D })) },
   twinFar: { part: 'torso', poses: AIMS.map(aim => P({ aim, twin: 'far', kick: 1.9, open: 1, beat: 1, lean: -9 * D })) },
   spin: { part: 'all', poses: Array.from({ length: 8 }, (_, i) => tuck(-i * 45 * D)) },
+  // Holding on with the far arm, so the near one can aim. Climbing is seen from behind: his back and the cell of light in it.
+  climb: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => { const f = i / 8 * 2 * PI, u = sin(f), c = cos(f); return P({ hip: [.6 * u, 19.6], pelYaw: (-78 + 8 * u) * D, chestYaw: (-74 - 8 * u) * D, lean: 3 * u * D, headYaw: -58 * D, headTilt: 10 * D, gun: false, handF: [4.6, 10 + 3.2 * u, 7.5], footN: [5.4, 5.2 - 3.4 * u + 1.2 * abs(c), -30 * D], footF: [-5.6, 5.2 + 3.4 * u + 1.2 * abs(c), -150 * D], bendN: 20 * D, bendF: 160 * D }); }) },
+  hang: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => { const f = i / 8 * 2 * PI, u = sin(f), c = cos(f); return P({ hip: [-1 + 1.4 * u, 17.6 + .5 * c], pelYaw: 30 * D, pelLean: (4 + 7 * u) * D, chestYaw: (-14 + 10 * u) * D, lean: (-3 + 5 * u) * D, headYaw: 14 * D, headTilt: 6 * D, gun: false, handF: [1.2, 17.4, 1], footN: [-4.6 + 4.6 * u, 2.6 + 1.4 * abs(u), (-52 + 10 * u) * D], footF: [-1.4 + 3 * sin(f - .7), 4.6 + abs(c), (-46 + 8 * u) * D], bendN: 10 * D, bendF: 16 * D }); }) },
+  // The long fall, seen from behind and above: he dives head first into the picture. Nine leans, left to right, then down to up; plunge has every one twice, so his limbs shake.
+  plunge: { part: 'all', poses: [0, 1].flatMap(f => LEANS.map(l => dive(l, f, {}))) },
+  plungeFire: { part: 'all', poses: LEANS.map(l => dive(l, 0, { kick: 1.9, open: 1, beat: 1 })) },
+  plungeTwin: { part: 'all', poses: LEANS.map(l => dive(l, 1, { kick: 1.9, open: 1, beat: 1, twin: 'near', handF: undefined })) },
+  // Thrown: limp, turning over two ways at once. The second row leaves out the near arm, for shooting.
+  flung: { part: 'all', poses: Array.from({ length: 8 }, (_, i) => limp(i)) }, flungBall: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => limp(i)) },
   // The same somersault while he shoots: the body turns, the arm with the rifle does not.
   ball: { part: 'ball', poses: Array.from({ length: 8 }, (_, i) => ({ ...tuck(-i * 45 * D), gun: false, handF: [7, -8, 4] as [number, number, number] })) },
   arm: { ...torso({}, false), part: 'arm' }, armFire: { ...torso({}, true), part: 'arm' },

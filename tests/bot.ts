@@ -1,8 +1,12 @@
 // A simple player, for proving the run can be finished and for filming it.
-import type { Run } from '../game/Run'; import { Hero, type Keys } from '../game/player/Hero'; import { heart } from '../game/enemies/Brood'; import { floorAt } from '../game/zone/level'; import { step, targets, MOUTH } from '../game/bosses/SaintFight'; import type { Target } from '../game/combat';
+import type { Run } from '../game/Run'; import { Hero, type Keys } from '../game/player/Hero'; import { heart } from '../game/enemies/Brood'; import { floorAt, LUNGS, SEGMENTS } from '../game/zone/level'; import { step, targets, MOUTH } from '../game/bosses/SaintFight'; import type { Target } from '../game/combat';
 const DT = 1 / 60;
 export const target = (h: Hero, blow: () => void): Target => ({ get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: () => { if (h.immune) return false; blow(); return true; } });
 export const copy = (h: Hero): Hero => { const c = Object.create(Hero.prototype); for (const [k, v] of Object.entries(h)) c[k] = typeof v === 'function' ? v : structuredClone(v); return c; };
+/** How far to steer, over a pit of lungs: to the lung he will come down on, or past the edge. */
+export function cross(h: { x: number; y: number; vx: number; vy: number }) {
+  const all = LUNGS.filter(l => floorAt(l.x, 0) === -Infinity).map(l => l.x), left = Math.max(0, (h.vy + Math.sqrt(Math.max(0, h.vy * h.vy + 2 * 690 * (h.y - 8)))) / 690), reach = h.x + 100 * left, edge = SEGMENTS.map(s => s[0] + 14).find(e => e > h.x - 10) ?? h.x, goal = edge <= reach ? edge : all.filter(x => x <= reach + 22 && x < edge).at(-1) ?? all.find(x => x > h.x) ?? edge; return goal - h.x;
+}
 let held: Keys = {};
 // In the boss room it looks a second ahead at six ways to move, twice, and takes the one that stays unhurt longest.
 function look(r: Run): Keys {
@@ -17,6 +21,8 @@ export function bot(r: Run, i: number): Keys {
     const threat = r.foes.some(f => f.kind !== 'moth' && f.kind !== 'cocoon' && Math.abs(f.x - h.x) < 34 && Math.abs(f.y - h.y) < 25) || r.bolts.some(b => Math.abs(b.x - h.x) < 45 && Math.abs(b.y - h.y - 12) < 30);
     if (near?.o) { k.aim = [near.o[0] - h.x, near.o[1] - h.y - 24]; k.strike = near.o[3]; } const blocked = near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 70 && Math.abs(near.f.y - h.y) < 30;
     if (r.locked) { if (h.x < 1640) k.right = true; else if (h.x > 1760) k.left = true; else k[Math.floor(i / 50) % 2 ? 'left' : 'right'] = true; } else if (!blocked || !h.grounded) k.right = true; k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0;
+    // Over the lungs: make for the next one, and hang over it.
+    if (road && !h.grounded && floorAt(h.x, h.y, r.time) === -Infinity) { const over = cross(h); k.right = over > 3; k.left = over < -3; }
   } else if (r.fight) {
     const f = r.fight, o = targets(f)[0] ?? [...MOUTH, 1]; if (i % 6 === 0) held = look(r); Object.assign(k, held); k.aim = [o[0] - h.x, o[1] - h.y - 24]; k.strike = true;
   } return k;

@@ -2,7 +2,7 @@
 
 A 2D action game for the browser by MARBAC GAMES. 16-bit soul, 32-bit detail, modern GPU rendering. It runs on its own WebGL 2 renderer, written in TypeScript and GLSL, with no runtime libraries.
 
-**Now:** one playable run on three difficulties: the Procession, a short road with three kinds of enemies, an ambush and three checkpoints, and at its end the fight with the Pelvic Saint. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
+**Now:** one playable run on three difficulties: the Procession, a short road with three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and four checkpoints, and at its end the fight with the Pelvic Saint. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
 
 ## Run it
 
@@ -60,6 +60,7 @@ Pull requests are tested and built, but not published. This needs one setting, o
 
 - `game/Run.ts` is the whole run: road, gate, fight, end. It holds no graphics, sound or clock. What happened in a step is listed in `run.heard` as `{ kind, x }`, for the page to show and play.
 - `game/zone/level.ts` is the road as data: floor, slabs, checkpoints, enemies, vents, ambush, gate. Change the zone there.
+- `game/zone/lungs.ts` is the zone's own strange thing: lungs that breathe once every four beats of the road's music. Landing on one bounces him, landing while it fills throws him higher, shooting one makes it cough burning ash. `CHASE` in `level.ts` is the hand that crushes the last row behind him. `tests/lungs.test.ts` crosses every pit from 24 moments of the breath.
 - `game/enemies/Brood.ts` holds the enemy rules and `draw.ts` their looks. The husk runs and leaps, the moth locks on and dives, the throat opens and spits aimed bolts, and the cocoon tears and drops a husk.
 - `game/bosses/SaintFight.ts` holds the fight. Only the part that is attacking can be hurt, and it glows from within. There are no marks on the floor and no aiming lines: an attack is given away by the body, its light and its sound.
 - The Saint's phases are written like music. A phase is a list of bars, a bar is a list of cues, and a cue says on which beat of the boss track a blow lands. Mouth, heart and hands are three parts that can play at once, and no part ever gets two things to do. A phase plays its bars in teaching order first and shuffled after that, without a pause between them in its last third. A new tempo in `game/audio/tracks.json` moves every blow with it, so run the tests again.

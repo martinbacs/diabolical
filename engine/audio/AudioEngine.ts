@@ -4,12 +4,12 @@ import { findTick, nextBar, place, position, type Section } from './timing';
 
 export type Bus = 'music' | 'effects' | 'ambience';
 export interface Song { url: string; bpm: number; sections: Section[] }
-export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** How far the music steps back, 0 to 1. */ duck?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus }
+export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** How far the music steps back, 0 to 1. */ duck?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
 interface Playing { id: string; song: Song; buffer: AudioBuffer; start: number; source: AudioBufferSourceNode; gain: GainNode; began: number; offset: number; section: number }
 
 export class AudioEngine {
   readonly ctx: AudioContext; private buses: Record<Bus, GainNode>; private master: GainNode; private ducker: GainNode; private veil: BiquadFilterNode; readonly meter: AnalyserNode;
-  private buffers = new Map<string, Promise<AudioBuffer | null>>(); private effects = new Map<string, { spec: Effect; takes: { buffer: AudioBuffer; skip: number }[]; last: number; turn: number; live: Set<AudioBufferSourceNode> }>();
+  private buffers = new Map<string, Promise<AudioBuffer | null>>(); private effects = new Map<string, { spec: Effect; takes: { buffer: AudioBuffer; skip: number }[]; last: number; turn: number; live: Map<AudioBufferSourceNode, GainNode> }>();
   private now: Playing | null = null; private wanted = 0; private bed: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   view = { x: 0, half: 192 };
 
@@ -35,20 +35,24 @@ export class AudioEngine {
   }
   async define(name: string, spec: Effect) {
     const loaded = (await Promise.all(spec.urls.map(u => this.load(u)))).filter(b => b !== null);
-    if (loaded.length) this.effects.set(name, { spec, takes: loaded.map(buffer => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.002) i++; return { buffer, skip: Math.max(0, i / buffer.sampleRate - 0.001) }; }), last: -9, turn: 0, live: new Set() });
+    if (loaded.length) this.effects.set(name, { spec, takes: loaded.map(buffer => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.002) i++; return { buffer, skip: Math.max(0, i / buffer.sampleRate - 0.001) }; }), last: -9, turn: 0, live: new Map() });
   }
   /** Plays a short sound at a place in the world. Returns false when it was held back or is not loaded. */
   play(name: string, x = this.view.x, level = 1): boolean {
     const e = this.effects.get(name), c = this.ctx; if (!e || c.state !== 'running') return false;
     const { spec } = e, t = c.currentTime; if (t - e.last < (spec.gap ?? 0.03)) return false; e.last = t;
     // Past the limit the oldest one gives way, so the newest event is always heard.
-    if (e.live.size >= (spec.voices ?? 4)) { const old = e.live.values().next().value!; old.stop(); e.live.delete(old); }
+    if (e.live.size >= (spec.voices ?? 4)) { const old = e.live.keys().next().value!; old.stop(); e.live.delete(old); }
     const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), at = spec.centre ? { pan: 0, gain: 1 } : place(x, this.view.x, this.view.half), take = e.takes[e.turn++ % e.takes.length];
     s.buffer = take.buffer; s.playbackRate.value = spec.centre ? 1 : 0.97 + Math.random() * 0.06; g.gain.value = at.gain * level; p.pan.value = at.pan; s.connect(g); g.connect(p); p.connect(this.buses[spec.bus ?? 'effects']);
-    e.live.add(s); s.onended = () => { e.live.delete(s); p.disconnect(); }; s.start(t, take.skip);
+    e.live.set(s, g); s.onended = () => { e.live.delete(s); p.disconnect(); }; s.start(t, take.skip); if (spec.loop) { s.loop = true; s.loopStart = spec.loop[0]; s.loopEnd = spec.loop[1]; s.stop(t + spec.loop[2]); }
+    for (const n of spec.stops ?? []) this.stop(n);
     if (spec.duck) { const d = this.ducker.gain, hold = Math.min(1.2, take.buffer.duration * 0.4); d.cancelScheduledValues(t); d.setTargetAtTime(1 - spec.duck, t, 0.012); d.setTargetAtTime(1, t + hold, 0.28); }
     return true;
   }
+
+  /** Fades out every voice of a sound. */
+  stop(name: string, fade = 0.12) { const e = this.effects.get(name), t = this.ctx.currentTime; if (!e) return; for (const [s, g] of e.live) { g.gain.setTargetAtTime(0, t, fade / 3); s.stop(t + fade * 1.5); } e.live.clear(); }
 
   /** Starts a song from its first section, which leads into the second and repeats that. Null stops the music. */
   async music(id: string | null, song: Song | null, fade = 0.6) {

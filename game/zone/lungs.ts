@@ -1,0 +1,29 @@
+// The Procession's strange thing: lungs that grow out of the road and breathe. Whatever lands on one bounces; whatever is on it while it fills is thrown.
+// Rules only. x runs along the road, heights are above it.
+import sheet from '../audio/tracks.json';
+import { clamp, ease, type Target } from '../combat';
+/** Seconds from one breath to the next: four beats of the road's music. */ export const BREATH = 4 * 60 / sheet.tracks.zone.bpm;
+export interface Lung { x: number; /** height of its top when empty */ y: number; /** 0..1, where in its breath it starts */ phase: number }
+export const HALF = 31, SWELL = 14, BOUNCE = 286, THROW = 372;
+/** Where it is in its breath, 0..1: fills, holds, sinks. */ export const breath = (l: Lung, t: number) => (t / BREATH + l.phase) % 1;
+export const full = (l: Lung, t: number) => { const c = breath(l, t); return c < .32 ? ease(c / .32) : c < .5 ? 1 : 1 - ease((c - .5) / .5); };
+export const top = (l: Lung, t: number) => l.y + SWELL * full(l, t);
+/** It throws from just before it fills until it is full. */ export const throwing = (l: Lung, t: number) => { const c = breath(l, t); return c < .36 || c > .96; };
+/** What has happened to one: cough counts down to the ash after a shot, ash is how long it has burned, flat is how long ago it was crushed. */
+export interface State { cough: number; ash: number; flat: number; dent: number }
+export const rest = (): State => ({ cough: -1, ash: -1, flat: -1, dent: 0 });
+export const ASH = { wait: .5, lasts: .45, half: 13, high: 80 };
+interface Jumper extends Omit<Target, 'blow'> { grounded: boolean; vy: number; bounce(up: number): void }
+export function breathe(lungs: Lung[], states: State[], t: number, dt: number, h: Jumper, T: Target, alive: boolean, say: (kind: string, x: number, y: number) => void) {
+  lungs.forEach((l, i) => {
+    if (Math.abs(l.x - h.x) > 420) return; const s = states[i], y = top(l, t), near = Math.abs(h.x - l.x); s.dent = Math.max(0, s.dent - dt * 4); if (s.flat >= 0) { s.flat += dt; return; }
+    // Falling onto it bounces. Standing over one while it fills does too, so nobody has to know.
+    const on = alive && near < HALF && (!h.grounded && h.vy <= 0 && h.y <= y && h.y > y - 22 || h.grounded && near < 15 && h.y > y - 26 && h.y <= y && breath(l, t) < .1);
+    if (on) { const up = throwing(l, t); h.y = y; h.bounce(up ? THROW : BOUNCE); s.dent = 1; say(up ? 'lungThrow' : 'lung', l.x, y); }
+    // Shot, it coughs burning ash.
+    for (const b of h.shots) if (!b.dead && Math.abs(b.x - l.x) < HALF - 5 && b.y < y - 5 && b.y > y - 32) { b.dead = true; s.dent = Math.max(s.dent, .5); say('hit', b.x, b.y); if (s.cough < 0 && s.ash < 0) { s.cough = ASH.wait; say('lungHurt', l.x, y); } }
+    if (s.cough >= 0) { const was = s.cough; s.cough -= dt; if (was >= .15 && s.cough < .15) say('lungCough', l.x, y); /* the ash comes on the second cough */ if (s.cough < 0) { s.ash = 0; s.cough = -1; } }
+    if (s.ash >= 0) { s.ash += dt; if (s.ash > .05 && s.ash < ASH.lasts - .1 && near < ASH.half + 5 && h.y > y - 8 && h.y < y + ASH.high * ashes(s)) T.blow(l.x); if (s.ash > ASH.lasts) s.ash = -1; }
+  });
+}
+/** Height of the ash, 0..1. */ export const ashes = (s: State) => s.ash < 0 ? 0 : clamp(s.ash / .1, 0, 1) * (1 - ease((s.ash - ASH.lasts + .15) / .15));
