@@ -121,7 +121,7 @@ export class Colossus implements World {
   private tumble(dt: number, keys: Keys) {
     const t = this.since, h = this.hero; h.x = 0; h.y = -24 * (1 - ease((t - Cast.LAND + .35) / .35)); h.shots = []; for (const [at, kind, jolt] of Cast.SOUNDS) if (t >= at && t - dt < at) { this.say(kind, 0); this.jolt = Math.max(this.jolt, jolt); }
     if (keys.jump && !this.held && t > .5 && t < Cast.SKIPPED) this.since = Cast.SKIPPED; this.held = !!keys.jump;
-    if (this.since >= Cast.LAND) { this.restart(0); this.dark = 0; this.shot = CLOSE; this.look(); this.say('landHalo', h.x); this.say('dust', h.x); this.say('rubble', h.x); this.jolt = 9; this.halt.hold(5); }
+    if (this.since >= Cast.LAND) { this.restart(0); this.dark = 0; this.shot = CLOSE; this.look(); h.safe = 0; this.say('landHalo', h.x); this.say('dust', h.x); this.say('rubble', h.x); this.jolt = 9; this.halt.hold(5); }
   }
   /** The halo goes to pieces and he drops into its mouth. */
   private gulp(dt: number) { const h = this.hero, t = this.since; void dt; h.flung = t > 1.1; h.x = 0; if (t < 1.1) { h.floor = () => 0; h.y = 0; h.grounded = true; } else h.y = -24; const n = Math.floor(t * 5); if (n > this.dropped && t < 3) { this.dropped = n; this.say('rubble', 0); this.jolt = Math.max(this.jolt, 5); } if (t > 3.4 && t - dt <= 3.4) this.say('swallow', 0); this.dark = ease((t - SWALLOW + 1.3) / .8) + dt * 1.4; if (t >= SWALLOW) this.plunge(); }

@@ -4,7 +4,7 @@ import type { Mesh } from '../../engine/renderer/Deep'; import type { Frame, Lig
 import { clamp, ease } from '../combat'; import { GAP, SMALL, shards } from '../bosses/Fist'; import { THEMES, lin } from '../levels/themes'; import { OTHERS, SUN, arm, limb, place } from './giant'; import { START } from './Climb'; import { add, cross, onArm, sub, unit, type Camera, type Pose, type Shot, type Spot, type V3 } from './space';
 const { sin, cos, PI, max, min, exp } = Math, fire = lin(THEMES.giant.fire), cyan = lin('#59e6ff');
 /** Seconds: he slips between the claws, they shut, he hangs still, he lands. */ export const SLIP = 1.25, SHUT = 1.55, HANG = 2.95, LAND = 5; export const SKIPPED = LAND - .55;
-/** When what is heard, and how hard it shakes. */ export const SOUNDS: [number, string, number][] = [[.02, 'collapse', 16], [.05, 'throw', 0], [SHUT - .04, 'crunch', 12], [SHUT, 'handSlap', 0], [SHUT + .25, 'rubble', 3], [HANG - .1, 'lost', 0], [HANG + .55, 'throatFall', 0]];
+/** When what is heard, and how hard it shakes. */ export const SOUNDS: [number, string, number][] = [[.02, 'collapse', 16], [.05, 'throw', 0], [SHUT - .04, 'bite', 12], [SHUT, 'handSlap', 0], [SHUT + .25, 'rubble', 3], [HANG - .1, 'lost', 0], [HANG + .55, 'throatFall', 0]];
 const REST: Pose = { fore: 0, elbow: .82 }, W = onArm(0, REST).p, at = (x: number, y: number, z: number): V3 => [W[0] + x, W[1] + y, W[2] + z];
 /** Where he goes: out through the back of the hall, straight up past its towers, over, and down. */
 const FROM = at(-480, 190, -230), TOP = at(-330, 1750, -900), DOWN = at(START, 0, 0), YAW = Math.atan2(-SUN[0], -SUN[2]);

@@ -6,7 +6,7 @@ export const COVER = .5, DARK = 2.5, CRACKS = [3.3, 3.95, 4.45], BREACH = 4.9, E
 /** The light behind the walls: the black sun's. The same in the hall and outside. */ export const GLOW = lin(THEMES.giant.key).map((c, i) => c * .3 + [.85, .22, .05][i]);
 /** Where the hole is, and how far in the viewer has gone when it bursts. */ export const HOLE: [number, number] = [0, 126]; export const LEAN = .16, IN = 34;
 const { exp, sin, max, min } = Math;
-const SOUNDS: [number, string, number][] = [[0, 'giantGroan', .28], [COVER + .1, 'handRise', .3], [COVER + .5, 'land', 1], [COVER + .95, 'rubble', .4], [COVER + 1.4, 'handSlap', .35], [DARK, 'giantHeart', .9], [DARK + .02, 'rubble', .5], [CRACKS[0], 'blastCrack', .7], [CRACKS[1], 'blastCrack', .85], [CRACKS[1], 'crunch', 1], [CRACKS[2], 'blastCrack', 1], [CRACKS[2], 'collapse', .8], [BREACH, 'caulTear', .8], [BREACH + .05, 'sunPull', .7], [END - .1, 'blast', .8]];
+export const SOUNDS: [number, string, number][] = [[0, 'giantGroan', .28], [COVER + .1, 'handRise', .3], [COVER + .5, 'land', 1], [COVER + .95, 'rubble', .4], [COVER + 1.4, 'handSlap', .35], [DARK, 'giantHeart', .9], [DARK + .02, 'rubble', .5], [CRACKS[0], 'blastCrack', .7], [CRACKS[1], 'blastCrack', .85], [CRACKS[1], 'boneLand', 1], [CRACKS[2], 'blastCrack', 1], [CRACKS[2], 'collapse', .8], [BREACH, 'caulTear', .8], [BREACH + .05, 'sunPull', .7], [END - .1, 'blast', .8]];
 export class Fist {
   t = 0; private held = true; private from: [number, number] | null = null; /** The player has had enough. */ skipped = false; /** What comes next is loaded. Until then it holds still in the dark. */ ready = true; private waited = 0;
   /** Its grip: he can no longer move. */ get grips() { return this.t >= BREACH; }
