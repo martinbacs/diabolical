@@ -5,7 +5,7 @@ import type { Spawn } from '../zone/level'; import { hatch, live, type Yard } fr
 import { FINGER, FINGERS, WOUNDS } from './shape'; import type { Pose } from './space';
 export const START = 60, /** Where the arm throws him off. */ TOP = 3300;
 export const CHECKPOINTS = [START, 905, 1345, 1735];
-export const floorAt = (s: number) => WOUNDS.some(([a, b]) => s > a && s < b) ? -Infinity : 0;
+/** The very edge still holds him. */ export const floorAt = (s: number) => WOUNDS.some(([a, b]) => s > a + 4 && s < b - 4) ? -Infinity : 0;
 /** The great look back: when it begins, when the eyes open, when it roars, when he is back in play. */ export const REVEAL = { at: 590, eyes: [3, 3.4, 3.8], roar: 4.6, hold: 6.3, end: 8.4 };
 /** The slaps come between these two, and nobody leaves before the third. */ export const SWAT = { from: 900, to: 1295, slaps: 3, every: 2.5, warn: 1.25, lock: .6, down: .55 };
 export const ARENA = { x: 1515, half: 178, from: 1420, turn: 9, /** Seconds of the turn in which nothing attacks, so that he can look. */ still: 5 };
@@ -13,7 +13,7 @@ export const RAKE = { from: 1790, behind: 330, speed: 94, reach: FINGERS[3] + FI
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }), A = ARENA.x;
 const SPAWNS: Spawn[] = [at('husk', 330), at('husk', 440), at('moth', 520, { deep: true, y: 150 }), at('husk', 575), at('husk', 1270), at('husk', 1330),
   at('throat', 1880), at('moth', 2060, { deep: true, y: 160 }), at('husk', 2125), at('husk', 2300), at('throat', 2335), at('moth', 2520, { deep: true, y: 150 }), at('husk', 2705), at('moth', 2880, { deep: true, y: 150 }), at('husk', 2925), at('husk', 3105)];
-const WAVES: Spawn[][] = [[at('husk', A + 330), at('husk', A - 330), at('moth', A + 90, { y: 230 })], [at('throat', A - 95), at('husk', A + 340), at('husk', A + 400), at('moth', A - 120, { deep: true, y: 170 })], [at('throat', A + 110), at('moth', A - 160, { y: 230 }), at('moth', A + 170, { y: 240 }), at('husk', A - 340), at('husk', A + 360)]];
+export const WAVES: Spawn[][] = [[at('husk', A + 330), at('husk', A - 330), at('moth', A + 90, { y: 230 })], [at('throat', A - 95), at('husk', A + 340), at('husk', A + 400), at('moth', A - 120, { deep: true, y: 170 })], [at('throat', A + 110), at('moth', A - 160, { y: 230 }), at('moth', A + 170, { y: 240 }), at('husk', A - 340), at('husk', A + 360)]];
 /** How the arm is held along the way: from its rest, through straight up, to a steep slope at the shoulder. */
 const REST: Pose = { fore: 0, elbow: .82 }, STEEP: Pose = { fore: 1.5, elbow: -.5 }, BENDS: [number, Pose][] = [[1700, STEEP], [2150, { fore: 1.2, elbow: -.75 }], [2650, { fore: .8, elbow: .1 }], [3150, { fore: .45, elbow: .55 }]];
 const mix = (a: Pose, b: Pose, k: number): Pose => ({ fore: a.fore + (b.fore - a.fore) * k, elbow: a.elbow + (b.elbow - a.elbow) * k });
