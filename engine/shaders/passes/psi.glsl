@@ -9,6 +9,7 @@ bool ghost(){
  float d=.6*clamp(length(vW.xy-uGaze.xy)/uGaze.w,0.,1.)+.4*vn3(vW*.13),f=uSolid*1.12-d;if(f>.1&&uCopy.w==0.)return false;
  float edge=smoothstep(.045,.0,abs(f-.075))*smoothstep(.0,.12,uSolid)*smoothstep(1.,.9,uSolid)*(1.-uFades),rim=pow(1.-abs(dot(n,v)),1.7);
  vec2 w=psi(vW,uTime);float h=h21(cell+uCopy.w*37.),beat=h21(cell*1.7+floor(uTime*(2.5+3.*h)+h*9.)),like=(.02+(.62*pow(max(0.,dot(n,normalize(vec3(-.35,.75,.55)))),1.6)+.16)*(.3+.7*w.x)+.9*rim*(.35+.65*w.x))*vAO*(uCopy.w==0.?1.5:.45);
+ like=min(like,.58);// never so dense that it could pass for ground
  if(edge<.5+.4*h&&beat>like)discard;
  // Its colour is the phase of the wave: violet, ash, a sick rose. Never fire, never the hero's cyan.
  vec3 c=mix(vec3(.2,.1,.62),vec3(.6,.55,.72),smoothstep(.1,.9,w.x));c=mix(c,vec3(.6,.2,.5),pow(.5+.5*cos(6.2832*w.y),4.)*.6);c=mix(c*(.22+.5*rim+.3*w.x*w.x),vec3(1.,.96,.88),max(edge*.5,step(.96,h)*step(beat,.1)*.6));
