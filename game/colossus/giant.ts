@@ -14,9 +14,10 @@ export function head(h: Head, heart = 1): Mesh[] {
 /** Where each eye lies, how far its slit is turned, and its size. */ const PITS: [V3, number, number][] = [[[-168, 45, 296], -.5, 1], [[168, 45, 296], .5, 1], [[0, 215, 312], Math.PI / 2, 1.16]];
 /** A ball and two lids that roll over it. The hotter an eye burns, the wider it is torn open; a burst one hangs. */
 function eye(h: Head, i: number, heat: number, heart: number): Mesh[] {
-  const [c, a, k] = PITS[i], t = (h.time ?? 0) + i * .13, blink = h.time === undefined || heat > .5 ? 0 : Math.max(0, 1 - Math.abs((t % 4.7) - .12) / .12), wide = heat < 0 ? .3 : heat === 0 ? 0 : (.45 + .55 * Math.min(1, heat)) * (1 - blink), ca = Math.cos(a), sa = Math.sin(a), o = onHead(h, [0, 0, 0]);
+  const [c, a, k] = PITS[i], t = (h.time ?? 0) + i * .13, blink = h.time === undefined || heat > .5 ? 0 : Math.max(0, 1 - Math.abs((t % 4.7) - .12) / .12), wide = heat <= 0 ? 0 : (.45 + .55 * Math.min(1, heat)) * (1 - blink), ca = Math.cos(a), sa = Math.sin(a), o = onHead(h, [0, 0, 0]);
   const part = (mesh: string, roll: number, half: number): Mesh => { const cr = Math.cos(roll), sr = Math.sin(roll), put = ([x, y, z]: V3): V3 => { x *= half; y *= half; [y, z] = [y * cr - z * sr, y * sr + z * cr]; return sub(onHead(h, [x * ca - y * sa, x * sa + y * ca, z]), o); }; return { mesh, model: place(onHead(h, c), put([1, 0, 0]), put([0, 1, 0]), put([0, 0, 1]), [k, k, k]), heat: [heat, heat, heat, heart], tile: 90 }; };
-  const shut = .5 * (1 - wide) - .1 * wide; return [part('ball', 0, 1), part('lid', shut, 1), part('lid', heat < 0 ? -.1 : -shut * .8, -1)];
+  if (heat < 0) { const axis = (p: V3) => sub(onHead(h, p), o); return [{ mesh: 'wound', model: place(onHead(h, c), axis([1, 0, 0]), axis([0, 1, 0]), axis([0, 0, 1]), [k, k, k]), heat: [0, 0, 0, heart], tile: 90, dim: .8 }]; }
+  const shut = .5 * (1 - wide) - .1 * wide; return [part('ball', 0, 1), part('lid', shut, 1), part('lid', -shut * .8, -1)];
 }
 /** The furnace shining out of its open mouth, for the lights of the frame. */
 export function breath(cam: Camera, h: Head, heart = 1, time = 0): Light { const p = onHead(h, [0, -290 - 90 * h.jaw, 330]), q = cam.see(p), u = q.z; return { at: [q.x, q.y, u < 0 ? -170 * Math.log(1 - u / 170) : Math.min(u, 95)], range: Math.max(1, 520 * q.k), color: [1, .22, .03], k: q.k > 0 ? 5 * heart * h.jaw * (.85 + .15 * Math.sin(time * 9 + Math.sin(time * 23))) : 0, air: .25 * h.jaw }; }
