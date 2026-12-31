@@ -19,4 +19,4 @@ void main(){
  else if(m==4.){float f=vn3(vO*.09+vec3(0,uT*2.,0));c=mix(crim*.9,vec3(1.,.34,.36)*1.2,smoothstep(.45,.75,f))*(.55+1.1*uGape);}
  else{vec3 w=normalize(vO-vec3(0,17.,33.));vec2 r=vec2(w.x,dot(w,vec3(0,.6,-.8)))-uLook.xy;float y=length(r),sl=abs(r.x)/(.05+.15*sqrt(max(0.,1.-r.y*r.y*1.3))),fb=vn(vec2(atan(r.y,r.x)*9.,y*5.-uT*1.4));c=crim*(.25+1.5*fb*fb)*smoothstep(1.02,.55,y);c+=vec3(1.,.30,.16)*.8*smoothstep(1.9,1.,sl)*smoothstep(.9,.5,abs(r.y));c=mix(c,vec3(1.,.90,.80)*1.9,smoothstep(1.05,.7,sl)*smoothstep(.86,.7,abs(r.y)));}
  if(m<3.&&uHot<.5){vec3 him=vec3(uHero.x,24.,uHero.y)-vW;c+=vec3(.04,.5,.6)*max(0.,dot(n,normalize(him)))*exp(-dot(him,him)/3000.)*(m==2.?.3:.1);}
- if(m!=6.)c+=vec3(.55,.42,.46)*uFlash*(.012+.22*rim);o=vec4(c,1.);}
+ if(m!=6.)c+=vec3(.55,.42,.46)*uFlash*(.006+.13*rim);o=vec4(c,1.);}
