@@ -12,7 +12,7 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 | 3. The Turning | Locked fight on the forearm while the arm is raised. | He stays level and the world rolls ninety degrees behind him. |
 | 4. The Scraping | The other hand ploughs along the arm behind him. Burning wounds to jump, throats to shoot. | Swings round to look back at the hand. The elbow bends under him. |
 | 5. The Throw | It shrugs. He is flung up past the face. | One full turn around him, slowly. |
-| 6. The Crown | The fight, face to face. Its face hangs at one end of six pieces of halo, now left, now right. | Nearly still: his whole ground is in the picture. |
+| 6. The Crown | The fight, face to face. Its face hangs at one end of six pieces of halo, now left, now right. | Close, as in every fight, and nearly still: his whole ground is in the picture. |
 | 7. Swallowed | The halo breaks, he falls into the open mouth and down the throat. | Looks straight down the throat behind him. |
 
 **Look:** a black sun with an amber crown over a violet-black storm; other giants kneel far away in the haze. Its blood is danger: molten, with a rim that is almost white (`THEMES.giant.blood`, `Blood.ts`, `blood.frag.glsl`). Orange is only its eyes, cyan is only the hero.
@@ -31,6 +31,12 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 | `Fall.ts` | Rules for part 7 |
 | `Colossus.ts` | The zone as a `World`: joins the parts, camera moves, drawing |
 | `tools/colossus` | The sculptures. `npm run giant -- skull` carves one again |
+
+## How near the camera is
+
+The user's rule for every fight (2026-12-31): combat is always close, neat and easy to read. Far out is for moments when nobody fights, and those are loved: the pan out, the throw to the head, the throw through the room. `NEAR` in space.ts holds the numbers. Act 1 shows 108 (he is 100 % large); fights here show 122 to 132 (82 to 89 %). They were 158 to 205 (53 to 68 %). A window narrower than 16 to 9 shows the same width at the head (`fit`).
+
+A boss may be larger than the picture. At the head the face hangs behind the halo, so it never hides him; its mouth comes over the edge only to bite. `near.test.ts` holds that every blow is in the picture at least .3 s before it lands, that no creature shoots from outside it, and that no fight is seen from further away.
 
 ## CrownFight.ts, the contract
 
