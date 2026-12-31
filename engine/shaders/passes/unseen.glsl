@@ -1,5 +1,5 @@
 // The place smaller than an atom. Black, drawn in single dots like the plates that first caught such things, and everywhere eyes that are shut. The one across the sky is the largest.
-// uMind: where the look rests on the stage, how far open the great eye is, and how much light its sky has.
+// uMind: where the look rests on the stage, how far open the great eye is, and 1 when we are here.
 uniform vec4 uMind;uniform float uReach;
 /** A shut eye, one unit wide to each side. x: line work, y: the soft body of the ball under the lid, z: the opening, w: distance from the middle of the ball. */
 vec4 lids(vec2 u,float open,float sd){
@@ -26,7 +26,7 @@ vec3 unseen(vec2 p){
  // Dots: each one appears where it is likely to, then somewhere else.
  float h=h21(cell+11.),beat=h21(cell*1.3+floor(t*(1.2+2.*h)+h*7.));c+=pale(tone)*step(beat,like)*(.16+.3*min(1.,like*1.4));
  // The look itself clears the dark a little: what it falls on is plain and still.
- return c*uMind.w+vec3(.012,.01,.022)*look*max(.3,uMind.w);}
+ return c+vec3(.012,.01,.022)*look;}
 vec3 unseenAir(vec2 p){return vec3(.008,.004,.024);}
 /** Only the look gives light: whatever is real is lit from where you are looking, and keeps a cold violet edge from above so it is never lost. */
 vec3 unseenLight(vec4 g0,vec3 al,vec4 g2,float gloss,vec2 p){
