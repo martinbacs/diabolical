@@ -1,7 +1,7 @@
 // What can hurt him, and what he can hurt, as shapes on the flat road. Read from the state of a run; it changes nothing.
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
-import { LEVELS, touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import { Unseen } from '../gaze/Unseen'; import { SONG, fire, song } from '../gaze/Room'; import { CHOIR } from '../gaze/shape'; import * as Vigil from '../gaze/Vigil'; import * as Vow from '../gaze/Vow'; import type { Colossus } from '../colossus/Colossus';
+import { LEVELS, touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import { Unseen } from '../gaze/Unseen'; import { SONG, fire, song } from '../gaze/Room'; import { CHOIR } from '../gaze/shape'; import * as Vigil from '../gaze/Vigil'; import * as Vow from '../gaze/Vow'; import { bites } from '../gaze/Many'; import type { Colossus } from '../colossus/Colossus';
 import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import * as Heart from '../colossus/Heart'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
@@ -63,6 +63,7 @@ function unseen(w: Unseen): Shape[] {
   const r = w.room, out: Shape[] = []; if (r.choir.over) return out;
   for (const v of r.vigils) if (!v.dead) { const [x, y] = Vigil.weight(Vigil.pose(v)); out.push(ball('The Vigil', x, y, Vigil.SIZE, { coming: v.run <= .3 || v.come < 1 })); }
   if (r.vow) for (const [x, y, d] of Vow.hurts(Vow.pose(r.vow, w.level))) out.push(ball('The Vow', x, y, d));
+  for (const [x, y, d] of bites(r.many, w.level)) out.push(ball('The Many', x, y, d));
   for (const [x, y, d, coming] of r.edges()) out.push(ball('The Undecided', x, y, d, { coming }));
   if (r.choir.on) { const c = r.choir, burn = song(c, LEVELS[w.level].warn).burn; if (burn > 0) { let from: number | null = null; for (let x = CHOIR.x - 260; x <= CHOIR.x + 260; x += 2) { const on = fire(c, x) > SONG.deep; if (on && from === null) from = x; if (!on && from !== null) { out.push({ name: 'The Choir', by: 'feet', area: box(from, x, -80, 46), coming: burn <= .9 }); from = null; } } } } return out;
 }

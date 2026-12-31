@@ -22,6 +22,8 @@ for (const n of [0, 1, 2]) {
     await page.mouse.move(320, 236); await page.mouse.down(); died = await page.waitForFunction(() => document.querySelector('#boss-bar').firstElementChild.style.width === '0%', null, { timeout: 120000, polling: 100 }).then(() => true, () => false); await page.waitForTimeout(4000); await page.screenshot({ path: `${out}/last-shot.png` });
     died &&= await page.waitForFunction(() => /Emptied/.test(document.querySelector('#boss-name').textContent), null, { timeout: 120000, polling: 200 }).then(() => true, () => false); await page.mouse.up(); await page.waitForTimeout(500);
   }
+  // The sea of the third zone is a shader of its own, far down the road.
+  if (up && n === 2) { await page.keyboard.press('F2'); await page.selectOption('.admin select >> nth=0', { label: 'The sea' }); await page.waitForTimeout(3000); await page.keyboard.down('d'); await page.waitForTimeout(5000); await page.keyboard.up('d'); await page.waitForTimeout(14000); }
   const s = await page.evaluate(() => ({ card: window.card, draws: window.draws, refused: window.refused, stopped: document.querySelector('.gate')?.hidden || document.querySelector('.gate')?.classList.contains('fade') ? '' : document.querySelector('.gate p')?.textContent })); await page.screenshot({ path: `${out}/zone${n + 1}.png` });
   const ok = up && died && !s.stopped && !Object.keys(s.refused).length && !said.length; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, `started: ${up}, ${took} s,${n ? '' : ` the Saint died: ${died},`} ${s.draws} drawing calls, refused: ${JSON.stringify(s.refused)}`, s.stopped ? `stopped: ${s.stopped}` : '', s.card, [...new Set(said)].slice(0, 6)); await page.close();
 }
