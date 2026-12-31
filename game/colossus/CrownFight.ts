@@ -1,188 +1,162 @@
-// The fight on the halo, as rules only: no drawing, no clock, no randomness. x is the distance along the halo, any number: it repeats every ROUND.
-// The giant plays four parts, timed to the boss track: its eyes, its sockets, its hand and its mouth. Three patterns to a phase, always in the same order, with a twist from the second time round.
-// What sets this fight apart: it is sick, and what it brings up stays. Lumps of its blood land on the halo and lie in the way of everything that comes later. Shooting one costs time that its eyes could have had;
-// leaving it makes the next flight, the next blow of the hand or the way back harder. A pattern dodged without a scratch leaves it open, and then the same choice again: its eyes, or the ground.
+// The fight at the head, face to face, as rules only: no drawing, no clock, no randomness. x is the distance along the halo; the fight takes six pieces of it, three on each side of 0.
+// Its face hangs beside him in his own plane, now left, now right, and its hands grip the halo. All that hurts comes at him from its mouth, its fingers, or what lived behind its eye.
+// What sets this fight apart: he takes it to pieces, and it takes his ground to pieces, and both last. Every piece of the halo has one finger that reaches it. A finger that has struck is stuck in the bone, and can be shot off;
+// then that piece is out of its reach for good. In the last part its mouth bites off the piece where he stood, so he chooses which ground he loses: the safe one, or one under a living finger. A gap also stops the flood.
 import sheet from '../audio/tracks.json';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
-import { missed } from '../clear'; import { CLAW, CLAWS, HALO_Y, RING, TILE, TILES } from './shape'; import { CROWN_SHOT, T as TAN, eyeOnPlane } from './space';
+import { missed } from '../clear'; import { RING, TILE, TILES } from './shape';
 export const ROUND = 2 * Math.PI * RING, BEAT = 60 / sheet.tracks.boss.bpm;
-/** The missing pieces. Piece i lies from i * TILE to (i + 1) * TILE. They are six apart, so that running before the flood asks for a jump about every four beats. */
-export const GAPS: number[] = [5, 11, 17, 23, 29, 35, 41, 47];
+/** Pieces that were missing long before, far round where he never comes. */ export const GAPS: number[] = [8, 14, 20, 26, 32, 38, 44];
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 /** The short way round from b to a, with its sign. */ export const way = (a: number, b: number) => mod(a - b + ROUND / 2, ROUND) - ROUND / 2;
-export function floorAt(s: number): number { return GAPS.includes(Math.floor(mod(s, ROUND) / TILE) % TILES) ? -Infinity : 0; }
-/** Firm ground near a place, for putting him back after a fall: the nearest piece with a neighbour on both sides. */
-export function firm(s: number): number { for (let i = 0; i < TILES; i++) for (const d of [i, -i]) { const at = (Math.floor(s / TILE) + d + .5) * TILE; if ([-TILE, 0, TILE].every(q => floorAt(at + q) === 0)) return at; } return 0; }
-/** The middle of the mouth, from the middle of the head. */ export const MOUTH: [number, number, number] = [0, -150, 330];
-/** Where the mouth seems to be on his plane, like eyeOnPlane. */
-export function mouthOnPlane(face: number, cam: number): [number, number] | null { const a = way(face, cam) / RING, x = MOUTH[2] * Math.sin(a), z = MOUTH[2] * Math.cos(a); if (z < 60) return null; const D = CROWN_SHOT.half / TAN, k = D / (D + RING - z); return [cam + x * k, CROWN_SHOT.y + (MOUTH[1] - HALO_Y - CROWN_SHOT.y) * k]; }
+/** The pieces he fights on, from the left, and the middle of each. */ export const LANES = 6, middle = (i: number) => (i - (LANES - 1) / 2) * TILE, laneOf = (x: number) => clamp(Math.floor(x / TILE + LANES / 2), 0, LANES - 1);
+/** Neither he nor what hunts him gets further out than this. */ export const EDGE = LANES / 2 * TILE - 7;
+/** The number of a piece all round the halo. */ export const piece = (i: number) => mod(i - LANES / 2, TILES);
 
-/** Which way the hand moves between two blows, and how far it has come: 0..1. */ export const feels = (a: Act) => { const v = a.t - a.warn - (a.n - 1) * DRUM.gap * BEAT; return a.kind === 'slap' && a.n > 0 && a.n < a.times ? a.edge * ease((v - .2) / .35) : 0; };
-export type Attack = 'gaze' | 'weep' | 'slap' | 'spew' | 'retch' | 'wipe';
-/** Seconds of build-up at Normal. */ export const WARN: Record<Attack, number> = { gaze: .95, weep: .6, slap: 1.15, spew: 1.9, retch: .75, wipe: 1.7 };
-/** Seconds that something it brings up is in the air. */ const FLY = 1.05;
-/** What an eye presses out: how far behind him it touches down, how far past him it goes, and its speed along the halo. */ export const GAZE = { before: 190, after: 230, speed: { normal: 230, hard: 250, nightmare: 265 } as Record<Level, number>, r: 8, high: 16 };
-/** The flood out of its mouth: how much it covers on both sides of the mouth at once, how fast its front follows him (quicker than he runs, slower than he sprints), and that it comes on harder while he is further away than near, by haste for each unit, at most rush: so a head start is no rest, and a stumble is not the end, how far back it lies. every: beats between two lumps thrown over his head, ahead: how far before him they land. */
-export const FLOOD = { mouth: 105, speed: { normal: 115, hard: 119, nightmare: 122 } as Record<Level, number>, near: 48, haste: .9, rush: 62, tail: 620, every: { normal: 2.5, hard: 2, nightmare: 1.75 } as Record<Level, number>, ahead: 215, /** when it comes from the other side: how far before him the mouth stops */ swing: 135, /** once it has caught him it falls this far behind, so that one mistake is one hit */ grace: 170 };
-/** How high the flood stands, that far behind its front. A leap from its front does not clear it. */ export const depth = (back: number) => 74 - 28 * Math.min(1, back / 320);
-/** A cough: a row of small lumps all along the halo, then the next row into the gaps of the last. apart: between two of them. side: how many on each side of him. */ export const COUGH = { apart: 62, side: 4, rows: 3, gap: { normal: 1.25, hard: 1, nightmare: 1 } as Record<Level, number>, r: 11 };
-/** A lump that lies on the halo. hp: in shots of the rifle, each one more when another falls on it. ripe: beats until it bursts, by phase; in the first phase it only sinks away. spray: how many drops it throws then. */
-export const CLOT = { r: 12, high: 15, hp: 3, most: 6, ripe: [12, 11, 15], spray: [0, 3, 5], crowd: 8, /** share of its life in which it swells */ swell: .35 };
-/** Drops of a burst lump: how fast sideways and up, and how they fall. */ const SPRAY = { wide: 62, up: 205, fall: 330, r: 5 };
-/** The hand feels for him: beats between two blows, and how far it moves in between, which is from a finger to the middle of a gap. */ export const DRUM = { gap: 1.5, move: 79 };
-/**
- * The flat hand: it lies down beside him and is dragged along the halo, nails first. Its front hurts, and it is solid; its back is ground. He hops over the nails and rides it until the giant flings him off.
- * ahead: how far from him it lies down. wide: from the nails to the wrist. nail: this much in front carries nobody. back: how high its back is. down: when it lies, as a share of the warning. go: seconds it is dragged. toss: how fast it throws him up.
- */
-export const WIPE = { ahead: 170, speed: 300, wide: 440, nail: 16, back: 32, down: .55, go: 2.05, toss: 395 };
-/** How high the flat hand is above where it lies. */ export const wiped = (a: Act) => { const e = a.t - a.warn - WIPE.go; return 520 * (1 - ease(a.t / (a.warn * WIPE.down))) + (e > 0 ? 95 * ease(e / .16) - 900 * ease((e - .2) / .9) : 0); };
-/** Is this place over the flat hand while it lies or is dragged? */ const under = (a: Act, x: number, from = 0) => { const q = way(x, a.x) * a.dir; return a.kind === 'wipe' && a.hit && a.t - a.warn < WIPE.go && q < -from && q > -WIPE.wide; };
-/** The ground of the fight: the halo, or the back of the flat hand for whoever comes down on it. */
-export const ground = (f: Fight, x: number, y: number) => y >= WIPE.back - 1 && f.attacks.some(a => under(a, x, WIPE.nail)) ? WIPE.back : floorAt(x);
-const pace = (a: Act) => a.t < a.warn ? 0 : a.dir * WIPE.speed * Math.min(1, (a.t - a.warn) / .12);
-/** How fast the ground moves him along. */ export const carry = (f: Fight, x: number, y: number): [number, number] => { const a = y >= WIPE.back - 1 && f.attacks.find(a => under(a, x, WIPE.nail)); return [a ? pace(a) : 0, 0]; };
-/** How fast the head turns after him. */ const TURN = 170;
-export interface Cue { at: number; kind: Attack; /** beats the flood lasts */ long?: number; /** how often: the beam looks back, the hand strikes again */ times?: number; /** the flood comes from before him: he has to turn round */ back?: boolean }
-export interface Bar { name: string; beats: number; cues: Cue[]; /** The same pattern the next time it comes, with one thing changed. */ twist: Cue[]; /** beats of that */ long?: number }
-const cue = (at: number, kind: Attack, more: Partial<Cue> = {}): Cue => ({ at, kind, ...more });
-/** Full health is for one rifle: a phase takes a good player about as long as the Saint's. */
+export type Attack = 'stab' | 'roll' | 'chord' | 'spit' | 'wave' | 'leap' | 'rake' | 'bite';
+/** Seconds of build-up at Normal. */ export const WARN: Record<Attack, number> = { stab: 1.05, roll: 1.05, chord: 1.15, spit: .7, wave: .95, leap: .7, rake: .65, bite: 1.6 };
+/** A finger. r: half as wide as it hurts. lock: from here on it doesn't move sideways any more. drop: seconds it falls. hurts: seconds it hurts after landing. stuck: beats it is stuck. hp: what it takes to shoot it off. reach: how far from the middle of its piece it strikes. gap: beats between two blows. */
+export const STAB = { r: 15, lock: .55, drop: .16, hurts: .1, stuck: 3, lift: .45, hp: 20, reach: 30, gap: 2, roll: .5, chord: 2.5, high: 122 };
+/** What it spits straight at him. every: beats between two. */ export const SPIT = { speed: { normal: 215, hard: 240, nightmare: 262 } as Record<Level, number>, r: 6, every: .5, y: 46 };
+/** What it brings up runs along the halo to the other side, low enough to leap. */ export const WAVE = { speed: { normal: 200, hard: 218, nightmare: 236 } as Record<Level, number>, long: 34, high: 21, every: 2 };
+/** The demon. walk: units a second when it only circles him. fly: seconds in the air. high: of the leap. land: how far beside it the landing hurts. run: how fast it rakes along the ground. rest: beats it stands there spent, and shots do more. */
+export const DEMON = { walk: 62, near: 74, far: 128, fly: .62, high: 92, land: 24, run: { normal: 300, hard: 325, nightmare: 345 } as Record<Level, number>, past: 105, low: 27, rest: 2.2, harm: 2, r: 13, tall: 56 };
+/** The mouth. reach: the furthest piece from its side that it gets, counted from 0. lock: seconds before the blow from which the place is settled. stuck: beats its teeth are stuck. most: pieces it bites off. harm: what a shot into it does. */
+export const BITE = { reach: 3, lock: 1, hurts: .12, stuck: 4, most: 3, harm: 3, r: 30 };
+/** Seconds it takes the face to sink and come up on the other side. */ export const CROSS = 1.7;
+
+export interface Cue { at: number; kind: Attack; /** how often it comes in a row */ times?: number }
+export interface Bar { name: string; beats: number; cues: Cue[]; /** The same pattern the next time it comes, with more in it. */ twist: Cue[]; /** beats of that */ long: number; /** Afterwards the face goes over to the other side. */ cross?: boolean }
+const cue = (at: number, kind: Attack, times = 1): Cue => ({ at, kind, times });
+/** Full health is for one rifle. */
 export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
-  // It has found a fly on its crown: it looks, it swats, and it is sick.
-  { name: 'It Sees', hp: 230, bars: [
-    { name: 'The Stare', beats: 8, cues: [cue(4, 'gaze'), cue(8, 'gaze')], twist: [cue(4, 'gaze', { times: 2 }), cue(10, 'gaze')], long: 10 },
-    { name: 'The Fly', beats: 9, cues: [cue(4, 'slap', { times: 2 }), cue(9, 'slap')], twist: [cue(4, 'slap', { times: 3 }), cue(10, 'slap', { times: 2 })], long: 12 },
-    { name: 'Sick', beats: 19, cues: [cue(5, 'retch'), cue(12, 'spew', { long: 7 })], twist: [cue(4, 'retch'), cue(11, 'spew', { long: 10 })], long: 21 } ] },
-  // Its burst eye weeps lumps that lie there and ripen. Whatever it does next, it does it among them.
-  { name: 'It Weeps', hp: 300, bars: [
-    { name: 'Grief', beats: 12, cues: [cue(4, 'weep'), cue(8, 'gaze'), cue(12, 'gaze')], twist: [cue(4, 'weep'), cue(7, 'gaze', { times: 2 }), cue(13, 'retch')], long: 16 },
-    { name: 'The Ride', beats: 12, cues: [cue(4, 'weep'), cue(8, 'wipe'), cue(10, 'retch')], twist: [cue(3, 'weep'), cue(7, 'wipe'), cue(9, 'retch'), cue(14, 'slap', { times: 2 })], long: 16 },
-    { name: 'Half Way Round', beats: 21, cues: [cue(4, 'weep'), cue(9, 'spew', { long: 12 })], twist: [cue(4, 'weep'), cue(9, 'spew', { long: 12 }), cue(15, 'weep')], long: 22 } ] },
-  // One eye left, and it does not care for its own head any more. What he left lying on the way there he meets on the way back.
-  { name: 'It Hates', hp: 340, bars: [
-    { name: 'Eye and Hand', beats: 14, cues: [cue(3, 'weep'), cue(6, 'slap', { times: 2 }), cue(9, 'gaze'), cue(12, 'slap', { times: 2 })], twist: [cue(3, 'weep'), cue(6, 'slap', { times: 3 }), cue(11, 'gaze', { times: 2 }), cue(15, 'retch')], long: 18 },
-    { name: 'There and Back', beats: 18, cues: [cue(5, 'wipe'), cue(7, 'retch'), cue(14, 'wipe'), cue(16, 'retch')], twist: [cue(3, 'weep'), cue(6, 'wipe'), cue(8, 'retch'), cue(15, 'wipe'), cue(17, 'retch')], long: 20 },
-    { name: 'Round the Head', beats: 32, cues: [cue(5, 'spew', { long: 11 }), cue(21, 'spew', { long: 11, back: true })], twist: [cue(3, 'weep'), cue(7, 'spew', { long: 12 }), cue(13, 'weep'), cue(24, 'spew', { long: 14, back: true })], long: 39 } ] },
+  // One finger at a time, then all of them in turn, then half of them at once.
+  { name: 'Its Fingers', hp: 230, bars: [
+    { name: 'One Finger', beats: 11, cues: [cue(3, 'stab', 2), cue(9, 'wave')], twist: [cue(3, 'stab', 3), cue(8, 'wave', 2)], long: 12 },
+    { name: 'Drumming', beats: 11, cues: [cue(3, 'roll'), cue(9, 'spit')], twist: [cue(3, 'roll'), cue(7, 'spit'), cue(10, 'roll')], long: 14, cross: true },
+    { name: 'Both Hands', beats: 11, cues: [cue(3, 'chord', 2), cue(10, 'wave')], twist: [cue(3, 'chord', 3), cue(9, 'wave'), cue(12, 'stab')], long: 14 } ] },
+  // Its eye is out, and what lived behind it hunts him, between the fingers that are left.
+  { name: 'What Lived in Its Eye', hp: 280, bars: [
+    { name: 'Loose', beats: 12, cues: [cue(3, 'leap'), cue(7, 'leap'), cue(11, 'rake')], twist: [cue(3, 'leap'), cue(5, 'stab'), cue(8, 'rake', 2), cue(13, 'leap')], long: 15 },
+    { name: 'Fed', beats: 13, cues: [cue(3, 'rake'), cue(6, 'wave'), cue(9, 'leap'), cue(12, 'spit')], twist: [cue(3, 'rake', 2), cue(8, 'wave', 2), cue(11, 'leap'), cue(14, 'spit')], long: 16, cross: true },
+    { name: 'Its Hands and It', beats: 13, cues: [cue(3, 'roll'), cue(8, 'leap'), cue(12, 'stab')], twist: [cue(3, 'chord', 2), cue(6.5, 'leap'), cue(10, 'roll'), cue(14, 'rake')], long: 16 } ] },
+  // It eats the ground from under him.
+  { name: 'It Eats', hp: 320, bars: [
+    { name: 'The First Bite', beats: 13, cues: [cue(3, 'stab'), cue(8, 'bite')], twist: [cue(3, 'stab', 2), cue(8, 'bite'), cue(10, 'stab')], long: 14, cross: true },
+    { name: 'Chewing', beats: 15, cues: [cue(3, 'spit'), cue(8, 'bite'), cue(14, 'wave')], twist: [cue(3, 'wave'), cue(8, 'bite'), cue(10, 'stab'), cue(15, 'spit', 2)], long: 17, cross: true },
+    { name: 'Everything', beats: 17, cues: [cue(3, 'roll'), cue(10, 'bite'), cue(16, 'wave', 2)], twist: [cue(3, 'chord', 2), cue(10, 'bite'), cue(12, 'stab'), cue(17, 'wave', 2)], long: 19, cross: true } ] },
 ];
-/** When a whole pattern has gone by without touching the hero, its strength is spent: all that is in the air comes to nothing, its head sinks on its crown and its eyes hang open. beats: for how long. harm: how much more every shot in an eye does. r: how much wider they are. */
-export const SLUMP = { beats: { normal: 4, hard: 3.5, nightmare: 3 } as Record<Level, number>, harm: 3, r: 5 };
-/** How far it has sunk, 0 to 1. */ export const slumped = (f: Fight) => f.open <= 0 ? 0 : Math.min(ease((SLUMP.beats[f.level] * BEAT - f.open) / .28), ease(f.open / .35));
 /** Is the pattern being played with its twist? On Nightmare always. */ export const twisted = (f: Fight) => f.level === 'nightmare' || f.round > PHASES[f.phase].bars.length;
-/** How many tears one weeping drops at most, whatever the level says: more than that hides the rest. */ const TEARS = 5;
-/**
- * One attack on its way. t: seconds since it began; it strikes at warn.
- * gaze: eye, x = where its jet touches the halo (only from warn on), dir = its way along, n = sweeps finished, of times.
- * weep: eye it falls from. slap: x = middle of the hand, n = blows so far, of times.
- * spew: x = where the mouth points, dir = the way it follows him, edge = the front of the flood, long = seconds of it, n = lumps thrown. retch: x = where the first row stands, n = rows.
- */
-export interface Act { kind: Attack; t: number; warn: number; n: number; done: boolean; x: number; y: number; dir: number; eye: number; edge: number; long: number; times: number; hit: boolean; back: boolean; /** what moves the place it aims at, units a second */ drift: number }
-/** Something it brought up, on its way to the halo: from x0, y0 to x. small: it only splashes. Others stay where they land. */ export interface Glob { x0: number; y0: number; x: number; t: number; fly: number; hp: number; small: boolean; id: number; dead?: boolean }
-/** A lump that lies there. hp is how much it still takes, and how big it is. */ export interface Clot { x: number; t: number; hp: number; id: number; hurt: number; dead?: boolean }
-export interface Drop { x: number; y: number; vx: number; vy: number; id: number; dead?: boolean }
+
+/** One attack on its way. t: seconds since it began; it strikes at warn. n: how many blows so far, of times. x: where. dir: which way. */
+export interface Act { kind: Attack; t: number; warn: number; n: number; times: number; done: boolean; x: number; dir: number; lane: number; hit: boolean; ground: number }
+/** One finger, over one piece of the halo. on: it is striking; t runs, and it lands at warn. aimed: it goes for him, otherwise for the middle of its piece. cut: seconds since it was shot off, 0 as long as it is whole. */
+export interface Finger { hp: number; on: boolean; t: number; warn: number; x: number; aimed: boolean; hit: boolean; hurt: number; cut: number }
+export interface Spit { x: number; y: number; vx: number; vy: number; id: number; dead?: boolean }
+export interface Wave { x: number; dir: number; t: number; id: number; /** it ran into a gap */ dead?: boolean }
+export interface Demon { x: number; y: number; dir: number; mode: 'climb' | 'walk' | 'crouch' | 'leap' | 'run' | 'rest' | 'dead'; t: number; from: number; to: number; hurt: number }
 export interface Fight {
-  t: number; level: Level; /** What is left of each eye. The living ones suffer together, so no shot in any of them is lost; a burst one is 0, and then the others fill again. */ hp: [number, number, number]; /** Full health of an eye in this phase. */ full: number; phase: number; won: boolean; events: Event[];
-  /** Where on the halo the head looks. */ face: number; jaw: number; /** How bright each eye burns, 0..1: it burns when it attacks. */ heat: [number, number, number]; /** -1..1 */ nod: number; lean: number;
-  attacks: Act[]; globs: Glob[]; clots: Clot[]; drops: Drop[]; /** Counts everything it brings up. */ born: number; /** Which way the last flood went. */ last: number;
-  /** Where the eyes are seen on his plane right now, set by the zone before each step, because the head sways. Null: worked out from face alone. */ eyes: ([number, number] | null)[] | null;
-  /** Seconds left of the pause after an eye bursts. */ change: number; wait: number; bar: number; clock: number; cued: number; /** The cues of this pattern, and its beats. */ cues: Cue[]; long: number; /** How many patterns of this phase have begun. */ round: number; side: number; turn: number; hits: number;
-  /** This pattern has not touched him. The zone clears it when he falls. */ clean: boolean; /** Seconds that it still hangs there open. */ open: number; /** The pattern is over, and it hangs there or rests. */ over: boolean; rest: number; /** Jumps up with every shot that hurts it, 0..1. */ flinch: number; /** Seconds the picture has stood still, which the bar has to catch up with. */ late: number;
+  t: number; level: Level; hp: number; /** Full health in this phase. */ full: number; phase: number; won: boolean; events: Event[];
+  /** Which side its face is on, and how far it has sunk on its way over, 0..1. */ side: number; crossing: number; sunk: number; jaw: number; /** pulled back before it bites or spews, 0..1 */ rear: number; /** Where the front of its mouth is while it bites, 0 at home, 1 at the place. */ lunge: number; /** The place it goes for. */ mouth: number; flinch: number; /** How bright its eyes burn. */ heat: number;
+  fingers: Finger[]; attacks: Act[]; spits: Spit[]; waves: Wave[]; demon: Demon | null; /** Which pieces it has bitten off. */ gone: boolean[]; born: number;
+  /** Where the eye that is turned to him is seen on his plane now, set by the zone before each step. Null: worked out here. */ eye: [number, number] | null;
+  /** Seconds left of the pause between two phases. */ change: number; wait: number; bar: number; clock: number; cued: number; cues: Cue[]; long: number; round: number; hits: number; over: boolean; rest: number; /** Seconds the picture has stood still, which the bar has to catch up with. */ late: number;
   /** How far the music is into its beat, 0..1. A bar waits for the beat. */ pulse: number | null; held: number; /** Plays one bar for ever, for testing. */ solo: number;
 }
-export const begin = (level: Level = 'normal', phase = 0, solo = -1): Fight => { const full = PHASES[phase].hp, hp: [number, number, number] = [full, full, full]; for (let i = 0; i < phase; i++) hp[i] = 0; return { t: 0, level, hp, full, phase, won: false, events: [], face: 0, jaw: 0, heat: [0, 0, 0], nod: 0, lean: 0, attacks: [], globs: [], clots: [], drops: [], born: 0, last: 1, eyes: null, change: 0, wait: 2.4, bar: -1, clock: 0, cued: 0, cues: [], long: 0, round: 0, side: 1, turn: 0, hits: 0, clean: true, open: 0, over: false, rest: 0, flinch: 0, late: 0, pulse: null, held: 0, solo }; };
-const say = (f: Fight, kind: string, x = 0, y = 0) => { f.events.push({ kind, x, y }); };
-type Rules = typeof LEVELS.normal; const lead = (k: Attack, L: Rules) => WARN[k] * L.warn + (k === 'weep' ? FLY * Math.max(.85, L.warn) : k === 'retch' ? FLY * .95 : 0);
-/** The eye that attacks: the living ones take turns. */ const eyeOf = (f: Fight) => { const live = [0, 1, 2].filter(i => f.hp[i] > 0); return live[f.turn % live.length] ?? 0; };
-/** Tears fall from a burst socket if there is one, otherwise from another living eye. */ const socket = (f: Fight) => { const gone = f.hp.findIndex(v => v <= 0); return gone >= 0 ? gone : eyeOf(f); };
-function strike(f: Fight, c: Cue, h: Target, L: Rules) {
-  f.side = -f.side; f.turn++; const a: Act = { kind: c.kind, t: 0, warn: WARN[c.kind] * L.warn, n: 0, done: false, x: h.x, y: h.y + 14, dir: f.side, eye: c.kind === 'weep' ? socket(f) : eyeOf(f), edge: 0, long: (c.long ?? 0) * BEAT, times: c.times ?? 1, hit: false, back: !!c.back, drift: 0 };
-  if (c.kind === 'spew') a.x = f.face; if (a.back) a.dir = -f.last; f.attacks.push(a); say(f, 'warn' + c.kind[0].toUpperCase() + c.kind.slice(1), h.x);
+const whole = (): Finger => ({ hp: STAB.hp, on: false, t: 0, warn: 1, x: 0, aimed: false, hit: false, hurt: 0, cut: 0 });
+const loose = (side: number): Demon => ({ x: side * EDGE, y: 120, dir: -side, mode: 'climb', t: 0, from: side * (EDGE + 30), to: side * 140, hurt: 0 });
+export const begin = (level: Level = 'normal', phase = 0, solo = -1): Fight => ({ t: 0, level, hp: PHASES[phase].hp, full: PHASES[phase].hp, phase, won: false, events: [], side: -1, crossing: 0, sunk: 0, jaw: 0, rear: 0, lunge: 0, mouth: 0, flinch: 0, heat: 0, fingers: Array.from({ length: LANES }, whole), attacks: [], spits: [], waves: [], demon: phase === 1 ? loose(-1) : null, gone: Array(LANES).fill(false), born: 0, eye: null, change: 0, wait: 2.2, bar: -1, clock: 0, cued: 0, cues: [], long: 0, round: 0, hits: 0, over: false, rest: 0, late: 0, pulse: null, held: 0, solo });
+/** The ground under him: the halo, without what it has bitten off. */
+export function floorAt(f: Fight, x: number): number { const q = x / TILE + LANES / 2; return q >= 0 && q < LANES ? f.gone[Math.floor(q)] ? -Infinity : 0 : GAPS.includes(mod(Math.floor(x / TILE), TILES)) ? -Infinity : 0; }
+/** Where he is put back after a fall: the nearest piece that is left. */ export const firm = (f: Fight, x: number) => f.gone.map((g, i) => [g ? 1e9 : Math.abs(middle(i) - x), middle(i)]).sort((a, b) => a[0] - b[0])[0][1];
+/** Where a finger's nail is: x, and how high above the halo. At rest they hang beyond the edge, three on each side. */
+export function nail(f: Fight, i: number): [number, number] {
+  const q = f.fingers[i], s = i < 3 ? -1 : 1, slot = i < 3 ? i : 5 - i, rx = s * (EDGE + 46 + 27 * (2 - slot)), ry = 12 + 5 * Math.sin(f.t * 1.3 + i * 1.7); if (!q.on) return [rx, ry];
+  const u = q.t - q.warn, off = u - STAB.stuck * BEAT; if (off > 0) { const k = ease(off / STAB.lift); return [q.x + (rx - q.x) * k, ry * k + 90 * Math.sin(Math.PI * k)]; }
+  if (u >= 0) return [q.x, 0]; const rise = ease(q.t / Math.max(.3, q.warn * .55)), up = STAB.high + 22 * ease((u + .5) / .3); if (u > -STAB.drop) { const k = (u + STAB.drop) / STAB.drop; return [q.x, up * (1 - k * k)]; } return [rx + (q.x - rx) * rise, ry + (up - ry) * rise + 40 * Math.sin(Math.PI * rise)];
 }
-/** Where a lump in the air is seen, and how near: 0 at its mouth, 1 where it lands. */ export const flight = (g: Glob): [number, number, number] => { const k = g.t / g.fly; return [g.x0 + (g.x - g.x0) * k, g.y0 * (1 - k * k) + 60 * Math.sin(Math.PI * k) * (1 - k), k]; };
-/** How far a lump has ripened, 0..1. */ export const ripe = (f: Fight, c: Clot) => CLOT.spray[f.phase] ? ease(1 - (CLOT.ripe[f.phase] * BEAT - c.t) / (CLOT.ripe[f.phase] * BEAT * CLOT.swell)) : 0;
-/** Brings something up. It leaves the mouth or an eye as that is seen now. */
-function bring(f: Fight, x: number, from: [number, number] | null | undefined, fly: number, small: boolean, cam: number) { const at = from ?? [cam, 330]; f.globs.push({ x0: at[0], y0: at[1], x, t: 0, fly, hp: small ? 1 : CLOT.hp, small, id: ++f.born }); }
-/** A lump goes to pieces, thrown apart in n drops. */
-function splash(f: Fight, x: number, n: number, y = 8) { for (let i = 0; i < n; i++) { const q = i - (n - 1) / 2; f.drops.push({ x, y, vx: q * SPRAY.wide, vy: SPRAY.up - Math.abs(q) * 18, id: ++f.born }); } say(f, 'clotBurst', x, y); }
-const near = (h: Target, x: number, r: number) => Math.abs(way(h.x, x)) < r + 5;
-const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number, cam: number) => void> = {
-  // An eye fills, and a jet of it comes along the halo from one side: jump it. With its twist it looks back.
-  gaze(f, a, _L, h, dt) {
-    if (f.hp[a.eye] <= 0) { a.done = true; return; } const u = a.t - a.warn; f.heat[a.eye] = Math.max(f.heat[a.eye], ease(a.t / a.warn));
-    if (u < 0) { if (u < -.25) a.x = h.x - a.dir * GAZE.before; return; }
-    if (!a.hit) { a.hit = true; a.edge = a.x + a.dir * (GAZE.before + GAZE.after); say(f, 'gaze', a.x); }
-    a.x += a.dir * GAZE.speed[f.level] * dt; if (near(h, a.x, GAZE.r) && h.y < GAZE.high && h.y > -8) h.blow(a.x, 'Jet from its eye');
-    if ((a.x - a.edge) * a.dir > 0) { a.n++; if (a.n < a.times) { a.dir = -a.dir; a.edge = a.x + a.dir * (GAZE.before + GAZE.after); say(f, 'gaze', a.x); } else a.done = true; }
+/** Is it stuck in the bone, where he can shoot it off? */ export const stuck = (q: Finger) => q.on && q.hit && q.t - q.warn < STAB.stuck * BEAT;
+/** Are its teeth stuck? */ export const biting = (f: Fight) => f.attacks.find(a => a.kind === 'bite' && a.hit && a.t - a.warn < BITE.stuck * BEAT);
+/** The front of its mouth, where it is now. */ export const lips = (f: Fight) => { const home = f.side * (EDGE + 28); return home + (f.mouth - home) * f.lunge; };
+
+const say = (f: Fight, kind: string, x = 0, y = 0) => { f.events.push({ kind, x, y }); };
+type Rules = typeof LEVELS.normal; const lead = (k: Attack, L: Rules) => WARN[k] * (k === 'bite' ? Math.max(.85, L.warn) : L.warn);
+/** Raises a finger, unless it is gone or busy. */
+function raise(f: Fight, i: number, warn: number, aimed: boolean) { const q = f.fingers[i]; if (q.cut || q.on || f.gone[i]) return false; q.on = true; q.t = 0; q.warn = warn; q.aimed = aimed; q.hit = false; q.x = middle(i); say(f, 'warnStab', middle(i)); return true; }
+function spit(f: Fight, h: Target) { const x = f.side * (EDGE + 6), y = SPIT.y, tx = h.x, ty = h.y + 20, d = Math.hypot(tx - x, ty - y) || 1, v = SPIT.speed[f.level]; f.spits.push({ x, y, vx: (tx - x) / d * v, vy: (ty - y) / d * v, id: ++f.born }); say(f, 'spitOut', x, y); f.jaw = 1; }
+const beside = (h: Target, x: number, r: number) => Math.abs(h.x - x) < r + 5;
+const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) => void> = {
+  // The finger that reaches him. Where that one is gone, it spits.
+  stab(f, a, L, h) { if (a.t >= a.n * STAB.gap * BEAT && a.n < a.times) { a.n++; if (!raise(f, laneOf(h.x), WARN.stab * L.warn, true)) { f.rear = Math.max(f.rear, .5); spit(f, h); } } a.done = a.n >= a.times && a.t > a.warn + (a.n - 1) * STAB.gap * BEAT + STAB.hurts; },
+  // All of them, one after the other, from one side to the other, each to where he is on its own piece.
+  roll(f, a, L) { while (a.n < LANES && a.t >= a.n * STAB.roll * BEAT) { raise(f, a.dir > 0 ? a.n : LANES - 1 - a.n, WARN.roll * L.warn, true); a.n++; } a.done = a.n >= LANES && a.t > a.warn + LANES * STAB.roll * BEAT; },
+  // Every other one, then the ones between.
+  chord(f, a, L) { if (a.n < a.times && a.t >= a.n * STAB.chord * BEAT) { for (let i = (a.n + (a.dir > 0 ? 0 : 1)) % 2; i < LANES; i += 2) raise(f, i, WARN.chord * L.warn, false); a.n++; } a.done = a.n >= a.times && a.t > a.warn + (a.n - 1) * STAB.chord * BEAT + STAB.hurts; },
+  // Three clods, each to where he is.
+  spit(f, a, L, h) { const all = L.spit * a.times, u = a.t - a.warn; if (u < 0) { f.jaw = Math.max(f.jaw, .8 * ease(a.t / a.warn)); f.rear = Math.max(f.rear, .6 * ease(a.t / a.warn)); } if (u >= a.n * SPIT.every * BEAT && a.n < all) { a.n++; spit(f, h); } a.done = a.n >= all; },
+  // It retches, and what comes up runs along the halo.
+  wave(f, a) { const u = a.t - a.warn; if (u < 0) { f.jaw = Math.max(f.jaw, ease(a.t / a.warn)); f.rear = Math.max(f.rear, ease(a.t / a.warn)); } if (u >= a.n * WAVE.every * BEAT && a.n < a.times) { a.n++; f.jaw = 1; f.waves.push({ x: f.side * (EDGE + 8), dir: -f.side, t: 0, id: ++f.born }); say(f, 'waveOut', f.side * EDGE); } a.done = a.n >= a.times; },
+  // It gathers itself, and comes down where he was going.
+  leap(f, a, _L, h) {
+    const d = f.demon; if (!d || d.mode === 'dead') { a.done = true; return; } const u = a.t - a.warn;
+    if (u < 0) { d.mode = 'crouch'; d.t = a.t / a.warn; d.dir = Math.sign(h.x - d.x) || d.dir; return; }
+    if (!a.hit) { a.hit = true; d.mode = 'leap'; d.from = d.x; d.to = clamp(h.x + h.vx * .3, -EDGE, EDGE); d.dir = Math.sign(d.to - d.from) || d.dir; say(f, 'leap', d.x); }
+    const k = Math.min(1, u / DEMON.fly); d.t = k; d.x = d.from + (d.to - d.from) * k; d.y = 4 * DEMON.high * k * (1 - k); if (k > .45 && beside(h, d.x, DEMON.r) && h.y < d.y + DEMON.tall - 12 && h.y + 30 > d.y) h.blow(d.x, 'Leaping demon');
+    if (k >= 1) { d.y = 0; say(f, 'demonLand', d.x); if (beside(h, d.x, DEMON.land) && h.y < 14) h.blow(d.x, 'Leaping demon'); d.mode = 'rest'; d.t = 0; a.done = true; }
   },
-  // Tears as big as heads, each to where he is heading. Changing pace is the answer, and then they lie there.
-  weep(f, a, L, h, _dt, cam) {
-    if (f.hp[a.eye] > 0) f.heat[a.eye] = Math.max(f.heat[a.eye], ease(a.t / a.warn)); const all = Math.min(TEARS, L.alms);
-    if (a.t >= a.warn + a.n * L.almsGap * BEAT && a.n < all) { a.n++; bring(f, h.x + h.vx * .45, f.eyes ? f.eyes[a.eye] : eyeOnPlane(a.eye, cam + way(f.face, cam), cam), FLY * Math.max(.85, L.warn), false, cam); say(f, 'coal', h.x); } a.done = a.n >= all && a.t > a.warn + all * L.almsGap * BEAT;
+  // Its claws in the bone, it tears along the ground through him, and back again with its twist.
+  rake(f, a, _L, h, dt) {
+    const d = f.demon; if (!d || d.mode === 'dead') { a.done = true; return; } const u = a.t - a.warn;
+    if (u < 0) { d.mode = 'crouch'; d.t = a.t / a.warn; d.dir = Math.sign(h.x - d.x) || d.dir; return; }
+    if (!a.hit) { a.hit = true; d.mode = 'run'; d.t = 0; a.dir = d.dir; a.x = clamp(h.x + d.dir * DEMON.past, -EDGE, EDGE); say(f, 'rake', d.x); }
+    d.t += dt; d.x += a.dir * DEMON.run[f.level] * dt; if (beside(h, d.x, DEMON.r + 3) && h.y < DEMON.low) h.blow(d.x, 'Raking demon');
+    if ((d.x - a.x) * a.dir >= 0 || Math.abs(d.x) >= EDGE) { d.x = clamp(d.x, -EDGE, EDGE); a.n++; if (a.n < a.times) { a.hit = false; a.t = a.warn - .42; } else { d.mode = 'rest'; d.t = 0; a.done = true; } }
   },
-  // It coughs: rows of small ones, each row into the gaps of the last. Half a step, and half a step back. Riding on its hand he takes the rows along.
-  retch(f, a, _L, h, _dt, cam) {
-    const gap = COUGH.gap[f.level] * BEAT, u = a.t - a.warn, v = u - a.n * gap; f.jaw = Math.max(f.jaw, u < 0 ? .75 * ease(a.t / a.warn) : .55 + .45 * Math.max(0, 1 - Math.abs(v + gap) * 5)); f.nod = Math.max(f.nod, .5 * Math.max(0, 1 - Math.abs(v + gap) * 4));
-    if (u >= 0 && v >= 0 && a.n < COUGH.rows) { const fly = FLY * .95; if (!a.n) { a.drift = carry(f, h.x, h.y)[0]; a.x = h.x - a.drift * u; } const base = a.x + a.drift * (u + fly) + (a.n % 2 ? a.dir * COUGH.apart / 2 : 0); for (let i = -COUGH.side; i <= COUGH.side; i++) bring(f, base + i * COUGH.apart, mouthOnPlane(cam + way(f.face, cam), cam), fly, true, cam); a.n++; say(f, 'retch', h.x); }
-    a.done = a.n >= COUGH.rows && u > (COUGH.rows - 1) * gap + .3;
-  },
-  // The hand of the climb again: four fingers. One of them is always meant for him; the space beside it is safe. But it feels for him: the next blow falls into the gaps of the last.
-  slap(f, a, _L, h, _dt) {
-    const gap = DRUM.gap * BEAT, u = a.t - a.warn, v = u - Math.min(Math.max(0, Math.floor(u / gap)), a.times - 1) * gap; if (u < -.6) a.x = h.x + a.dir * CLAWS[2]; f.nod = Math.max(f.nod, .3 * ease(a.t / a.warn));
-    if (u >= a.n * gap && a.n < a.times) { if (a.n) a.x += a.edge; a.n++; a.hit = true; const mine = way(h.x, a.x); /* towards the gap he stands in */ a.edge = Math.sign(mine - CLAWS.reduce((p, q) => Math.abs(q - mine) < Math.abs(p - mine) ? q : p)) * DRUM.move || a.dir * DRUM.move; say(f, 'slam', a.x); for (const c of f.clots) if (CLAWS.some(q => Math.abs(way(c.x, a.x + q)) < CLAW + 6)) { c.dead = true; splash(f, c.x, 2); } }
-    if (u >= 0 && v < .14) for (const q of CLAWS) if (near(h, a.x + q, CLAW)) h.blow(a.x + q, 'Slapping hand'); if (u >= 0 && v < .14 && v + _dt >= .14) { const q = missed(CLAWS.map(q => a.x + q), CLAW, x => way(h.x, x)); if (q !== null) f.events.push({ kind: 'close', x: h.x + q, y: 0 }); } a.done = a.n >= a.times && v > .6;
-  },
-  // It lies down flat beside him and is dragged along the halo, too long to dash through. He hops over the nails onto its back; only a sprint begun in time outruns it. An eye opens to look for him, close by, and then it flings him off.
-  wipe(f, a, _L, h, dt) {
-    const u = a.t - a.warn; if (a.t < a.warn * WIPE.down - .5) a.x = h.x - a.dir * WIPE.ahead; f.nod = Math.max(f.nod, .3 * ease(a.t / a.warn)); if (!a.hit && a.t >= a.warn * WIPE.down) { a.hit = true; say(f, 'lie', a.x); }
-    if (u >= 0 && u < WIPE.go) { if (u < dt) say(f, 'wipe', a.x); a.x += pace(a) * dt; f.heat[a.eye] = Math.max(f.heat[a.eye], ease(u / .4)); for (const c of f.clots) if (Math.abs(way(c.x, a.x)) < CLOT.r) { c.dead = true; splash(f, c.x, 3, WIPE.back); } }
-    if (under(a, h.x) && h.y < WIPE.back - 2 && h.y > -8) h.blow(a.x, 'Dragging hand');
-    if (u >= WIPE.go && !a.n) { a.n = 1; say(f, 'fling', a.x); const q = way(h.x, a.x) * a.dir; if (q < 0 && q > -WIPE.wide && Math.abs(h.y - WIPE.back) < 3) h.feet?.bounce(WIPE.toss); } a.done = u > WIPE.go + 1.1;
-  },
-  // It gags, twice, and throws its head back. Then it all comes up: a flood that fills the halo under its mouth and runs after him, whichever way he chose by where he stood. Lumps fly over his head and lie in his way.
-  spew(f, a, _L, h, dt, cam) {
-    const u = a.t - a.warn, gag = a.t / a.warn; f.lean = Math.max(f.lean, .6 * ease(gag)); f.heat[a.eye] = Math.max(f.heat[a.eye], ease(gag));
-    if (u < 0) { f.jaw = Math.max(f.jaw, .35 * Math.abs(Math.sin(gag * Math.PI * 2)) * +(gag < .75) + ease((gag - .7) / .3)); if (a.back) { const to = h.x - a.dir * FLOOD.swing; a.x += clamp(way(to, a.x), -420 * dt, 420 * dt); } else a.dir = Math.sign(way(h.x, a.x)) || Math.sign(h.vx) || 1; f.face = a.x; return; }
-    if (!a.hit) { a.hit = true; f.last = a.dir; a.edge = a.x + a.dir * Math.min(FLOOD.mouth, a.back ? FLOOD.swing - 60 : FLOOD.mouth); say(f, 'spew', a.x); }
-    if (u < a.long) {
-      f.jaw = 1; a.edge += a.dir * (FLOOD.speed[f.level] + clamp((way(h.x, a.edge) * a.dir - FLOOD.near) * FLOOD.haste, 0, FLOOD.rush)) * dt; a.x = a.edge - a.dir * FLOOD.mouth; f.face = a.x; const back = way(h.x, a.edge) * a.dir; if (back < 5 && back > -FLOOD.tail && h.y < depth(back) && h.blow(a.x, 'What it brings up')) a.edge = h.x - a.dir * FLOOD.grace;
-      if (u > (a.n + .5) * FLOOD.every[f.level] * BEAT && u < a.long - 1.6) { a.n++; const at = h.x + a.dir * FLOOD.ahead; /* never so close to a gap that one leap can't take both */ bring(f, [-46, -23, 0, 23, 46].some(d => floorAt(at + d) !== 0) ? firm(at) : at, mouthOnPlane(cam + way(f.face, cam), cam), FLY, false, cam); say(f, 'coal', h.x); }
-    } else { f.jaw = Math.max(f.jaw, 1 - ease((u - a.long) / .8)); a.done = u > a.long + .9; }
+  // It draws back, opens, and lunges along the halo to where he stands. Then its teeth are stuck in the bone, and he can shoot down its throat until it tears the piece off.
+  bite(f, a, _L, h) {
+    const u = a.t - a.warn, S = f.side, count = (x: number) => S < 0 ? laneOf(x) : LANES - 1 - laneOf(x), back = (n: number) => S < 0 ? n : LANES - 1 - n; if (u < -BITE.lock) { let n = Math.min(BITE.reach, count(h.x)); while (n > 0 && f.gone[back(n)]) n--; while (n < BITE.reach && f.gone[back(n)]) n++; a.lane = back(n); a.x = middle(a.lane) - S * (TILE / 2 - 4); f.mouth = a.x; }
+    if (u < 0) { const k = ease(a.t / (a.warn * .7)); f.rear = k * (1 - ease((u + .14) / .14)); f.jaw = k; f.lunge = u > -.14 ? ((u + .14) / .14) ** 2 : 0; f.heat = Math.max(f.heat, k); return; }
+    if (!a.hit) { a.hit = true; f.lunge = 1; f.jaw = .45; say(f, 'biteDown', a.x); } if (u < BITE.hurts && (h.x - a.x) * S > -5) h.blow(a.x, 'Its teeth');
+    const off = u - BITE.stuck * BEAT; if (off < 0) { f.lunge = 1; f.jaw = Math.max(f.jaw, .42 + .05 * Math.sin(a.t * 21)); return; }
+    if (!a.n) { a.n = 1; const i = a.lane; if (f.gone.filter(Boolean).length < BITE.most && !f.gone[i - 1] && !f.gone[i + 1]) { f.gone[i] = true; f.fingers[i].on = false; say(f, 'bitOff', middle(i)); } else say(f, 'letGo', a.x); }
+    f.lunge = 1 - ease(off / .5); a.done = off > .5;
   },
 };
-/** The eyes that can be hurt, which is every living one that he can see: x, y on his plane, radius, which eye, and how much a shot does. cam: where on the halo the camera is. */
-export function targets(f: Fight, cam: number): [number, number, number, number, number][] { const out: [number, number, number, number, number][] = []; if (f.change > 0 || f.won) return out; for (let i = 0; i < 3; i++) if (f.hp[i] > 0) { const e = f.eyes ? f.eyes[i] : eyeOnPlane(i, cam + way(f.face, cam), cam); if (e) out.push([...e, (i === 2 ? 30 : 24) + (f.open > 0 ? SLUMP.r : 0), i, f.open > 0 ? SLUMP.harm : 1]); } return out; }
+/** What a shot can hurt now: x, y on his plane, radius, what it is, and how much more a shot does. Fingers are hurt all along, see step(). */
+export function targets(f: Fight): [number, number, number, string, number][] {
+  const out: [number, number, number, string, number][] = []; if (f.change > 0 || f.won) return out; const d = f.demon; if (d && d.mode !== 'dead' && d.mode !== 'climb') out.push([d.x + d.dir * 3, d.y + 34, 17, 'demon', d.mode === 'rest' ? DEMON.harm : 1]);
+  if (biting(f)) out.push([lips(f) + f.side * 34, 40, BITE.r, 'maw', BITE.harm]); else if (f.sunk < .15 && f.lunge < .05) { const [x, y] = f.eye ?? [f.side * (EDGE + 35), 150]; out.push([x, y, 25, 'eye', d ? .5 : 1]); } f.fingers.forEach((q, i) => { if (stuck(q)) out.push([q.x, 70, STAB.r, `finger ${i}`, 1]); }); return out;
+}
 function play(f: Fight, h: Target, L: Rules, dt: number) {
   if (f.bar < 0 || f.clock >= f.long * BEAT) {
     if (f.bar < 0) { if ((f.wait -= dt) > 0) return; }
-    else {
-      if (!f.over) { if ((f.attacks.length || f.globs.length) && f.clock < (f.long + 5) * BEAT) { f.clock += dt; return; } f.over = true; f.rest = L.pause * BEAT; if (f.clean) { f.open = SLUMP.beats[f.level] * BEAT; f.rest = 0; f.attacks = []; f.globs = []; f.drops = []; say(f, 'slump', h.x); } }
-      if (f.open > 0) { f.open -= dt; return; } if (f.rest > 0) { f.rest -= dt; return; }
-    }
-    if (f.pulse !== null && f.pulse > .12 && f.pulse < .97 && (f.held += dt) < BEAT) return; f.held = 0; const bars = PHASES[f.phase].bars; f.round++; f.bar = f.solo >= 0 ? f.solo : (f.bar + 1) % bars.length; const b = bars[f.bar], t = twisted(f); f.cues = t ? b.twist : b.cues; f.long = t ? b.long ?? b.beats : b.beats; f.clock = f.cued = f.open = 0; f.clean = true; f.over = false;
+    else { if (!f.over) { if ((f.attacks.length || f.fingers.some(q => q.on && !q.hit)) && f.clock < (f.long + 5) * BEAT) { f.clock += dt; return; } f.over = true; f.rest = L.pause * BEAT; if (PHASES[f.phase].bars[f.bar].cross) { f.rest = Math.max(f.rest, CROSS + .25); f.crossing = CROSS; say(f, 'cross', f.side * EDGE); } } if (f.rest > 0) { f.rest -= dt; return; } }
+    if (f.pulse !== null && f.pulse > .12 && f.pulse < .97 && (f.held += dt) < BEAT) return; f.held = 0; const bars = PHASES[f.phase].bars; f.round++; f.bar = f.solo >= 0 ? f.solo : (f.bar + 1) % bars.length; const b = bars[f.bar], t = twisted(f); f.cues = t ? b.twist : b.cues; f.long = t ? b.long : b.beats; f.clock = f.cued = 0; f.over = false;
   }
-  const soon = Math.min(f.late, dt * .3); f.late -= soon; f.clock += dt + soon; f.cues.forEach((c, i) => { if (f.cued >> i & 1 || f.clock < c.at * BEAT - lead(c.kind, L)) return; f.cued |= 1 << i; strike(f, c, h, L); });
+  const soon = Math.min(f.late, dt * .3); f.late -= soon; f.clock += dt + soon; f.cues.forEach((c, i) => { if (f.cued >> i & 1 || f.clock < c.at * BEAT - lead(c.kind, L)) return; f.cued |= 1 << i; f.attacks.push({ kind: c.kind, t: 0, warn: lead(c.kind, L), n: 0, times: c.times ?? 1, done: false, x: h.x, dir: (f.round + i) % 2 ? 1 : -1, lane: 0, hit: false, ground: 0 }); if (c.kind !== 'stab' && c.kind !== 'roll' && c.kind !== 'chord') say(f, 'warn' + c.kind[0].toUpperCase() + c.kind.slice(1), f.side * EDGE); });
 }
 /** One step. He has already moved. */
-export function step(f: Fight, hero: Target, dt: number, cam: number) {
-  f.events = []; if (f.won) return; const h: Target = Object.create(hero, { blow: { value: (x: number, what?: string) => { const hit = hero.blow(x, what); if (hit) f.clean = false; return hit; } } }); f.flinch = Math.max(0, f.flinch - dt * 5); f.t += dt; const L = LEVELS[f.level], cool = dt * 3; f.jaw = Math.max(0, f.jaw - cool); f.nod = Math.max(0, f.nod - cool); f.lean = Math.max(0, f.lean - cool); for (let i = 0; i < 3; i++) f.heat[i] = Math.max(0, f.heat[i] - cool);
-  if (f.change > 0) f.change -= dt; else play(f, h, L, dt);
-  if (!f.attacks.some(a => a.kind === 'spew') && f.open <= 0) f.face += clamp(way(h.x, f.face), -TURN * dt, TURN * dt);
-  for (const a of [...f.attacks]) { a.t += dt; RUN[a.kind](f, a, L, h, dt, cam); } f.attacks = f.attacks.filter(a => !a.done);
-  for (const g of f.globs) {
-    g.t += dt; if (g.t < g.fly) continue; g.dead = true; const on = ground(f, g.x, WIPE.back), low = Math.max(0, on); if (near(h, g.x, g.small ? COUGH.r - 5 : 13) && h.y < low + 24 && h.y > low - 8) h.blow(g.x, g.small ? 'Cough' : 'Tear'); say(f, 'coalLand', g.x, low);
-    if (g.small || on !== 0) continue; const old = f.clots.find(c => Math.abs(way(c.x, g.x)) < CLOT.r * 1.7); if (old) { old.hp = Math.min(CLOT.most, old.hp + g.hp); old.t = Math.min(old.t, CLOT.ripe[f.phase] * BEAT * .5); } else { f.clots.push({ x: g.x, t: 0, hp: g.hp, id: g.id, hurt: 0 }); if (f.clots.length > CLOT.crowd) f.clots.shift(); }
-  } f.globs = f.globs.filter(g => !g.dead);
-  // While it hangs there open nothing ripens: he can take the eyes, or clear the ground.
-  for (const c of f.clots) { c.hurt = Math.max(0, c.hurt - dt * 6); if (f.open <= 0) c.t += dt; if (c.t > .25 && near(h, c.x, CLOT.r - 3) && h.y < CLOT.high && h.y > -8) h.blow(c.x, 'Lump of blood'); if (c.t > CLOT.ripe[f.phase] * BEAT) { c.dead = true; if (CLOT.spray[f.phase]) splash(f, c.x, CLOT.spray[f.phase]); } } f.clots = f.clots.filter(c => !c.dead);
-  for (const q of f.drops) { q.vy -= SPRAY.fall * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (touches(h, h.x + way(q.x, h.x), q.y, SPRAY.r - 1)) h.blow(q.x, 'Spray'); const on = floorAt(q.x); if (q.y < on || q.y < -90) { q.dead = true; if (on === 0) say(f, 'dropLand', q.x); } } f.drops = f.drops.filter(q => !q.dead);
-  // What it brought up can be shot apart, in the air and on the ground.
-  for (const b of h.shots) { if (b.dead) continue; const wide = b.wide ?? 0; for (const g of f.globs) { const [x, y, k] = flight(g); if (k > .3 && Math.hypot(way(b.x, x), b.y - y) < (g.small ? 9 : 13) + wide) { b.dead = true; if ((g.hp -= harm(h, b)) <= 0) { g.dead = true; say(f, 'clotPop', x, y); } else say(f, 'clotHit', b.x, b.y); break; } }
-    if (!b.dead) for (const c of f.clots) if (Math.hypot(way(b.x, c.x), Math.max(0, Math.abs(b.y - 8) - 5)) < CLOT.r + wide) { b.dead = true; c.hurt = 1; if ((c.hp -= harm(h, b)) <= 0) { c.dead = true; say(f, 'clotPop', c.x, 8); } else say(f, 'clotHit', b.x, b.y); break; }
-    if (!b.dead) for (const q of f.drops) if (Math.hypot(way(b.x, q.x), b.y - q.y) < SPRAY.r + 2 + wide) { b.dead = q.dead = true; say(f, 'clotHit', b.x, b.y); break; } }
-  f.globs = f.globs.filter(g => !g.dead); f.clots = f.clots.filter(c => !c.dead); f.drops = f.drops.filter(q => !q.dead);
-  const open = targets(f, cam); for (const b of h.shots) if (!b.dead) for (const [x, y, r, i, more] of open) if (Math.hypot(b.x - x, b.y - y) < r + (b.wide ?? 0)) { b.dead = true; f.hits++; f.flinch = Math.min(1, f.flinch + .35 * more); f.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: more > 1 }); if (wound(f, i, harm(h, b) * more, x, y)) return; break; }
+export function step(f: Fight, h: Target, dt: number) {
+  f.events = []; if (f.won) return; f.t += dt; const L = LEVELS[f.level], cool = dt * 3; f.flinch = Math.max(0, f.flinch - dt * 5); f.jaw = Math.max(0, f.jaw - cool); f.rear = Math.max(0, f.rear - cool); f.heat = Math.max(0, f.heat - cool);
+  if (f.crossing > 0) { const was = f.crossing; f.crossing = Math.max(0, was - dt); const k = 1 - f.crossing / CROSS; if (was > CROSS / 2 && f.crossing <= CROSS / 2) f.side = -f.side; f.sunk = k < .5 ? ease(k * 2) : 1 - ease(k * 2 - 1); }
+  if (f.change > 0) { f.change -= dt; } else play(f, h, L, dt);
+  for (const a of [...f.attacks]) { a.t += dt; RUN[a.kind](f, a, L, h, dt); } f.attacks = f.attacks.filter(a => !a.done);
+  f.fingers.forEach((q, i) => {
+    q.hurt = Math.max(0, q.hurt - dt * 6); if (q.cut) { q.cut += dt; return; } if (!q.on) return; const was = q.t - q.warn, u = (q.t += dt) - q.warn; if (q.aimed && u < -STAB.lock) { const to = clamp(h.x, middle(i) - STAB.reach, middle(i) + STAB.reach); q.x += clamp(to - q.x, -260 * dt, 260 * dt); }
+    if (u >= 0 && !q.hit) { q.hit = true; say(f, 'stab', q.x); } if (u >= 0 && u < STAB.hurts && beside(h, q.x, STAB.r)) h.blow(q.x, 'Finger'); if (was < STAB.hurts && u >= STAB.hurts) { const near = missed([q.x], STAB.r + 5, x => x - h.x); if (near !== null && h.y < 60) say(f, 'close', q.x); }
+    if (u > STAB.stuck * BEAT + STAB.lift) q.on = false;
+  });
+  const d = f.demon; if (d) { d.hurt = Math.max(0, d.hurt - dt * 6); if (d.mode === 'dead') d.t += dt; else if (d.mode === 'climb') { d.t += dt; const k = Math.min(1, d.t / 1.1); d.x = d.from + (d.to - d.from) * k; d.y = 150 * (1 - k * k); d.dir = -Math.sign(d.from); if (k >= 1) { d.mode = 'walk'; d.y = 0; say(f, 'demonLand', d.x); } } else if (d.mode === 'rest') { if ((d.t += dt) > DEMON.rest * BEAT) { d.mode = 'walk'; d.t = 0; } } else if (d.mode === 'walk') { const q = h.x - d.x, far = Math.abs(q); d.dir = Math.sign(q) || d.dir; const v = far > DEMON.far ? 1 : far < DEMON.near ? -.8 : 0; d.t += dt * Math.abs(v); d.x = clamp(d.x + d.dir * v * DEMON.walk * dt, -EDGE, EDGE); } }
+  for (const s of f.spits) { s.x += s.vx * dt; s.y += s.vy * dt; if (touches(h, s.x, s.y, SPIT.r - 1)) { h.blow(s.x, 'Spat blood'); s.dead = true; } if (s.y < 2 && floorAt(f, s.x) === 0) { s.dead = true; say(f, 'spitLand', s.x); } if (Math.abs(s.x) > EDGE + 160 || s.y < -90) s.dead = true; }
+  for (const w of f.waves) { w.t += dt; w.x += w.dir * WAVE.speed[f.level] * dt; const back = (w.x - h.x) * w.dir; if (back > -5 && back < WAVE.long + 5 && h.y < WAVE.high && h.y > -8) h.blow(w.x, 'What it brings up'); if (floorAt(f, w.x) !== 0) { w.dead = true; say(f, 'waveFall', w.x); } if (Math.abs(w.x) > EDGE + 190) w.dead = true; }
+  // What he hits: first what flies at him, then what is stuck, then it.
+  const open = targets(f); for (const b of h.shots) { if (b.dead) continue; const wide = b.wide ?? 0; for (const s of f.spits) if (!s.dead && Math.hypot(b.x - s.x, b.y - s.y) < SPIT.r + 4 + wide) { b.dead = s.dead = true; say(f, 'clotPop', s.x, s.y); break; } if (b.dead) continue;
+    const i = f.fingers.findIndex(q => stuck(q) && Math.abs(b.x - q.x - Math.max(0, b.y - 60) * .12 * (f.fingers.indexOf(q) < 3 ? -1 : 1)) < STAB.r + wide && b.y > 0 && b.y < 168); if (i >= 0) { const q = f.fingers[i], by = harm(h, b); b.dead = true; q.hurt = 1; q.hp -= by; say(f, 'fingerHit', b.x, b.y); if (q.hp <= 0) { q.cut = .001; q.on = false; say(f, 'cut', q.x, 70); } if (wound(f, by)) return; continue; }
+    for (const [x, y, r, what, more] of open) if (!what.startsWith('finger') && Math.hypot(b.x - x, b.y - y) < r + wide) { b.dead = true; f.hits++; if (what === 'demon') f.demon!.hurt = 1; else f.flinch = Math.min(1, f.flinch + .3 * more); f.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: more > 1 }); if (wound(f, harm(h, b) * more)) return; break; } }
+  f.spits = f.spits.filter(s => !s.dead); f.waves = f.waves.filter(w => !w.dead);
 }
-/** Hurts it. All living eyes suffer; the one that was hit bursts when they have had enough, and then this returns true. */
-export function wound(f: Fight, i: number, by: number, x = 0, y = 0) { const left = f.hp[i] - by; f.hp = f.hp.map(v => v > 0 ? Math.max(left, 1e-6) : 0) as Fight['hp']; if (left <= 0) burst(f, i, x, y); return left <= 0; }
-function burst(f: Fight, i: number, x: number, y: number) {
-  f.hp[i] = 0; f.attacks = []; f.globs = []; f.clots = []; f.drops = []; f.heat = [0, 0, 0]; f.jaw = 1; f.lean = -1; say(f, 'break', x, y);
-  if (f.hp.every(v => v <= 0)) { f.won = true; say(f, 'bossDie', x, y); return; } f.phase++; f.full = PHASES[f.phase].hp; f.hp = f.hp.map(v => v > 0 ? f.full : 0) as Fight['hp']; f.bar = -1; f.open = f.rest = 0; f.over = false; f.clean = true; f.round = 0; f.change = 2; f.wait = .5; say(f, 'phase', f.phase);
+/** Hurts it. True when that ended a phase. */
+export function wound(f: Fight, by: number): boolean {
+  if (f.won || f.change > 0 || (f.hp -= by) > 0) return false; f.hp = 0; f.attacks = []; f.spits = []; f.waves = []; f.lunge = f.crossing = f.sunk = 0; f.heat = 0; f.jaw = 1; for (const q of f.fingers) q.on = false; const d = f.demon; if (d && d.mode !== 'dead') { d.mode = 'dead'; d.t = 0; say(f, 'demonDie', d.x, 30); } else say(f, 'break', f.side * EDGE, 150);
+  if (f.phase === PHASES.length - 1) { f.won = true; say(f, 'bossDie', 0, 100); return true; } f.phase++; f.full = f.hp = PHASES[f.phase].hp; f.bar = -1; f.rest = 0; f.over = false; f.round = 0; f.change = 2.4; f.wait = .4; if (f.phase === 1) f.demon = loose(f.side); say(f, 'phase', f.phase); return true;
 }
