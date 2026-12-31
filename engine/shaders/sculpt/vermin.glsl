@@ -10,7 +10,7 @@ vec2 mound(vec3 p){ // skin pushed up from below; a saw of spines has torn throu
  return rough(r,p,8.,.05);
 }
 vec2 spike(vec3 p){ // a jaw grown long: origin at its root, tip at y=2.1, bent a little and barbed on one side
- vec3 u=vec3(p.x-.13*p.y*p.y*.35,p.yz);float d=cone(u,vec3(0,-.2,0),vec3(0,1.2,0),.17,.11);d=smin(d,cone(u,vec3(0,1.2,0),vec3(0,2.1,0),.11,.004),.05);d+=.018*sin(u.y*26.);vec2 r=vec2(d,BONE);
+ vec3 u=vec3(p.x-.13*p.y*p.y*.35,p.yz);float d=cone(u,vec3(0,-.2,0),vec3(0,1.2,0),.17,.11);d=smin(d,cone(u,vec3(0,1.2,0),vec3(0,2.1,0),.11,.004),.05);d+=.018*sin(u.y*26.);vec2 r=vec2(d,TOOTH);
  for(int i=0;i<6;i++){float f=float(i),y=.35+.26*f;r=SU(r,vec2(cone(u,vec3(-.06,y,0),vec3(-.27+.025*f,y-.13,-.03),.045,.004),TOOTH),.025);}
  r=SU(r,vec2(muscle(u,vec3(0,-.3,0),vec3(.02,.55,-.05),.2,.17,.05,9.),SINEW),.05);return rough(r,p,12.,.02);
 }
@@ -49,8 +49,8 @@ vec2 lash(vec3 p){ // floor at y=0. An eyelid that let go of its eye and holds o
  return rough(r,p,9.,.04);
 }
 vec2 barb(vec3 p){ // one bone of the whip, from the origin to y=1
- float d=cone(p,vec3(0,0,0),vec3(0,.95,0),.13,.1);d=smin(d,ell(p-vec3(0,.08,0),vec3(.24,.13,.2)),.08);d=smin(d,ell(p-vec3(0,.92,0),vec3(.19,.11,.17)),.08);vec2 r=vec2(d,BONE);
- r=SU(r,vec2(cone(p,vec3(.1,.55,0),vec3(.5,.28,0),.1,.005),TOOTH),.05);r=SU(r,vec2(cone(p,vec3(-.1,.35,0),vec3(-.42,.1,0),.08,.005),BONE),.05);r=SU(r,vec2(muscle(p,vec3(-.09,0,-.12),vec3(.07,1.,-.12),.06,.08,.05,6.),SINEW),.04);return rough(r,p,12.,.02);
+ float d=cone(p,vec3(0,0,0),vec3(0,.95,0),.22,.18);d=smin(d,ell(p-vec3(0,.08,0),vec3(.36,.16,.3)),.08);d=smin(d,ell(p-vec3(0,.92,0),vec3(.3,.14,.27)),.08);vec2 r=vec2(d,TOOTH);
+ r=SU(r,vec2(cone(p,vec3(.15,.6,0),vec3(.62,.25,0),.15,.006),TOOTH),.05);r=SU(r,vec2(cone(p,vec3(-.15,.4,0),vec3(-.6,.05,0),.13,.005),BONE),.05);r=SU(r,vec2(muscle(p,vec3(-.12,0,-.2),vec3(.1,1.,-.18),.07,.1,.06,6.),SINEW),.04);return rough(r,p,12.,.02);
 }
 vec2 molar(vec3 p){ // the crown; its roots join at y=0. Rot has eaten a mouth into it
  vec3 c=p-vec3(0,.62,0);float d=length(max(abs(c)-vec3(.5,.34,.4),0.))-.26;d=smin(d,length(c-vec3(0,-.42,0))-.42,.2);
