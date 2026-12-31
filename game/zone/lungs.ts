@@ -23,7 +23,7 @@ export function breathe(lungs: Lung[], states: State[], t: number, dt: number, h
     // Shot, it coughs burning ash.
     for (const b of h.shots) if (!b.dead && Math.abs(b.x - l.x) < HALF - 5 && b.y < y - 5 && b.y > y - 32) { b.dead = true; s.dent = Math.max(s.dent, .5); say('hit', b.x, b.y); if (s.cough < 0 && s.ash < 0) { s.cough = ASH.wait; say('lungHurt', l.x, y); } }
     if (s.cough >= 0) { const was = s.cough; s.cough -= dt; if (was >= .15 && s.cough < .15) say('lungCough', l.x, y); /* the ash comes on the second cough */ if (s.cough < 0) { s.ash = 0; s.cough = -1; } }
-    if (s.ash >= 0) { s.ash += dt; if (s.ash > .05 && s.ash < ASH.lasts - .1 && near < ASH.half + 5 && h.y > y - 8 && h.y < y + ASH.high * ashes(s)) T.blow(l.x); if (s.ash > ASH.lasts) s.ash = -1; }
+    if (s.ash >= 0) { s.ash += dt; if (s.ash > .05 && s.ash < ASH.lasts - .1 && near < ASH.half + 5 && h.y > y - 8 && h.y < y + ASH.high * ashes(s)) T.blow(l.x, 'Burning ash'); if (s.ash > ASH.lasts) s.ash = -1; }
   });
 }
 /** Height of the ash, 0..1. */ export const ashes = (s: State) => s.ash < 0 ? 0 : clamp(s.ash / .1, 0, 1) * (1 - ease((s.ash - ASH.lasts + .15) / .15));

@@ -1,7 +1,7 @@
 // The second zone, The One Who Kneels: joins the climb, the throw, the fight round its head and the fall, and moves the camera. Rules are in Climb, CrownFight and Fall.
 import type { Frame, Light, Piece } from '../../engine/renderer/Renderer'; import type { Mesh } from '../../engine/renderer/Deep'; import type { Look } from '../../engine/renderer/settings'; import type { World } from '../../engine/core/Stage'; import type { Sprite } from '../../engine/renderer/Sprites';
 import { colours } from '../Encounter'; import { THEMES, lin } from '../levels/themes'; import { Limbs } from '../player/Limbs'; import { Hero, SHOULDER, type Keys } from '../player/Hero'; import { Marks } from '../Marks';
-import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat'; import { heart, type Yard } from '../enemies/Brood'; import { drawFoe, putter } from '../enemies/draw'; import { BROOD } from '../enemies/carvings';
+import { FAIR, type Cheats } from '../admin/cheats'; import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat'; import { heart, type Yard } from '../enemies/Brood'; import { drawFoe, putter } from '../enemies/draw'; import { BROOD } from '../enemies/carvings';
 import * as Up from './Climb'; import * as Crown from './CrownFight'; import * as Down from './Fall'; import * as Giant from './giant'; import { EYES, FINGERS, RING, TILE, TILES, WOUNDS } from './shape';
 import { CROWN_SHOT, Camera, T as TAN, add, between, eyeOnPlane, lift, mixShot, onArm, onHalo, type Shot, type Spot, type V3 } from './space'; import { gullet, winding } from './throat';
 export type Scene = 'climb' | 'throw' | 'crown' | 'swallow' | 'fall' | 'won';
@@ -10,14 +10,14 @@ const ASP = 16 / 9, THROW = 4.2, SWALLOW = 5, DEEP: Shot = { half: 150, x: 0, y:
 const CLOSE: Shot = { half: 80, x: 26, y: 44, yaw: -.24, pitch: .04, roll: 0 }, WALK: Shot = { half: 122, x: 24, y: 70, yaw: -.08, pitch: .06, roll: 0 }, VAST: Shot = { half: 3300, x: 1500, y: 900, yaw: 0, pitch: 0, roll: 0 }, SWAT: Shot = { half: 200, x: 0, y: 118, yaw: -.12, pitch: .1, roll: 0 }, TURN: Shot = { half: 172, x: 0, y: 100, yaw: .12, pitch: .06, roll: 0 }, OVER: Shot = { half: 2700, x: 900, y: -900, yaw: 0, pitch: 0, roll: 0 }, RUN: Shot = { half: 158, x: -14, y: 86, yaw: .34, pitch: .12, roll: 0 }, RING_SHOT: Shot = { ...CROWN_SHOT, x: 0, yaw: 0, pitch: 0, roll: 0 };
 export class Colossus implements World {
   time = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number) => void = () => {}; readonly places = [...Object.keys(BROOD), 'hide']; readonly meshes = Giant.FILES;
-  hero = new Hero(); scene: Scene = 'climb'; health: number; deaths = 0; seconds = 0; heard: Event[] = []; still = false; climb: Up.Climb; fight: Crown.Fight | null = null; fall: Down.Fall | null = null; checkpoint = 0;
+  hero = new Hero(); scene: Scene = 'climb'; health: number; deaths = 0; seconds = 0; heard: Event[] = []; still = false; /** Admin mode. */ cheats: Cheats = FAIR; climb: Up.Climb; fight: Crown.Fight | null = null; fall: Down.Fall | null = null; checkpoint = 0;
   /** Seconds in this scene. */ since = 0; private wait = 0; private dark = 1; private hurt = 0; private jolt = 0; private born = 0; private safe = 0; private flat = 0;
   readonly camera = new Camera(); private shot: Shot = CLOSE; private camS = 0; private spot: Spot = HOLE; private air: Spot | null = null; private from: Spot = HOLE; private dropped = 0; private burning = false;
   private events: Event[] = []; private yard!: Yard; private target: Target; private was = { ground: true, stride: 0, dash: false, winded: false };
   private limbs = new Limbs(); private foeLimbs = new Limbs(); private marks = new Marks(700);
   constructor(readonly level: Level = 'normal', from: From = {}) {
     this.health = LEVELS[level].lives; const h = this.hero, me = this; h.bounds = [-1e9, 1e9];
-    this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: x => me.blow(x) };
+    this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: (x, what) => me.blow(x, what), get power() { return me.cheats.power; } };
     this.climb = new Up.Climb(level); if (from.fall) this.plunge(); else if (from.crown !== undefined) this.enter(from.crown); else this.restart(from.checkpoint ?? 0);
   }
   get max() { return LEVELS[this.level].lives; } get dying() { return this.hero.state === 'dead'; } get finished() { return this.scene === 'won' && this.since > 2.2; } get foes() { return this.yard.foes; } get bolts() { return this.yard.bolts; } get locked() { return this.climb.locked; }
@@ -29,8 +29,10 @@ export class Colossus implements World {
     const [x, y] = this.camera.pick(p, this.at(h.x)); return [x, y - h.y - SHOULDER];
   }
   private say(kind: string, x: number, y = 0) { this.events.push({ kind, x, y }); }
-  private blow(from: number) { if (this.scene === 'throw' || this.scene === 'swallow' || this.scene === 'won' || this.fight?.won && this.scene === 'crown' || !this.hero.hit(from)) return false; this.lose(); return true; }
-  private lose() { this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', this.hero.x, this.hero.y + 16); if (this.health <= 0) { this.hero.die(); this.wait = 0; this.deaths++; this.say('death', this.hero.x, this.hero.y + 16); } }
+  /** Where a point of the road is on the stage. */ place(x: number, y: number): [number, number] { const p = this.scene === 'fall' || this.scene === 'won' ? this.camera.see([x, y, 0]) : this.show(x, y); return [p.x, p.y]; }
+  /** Where on the halo the camera is. */ get eye() { return this.camS; }
+  private blow(from: number, what = 'Something') { if (this.scene === 'throw' || this.scene === 'swallow' || this.scene === 'won' || this.fight?.won && this.scene === 'crown' || !this.hero.hit(from, this.cheats.immune)) return false; this.lose(what); return true; }
+  private lose(what: string) { this.cheats.struck?.(what, this.hero.x, this.hero.y); if (!this.cheats.immune) this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', this.hero.x, this.hero.y + 16); if (this.health <= 0) { this.hero.die(); this.wait = 0; this.deaths++; this.say('death', this.hero.x, this.hero.y + 16); } }
   private fresh(scene: Scene) { const h = this.hero; this.scene = scene; this.since = 0; this.air = null; h.shots = []; h.flung = false; h.falling = null; h.gust = 0; h.sight = 300; this.yard = { foes: [], bolts: [], events: this.events, level: this.level, floor: x => Up.floorAt(x), next: () => this.born++ }; }
   private restart(checkpoint: number) { const h = this.hero, x = Up.CHECKPOINTS[checkpoint]; this.checkpoint = checkpoint; this.fresh('climb'); this.fight = null; this.climb = new Up.Climb(this.level, checkpoint); h.floor = a => Up.floorAt(a); h.rise(x, 0); h.grounded = true; h.dir = 1; this.health = this.max; this.dark = 1; this.camS = x; this.shot = this.want(); this.look(); }
   /** Onto the halo. */ private enter(phase: number, keep = false) { const h = this.hero; this.fresh('crown'); this.fight = Crown.begin(this.level, phase); this.heard.push({ kind: 'crown', x: phase, y: 0 }); h.floor = Crown.floorAt; this.health = this.max; if (!keep) { h.rise(0, 0); h.grounded = true; this.camS = 0; this.shot = RING_SHOT; this.dark = 1; } this.safe = 0; this.look(); }
@@ -59,7 +61,7 @@ export class Colossus implements World {
   /** The middle of the open mouth, in the world. */ private maw(): V3 { return Giant.onHead(this.head(), [0, -150, 260]); }
 
   step(dt: number, keys: Keys, half: number) {
-    this.events.length = 0; this.time += dt; this.since += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, c = this.climb, e = this.scene; if (e === 'climb') h.bounds = c.bounds; else h.bounds = [-1e9, 1e9];
+    if (this.cheats.breath) this.hero.stamina = 1; this.events.length = 0; this.time += dt; this.since += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, c = this.climb, e = this.scene; if (e === 'climb') h.bounds = c.bounds; else h.bounds = [-1e9, 1e9];
     if (e === 'climb') h.gust = c.locked && c.turn > 0 && c.turn < Up.ARENA.turn ? -30 * Math.sin(c.turn / Up.ARENA.turn * Math.PI) : 0;
     h.update(dt, e === 'won' ? {} : keys, Math.max(half, 300), this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 6 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
     if (e === 'climb') this.rise(dt); else if (e === 'crown') this.ring(dt); else if (e === 'throw') { h.x = 0; h.y = -24 * (1 - ease((this.since - THROW + .5) / .5)); if (this.since >= THROW) { h.flung = false; h.rise(0, 0); h.grounded = true; this.camS = 0; this.shot = RING_SHOT; this.enter(0, true); this.say('landHalo', 0); this.jolt = 7; } }
@@ -73,7 +75,7 @@ export class Colossus implements World {
     const h = this.hero; if (this.scene === 'climb') { const c = this.climb, goal = c.locked ? Up.ARENA.x + (h.x - Up.ARENA.x) * .35 : h.x + (c.part === 'reveal' ? 0 : h.dir * 14); this.camS += (goal - this.camS) * Math.min(1, dt * 4); const w = this.want(), k = c.part === 'reveal' || c.locked && c.turn > 0 && c.turn < 5.4 ? .35 : Math.min(1, dt * 1.9); this.shot = mixShot(this.shot, w, k); }
     else if (this.scene === 'crown') { this.camS += (h.x - this.camS) * Math.min(1, dt * 5); this.shot = mixShot(this.shot, RING_SHOT, Math.min(1, dt * 3)); }
   }
-  private pit(back: (x: number) => number) { const h = this.hero; if (h.y > -75 || this.dying) return; h.safe = 0; this.lose(); if (this.health > 0) { h.rise(back(h.x), 34); h.grounded = false; } }
+  private pit(back: (x: number) => number) { const h = this.hero; if (h.y > -75 || this.dying) return; h.safe = 0; this.lose('Fell off'); if (this.health > 0) { h.rise(back(h.x), 34); h.grounded = false; } }
   private rise(dt: number) {
     const c = this.climb, h = this.hero, part = c.part; c.step(dt, this.target, this.yard, !this.dying); this.pit(x => c.out(x));
     if (c.part !== part && !this.dying) { const i = c.part === 'swat' ? 1 : c.part === 'turning' ? 2 : c.part === 'scraping' ? 3 : 0; if (i > this.checkpoint) { this.checkpoint = i; this.health = this.max; if (i > 1) this.say('checkpoint', h.x); } }
@@ -88,7 +90,7 @@ export class Colossus implements World {
   private gulp(dt: number) { const h = this.hero, t = this.since; void dt; h.flung = t > 1.1; h.x = 0; if (t < 1.1) { h.floor = () => 0; h.y = 0; h.grounded = true; } else h.y = -24; const n = Math.floor(t * 5); if (n > this.dropped && t < 3) { this.dropped = n; this.say('rubble', 0); this.jolt = Math.max(this.jolt, 5); } if (t > 3.4 && t - dt <= 3.4) this.say('swallow', 0); this.dark = ease((t - SWALLOW + 1.3) / .8) + dt * 1.4; if (t >= SWALLOW) this.plunge(); }
   private drop(dt: number, keys: Keys) {
     const h = this.hero, f = this.fall!; if (this.dying) { f.t += dt * .4; return; }
-    for (const q of h.fired) Down.shoot(f, q.x, q.y, this.sight(keys, q.x, q.y)); const me = this; Down.step(f, { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get vy() { return h.vy; }, blow: x => me.blow(x) }, dt); this.events.push(...f.events); h.falling = { r: Down.ROOM }; if (f.done) { this.scene = 'won'; this.since = 0; h.falling = null; }
+    for (const q of h.fired) Down.shoot(f, q.x, q.y, this.sight(keys, q.x, q.y)); const me = this; Down.step(f, { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get vy() { return h.vy; }, blow: (x, what) => me.blow(x, what), power: this.cheats.power }, dt); this.events.push(...f.events); h.falling = { r: Down.ROOM }; if (f.done) { this.scene = 'won'; this.since = 0; h.falling = null; }
   }
   /** What he aims at far below: a moth under the pointer, otherwise the point the pointer covers. Without a mouse, the nearest moth. */
   private sight(keys: Keys, mx: number, my: number): [number, number, number] {

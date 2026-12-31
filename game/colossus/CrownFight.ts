@@ -71,7 +71,7 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number, ca
     if (f.hp[a.eye] <= 0) { a.done = true; return; } const u = a.t - a.warn; f.heat[a.eye] = Math.max(f.heat[a.eye], ease(a.t / a.warn));
     if (u < 0) { if (u < -.25) a.x = h.x - a.dir * GAZE.before; return; }
     if (!a.hit) { a.hit = true; a.edge = a.x + a.dir * (GAZE.before + GAZE.after); say(f, 'gaze', a.x); }
-    a.x += a.dir * GAZE.speed * dt; if (near(h, a.x, GAZE.r) && h.y < GAZE.high && h.y > -8) h.blow(a.x);
+    a.x += a.dir * GAZE.speed * dt; if (near(h, a.x, GAZE.r) && h.y < GAZE.high && h.y > -8) h.blow(a.x, 'Eye beam');
     if ((a.x - a.edge) * a.dir > 0) { a.n++; if (a.n < L.rings) { a.dir = -a.dir; a.edge = a.x + a.dir * (GAZE.before + GAZE.after); say(f, 'gaze', a.x); } else a.done = true; }
   },
   // Burning tears, each to where he is heading. Changing pace is the answer.
@@ -88,14 +88,14 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number, ca
   // The hand of the climb again: four fingers. One of them is always meant for him; the space beside it is safe.
   slap(f, a, _L, h) {
     const u = a.t - a.warn; if (u < -.6) a.x = h.x + a.dir * FINGERS[2]; f.nod = Math.max(f.nod, .3 * ease(a.t / a.warn));
-    if (u >= 0) { if (!a.hit) { a.hit = true; say(f, 'slam', a.x); } if (u < .14) for (const q of FINGERS) if (near(h, a.x + q, FINGER)) h.blow(a.x + q); } a.done = u > .6;
+    if (u >= 0) { if (!a.hit) { a.hit = true; say(f, 'slam', a.x); } if (u < .14) for (const q of FINGERS) if (near(h, a.x + q, FINGER)) h.blow(a.x + q, 'Slapping hand'); } a.done = u > .6;
   },
   // It breathes in, and everything leans towards the mouth. Then fire fills the halo in front of it and comes after him, and its wind carries him: run round the head.
   breath(f, a, _L, h, dt) {
     const u = a.t - a.warn, off = way(h.x, a.x); f.lean = Math.max(f.lean, .6 * ease(a.t / a.warn)); const e = eyeOf(f); f.heat[e] = Math.max(f.heat[e], ease(a.t / a.warn));
     if (u < 0) { f.jaw = Math.max(f.jaw, ease(a.t / a.warn)); f.face = a.x; a.dir = Math.sign(off) || Math.sign(h.vx) || 1; f.wind = Math.abs(off) < 20 || Math.abs(off) > 500 ? 0 : -Math.sign(off) * BREATH.draw; return; }
     if (!a.hit) { a.hit = true; a.edge = a.x + a.dir * BREATH.mouth; say(f, 'breath', a.x); }
-    if (u < a.long) { f.jaw = 1; a.edge += a.dir * BREATH.speed[f.level] * dt; a.x = a.edge - a.dir * BREATH.mouth; f.face = a.x; f.wind = a.dir * BREATH.wind; const back = way(h.x, a.edge) * a.dir; if (back < 5 && back > -BREATH.tail && h.y < BREATH.high && h.blow(a.x)) a.edge = h.x - a.dir * BREATH.grace; }
+    if (u < a.long) { f.jaw = 1; a.edge += a.dir * BREATH.speed[f.level] * dt; a.x = a.edge - a.dir * BREATH.mouth; f.face = a.x; f.wind = a.dir * BREATH.wind; const back = way(h.x, a.edge) * a.dir; if (back < 5 && back > -BREATH.tail && h.y < BREATH.high && h.blow(a.x, 'The Breath')) a.edge = h.x - a.dir * BREATH.grace; }
     else { f.jaw = Math.max(f.jaw, 1 - ease((u - a.long) / .8)); a.done = u > a.long + .9; }
   },
 };
@@ -116,10 +116,10 @@ export function step(f: Fight, h: Target, dt: number, cam: number) {
   if (f.change > 0) f.change -= dt; else play(f, h, L, dt);
   if (!f.attacks.some(a => a.kind === 'breath')) f.face += clamp(way(h.x, f.face), -TURN * dt, TURN * dt);
   for (const a of [...f.attacks]) { a.t += dt; RUN[a.kind](f, a, L, h, dt, cam); } f.attacks = f.attacks.filter(a => !a.done);
-  for (const b of f.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say(f, 'spark', b.x, 1); } } f.bolts = f.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -80);
-  for (const c of f.coals) { c.t += dt; if (c.t >= c.fly) { c.dead = true; if (near(h, c.x, 13) && h.y < 24) h.blow(c.x); if (floorAt(c.x) === 0) { f.fires.push({ x: c.x, t: 0 }); say(f, 'coalLand', c.x); } } } f.coals = f.coals.filter(c => !c.dead);
-  for (const q of f.fires) { q.t += dt; if (q.t > .1 && near(h, q.x, 8) && h.y < 7 && h.y > -8) h.blow(q.x); } f.fires = f.fires.filter(q => q.t < .9);
-  const open = targets(f, cam); for (const b of h.shots) if (!b.dead) for (const [x, y, r, i] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; f.hits++; f.hp[i]--; say(f, 'hit', b.x, b.y); if (f.hp[i] <= 0) { burst(f, i, x, y); return; } break; }
+  for (const b of f.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(h, b.x, b.y, b.r)) { b.dead = true; h.blow(b.x, 'Teeth'); } else if (b.y < 1 && floorAt(b.x) === 0) { b.dead = true; say(f, 'spark', b.x, 1); } } f.bolts = f.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -80);
+  for (const c of f.coals) { c.t += dt; if (c.t >= c.fly) { c.dead = true; if (near(h, c.x, 13) && h.y < 24) h.blow(c.x, 'Burning tear'); if (floorAt(c.x) === 0) { f.fires.push({ x: c.x, t: 0 }); say(f, 'coalLand', c.x); } } } f.coals = f.coals.filter(c => !c.dead);
+  for (const q of f.fires) { q.t += dt; if (q.t > .1 && near(h, q.x, 8) && h.y < 7 && h.y > -8) h.blow(q.x, 'Fire on the halo'); } f.fires = f.fires.filter(q => q.t < .9);
+  const open = targets(f, cam); for (const b of h.shots) if (!b.dead) for (const [x, y, r, i] of open) if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; f.hits++; f.hp[i] -= h.power ?? 1; say(f, 'hit', b.x, b.y); if (f.hp[i] <= 0) { burst(f, i, x, y); return; } break; }
 }
 function burst(f: Fight, i: number, x: number, y: number) {
   f.hp[i] = 0; f.attacks = []; f.bolts = []; f.coals = []; f.fires = []; f.wind = 0; f.heat = [0, 0, 0]; f.jaw = 1; f.lean = -1; say(f, 'break', x, y);

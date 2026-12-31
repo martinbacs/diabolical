@@ -23,30 +23,30 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
     else if (f.ground) { f.cool = .8 * L.rest + .3; go('run'); }
     f.x += f.vx * dt; const under = w.floor(f.x, f.y + .5);
     if (f.ground && under < f.y - 3) f.ground = false; if (!f.ground) { f.vy -= 620 * dt; f.y += f.vy * dt; if (f.vy <= 0 && f.y <= under) { f.y = under; f.vy = 0; f.ground = true; } } else f.y = under;
-    if (f.y < -110) f.gone = true; if (touches(h, f.x, f.y + 13, 9)) h.blow(f.x);
+    if (f.y < -110) f.gone = true; if (touches(h, f.x, f.y + 13, 9)) h.blow(f.x, 'Husk');
   } else if (f.kind === 'moth') {
     if (f.mode === 'far') { // out of the picture, straight at where the hero was
       const long = 1.35 * L.warn, k = Math.min(1, f.t / long); if (k < .55) f.aim = [h.x, h.y + 14]; if (f.n === 0 && k > .5) { f.n = 1; say('enemyDive'); }
       const e = k * k; f.x = f.from[0] + (f.aim[0] - f.from[0]) * e; f.y = f.from[1] + (f.aim[1] - f.from[1]) * e + Math.sin(k * 9) * 7 * (1 - k); f.depth = 1 - k;
-      if (k >= 1) { if (Math.abs(h.x - f.aim[0]) < 17 && Math.abs(h.y + 14 - f.aim[1]) < 24) h.blow(f.aim[0] - f.dir); f.depth = 0; f.n = 0; f.cool = 1.2; f.vy = 120; f.vx = f.dir * 60; go('drift'); }
+      if (k >= 1) { if (Math.abs(h.x - f.aim[0]) < 17 && Math.abs(h.y + 14 - f.aim[1]) < 24) h.blow(f.aim[0] - f.dir, 'Moth from the background'); f.depth = 0; f.n = 0; f.cool = 1.2; f.vy = 120; f.vx = f.dir * 60; go('drift'); }
       return;
     }
     if (f.mode === 'drift') { const side = f.id % 2 ? 1 : -1, tx = h.x + side * (78 + 16 * Math.sin(f.t * 1.3)), ty = Math.max(h.y, 0) + 92 + Math.sin(f.t * 3.1 + f.id) * 10; f.vx += clamp((tx - f.x) * 2.2 - f.vx, -260 * dt, 260 * dt); f.vy += clamp((ty - f.y) * 2.6 - f.vy, -320 * dt, 320 * dt); f.dir = Math.sign(h.x - f.x) || 1; if (f.t > 1.1 * L.rest + .6 + f.id % 3 * .25 && f.cool <= 0 && Math.abs(h.x - f.x) < 150) { go('lock'); say('enemyDive'); } }
     else if (f.mode === 'lock') { f.vx *= 1 - 6 * dt; f.vy *= 1 - 6 * dt; if (f.t < .42 * L.warn) f.aim = [h.x, h.y + 14]; f.dir = Math.sign(f.aim[0] - f.x) || 1; if (f.t > .62 * L.warn) { const a = Math.atan2(f.aim[1] - f.y, f.aim[0] - f.x); f.vx = Math.cos(a) * 245; f.vy = Math.sin(a) * 245; go('dive'); } }
     else { const low = Math.max(0, w.floor(f.x, Math.max(f.y, 0))) + 9; if (f.y < low && f.vy < 0) f.vy = 40; if (f.t > .62) { f.vy += 420 * dt; f.vx *= 1 - 1.5 * dt; } if (f.t > 1.05) { f.cool = .5; go('drift'); } }
-    f.x += f.vx * dt; f.y += f.vy * dt; if (touches(h, f.x, f.y, 8)) h.blow(f.x);
+    f.x += f.vx * dt; f.y += f.vy * dt; if (touches(h, f.x, f.y, 8)) h.blow(f.x, 'Moth');
   } else if (f.kind === 'throat') {
     f.y = w.floor(f.x, f.y + 6); const near = Math.abs(h.x - f.x) < 185; f.dir = Math.sign(h.x - f.x) || 1;
     if (f.mode === 'shut') { if (f.t > .8 * L.rest + .35 && near) { f.n = 0; go('open'); say('enemyOpen'); } }
     else if (f.mode === 'open') { if (f.t < .6 * L.warn) f.aim = [h.x, h.y + 14]; if (f.t > .85 * L.warn) go('spit'); }
     else if (f.mode === 'spit') { const shots = w.level === 'normal' ? 3 : 4; if (f.t > f.n * .17) { const a = Math.atan2(f.aim[1] - f.y - MOUTH, f.aim[0] - f.x) + (f.n - (shots - 1) / 2) * .13; w.bolts.push({ x: f.x, y: f.y + MOUTH, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 4 }); f.n++; say('enemyShot', f.x, f.y + MOUTH); } if (f.n >= shots) go('gape'); }
     else if (f.t > .75) go('shut');
-    if (touches(h, f.x, f.y + 13, 10)) h.blow(f.x);
+    if (touches(h, f.x, f.y + 13, 10)) h.blow(f.x, 'Throat');
   } else { // cocoon
     if (f.mode === 'hang') { if (Math.abs(h.x - f.x) < 66) { go('tear'); say('warn'); } }
     else if (f.t > .6 * L.warn) { f.gone = true; say('cocoon', f.x, f.y - 26); const c = hatch(w.next(), { kind: 'husk', x: f.x, y: f.y - 40 }, h.x); c.mode = 'leap'; c.vy = -20; w.foes.push(c); }
-    if (touches(h, f.x, f.y - 26, 12)) h.blow(f.x);
+    if (touches(h, f.x, f.y - 26, 12)) h.blow(f.x, 'Cocoon');
   }
   // Shots that reach it.
-  const o = heart(f); if (o) for (const b of h.shots) if (!b.dead && Math.hypot(b.x - o[0], b.y - o[1]) < o[2]) { b.dead = true; if (o[3]) { f.hp--; f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y); if (f.hp <= 0) { f.gone = f.slain = true; say('enemyDie', o[0], o[1]); break; } }
+  const o = heart(f); if (o) for (const b of h.shots) if (!b.dead && Math.hypot(b.x - o[0], b.y - o[1]) < o[2]) { b.dead = true; if (o[3]) { f.hp -= h.power ?? 1; f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y); if (f.hp <= 0) { f.gone = f.slain = true; say('enemyDie', o[0], o[1]); break; } }
 }

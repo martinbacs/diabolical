@@ -2,22 +2,22 @@
 import type { Frame, Light, Piece } from '../engine/renderer/Renderer';
 import type { Look } from '../engine/renderer/settings'; import type { World } from '../engine/core/Stage';
 import { colours } from './Encounter'; import { THEMES, lin } from './levels/themes'; import { Limbs } from './player/Limbs'; import { Hero, SHOULDER, type Keys } from './player/Hero'; import { Marks } from './Marks';
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
+import { FAIR, type Cheats } from './admin/cheats'; import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level'; import { hatch, heart, live, type Bolt, type Foe, type Yard } from './enemies/Brood'; import { arm, drawFoe, putter } from './enemies/draw'; import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs'; import * as Saint from './bosses/SaintFight'; import { poseSaint, type Doing } from './bosses/PelvicSaint';
 type Slam = { x: number; at: number; t: number; hx: number; hy: number; hit: boolean; /** the lung it is after */ lung?: number };
 export class Run implements World {
   time = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number) => void = () => {}; readonly ground = 42; readonly places = ['choir', 'columns', 'slab', 'gate', ...Object.keys(BROOD), 'ossuary'];
   hero = new Hero(); scene: 'road' | 'gate' | 'saint' | 'won' = 'road'; health: number; checkpoint = 0; deaths = 0; seconds = 0; cam = 192; fight: Saint.Fight | null = null; /** Since the last frame drew: for sound. */ heard: Event[] = [];
-  /** No shaking or flashing. */ still = false;
-  private events: Event[] = []; private yard: Yard; private coming = [...Zone.SPAWNS]; private ambush: { at: number; wave: number; pause: number } | null = null; private fought = 0; private rain = 0; private coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = []; private fires: { x: number; t: number }[] = []; private slam: Slam | null = null; private slams = 0;
+  /** No shaking or flashing. */ still = false; /** Admin mode. */ cheats: Cheats = FAIR;
+  private events: Event[] = []; private yard: Yard; private coming = [...Zone.SPAWNS]; private ambush: { at: number; wave: number; pause: number } | null = null; private fought = 0; private rain = 0; coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = []; fires: { x: number; t: number }[] = []; slam: Slam | null = null; private slams = 0;
   private born = 0; private safe = Zone.START; private fall = 0; private dark = 1; private wait = 0; private jolt = 0; private rise = 0; private hurt = 0; private was = { shots: 0, ground: true, stride: 0, dash: false, winded: false };
-  private lungs = Zone.LUNGS.map(Lungs.rest); private chase = -1; private struck = 0; /** where it last let go */ private fist: [number, number] | null = null;
+  lungs = Zone.LUNGS.map(Lungs.rest); private chase = -1; private struck = 0; /** where it last let go */ private fist: [number, number] | null = null;
   private limbs = new Limbs(); private foeLimbs = new Limbs(); private marks = new Marks(400); private segs = new Float32Array(16);
   private target: Target;
   constructor(readonly level: Level = 'normal', from: { checkpoint?: number; saint?: boolean; phase?: number } = {}) {
     this.health = LEVELS[level].lives; const h = this.hero, run = this;
-    this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: x => run.blow(x) };
+    this.target = { get x() { return h.x; }, get y() { return h.y; }, get vx() { return h.vx; }, get box() { return h.box; }, get shots() { return h.shots; }, blow: (x, what) => run.blow(x, what), get power() { return run.cheats.power; } };
     this.yard = { foes: [], bolts: [], events: this.events, level, floor: (x, y) => Zone.floorAt(x, y, this.time), next: () => this.born++ };
     this.restart(from.checkpoint ?? 0); if (from.saint) this.enter(from.phase ?? 0);
   }
@@ -26,9 +26,10 @@ export class Run implements World {
   get boss() { const f = this.fight; return f && { name: 'The Pelvic Saint', phase: f.won ? 'Emptied' : Saint.PHASES[f.phase].name, share: f.won ? 0 : f.hp / Saint.PHASES[f.phase].hp, index: f.phase }; }
   get foes(): readonly Foe[] { return this.yard.foes; } get bolts(): readonly Bolt[] { return this.yard.bolts; } get dying() { return this.hero.state === 'dead'; } get locked() { return !!this.ambush; }
   aim([x, y]: [number, number]): [number, number] { const at = this.scene === 'road' || this.scene === 'gate' ? this.cam : 0; return [x + at - this.hero.x, y - this.ground - this.hero.y - SHOULDER]; }
+  /** Where a point of the road is on the stage. */ place(x: number, y: number): [number, number] { return [x - (this.scene === 'road' || this.scene === 'gate' ? this.cam : 0), this.ground + y]; }
   private say(kind: string, x: number, y = 0) { this.events.push({ kind, x, y }); }
-  private blow(from: number) { if (this.scene === 'gate' || this.scene === 'won' || this.fight?.won || !this.hero.hit(from)) return false; this.lose(); return true; }
-  private lose() { this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', this.hero.x, this.hero.y + 16); if (this.health <= 0) { this.hero.die(); this.wait = 0; this.deaths++; this.say('death', this.hero.x, this.hero.y + 16); } }
+  private blow(from: number, what = 'Something') { if (this.scene === 'gate' || this.scene === 'won' || this.fight?.won || !this.hero.hit(from, this.cheats.immune)) return false; this.lose(what); return true; }
+  private lose(what: string) { this.cheats.struck?.(what, this.hero.x, this.hero.y); if (!this.cheats.immune) this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', this.hero.x, this.hero.y + 16); if (this.health <= 0) { this.hero.die(); this.wait = 0; this.deaths++; this.say('death', this.hero.x, this.hero.y + 16); } }
   private restart(checkpoint: number) {
     const x = Zone.CHECKPOINTS[checkpoint], y = this.yard, h = this.hero; this.checkpoint = checkpoint; this.scene = 'road'; this.fight = null; this.health = this.max; this.ambush = null; this.fought = Zone.AMBUSHES.filter(a => a.x < x).length; this.slam = null; this.slams = Zone.HANDS.filter(a => a < x).length; this.coals = []; this.fires = []; this.calm(); y.foes = []; y.bolts = [];
     this.coming = Zone.SPAWNS.filter(s => s.x > x + 60); h.floor = (a, b) => Zone.floorAt(a, b, this.time); h.shots = []; h.rise(x, 0); h.grounded = true; h.dir = 1; this.safe = x; this.cam = clamp(x + 60, 192, Zone.END - 192); this.dark = 1;
@@ -37,7 +38,7 @@ export class Run implements World {
   private enter(phase: number) { const h = this.hero; this.scene = 'saint'; this.fight = Saint.begin(this.level, phase); this.fight.wait = 3.2; this.health = this.max; this.rise = 0; h.floor = () => 0; h.shots = []; h.rise(-150, 0); h.grounded = true; h.dir = 1; this.dark = 1; this.say('bossRise', 0); }
 
   step(dt: number, keys: Keys, half: number) {
-    this.events.length = 0; this.time += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, T = this.target, road = this.scene === 'road' || this.scene === 'gate';
+    if (this.cheats.breath) this.hero.stamina = 1; this.events.length = 0; this.time += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, T = this.target, road = this.scene === 'road' || this.scene === 'gate';
     const held = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : 0; h.bounds = road ? held ? [held - 178, held + 178] : [12, Zone.END - 80] : [-176, 176];
     h.update(dt, this.scene === 'gate' ? { right: true } : keys, half, this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 7 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
     if (road) this.walk(dt, T); else this.stand(dt, T);
@@ -59,25 +60,25 @@ export class Run implements World {
     if (this.ambush) { const a = this.ambush; if (!y.foes.some(f => f.x > this.cam - 260 && f.x < this.cam + 260) && (a.pause -= dt) <= 0) { const wave = next.waves[a.wave++]; a.pause = .8; if (wave) wave.forEach(spawn); else { this.ambush = null; this.fought++; this.say('clear', h.x); } } }
     Zone.CHECKPOINTS.forEach((x, i) => { if (i > this.checkpoint && h.x > x && h.grounded && !this.dying) { this.checkpoint = i; this.health = this.max; this.say('checkpoint', x); } });
     for (const f of [...y.foes]) if (!f.gone) live(f, T, y, dt); y.foes = y.foes.filter(f => !f.gone && f.x > this.cam - 420);
-    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(T, b.x, b.y, b.r)) { b.dead = true; T.blow(b.x); } else if (b.y < 1 && Zone.floorAt(b.x, 1, this.time) === 0) { b.dead = true; this.say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - this.cam) < 230 && b.y > -50 && b.y < 210);
+    for (const b of y.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; if (touches(T, b.x, b.y, b.r)) { b.dead = true; T.blow(b.x, 'Throat spit'); } else if (b.y < 1 && Zone.floorAt(b.x, 1, this.time) === 0) { b.dead = true; this.say('spark', b.x, 1); } } y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - this.cam) < 230 && b.y > -50 && b.y < 210);
     // Coals from the choir. They lead the hero slightly, so standing still and running blindly are both wrong.
     if (Zone.RAINS.some(r => h.x > r.from && h.x < r.to) && !this.dying) { if ((this.rain -= dt) <= 0) { this.rain = .85 * (.4 + .6 * L.warn); const x = h.x + h.vx * .35; if (Zone.floorAt(x, 1, this.time) === 0) { this.coals.push({ x, y: 0, t: 0, fly: 1.25 * Math.max(.85, L.warn), from: [this.cam + (this.born % 2 ? 80 : -60), 78] }); this.born++; this.say('coal', x); } } }
-    for (const c of this.coals) { c.t += dt; if (c.t >= c.fly) { if (Math.abs(h.x - c.x) < 18 && h.y < 24) T.blow(c.x); this.fires.push({ x: c.x, t: 0 }); this.say('coalLand', c.x); } } this.coals = this.coals.filter(c => c.t < c.fly);
-    for (const f of this.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 13 && h.y < 7) T.blow(f.x); } this.fires = this.fires.filter(f => f.t < .9);
-    for (const x of Zone.VENTS) { const c = this.vent(x); if (c >= 1.6 && c - dt < 1.6 && Math.abs(x - this.cam) < 230) this.say('vent', x); if (c > 1.65 && c < 2.35 && Math.abs(h.x - x) < 13 && h.y < 46) T.blow(x); }
+    for (const c of this.coals) { c.t += dt; if (c.t >= c.fly) { if (Math.abs(h.x - c.x) < 18 && h.y < 24) T.blow(c.x, 'Falling coal'); this.fires.push({ x: c.x, t: 0 }); this.say('coalLand', c.x); } } this.coals = this.coals.filter(c => c.t < c.fly);
+    for (const f of this.fires) { f.t += dt; if (f.t > .1 && Math.abs(h.x - f.x) < 13 && h.y < 7) T.blow(f.x, 'Fire on the floor'); } this.fires = this.fires.filter(f => f.t < .9);
+    for (const x of Zone.VENTS) { const c = this.vent(x); if (c >= 1.6 && c - dt < 1.6 && Math.abs(x - this.cam) < 230) this.say('vent', x); if (c > 1.65 && c < 2.35 && Math.abs(h.x - x) < 13 && h.y < 46) T.blow(x, 'Fire vent'); }
     Lungs.breathe(Zone.LUNGS, this.lungs, this.time, dt, h, T, !this.dying, (k, x, b) => this.say(k, x, b));
     Zone.LUNGS.forEach((l, i) => { const s = this.lungs[i]; if (s.ash > .1 && s.ash - dt <= .1) for (const f of y.foes) if (!f.gone && !f.depth && Math.abs(f.x - l.x) < 24 && f.y < 100) { f.pain = 1; if ((f.hp -= 4) <= 0) { f.gone = f.slain = true; this.say('enemyDie', f.x, f.y + 12); } } });
     // Along the last row the hand comes after him. Crushed lungs stay flat until he has to start again.
     const C = Zone.CHASE, row = Zone.LUNGS[C.first].x; if (this.chase < 0 && !this.dying && h.x > row - 30 && h.x < row + 200 && !h.grounded) this.chase = 0; else if (this.chase >= 0) { this.chase += dt; const i = C.first + this.struck; if (i <= C.last && !this.slam && this.chase > C.start + this.struck * C.every - C.warn) { this.struck++; const x = Zone.LUNGS[i].x; this.slam = { x, at: C.warn, t: 0, hx: this.fist?.[0] ?? x - 90, hy: this.fist?.[1] ?? 190, hit: false, lung: i }; this.say('warnHand', x); } }
     // The Saint's own hand.
     if (!this.slam && this.slams < Zone.HANDS.length && h.x > Zone.HANDS[this.slams] && !this.dying) { this.slams++; this.slam = { x: h.x, at: .95 * L.warn, t: 0, hx: h.x + 60, hy: 190, hit: false }; this.say('warnHand', h.x); }
-    const s = this.slam; if (s) { s.t += dt; const u = s.t - s.at; const low = s.lung === undefined ? 8 : -4; if (u < -.27 && s.lung === undefined) s.x = h.x + h.vx * .12; if (u < 0) { s.hx += (s.x - s.hx) * .2; s.hy += (104 - s.hy) * .14; } else if (u < .2) { s.hx = s.x; s.hy = Math.max(low, s.hy - 104 / .12 * dt); if (Math.abs(h.x - s.hx) < 25 && h.y < s.hy + 14) T.blow(s.hx); if (s.hy === low && !s.hit) { s.hit = true; this.say('slam', s.hx); if (s.lung !== undefined) { this.lungs[s.lung].flat = 0; this.say('lungCrushed', s.hx); } } } else if (u > 1) s.hy += (230 - s.hy) * .07; if (u > (s.lung === undefined || s.lung === C.last ? 1.9 : .26)) { this.fist = s.lung === undefined ? null : [s.hx, s.hy]; this.slam = null; } }
+    const s = this.slam; if (s) { s.t += dt; const u = s.t - s.at; const low = s.lung === undefined ? 8 : -4; if (u < -.27 && s.lung === undefined) s.x = h.x + h.vx * .12; if (u < 0) { s.hx += (s.x - s.hx) * .2; s.hy += (104 - s.hy) * .14; } else if (u < .2) { s.hx = s.x; s.hy = Math.max(low, s.hy - 104 / .12 * dt); if (Math.abs(h.x - s.hx) < 25 && h.y < s.hy + 14) T.blow(s.hx, 'Hand from above'); if (s.hy === low && !s.hit) { s.hit = true; this.say('slam', s.hx); if (s.lung !== undefined) { this.lungs[s.lung].flat = 0; this.say('lungCrushed', s.hx); } } } else if (u > 1) s.hy += (230 - s.hy) * .07; if (u > (s.lung === undefined || s.lung === C.last ? 1.9 : .26)) { this.fist = s.lung === undefined ? null : [s.hx, s.hy]; this.slam = null; } }
     if (h.grounded && Zone.floorAt(h.x, 0, this.time) === 0) this.safe = h.x;
-    if (h.y < -75 && !this.dying) { h.safe = 0; this.lose(); if (this.health > 0) { const [a, b] = Zone.SEGMENTS.find(([a, b]) => this.safe > a && this.safe < b)!; h.rise(clamp(this.safe, a + 22, b - 22), 30); h.grounded = false; this.calm(); } }
+    if (h.y < -75 && !this.dying) { h.safe = 0; this.lose('Fell into a pit'); if (this.health > 0) { const [a, b] = Zone.SEGMENTS.find(([a, b]) => this.safe > a && this.safe < b)!; h.rise(clamp(this.safe, a + 22, b - 22), 30); h.grounded = false; this.calm(); } }
     if (this.scene === 'road' && h.x > Zone.GATE - 10 && !this.dying) { this.scene = 'gate'; this.wait = 0; this.say('gate', Zone.GATE); }
     if (this.scene === 'gate') { this.dark = Math.min(1, (this.wait += dt) / .9 + dt * 1.4); if (this.wait > 1.5) this.enter(0); }
   }
-  private vent = (x: number) => (this.time + x * .37) % 2.7;
+  vent = (x: number) => (this.time + x * .37) % 2.7;
   private stand(dt: number, T: Target) {
     const f = this.fight!; this.cam = 0; this.rise = Math.min(1, this.rise + dt / 2.4); if (this.dying) { f.attacks = f.attacks.filter(a => a.kind !== 'bite'); return; } const phase = f.phase;
     Saint.step(f, T, dt); this.events.push(...f.events); if (f.phase !== phase) this.say('phase', f.phase); if (f.won) { if (this.scene !== 'won') this.wait = 0; this.scene = 'won'; this.wait += dt; }
