@@ -3,7 +3,7 @@ import type { Frame, Light, Piece } from '../engine/renderer/Renderer';
 import type { Look } from '../engine/renderer/settings'; import type { World } from '../engine/core/Stage';
 import { colours } from './Encounter'; import { THEMES, lin } from './levels/themes'; import { Limbs } from './player/Limbs'; import { Hero, SHOULDER, type Keys } from './player/Hero'; import { Marks } from './Marks';
 import { FAIR, type Cheats } from './admin/cheats'; import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
-import * as Zone from './zone/level'; import { flier, hatch, heart, live, type Bolt, type Foe, type Yard } from './enemies/Brood'; import { arm, drawFoe, putter } from './enemies/draw'; import { BROOD } from './enemies/carvings';
+import * as Zone from './zone/level'; import { CAUL, flier, hatch, heart, live, type Bolt, type Foe, type Yard } from './enemies/Brood'; import { arm, drawFoe, putter } from './enemies/draw'; import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs'; import * as Saint from './bosses/SaintFight'; import { poseSaint, type Doing } from './bosses/PelvicSaint'; import { Flesh, partsAt } from './bosses/Flesh';
 type Slam = { x: number; at: number; t: number; hx: number; hy: number; hit: boolean; /** part of the chase over the bridge: which blow, and the lung it lands on, if any */ nth?: number; lung?: number };
 export class Run implements World {
@@ -33,14 +33,15 @@ export class Run implements World {
   private lose(what: string) { this.cheats.struck?.(what, this.hero.x, this.hero.y); if (!this.cheats.immune) this.health--; this.hurt = 1; this.jolt = 5; this.say('hurt', this.hero.x, this.hero.y + 16); if (this.health <= 0) { this.hero.die(); this.wait = 0; this.deaths++; this.say('death', this.hero.x, this.hero.y + 16); } }
   private restart(checkpoint: number) {
     const x = Zone.CHECKPOINTS[checkpoint], y = this.yard, h = this.hero; this.checkpoint = checkpoint; this.scene = 'road'; this.fight = null; this.health = this.max; this.ambush = null; this.fought = Zone.AMBUSHES.filter(a => a.x < x).length; this.slam = null; this.slams = Zone.HANDS.filter(a => a < x).length; this.coals = []; this.fires = []; this.calm(); y.foes = []; y.bolts = [];
-    this.coming = Zone.SPAWNS.filter(s => s.x > x + 60); h.floor = (a, b) => Zone.floorAt(a, b, this.time); h.shots = []; h.rise(x, 0); h.grounded = true; h.dir = 1; this.safe = x; this.cam = clamp(x + 60, 192, Zone.END - 192); this.dark = 1;
+    this.coming = Zone.SPAWNS.filter(s => s.x > x + 60); h.floor = (a, b) => Zone.floorAt(a, b, this.time); h.shots = []; h.rise(x, 0); h.grounded = true; h.dir = 1; this.safe = x; this.cam = clamp(x + 60, Zone.START + 152, Zone.END - 192); this.dark = 1;
   }
+  /** The end of the road, or the first place where it has grown shut. */ private get shut() { let x = Zone.END - 80; for (const f of this.yard.foes) if (f.mode === 'caul' && !f.gone) x = Math.min(x, f.x - CAUL); return x; }
   private calm() { this.lungs = Zone.LUNGS.map(Lungs.rest); this.chase = -1; this.struck = 0; this.fist = null; if (this.slam?.nth !== undefined) this.slam = null; }
   private enter(phase: number) { const h = this.hero; this.flesh.back(); this.waves = []; this.scene = 'saint'; this.fight = Saint.begin(this.level, phase); this.fight.wait = 3.2; this.health = this.max; this.rise = 0; h.floor = () => 0; h.shots = []; h.rise(-150, 0); h.grounded = true; h.dir = 1; this.dark = 1; this.say('bossRise', 0); }
 
   step(dt: number, keys: Keys, half: number) {
     if (this.cheats.breath) this.hero.stamina = 1; this.events.length = 0; this.time += dt; if (this.scene !== 'won') this.seconds += dt; const h = this.hero, T = this.target, road = this.scene === 'road' || this.scene === 'gate';
-    const held = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : 0; h.bounds = road ? held ? [held - 178, held + 178] : [12, Zone.END - 80] : [-176, 176];
+    const held = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : 0; h.bounds = road ? held ? [held - 178, held + 178] : [Zone.START - 28, this.shut] : [-176, 176];
     h.update(dt, this.scene === 'gate' ? { right: true } : keys, half, this.time); this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 7 * dt; this.dark = Math.max(0, this.dark - dt * 1.4);
     for (const w of this.waves) w.t += dt; this.waves = this.waves.filter(w => w.t < 1.1); if (road) this.walk(dt, T); else { this.stand(dt, T); this.flesh.step(dt, this.ground); }
     const w = this.was; if (h.fire > .99) this.say('shot', h.x, h.y); if (w.ground && !h.grounded && h.vy > 200) this.say('jump', h.x, h.y); if (!w.ground && h.grounded) this.say('land', h.x, h.y); if (h.grounded && Math.abs(h.vx) > 40) { w.stride += Math.abs(h.vx) * dt; if (w.stride > 25) { w.stride = 0; this.say('step', h.x, h.y); } } if (h.state === 'dash' && !w.dash) this.say('dash', h.x, h.y); if (h.winded && !w.winded) this.say('winded', h.x, h.y); w.dash = h.state === 'dash'; w.winded = h.winded; w.ground = h.grounded;
@@ -57,7 +58,7 @@ export class Run implements World {
   private walk(dt: number, T: Target) {
     const h = this.hero, y = this.yard, L = LEVELS[this.level], see = this.cam + 214; const spawn = (s: Zone.Spawn) => y.foes.push(hatch(this.born++, s, h.x));
     // The camera leads a little, and stands still in an ambush.
-    const goal = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : h.x + h.dir * 26; this.cam += (clamp(goal, 192, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
+    const goal = this.ambush ? Zone.AMBUSHES[this.ambush.at].x : h.x + h.dir * 26; this.cam += (clamp(goal, Zone.START + 152, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
     this.coming = this.coming.filter(s => { if (s.x > see) return true; spawn(s); return false; });
     const next = Zone.AMBUSHES[this.fought]; if (!this.ambush && next && h.x > next.x - 70 && !this.dying) { this.ambush = { at: this.fought, wave: 0, pause: .7 }; this.say('warn', next.x); }
     if (this.ambush) { const a = this.ambush; if (!y.foes.some(f => f.x > this.cam - 260 && f.x < this.cam + 260) && (a.pause -= dt) <= 0) { const wave = next.waves[a.wave++]; a.pause = .8; if (wave) wave.forEach(spawn); else { this.ambush = null; this.fought++; this.say('clear', h.x); } } }
@@ -80,11 +81,11 @@ export class Run implements World {
     if (!this.slam && this.slams < Zone.HANDS.length && h.x > Zone.HANDS[this.slams] && !this.dying) { this.slams++; this.slam = { x: h.x, at: .95 * L.warn, t: 0, hx: h.x + 60, hy: 190, hit: false }; this.say('warnHand', h.x); }
     const s = this.slam; if (s) { s.t += dt; const u = s.t - s.at; const low = s.nth === undefined ? 8 : s.lung === undefined ? 4 : -4; if (u < -.27 && s.nth === undefined) s.x = h.x + h.vx * .12; if (u < 0) { s.hx += (s.x - s.hx) * .2; s.hy += (104 - s.hy) * .14; } else if (u < .2) { s.hx = s.x; s.hy = Math.max(low, s.hy - 104 / .12 * dt); if (Math.abs(h.x - s.hx) < 25 && h.y < s.hy + 14) T.blow(s.hx, s.nth === undefined ? 'Hand from above' : 'Hand on the bridge'); if (s.hy === low && !s.hit) { s.hit = true; this.say('slam', s.hx); if (s.lung !== undefined) { this.lungs[s.lung].flat = 0; this.say('lungCrushed', s.hx); } } } else if (u > 1) s.hy += (230 - s.hy) * .07; if (u > (s.nth === undefined || s.nth === C.at.length - 1 ? 1.9 : .26)) { this.fist = s.nth === undefined ? null : [s.hx, s.hy]; this.slam = null; } }
     if (h.grounded && Zone.floorAt(h.x, 0, this.time) === 0 && !(h.x > row && h.x < C.at.at(-1)!)) this.safe = h.x;
-    if (h.y < -75 && !this.dying) { h.safe = 0; this.lose('Fell into a pit'); if (this.health > 0) { const [a, b] = Zone.SEGMENTS.find(([a, b]) => this.safe > a && this.safe < b)!; h.rise(clamp(this.safe, a + 22, b - 22), 30); h.grounded = false; this.calm(); } }
+    if (h.y < -75 && !this.dying) { h.safe = 0; if (this.checkpoint) this.lose('Fell into a pit'); else { this.jolt = 3; this.dark = .8; this.say('respawn', h.x); } /* the first pits only give him back */ if (this.health > 0) { const [a, b] = Zone.SEGMENTS.find(([a, b]) => this.safe > a && this.safe < b)!; h.rise(clamp(this.safe, a + 22, b - 48), 30); h.grounded = false; this.calm(); } }
     if (this.scene === 'road' && h.x > Zone.GATE - 10 && !this.dying) { this.scene = 'gate'; this.wait = 0; this.say('gate', Zone.GATE); }
     if (this.scene === 'gate') { this.dark = Math.min(1, (this.wait += dt) / .9 + dt * 1.4); if (this.wait > 1.5) this.enter(0); }
   }
-  vent = (x: number) => (this.time + x * .37) % 2.7;
+  vent = (x: number) => (this.time + (x + 2700) * .37) % 2.7;
   private stand(dt: number, T: Target) {
     const f = this.fight!; this.cam = 0; this.rise = Math.min(1, this.rise + dt / 2.4); if (this.dying) { f.attacks = f.attacks.filter(a => a.kind !== 'bite'); return; } const phase = f.phase;
     Saint.step(f, T, dt); this.events.push(...f.events); if (f.phase !== phase) this.say('phase', f.phase); if (f.won) { if (this.scene !== 'won') this.wait = 0; this.scene = 'won'; this.wait += dt; }

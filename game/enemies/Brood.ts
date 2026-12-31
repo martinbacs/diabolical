@@ -5,7 +5,7 @@ export interface Foe { id: number; kind: Kind; x: number; y: number; vx: number;
 export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean; /** how fast it falls */ g?: number; /** its name, if it isn't spit */ what?: string }
 const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 10, cocoon: 6, ...VERMIN_HP };
 export const MOUTH = 33, TALL = 172;
-export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: isPest(s.kind) ? FIRST[s.kind] : s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
+export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: isPest(s.kind) ? FIRST[s.kind] : s.caul ? 'caul' : s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
 /** One moth of a flock that flies left, low between a and b. */
 export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({ ...hatch(id, { kind: 'moth', x, y: 160 }, x - 1), mode: 'swoop', hp: 2, vx: -speed, aim: [0, low], from: [a, b] });
 /** Where a foe can be hurt, and whether it is open now. */
@@ -13,6 +13,7 @@ export function heart(f: Foe): [number, number, number, boolean] | null {
   if (isPest(f.kind)) return weakness(f); if (f.depth > .12) return null; if (f.kind === 'husk') return [f.x, f.y + 15, 13, true]; if (f.kind === 'moth') return [f.x, f.y, 12, true]; if (f.kind === 'cocoon') return [f.x, f.y - 21, 14, true];
   return [f.x, f.y + 28, 15, f.mode !== 'shut'];
 }
+/** How close he can get to a road that has grown shut. */ export const CAUL = 22;
 export interface Yard { foes: Foe[]; bolts: Bolt[]; events: Event[]; level: Level; floor: (x: number, y: number) => number; /** ids of the newly born */ next: () => number }
 export function live(f: Foe, h: Target, w: Yard, dt: number) {
   if (isPest(f.kind)) return stir(f, h, w, dt);
@@ -49,9 +50,9 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
     else if (f.t > .75) go('shut');
     if (touches(h, f.x, f.y + 13, 10)) h.blow(f.x, 'Throat');
   } else { // cocoon
-    if (f.mode === 'hang') { if (Math.abs(h.x - f.x) < 66) { go('tear'); say('warn'); } }
+    if (f.mode === 'caul') { if (f.pain > .9) f.t += .3; } else if (f.mode === 'hang') { if (Math.abs(h.x - f.x) < 66) { go('tear'); say('warn'); } }
     else if (f.t > .6 * L.warn) { f.gone = true; say('cocoon', f.x, f.y - 26); const c = hatch(w.next(), { kind: 'husk', x: f.x, y: f.y - 40 }, h.x); c.mode = 'leap'; c.vy = -20; w.foes.push(c); }
-    if (touches(h, f.x, f.y - 26, 12)) h.blow(f.x, 'Cocoon');
+    if (f.mode !== 'caul' && touches(h, f.x, f.y - 26, 12)) h.blow(f.x, 'Cocoon');
   }
   // Shots that reach it.
   const o = heart(f); if (o) for (const b of h.shots) if (!b.dead && Math.hypot(b.x - o[0], b.y - o[1]) < o[2]) { b.dead = true; if (o[3]) { f.hp -= h.power ?? 1; f.pain = 1; say('hit', b.x, b.y); } else say('blocked', b.x, b.y); if (f.hp <= 0) { f.gone = f.slain = true; say('enemyDie', o[0], o[1]); break; } }
