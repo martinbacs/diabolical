@@ -2,10 +2,10 @@
 // Danger has one language: fire. Black soot outside, blood red, the place's own fire colour, and a thin pale heart.
 // Flames are drawn in hard steps on the pixel grid and move at 20 pictures a second, like drawn animation.
 in vec2 P;flat in vec4 a,b;out vec4 o;uniform vec4 uView;uniform vec2 uRes;uniform vec3 uFire;uniform float uT,uGrid;uniform sampler2D uH0;
-float dz;vec3 warm;
+float dz;vec3 warm,fire,core;
 // Five steps from soot to white heat. heat under 0 is nothing.
-vec4 ramp(float h){h+=dz*.1;if(h<.0)return vec4(0);vec3 f=uFire;
- if(h<.14)return vec4(f*.012,.8);if(h<.32)return vec4(f*.1+vec3(.008,0,.004),.95);if(h<.56)return vec4(f*.46,1.);if(h<.84)return vec4(f*1.35+vec3(.05,.03,0.),1.);if(h<1.14)return vec4(warm*1.7,1.);return vec4(mix(warm,vec3(1.,.86,.62),.55)*2.5,1.);}
+vec4 ramp(float h){h+=dz*.1;if(h<.0)return vec4(0);vec3 f=fire;
+ if(h<.14)return vec4(f*.012,.8);if(h<.32)return vec4(f*.1+vec3(.008,0,.004),.95);if(h<.56)return vec4(f*.46,1.);if(h<.84)return vec4(f*1.35+vec3(.05,.03,0.),1.);if(h<1.14)return vec4(warm*1.7,1.);return vec4(mix(warm,core,.55)*2.5,1.);}
 // Dark sinews that run through a flame and climb with it.
 float sinew(vec2 q){float v=vn(q+vec2(vn(q*1.9)*1.3,0.));return pow(1.-abs(v*2.-1.),7.);}
 vec4 over(vec4 a,vec4 b){return vec4(a.rgb*a.a+b.rgb*b.a*(1.-a.a),a.a+b.a*(1.-a.a));}
@@ -18,7 +18,10 @@ float burst(float x,float R,float s){float k=clamp(1.-abs(x)/R,0.,1.);float j=x*
 float slabs(float x,float R,float s){float t=0.;for(int i=0;i<6;i++){float j=float(i),d=i<3?-1.:1.,l=h11(j*5.1+s*70.),at=d*R*(.62+.21*mod(j,3.)),w=2.+1.6*l,u=(x-at)*d/w;t=max(t,(2.2+4.2*l)*(u<.55?1.-(.55-u)/1.1:1.-(u-.55)/.35));}return t;}
 void paint(){
  float px=uView.w*2./uGrid;vec2 p=(floor(P/px)+.5)*px,c=a.yz;float r=a.w,s=b.w;int k=int(a.x+.5);vec3 hot=vec3(1.,.93,.72)*2.6,rim=uFire*1.9+vec3(.12,.02,0.);vec3 col=vec3(0);float al=0.;
- float T=floor(uT*20.)/20.;dz=bayer(floor(P/px))-.5;warm=mix(uFire,vec3(1.,.5,.14),.5);
+ float T=floor(uT*20.)/20.;dz=bayer(floor(P/px))-.5;warm=mix(uFire,vec3(1.,.5,.14),.5);fire=uFire;core=vec3(1.,.86,.62);
+ if(k==7){ // his own fire is cold: it swells and tears into threads as it goes out
+  fire=vec3(.05,.5,.72);warm=vec3(.16,.95,1.15);core=vec3(.8,1.05,1.1);vec2 d=rot(b.x)*(p-c)/r;float age=b.y;d.x*=.62;float n=fbm(vec2(d.x*1.3-T*8.+s*31.,d.y*2.1+s*17.));d.y+=(vn(vec2(d.x*1.6-T*7.,s*23.))-.5)*.7*age;
+  float h=(1.-length(d))*(1.5-.75*age)+(n-.5)*(.55+1.1*age)-sinew(vec2(d.x*1.2-T*6.,d.y*2.+s*9.))*.45*age-.28*age;vec4 f=ramp(h);f.a*=1.-.5*age*age;o=vec4(f.rgb*f.a,f.a);if(f.a<=0.)discard;return;}
  if(k==1){ // a spat bolt: a torn comet, hottest at the lip, its tail splitting as it burns out
   vec2 d=rot(b.x)*(p-c)/r;float back=max(0.,-d.x),n=fbm(vec2(d.x*.75+T*9.,d.y*1.5+s*31.)),w=vn(vec2(d.x*.9+T*7.,s*17.))-.5;d.y+=w*back*.42;
   float body=1.12-length(vec2(d.x>0.?d.x*1.05:d.x*.27,d.y*(1.+back*.1)));body-=.5*exp(-pow(d.y/.22,2.))*smoothstep(1.6,3.2,back);

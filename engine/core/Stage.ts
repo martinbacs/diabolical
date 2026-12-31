@@ -1,5 +1,5 @@
 // Runs the world on a canvas: fixed 60 Hz simulation, free-running drawing, keys, pointer, and automatic quality.
-import { Renderer, type Frame } from '../renderer/Renderer';
+import { Renderer, type Frame, type Sky } from '../renderer/Renderer';
 import type { Look } from '../renderer/settings';
 import { HERO } from '../../game/player/sheet';
 import { CARVINGS, FILES } from '../../game/carvings';
@@ -7,13 +7,13 @@ import { Encounter } from '../../game/Encounter';
 import type { Keys } from '../../game/player/Hero';
 
 const STEP = 1 / 60;
-const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold', KeyE: 'claw', KeyU: 'claw' };
+const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold', KeyE: 'claw', KeyU: 'claw', KeyR: 'swap', KeyG: 'nuke' };
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
 export interface World {
-  time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number) => void;
+  time: number; /** Where the pointer is on the stage. */ pointer: [number, number] | null; onHit: (x: number, y: number, /** the hero's own shot: sparks in his colour, so that they never look like fire. 2 for one that goes deep */ cold?: 1 | 2) => void;
   step(dt: number, keys: Keys, half: number): void; frame(look: Look, half: number): Frame;
-  /** Every place this world visits. Without it, the one the look names. */ places?: string[]; /** Files of the 3D scenery it needs. */ meshes?: Record<string, string>;
+  /** Every place this world visits. Without it, the one the look names. */ places?: string[]; /** Files of the 3D scenery it needs. */ meshes?: Record<string, string>; /** The skies it is seen under. */ skies?: Sky[];
   /** Direction from the hero to a point on the stage, for the mouse. */ aim(point: [number, number]): [number, number];
 }
 export class Stage {
@@ -33,7 +33,7 @@ export class Stage {
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
     this.renderer = new Renderer(canvas, CARVINGS, FILES, ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame'], HERO);
-    this.world.onHit = (x, y) => this.renderer.splash(x, y, 26, this.world.time);
+    this.run(this.world);
     const o = { signal: this.off.signal };
     addEventListener('keydown', this.key, o); addEventListener('keyup', this.key, o);
     addEventListener('blur', () => { this.keys = {}; this.buttons = 0; }, o);
@@ -46,7 +46,7 @@ export class Stage {
     addEventListener('contextmenu', e => { if (e.target === canvas || this.fired) e.preventDefault(); this.fired = false; }, o); canvas.addEventListener('pointerdown', () => { this.fired = true; }, o); addEventListener('pointerdown', e => { if (e.target !== canvas) this.fired = false; }, o);
   }
   /** Puts another world on the stage. The graphics card keeps what it has loaded. */
-  run(world: World) { this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y) => this.renderer.splash(x, y, 26, world.time); }
+  run(world: World) { this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y, cold) => this.renderer.splash(x, y, cold === 1 ? 9 : cold ? 20 : 26, world.time, cold === 2 ? 120 : 70, !!cold); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */
@@ -71,7 +71,7 @@ export class Stage {
     // Never draw more pixels than a 1080p screen has, however large or dense the display is.
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
-    let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
+    let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes, this.world.skies); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
     if (done < 1) { this.shown = done; this.onProgress(done); this.settle = 0; return; }
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     // One long frame (a scene change, another program) must not cost a fast machine its detail, so it counts as 40 ms at most; a machine that is slow all the time still shows.

@@ -45,15 +45,18 @@ export function step(f: Fight, hero: Target, dt: number, cam: number): void   //
 - `face` is where on the halo the head looks. It follows the hero with limited speed, so he can outrun its gaze.
 - The view is about 610 wide and 344 high there, so he is smaller than in the first zone and there is more room.
 - Every step: he moves, then add `fight.wind * dt` to his x, then `step()`. The Breath draws him in and then drives him along the halo.
-- `heat` is how bright each eye burns, and only a burning eye can be hurt (`targets()`). `jaw` 0..1, `nod` and `lean` -1..1.
+- Every living eye he can see can always be hurt (`targets()`), and the living ones suffer together (`wound()`), so there is always something steady to shoot at. `heat` is how bright each one burns when it attacks.
+- Built like the Saint's fight: three patterns a phase, always in the same order, each with a `twist` from the second time round, never more than two kinds of danger at once. A pattern that never touched him leaves it open (`SLUMP`, `slumped()`): the fires go out, the head sinks and a shot does three times as much. The zone clears `clean` when he falls through a gap.
+- `late`: when a great blow makes the picture stand still (`HALT` in `Colossus.ts`), the pattern catches up with the music afterwards.
+- Health is for one rifle: about 32, 40 and 55 seconds for a player who dodges nearly everything.
+- `jaw` 0..1, `nod` and `lean` -1..1.
 - The attacks, all in `attacks` with `t` and the moment they strike, `warn`:
   - **Gaze:** `x` is where the beam of `eye` touches the halo, from `warn` on. Jump it.
   - **Weeping:** `coals` fall from `eye`, which is a burst socket once there is one. Change pace.
-  - **Teeth:** a row of `teeth` over the edge of the halo, landing together. Jump them.
   - **Slap:** four fingers at `x + FINGERS`, down at `warn`. One is always above him; step beside it.
   - **Ride** (`wipe`): the flat hand lies down beside him and is dragged along the halo, nails first (`x` is their tip, `WIPE.wide` back to the wrist). Its front is solid and hurts; its back, `WIPE.back` high, is ground that carries him (`ground()`, `carry()`). Hop over the nails, ride it, shoot the open eye; when it stops it flings him up. The way out is the hand itself: nothing is hung in the air to save him.
   - **Breath:** `x` is where the mouth points, `edge` the front of the fire, `dir` its way round. Behind the edge everything burns for `BREATH.tail`. It is a little slower than a man running with its wind behind him. Run round the head and jump the gaps.
-- When an eye bursts, the others fill again and the next phase begins. A burst eye clears the air.
+- When they have had enough, the eye that was hit bursts, the others fill again and the next phase begins. That clears the air.
 - Falling through a gap belongs to the zone: `firm(s)` says where to put him back.
 - Bars, beats and `pulse` work as in `SaintFight.ts`.
 
@@ -89,14 +92,25 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 | Molar | Leaps to where he stood | Squats until its roots splay | Run underneath. The crown turns shots away, the roots don't | The slap |
 | Blister | Floats over him and drips; popped, it lets everything go | It swells and a drop grows below it | Change pace, and pop it when it isn't overhead | The weeping |
 
+Their bodies are meshes in pieces (`tools/colossus/vermin.ts`, carve with `npm run giant -- p-crown`), posed in `vermin/bodies.ts`. The first ones were things (a mound, a ball on a stalk, a box) in the giant's own red. Now each is somebody, with one big pale face or shell, burning eyes, and a violet body, a colour nothing else in this zone has:
+
+| Creature | Who it is |
+|---|---|
+| Tick | The gravedigger: a skull with a spade for a jaw. Swims through the skin like a crocodile; after its strike it is stuck to the waist and dizzy |
+| Sty | A nun without eyes who holds up the one she found. Her fingers are its lids |
+| Lash | A dancer bent over backwards on all fours. The whip is her own spine |
+| Molar | A hermit that is all jaw and wears a tooth for a house |
+| Blister | A crowned child with a belly of fire too heavy for its wings. It presses the belly before it drips |
+
+All of them climb out of the skin, open their eyes wide on seeing him, follow him with their heads, blink, wince, laugh when he is hurt, and take most of a second to die. `Keeper` holds these feelings; the rules know nothing of them. `Mesh.own` gives small creatures clean colours instead of the giant's.
+
 `whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.
 
 ## The end of it (parts 7 to 10)
 
-Rules in Fall.ts, Heart.ts and Sun.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Colossus.ts joins them.
+Rules in Fall.ts and Heart.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Colossus.ts joins them.
 
 - **7, the fall.** No creatures. What has a hole is steered through (iris, flap), what has none is shot open: a skin tears when its knots are burst, clenched teeth break one by one. `Fall.COURSE` is the list, in seconds.
-- **8, its heart.** The throat runs on into its chest, and gravity swings round. He runs on the inside of a wheel of ribs with the heart in the middle, is thrown on to the heart itself, and back. Each phase is a deck of fixed bars on the beat of the boss track. Only an open valve can be hurt, and only the valve that attacks is open. `x` is the distance along the ground, `Heart.plane` turns it into the picture. Every bar has a way through without a dash on every level: tests/heart-ways-*. A new bar must pass them.
-- **9, it bursts.** Seconds, no rules: `Beyond.blast`, `blaze`, `flung`, `look`. A new press of jump skips it after a second. The black sun is a shut eye (engine/shaders/passes/gaze.glsl, `scene.look`). It opens, tightens when it sees him, and he falls in through the pupil. Zone three uses the same eye.
-- **10, through the black sun.** The fall's controls. What is left of the giant is in the way (`Sun.COURSE`), up and down change sides (`TURNS`), and he shrinks while everything grows. One ring is in two places until he looks at it: the first hint of zone three's rule, never explained. Last comes its dead head: burst the eye on its forehead and the jaws fall open. Then dark, one dot, white and silence. `finished` turns true on the white, where zone three begins.
+- **8, what lived in its heart.** The throat runs on into its chest, and gravity swings round. He runs on the inside of a wheel of ribs (once round is about 3500 units). The heart hangs in the middle in its vessels, dead to look at; it comes down, opens its eyes and roars. After the first phase the spirit tears its way out of it, and after each phase it throws him across the wheel. Everything that hurts comes from its body: hands, mouth, jaws, and in the end the ribs it tightens. Each phase is one idea with three patterns, always in the same order, on the beat of the boss track; from the second time round each has one twist (`then` in `PHASES`), never more than two dangers at once. Only what burns can be hurt: its mouth when it uses its mouth, its eyes when it uses its hands or its teeth are stuck. A whole pattern without a hit leaves it spent and open for three beats, at double damage. No hooks, no second place to stand. tests/heart-ways-* prove a way through every pattern, plain and twisted, without a dash.
+- **9, it bursts.** Seconds, no rules: `Beyond.blast`, `blaze`, `flung`, `look`. A new press of jump skips it after a second. The black sun is a shut eye (engine/shaders/passes/gaze.glsl, `scene.look`). It opens, tightens when it sees him, and he falls in through the pupil. Zone three uses the same eye. The pupil is dark, then one dot of light, white and silence (`last`, `WHITE`), and the zone is over. The next zone starts on that white.
 - `fade` in a frame goes from -1 (white, over everything) through 0 to 1 (black).

@@ -1,0 +1,22 @@
+// Starts every zone of the built game in Chrome and fails when the graphics card refuses anything. Run by .github/workflows/windows.yml:
+// on Windows, Chrome translates shaders to Direct3D, which refuses things that Linux takes. Needs `npm i --no-save playwright-core`.
+// node tools/windows/start.mjs [address] [folder for stills]
+import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs';
+const [, , url = 'http://localhost:4173/', out = 'stills'] = process.argv, win = process.platform === 'win32'; mkdirSync(out, { recursive: true });
+const args = win ? ['--use-angle=d3d11-warp', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ ...process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }, args }); let bad = 0;
+// Every drawing call is followed by a question whether it was refused. Slow, but nothing is missed.
+const watch = () => {
+  const P = WebGL2RenderingContext.prototype; window.refused = {};
+  for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced']) { const real = P[k]; P[k] = function (...a) { real.apply(this, a); window.draws = (window.draws ?? 0) + 1; const e = this.getError(); if (e) window.refused[`${k} ${e}`] = (window.refused[`${k} ${e}`] ?? 0) + 1; }; }
+  const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { const g = get.apply(this, a), e = g?.getExtension?.('WEBGL_debug_renderer_info'); if (e) window.card = g.getParameter(e.UNMASKED_RENDERER_WEBGL); return g; };
+};
+for (const n of [0, 1, 2]) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 } }), said = []; page.on('console', m => { if (/WebGL|GL_|shader|context/i.test(m.text()) && !/GPU stall/.test(m.text())) said.push(m.text().slice(0, 300)); }); page.on('pageerror', e => said.push(e.message.slice(0, 600)));
+  await page.addInitScript(watch); await page.goto(url); await page.waitForTimeout(1000); const zone = page.locator('.levels').first().locator('button').nth(n), name = await zone.innerText(); await zone.dispatchEvent('click'); const t = Date.now(); await page.locator('#start').dispatchEvent('click'); await page.waitForTimeout(1500); await page.keyboard.press('Space');
+  const up = await page.waitForFunction(() => document.body.dataset.ok === '1', null, { timeout: 240000, polling: 200 }).then(() => true, () => false), took = ((Date.now() - t) / 1000).toFixed(0);
+  if (up) { await page.keyboard.down('d'); await page.waitForTimeout(6000); /* His nuke has a shader of its own. */ await page.keyboard.down('g'); await page.waitForTimeout(1500); await page.keyboard.up('g'); await page.waitForTimeout(8000); await page.keyboard.up('d'); }
+  const s = await page.evaluate(() => ({ card: window.card, draws: window.draws, refused: window.refused, stopped: document.querySelector('.gate')?.hidden || document.querySelector('.gate')?.classList.contains('fade') ? '' : document.querySelector('.gate p')?.textContent })); await page.screenshot({ path: `${out}/zone${n + 1}.png` });
+  const ok = up && !s.stopped && !Object.keys(s.refused).length && !said.length; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, `started: ${up}, ${took} s, ${s.draws} drawing calls, refused: ${JSON.stringify(s.refused)}`, s.stopped ? `stopped: ${s.stopped}` : '', s.card, [...new Set(said)].slice(0, 6)); await page.close();
+}
+await browser.close(); process.exit(bad ? 1 : 0);

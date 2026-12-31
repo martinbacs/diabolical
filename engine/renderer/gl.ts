@@ -2,9 +2,11 @@
 export type GL = WebGL2RenderingContext;
 export type Uniforms = Record<string, WebGLTexture | Float32Array | number[] | number | null | undefined>;
 
+/** Browsers do this after the graphics card has stopped a few times. It lasts until they are restarted. */ export const BLOCKED = 'The browser has switched off the graphics card for this page.';
 export function createGL(canvas: HTMLCanvasElement): GL {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
-  if (!gl) throw new Error('This browser has no WebGL 2, which the renderer needs.');
+  let why = ''; const heard = (e: Event) => { why = (e as WebGLContextEvent).statusMessage || why; }; canvas.addEventListener('webglcontextcreationerror', heard);
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false }); canvas.removeEventListener('webglcontextcreationerror', heard);
+  if (!gl) { console.error('No WebGL 2 context.', why); throw new Error(typeof WebGL2RenderingContext === 'undefined' ? 'This browser has no WebGL 2, which the game needs.' : `${BLOCKED} Close every window of the browser and open it again.${why ? ` It says: ${why.slice(0, 160)}` : ''}`); }
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))
     throw new Error('This graphics card cannot draw to floating-point textures, which the renderer needs.');
   return gl;

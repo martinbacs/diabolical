@@ -1,12 +1,12 @@
 // Searches for a way through the bars of the fight on the halo with the real hero, keeping many different futures alive at once.
-import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, PHASES, BEAT, floorAt, ground, carry, type Fight } from '../game/colossus/CrownFight'; import { copy, target } from './bot'; import { LEVELS, type Level } from '../game/combat';
+import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, PHASES, BEAT, floorAt, ground, carry, type Fight } from '../game/colossus/CrownFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
 const DT = 1 / 60, HOLD = 8;
 export const stand = (x: number) => { const h = new Hero(); h.x = x; h.bounds = [-1e9, 1e9]; h.floor = floorAt; return h; };
 /** One step of both, as the zone does it: he moves, the wind moves him, then the giant acts. The camera is on him. */
 export const both = (f: Fight, h: Hero, t: ReturnType<typeof target>, k: Keys) => { h.floor = (x, y) => ground(f, x, y); h.carry = (x, y) => carry(f, x, y); h.update(DT, k, 305, f.t); h.x += f.wind * DT; step(f, t, DT, h.x); };
 /** 0 when that many bars can be survived from x, without ever falling. Otherwise the beat of the latest death. He starts to react after 0.3 s. solo -1: the bars as they come. */
-export function solve(level: Level, phase: number, solo: number, x: number, dashes = false, keep = 24, bars = 2): number {
-  const f = begin(level, phase, solo); f.wait = 0; f.face = x; const each = solo >= 0 ? PHASES[phase].bars[solo].beats * bars : Array.from({ length: bars }, (_, i) => PHASES[phase].bars[i % PHASES[phase].bars.length].beats).reduce((a, b) => a + b, 0), total = 60 * (each + LEVELS[level].pause * bars + 3) * BEAT;
+export function solve(level: Level, phase: number, solo: number, x: number, dashes = false, keep = 24, bars = 2, twist = false): number {
+  const f = begin(level, phase, solo); f.wait = 0; f.face = x; if (twist) f.round = 9; const all = PHASES[phase].bars, total = 60 * (Array.from({ length: bars }, (_, i) => all[solo >= 0 ? solo : i % all.length]).reduce((a, b) => a + Math.max(b.beats, b.long ?? 0) + 6, 0) + 3) * BEAT;
   const moves: Keys[] = [-1, 0, 1].flatMap(d => [false, true].map(jump => ({ left: d < 0, right: d > 0, jump }))); moves.push({ left: true, sprint: true }, { right: true, sprint: true }); if (dashes) moves.push({ left: true, dash: true }, { right: true, dash: true });
   let live: [Fight, Hero][] = [[f, stand(x)]], n = 0;
   for (; n < total; n += HOLD) {

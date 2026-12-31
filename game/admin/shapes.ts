@@ -2,7 +2,7 @@
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { LEVELS, touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import { Unseen } from '../gaze/Unseen'; import { SONG, fire, song } from '../gaze/Room'; import { CHOIR } from '../gaze/shape'; import * as Vigil from '../gaze/Vigil'; import * as Vow from '../gaze/Vow'; import type { Colossus } from '../colossus/Colossus';
-import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import * as Heart from '../colossus/Heart'; import * as Sun from '../colossus/Sun'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
+import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import * as Heart from '../colossus/Heart'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string; /** 'body': must touch his box. 'feet': the point he stands on must be inside. */ by: 'body' | 'feet';
@@ -37,7 +37,7 @@ function climb(w: Colossus): Shape[] {
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {
-  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = f.teeth.map(q => spot('Teeth', home(q.x), Crown.TEETH.r + 5, -8, Crown.TEETH.high, true)); for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
+  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = []; for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
   for (const a of f.attacks) {
     const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Eye beam', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6 && u < .14) for (const q of FINGERS) out.push(spot('Slapping hand', x + q, FINGER + 5, -80, TALL, u < 0));
     if (a.kind === 'wipe' && a.t > a.warn * .4 && (!a.hit || a.t - a.warn < Crown.WIPE.go)) { const q = x - a.dir * Crown.WIPE.wide; out.push({ name: 'Dragging hand', by: 'feet', area: box(Math.min(x, q), Math.max(x, q), -80, Crown.WIPE.back - 2), coming: !a.hit }); }
@@ -52,18 +52,12 @@ function fall(f: Down.Fall): Shape[] {
 }
 /** The last fight: everything on the ground he stands on. */
 function chest(f: Heart.Fight, at: number): Shape[] {
-  if (f.won || f.change !== null) return []; const out: Shape[] = [], home = (x: number) => at + Heart.way(x, at, f.side), half = Heart.round(f.side) / 2;
-  for (const q of f.waves) out.push(spot('Wave of blood', home(q.x), Heart.WAVE.r + 5, -8, Heart.WAVE.high)); for (const c of f.clots) out.push(c.hop ? ball('Clot', home(c.x), c.y, Heart.CLOT.r) : spot('Clot', home(c.x), Heart.CLOT.r + 5, -8, 26, true)); for (const s of f.spears) { const u = s.t - s.warn; if (u > -Heart.SPEAR.lock && u < .14) out.push(spot('Stabbing rib', home(s.x), Heart.SPEAR.r + 5, -8, TALL, u < 0)); }
+  if (f.won || f.change !== null) return []; const out: Shape[] = [], home = (x: number) => at + Heart.way(x, at);
+  for (const q of f.waves) out.push(spot('Wave of blood', home(q.x), Heart.WAVE.r + 5, -8, Heart.WAVE.high)); for (const s of f.spears) { const u = s.t - s.warn; if (u > -Heart.SPEAR.lock && u < .14) out.push(spot('Its claws', home(s.x), Heart.SPEAR.r + 5, -8, TALL, u < 0)); } for (const s of f.souls) { const [x, y] = Heart.ground(s.X, s.Y); out.push(ball('Screaming dead', home(x), y, Heart.SOULS.r - 2)); }
   for (const a of f.attacks) {
-    const u = a.t - a.warn; if (a.kind === 'jet' && u < a.long) for (const o of a.both ? [0, half] : [0]) out.push(spot('Spoke of blood', home(a.x + o), Heart.JET.r + 5, -8, TALL, u < 0)); if (a.kind === 'tide' && u > -.3 && u < Heart.TIDE.long + .05) out.push(spot('Tide of blood', at, 200, -8, Heart.TIDE.high, u < 0)); if (a.kind === 'gush' && u < a.long + .02) out.push(spot('Open vein', home(Heart.valveX(f, a.valve)), Heart.GUSH.r + 5, -8, Heart.GUSH.high, u < 0));
-    if (a.kind === 'clench') { const c = Heart.clench(a); if (c) for (let i = -4; i <= 4; i++) { const p = Math.floor(at / Heart.PLATE) + i; if (((p % 2) + 2) % 2 === c.odd) out.push({ name: 'Stabbing ribs', by: 'feet', area: box(p * Heart.PLATE, (p + 1) * Heart.PLATE, -8, Heart.CLENCH.high), coming: !c.hurts }); } }
+    const u = a.t - a.warn; if (a.kind === 'jet' && u < a.long) out.push(spot('Its fire', home(a.x), Heart.JET.r + 5, -8, TALL, u < 0)); if (a.kind === 'wave' && u < .14) out.push(spot('Its fist', home(a.x), Heart.WAVE.hand + 5, -8, TALL, u < 0)); if (a.kind === 'bite' && u > -Heart.BITE.lock && u < Heart.BITE.stuck) out.push(spot('Its jaws', home(a.x), Heart.BITE.r + 5, -8, Heart.BITE.high, u < -.05));
+    if (a.kind === 'clench') { const c = Heart.clench(a); if (c) for (let i = -5; i <= 5; i++) { const p = Math.floor(at / Heart.PLATE) + i; if (((p % 2) + 2) % 2 === c.odd) out.push({ name: 'Stabbing ribs', by: 'feet', area: box(p * Heart.PLATE, (p + 1) * Heart.PLATE, -8, Heart.CLENCH.high), coming: !c.hurts }); } }
   } return out;
-}
-/** What he falls past inside the black sun: the next piece, where it is now. */
-function sun(f: Sun.Trip): Shape[] {
-  const now = Sun.travel(f.t), g = f.wrecks.find(q => q.at > now - 30); if (!g || g.at - now > 1500) return []; const coming = g.at - now > 60, a = Sun.angleOf(g, f.t), c = Math.cos(a), s = Math.sin(a), L = 260, area = (p: Point[]): Shape => ({ name: g.kind === 'head' ? 'Its dead jaws' : 'Wreckage', by: 'feet', area: p.map(([x, y]) => [x * c - y * s, x * s + y * c]), coming }), wide = (h: number) => area(box(-L, L, -h, h)), tall = (h: number) => area(box(-h, h, -L, L));
-  if (g.kind === 'bar') return [wide(Sun.BAR)]; if (g.kind === 'cross') return [wide(Sun.ARM), tall(Sun.ARM)]; if (g.kind === 'hand') return [area(box(-Sun.HAND, Sun.HAND, -L, Sun.TIPS))]; if (g.kind === 'head') return f.open === null ? [area(box(-L, L, -L, L))] : [{ name: 'Its dead jaws', by: 'feet', circle: [0, 0, Sun.MOUTH + 20], outside: true, coming }];
-  const [x, y] = Sun.holeOf(g, f.t), n = 12, m = (r: number, i: number): Point => [x + Math.cos(i * 2 * Math.PI / n) * r, y + Math.sin(i * 2 * Math.PI / n) * r]; return Array.from({ length: n }, (_, i) => ({ name: 'Wreckage', by: 'feet' as const, area: [m(Sun.HOLE, i), m(Sun.HOLE + Sun.RIM, i), m(Sun.HOLE + Sun.RIM, i + 1), m(Sun.HOLE, i + 1)], coming }));
 }
 function unseen(w: Unseen): Shape[] {
   const r = w.room, out: Shape[] = []; if (r.choir.over) return out;
@@ -73,9 +67,9 @@ function unseen(w: Unseen): Shape[] {
   if (r.choir.on) { const c = r.choir, burn = song(c, LEVELS[w.level].warn).burn; if (burn > 0) { let from: number | null = null; for (let x = CHOIR.x - 260; x <= CHOIR.x + 260; x += 2) { const on = fire(c, x) > SONG.deep; if (on && from === null) from = x; if (!on && from !== null) { out.push({ name: 'The Choir', by: 'feet', area: box(from, x, -80, 46), coming: burn <= .9 }); from = null; } } } } return out;
 }
 export type World = Run | Colossus | Unseen;
-export function dangers(w: World): Shape[] { if (w instanceof Unseen) return unseen(w); if (w instanceof Run) return w.fight ? w.fight.won ? [] : saint(w.fight) : w.scene === 'road' ? road(w) : []; return w.scene === 'climb' ? climb(w) : w.scene === 'crown' && !w.fight!.won ? crown(w) : w.scene === 'fall' ? fall(w.fall!) : w.scene === 'chest' ? chest(w.heart!, w.hero.x) : w.scene === 'sun' && w.sun!.out === null ? sun(w.sun!) : []; }
+export function dangers(w: World): Shape[] { if (w instanceof Unseen) return unseen(w); if (w instanceof Run) return w.fight ? w.fight.won ? [] : saint(w.fight) : w.scene === 'road' ? road(w) : []; return w.scene === 'climb' ? climb(w) : w.scene === 'crown' && !w.fight!.won ? crown(w) : w.scene === 'fall' ? fall(w.fall!) : w.scene === 'chest' ? chest(w.heart!, w.hero.x) : []; }
 /** Circles his shots hurt right now. */
-export function weak(w: World): [number, number, number][] { if (w instanceof Unseen) return w.room.soft(); const foes = w.foes.map(heart).filter(o => o?.[3]).map(o => [o![0], o![1], o![2]] as [number, number, number]); return w instanceof Run ? w.fight ? Saint.targets(w.fight) : foes : w.scene === 'crown' ? Crown.targets(w.fight!, w.eye).map(([x, y, r]) => [x, y, r]) : w.scene === 'climb' ? foes : w.scene === 'chest' ? Heart.targets(w.heart!).map(([X, Y, r]) => { const [x, y] = Heart.ground(w.heart!.side, X, Y); return [w.hero.x + Heart.way(x, w.hero.x, w.heart!.side), y, r]; }) : []; }
+export function weak(w: World): [number, number, number][] { if (w instanceof Unseen) return w.room.soft(); const foes = w.foes.map(heart).filter(o => o?.[3]).map(o => [o![0], o![1], o![2]] as [number, number, number]); return w instanceof Run ? w.fight ? Saint.targets(w.fight).map(([x, y, r]) => [x, y, r]) : foes : w.scene === 'crown' ? Crown.targets(w.fight!, w.eye).map(([x, y, r]) => [x, y, r]) : w.scene === 'climb' ? foes : w.scene === 'chest' ? Heart.targets(w.heart!).map(([X, Y, r]) => { const [x, y] = Heart.ground(X, Y); return [w.hero.x + Heart.way(x, w.hero.x), y, r]; }) : []; }
 /** Would this shape hit him? slack widens it, for things that moved since. */
 export function hits(s: Shape, h: Pick<Target, 'x' | 'y' | 'box'>, slack = 0): boolean {
   if (s.circle) { const [x, y, r] = s.circle, d = s.by === 'body' ? 0 : Math.hypot(h.x - x, h.y - y); return s.outside ? d > r - slack : s.by === 'body' ? touches(h as Target, x, y, r + slack) : d < r + slack; }

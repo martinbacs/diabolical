@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'; import { Run } from '../game/Run'; import t
 const DT = 1 / 60, FLOCKS: [number, number] = [1120, 1512], BRIDGE: [number, number] = [2095, 3250];
 type Way = (h: Hero) => Keys; const way = (sprint = true, wrong = 0): Way => { const c = new Crosser(); return h => c.keys(h, sprint, wrong); };
 function go(level: Level, [a, b]: [number, number], at: number, play: Way) {
-  const r = new Run(level) as any; r.coming = []; r.fought = a > 1800 ? 1 : 0; r.rain = 1e9; r.time = at; r.checkpoint = 4; r.health = 99; r.hero.x = r.cam = a; r.hero.y = 0; r.hero.grounded = true; let high = 0, hurt = 0, low = 1;
+  const r = new Run(level) as any; r.coming = []; r.fought = a > 1800 ? 1 : 0; r.rain = 1e9; r.time = at; r.checkpoint = 5; r.health = 99; r.hero.x = r.cam = a; r.hero.y = 0; r.hero.grounded = true; let high = 0, hurt = 0, low = 1;
   for (let i = 0; i < 60 * 15; i++) { const h = r.hero; r.step(DT, play(h), 192); high = Math.max(high, h.y); low = Math.min(low, h.stamina); hurt += r.heard.filter((e: any) => e.kind === 'hurt').length; r.heard.length = 0; if (h.x > b && h.grounded) return { over: true, high, hurt, low }; } return { over: false, high, hurt, low };
 }
 const all = (level: Level, part: [number, number], play: () => Way, n = 24) => Array.from({ length: n }, (_, k) => go(level, part, k / n * BREATH + 5, play())), clean = (q: ReturnType<typeof all>) => q.filter(x => x.over && !x.hurt).length;
