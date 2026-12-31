@@ -18,7 +18,13 @@ for (const n of [0, 1, 2]) {
   if (up) { await page.keyboard.down('d'); await page.waitForTimeout(6000); /* His nuke has a shader of its own. */ await page.keyboard.down('g'); await page.waitForTimeout(1500); await page.keyboard.up('g'); await page.waitForTimeout(8000); await page.keyboard.up('d'); }
   // The sea of the third zone is a shader of its own, far down the road.
   if (up && n === 2) { await page.keyboard.press('F2'); await page.selectOption('.admin select >> nth=0', { label: 'The sea' }); await page.waitForTimeout(3000); await page.keyboard.down('d'); await page.waitForTimeout(5000); await page.keyboard.up('d'); await page.waitForTimeout(14000); }
+  // The Saint's death turns the camera inside the picture, with shaders that nothing else uses. Admin mode jumps there and hits 25 times as hard.
+  let died = true; if (up && n === 0) {
+    await page.keyboard.press('F2'); if (await page.locator('.admin button', { hasText: 'Damage x5' }).count()) await page.keyboard.press('2'); await page.locator('select[aria-label="Jump to"]').selectOption({ label: await page.locator('select[aria-label="Jump to"] option', { hasText: 'Saint 3' }).innerText() });
+    await page.mouse.move(320, 236); await page.mouse.down(); died = await page.waitForFunction(() => document.querySelector('#boss-bar').firstElementChild.style.width === '0%', null, { timeout: 120000, polling: 100 }).then(() => true, () => false); await page.waitForTimeout(4000); await page.screenshot({ path: `${out}/last-shot.png` });
+    died &&= await page.waitForFunction(() => /Emptied/.test(document.querySelector('#boss-name').textContent), null, { timeout: 120000, polling: 200 }).then(() => true, () => false); await page.mouse.up(); await page.waitForTimeout(500);
+  }
   const s = await page.evaluate(() => ({ card: window.card, draws: window.draws, refused: window.refused, stopped: document.querySelector('.gate')?.hidden || document.querySelector('.gate')?.classList.contains('fade') ? '' : document.querySelector('.gate p')?.textContent })); await page.screenshot({ path: `${out}/zone${n + 1}.png` });
-  const ok = up && !s.stopped && !Object.keys(s.refused).length && !said.length; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, `started: ${up}, ${took} s, ${s.draws} drawing calls, refused: ${JSON.stringify(s.refused)}`, s.stopped ? `stopped: ${s.stopped}` : '', s.card, [...new Set(said)].slice(0, 6)); await page.close();
+  const ok = up && died && !s.stopped && !Object.keys(s.refused).length && !said.length; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, `started: ${up}, ${took} s,${n ? '' : ` the Saint died: ${died},`} ${s.draws} drawing calls, refused: ${JSON.stringify(s.refused)}`, s.stopped ? `stopped: ${s.stopped}` : '', s.card, [...new Set(said)].slice(0, 6)); await page.close();
 }
 await browser.close(); process.exit(bad ? 1 : 0);

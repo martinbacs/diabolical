@@ -4,6 +4,7 @@ import type { Keys } from './player/Hero';
 export class Halt {
   private left = 0; private pressed: Keys = {};
   /** steps of 1/60 s */ hold(steps: number) { this.left = Math.max(this.left, steps); }
+  /** Goes on at once. */ free() { this.left = 0; }
   /** Call first in every step. Null: stand still, do nothing at all. Otherwise the keys to go on with. */
   pass(keys: Keys): Keys | null {
     if (this.left > 0) { this.left--; for (const k of BRIEF) if (keys[k]) this.pressed[k] = true; return null; }
