@@ -10,4 +10,4 @@ vec4 blood(float h,vec2 p,float seed,float T){
  if(h<0.)return vec4(0);vec2 q=floor(p);float dz=bayer(q)-.5,wet=vn(q*.13+vec2(-T*.9,seed*17.+T*.4)),k=h+dz*.07;vec3 white=vec3(1.7,1.25,.55);
  if(h<.045)return vec4(.02,.002,0.,.92);if(h<.06+.1*wet)return vec4(mix(vec3(1.5,.62,.13),white,smoothstep(.35,.6,wet)),1.);
  // Then flame that darkens inwards, and only in the middle of something large the crust, with a few cracks in it.
- float hot=heat(q*.07+seed*31.,T),dark=smoothstep(.12,.7,k+(hot-.5)*-.3),c=cracks(q*.05+seed*13.,T);vec3 body=mix(uBlood*(1.15+.4*wet),uBlood*vec3(.62,.36,.3),smoothstep(0.,.45,dark));body=mix(body,vec3(.075,.01,.006),smoothstep(.4,.95,dark));return vec4(body+uBlood*c*(.1+.7*hot)*dark*dark,1.);}
+ float hot=heat(q*.07+seed*31.,T),dark=smoothstep(.2,1.05,k+(hot-.5)*-.5),c=cracks(q*.05+seed*13.,T);vec3 body=mix(uBlood*(1.15+.4*wet),uBlood*vec3(.62,.36,.3),smoothstep(0.,.45,dark));body=mix(body,vec3(.075,.01,.006),smoothstep(.4,.95,dark));return vec4(body+uBlood*c*(.1+.7*hot)*dark*dark,1.);}

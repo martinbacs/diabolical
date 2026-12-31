@@ -40,7 +40,7 @@ float shape(vec2 p,float px,float T){
 void paint(){
  float px=uView.w*2./uGrid,T=floor(uT*20.)/20.;vec2 g=floor(P/px),p=(g+.5)*px;int k=int(a.x+.5);
  if(k==6){ // scratches in skin that is hot underneath: thin broken lines, dull red, each cooling in its own time. Never a flame
-  float w=(b.y*a.w+p.x-a.y),y=p.y-a.z,l=0.,cut=0.;for(int i=0;i<4;i++){float j=float(i),at=-1.5-3.6*j+2.4*(vn(vec2(w*.03,j*9.))-.5),d=abs(y-at)/px;if(d>1.6||vn(vec2(w*.07,j*17.+3.))<.34)continue;cut=max(cut,min(1.,b.x*3.));if(d<.6)l=max(l,smoothstep(.1+.45*h11(j+2.),.9,b.x+.25*(vn(vec2(w*.2,j*5.))-.5)));}
+  float w=(b.y*a.w+p.x-a.y),y=p.y-a.z,l=0.,cut=0.;for(int i=0;i<4;i++){float j=float(i),at=-1.5-3.6*j+5.*(vn(vec2(w*.03,j*9.))-.5)+2.*(vn(vec2(w*.11,j*5.+2.))-.5),d=abs(y-at)/px;if(d>1.6||vn(vec2(w*.07,j*17.+3.))<.34)continue;cut=max(cut,min(1.,b.x*3.));if(d<.6)l=max(l,smoothstep(.1+.45*h11(j+2.),.9,b.x+.25*(vn(vec2(w*.2,j*5.))-.5)));}
   if(cut<=0.)discard;vec3 c=l>.02?mix(vec3(.2,.014,.004),vec3(.95,.22,.03),l*l):vec3(.012,.004,.004);o=vec4(c*cut,cut*.85);return;}
  float h=shape(p,px,T);vec4 f=blood(h,g,b.w,T);
  bool calm=k==1&&b.y>1.5; // a lump that is not danger: 2 can be shot apart, pale bone; 3 is only flesh, dark. Neither burns
@@ -51,6 +51,7 @@ void paint(){
   vec2 n=(p-a.yz+vec2(k==4?b.y*a.w:0.,0))/len; // along the road for tiles, so that they fit together
   float t=T*2.4,tongue=vn(vec2(n.x*3.6+b.w*31.*float(k!=4),n.y*1.1-t)),tip=vn(vec2(n.x*5.+9.,n.y*2.2-t*1.7));
   float lift=1.15*pow(clamp(tongue*.8+tip*.45-.18,0.,1.),1.6),sway=(vn(vec2(n.y*1.7-t,b.w*9.+n.x*.6))-.5)*(k==4?0.:.5);
+  if(k==3)lift*=smoothstep(-2.3,-.9,(p.x-a.y)*b.y/a.w); // it dies out along the back of the wave
   // How far the flame reaches over the outline here: look down it by as much as it stands up, and half as much for what is thin.
   vec2 d=(up*lift+vec2(sway*lift,0))*len;float h1=max(shape(p-d,px,T),shape(p-d*.5,px,T)*.6);if(h1<=.0)discard;
   float q=h1*(k==4?9.:k==3?b.x/.75:a.w)/len+(bayer(g)-.5)*.16;vec3 c=q>.5?vec3(1.35,.62,.1):q>.24?vec3(.95,.2,.02):vec3(.55,.06,.008);float al=q>.5?.9:q>.24?.75:.55;o=vec4(c*al,al*.8);return;}
