@@ -258,6 +258,26 @@ export const SOUNDS: Record<string, Sound> = {
   /** One drop, as heavy as a head, letting go. */
   blisterDrip: { takes: 3, level: -21, make: v => lowpass(warm(all(0.34, [flesh(0.24, 380 + v * 50, 0.07, v + 790), 1.5], [thump(64 - v * 3, 0.045, 30), 0.9, 0.13], [flesh(0.08, 760, 0.014, v + 793), 1, 0.13]), 3), 2200) },
   blisterPop: { takes: 2, level: -14, make: v => warm(all(0.85, [blast(0.12, 6000, 500, 0.012, 0.02, v + 796), 1.6], [flesh(0.8, 460 + v * 50, 0.24, v + 798), 2.1, 0.01], [thump(44, 0.12, 110), 1.6], [lowpass(air(0.6, path([0, 1100], [0.6, 300]), 0.6, fall(0.16, 0.01), v + 800), 2400), 1.6, 0.02], [flesh(0.3, 300, 0.1, v + 802), 1, 0.42]), 4) },
+  /** A drop of heavy blood pulled back out of its circle: something thick stretching. 0.4 s before it is thrown. */
+  moonDraw: { takes: 1, level: -20, make: v => lowpass(warm(all(0.44, [creak(0.4, t => 70 + 210 * t, 520 + v * 60, hold(0.4, 0.03, 0.03), v + 1300), 1.4], [flesh(0.38, 420, 0.2, v + 1302), 1.2]), 3), 2200) },
+  moonThrow: { takes: 2, level: -18, make: v => warm(all(0.34, [flesh(0.16, 700 + v * 60, 0.04, v + 1305), 1.6], [thump(66 - v * 3, 0.06, 90), 1.3], [lowpass(air(0.3, path([0, 1300], [0.3, 380]), 0.7, fall(0.09, 0.01), v + 1308), 2000), 1.5]), 4) },
+  /** A drop shot to pieces: a slap and a few falling bits. */
+  moonPop: { takes: 2, level: -17, make: v => warm(all(0.42, [blast(0.1, 5200, 500, 0.01, 0.02, v + 1311), 1.4], [flesh(0.3, 620 + v * 70, 0.08, v + 1314), 1.7], [thump(58, 0.06, 100), 1.1], [flesh(0.12, 360, 0.03, v + 1317), 0.8, 0.22]), 4) },
+  moonFill: { takes: 1, level: -23, make: v => lowpass(warm(all(0.34, [flesh(0.3, 300 + v * 40, 0.14, v + 1320), 1.6], [thump(50, 0.06, 20), 0.8, 0.16]), 3), 1500) },
+  /** The rope leaves the top of its turn: air that swells and sinks towards the ground, and a wet slap when it gets there. */
+  ropeSwing: { takes: 2, level: -19, make: v => warm(all(0.62, [air(0.5, path([0, 340], [0.34, 1050 + v * 70], [0.5, 420]), 0.8, swell(0.5, 1.6), v + 1323), 2.6], [grind(0.4, 420, swell(0.4, 2), v + 1326), 0.6], [flesh(0.16, 520, 0.03, v + 1329), 1.2, 0.36], [thump(60, 0.045, 60), 0.9, 0.36]), 4) },
+  /** A jaw with too many joints coming open. */
+  gluttonGape: { takes: 2, level: -16, make: v => warm(all(0.75, [creak(0.66, t => 34 + 60 * t, 330 + v * 40, hold(0.66, 0.03, 0.06), v + 1332), 1.6], [crunch(0.6, 26, 900, v + 1334, 0.8), 1], [demon(0.7, 44, v + 1336, 0.4), 0.7]), 4) },
+  /** Everything being drawn in, for two seconds and a half, harder and harder. Run. */
+  gluttonPull: { takes: 1, level: -16, make: () => warm(all(2.5, [air(2.45, t => 260 + 260 * t + 60 * sin(t * 21), 0.8, t => hold(2.45, 0.3, 0.06)(t) * (0.6 + 0.25 * t), 1340), 3], [grind(2.4, 300, hold(2.4, 0.3, 0.05), 1342), 0.9], [hum(2.45, [47, 50.5, 71], t => hold(2.45, 0.4, 0.05)(t) * 0.8, 0.2), 0.9]), 4) },
+  /** Shut, and too full. */
+  gluttonFull: { takes: 2, level: -16, make: v => warm(all(0.46, [crunch(0.05, 9, 1200, v + 1346), 1.6], [thump(48, 0.1, 100), 1.5], [creak(0.4, t => 180 - 120 * t, 280, hold(0.4, 0.02, 0.05), v + 1348), 1.1, 0.05]), 4), },
+  gluttonSpit: { takes: 2, level: -14, make: v => warm(all(0.85, [demon(0.6, 60 + v * 6, v + 1350, 0.16), 1.2], [flesh(0.75, 420, 0.22, v + 1352), 2], [blast(0.2, 2600, 260, 0.03, 0.05, v + 1354), 1.4], [thump(44, 0.12, 120), 1.5]), 5) },
+  /** It dies with its mouth open: all of it goes in after it, and then nothing comes out but a knock. */
+  implode: { takes: 1, level: -12, deep: true, make: () => room(warm(all(1, [reverse(blast(0.6, 6000, 200, 0.1, 0.16, 1360)), 2.2], [reverse(crunch(0.55, 60, 1100, 1361)), 1.4], [thump(30, 0.3, 190), 2.8, 0.58], [flesh(0.3, 300, 0.09, 1362), 1.4, 0.58]), 5), 0.25, 1.4, 0.6, 1400) },
+  /** The surface of a wound swelling. 0.9 s before it throws. */
+  wellSwell: { takes: 2, level: -24, make: v => lowpass(warm(all(0.9, [flesh(0.86, 210 + v * 30, 0.5, v + 1366), 1.6], [creak(0.8, t => 26 + 50 * t, 190, hold(0.8, 0.1, 0.05), v + 1368), 1]), 3), 900) },
+  wellUp: { takes: 2, level: -19, make: v => warm(all(0.6, [thump(46 + v * 2, 0.11, 110), 1.7], [flesh(0.5, 380 + v * 40, 0.13, v + 1370), 1.9], [lowpass(air(0.5, path([0, 420], [0.4, 1200]), 0.7, fall(0.16, 0.02), v + 1373), 1800), 1.3]), 4) },
   /** The ring goes: one crack, then it runs all the way round, then the pieces. */
   haloBreak: { takes: 1, level: -12, soft: 0.4, deep: true, make: () => room(warm(all(3.6, [crunch(0.06, 10, 1500, 482), 2.2], [iron(0.42, 483, 1.4), 0.9], [thump(36, 0.26, 160), 2.1], [crunch(0.85, 150, 1050, 484, 0.55), 1.5, 0.12], [thump(29, 0.55, 150), 2.7, 0.98], [blast(1.2, 4200, 90, 0.07, 0.24, 485), 2, 0.98], [crunch(2.5, 280, 740, 486, 1.4), 1.7, 0.98], ...[1.3, 1.62, 2.05, 2.5].flatMap((t, i): [Mono, number, number][] => [[iron(0.5 + i * 0.09, 487 + i, 0.8), 0.45, t], [thump(46 - i * 3, 0.13, 90), 1, t]])), 5), 0.45, 2.8, 1.4, 1100) },
   /** A ring of teeth snapping shut just behind him. */

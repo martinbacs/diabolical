@@ -1,6 +1,6 @@
 import type { Lung } from './lungs';
 // The Procession, as data. x runs along the road, y is height above it. Nothing here draws or decides.
-export type Kind = 'husk' | 'moth' | 'throat' | 'cocoon' | /* the giant's own, see game/colossus/vermin */ 'tick' | 'sty' | 'lash' | 'molar' | 'blister';
+export type Kind = 'husk' | 'moth' | 'throat' | 'cocoon' | /* the giant's own, see game/colossus/vermin */ 'tick' | 'sty' | 'lash' | 'molar' | 'blister' | 'cantor' | 'twin' | 'glutton';
 export interface Spawn { kind: Kind; x: number; y?: number; /** a moth that comes out of the background */ deep?: boolean; /** a cocoon that has grown shut across the road: it sleeps, and he has to shoot his way through */ caul?: boolean; /** comes from behind the hero */ behind?: boolean }
 export interface Ambush { x: number; waves: Spawn[][] }
 /** The road left of 292 teaches: walk, a small gap, a higher step, shoot ahead, shoot up, a runner, a flame to wait for, a pit too wide for a plain jump, a lung. One thing at a time, without a word, and falling costs nothing yet. */

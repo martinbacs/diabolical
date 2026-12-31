@@ -2,7 +2,7 @@
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
 import type { Kind, Spawn } from '../zone/level'; import { FIRST, VERMIN_HP, isPest, stir, weakness } from '../colossus/vermin/Vermin';
 export interface Foe { id: number; kind: Kind; x: number; y: number; vx: number; vy: number; dir: number; hp: number; mode: string; t: number; cool: number; n: number; aim: [number, number]; from: [number, number]; pain: number; ground: boolean; /** 1 far in the background, 0 beside the hero */ depth: number; gone?: boolean; slain?: boolean }
-export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean; /** how fast it falls */ g?: number; /** its name, if it isn't spit */ what?: string }
+export interface Bolt { x: number; y: number; vx: number; vy: number; r: number; dead?: boolean; /** how fast it falls */ g?: number; /** its name, if it isn't spit */ what?: string; /** can be shot apart, and by how much */ hp?: number }
 const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 10, cocoon: 6, ...VERMIN_HP };
 export const MOUTH = 33, TALL = 172;
 export const hatch = (id: number, s: Spawn, hero: number): Foe => ({ id, kind: s.kind, x: s.x, y: s.y ?? (s.kind === 'moth' ? 118 : 0), vx: 0, vy: 0, dir: hero < s.x ? -1 : 1, hp: HP[s.kind], mode: isPest(s.kind) ? FIRST[s.kind] : s.caul ? 'caul' : s.deep ? 'far' : s.kind === 'husk' ? 'run' : s.kind === 'moth' ? 'drift' : s.kind === 'throat' ? 'shut' : 'hang', t: 0, cool: 0, n: 0, aim: [hero, 14], from: [s.x, s.y ?? 118], pain: 0, ground: false, depth: s.deep ? 1 : 0 });
@@ -14,7 +14,7 @@ export function heart(f: Foe): [number, number, number, boolean] | null {
   return [f.x, f.y + 28, 15, f.mode !== 'shut'];
 }
 /** How close he can get to a road that has grown shut. */ export const CAUL = 22;
-export interface Yard { foes: Foe[]; bolts: Bolt[]; events: Event[]; level: Level; floor: (x: number, y: number) => number; /** ids of the newly born */ next: () => number }
+export interface Yard { foes: Foe[]; bolts: Bolt[]; events: Event[]; level: Level; floor: (x: number, y: number) => number; /** ids of the newly born */ next: () => number; /** a wind towards something that breathes in, units a second */ pull?: number }
 /** A blast reaches everything small around a point. all: a nuke, which nothing shuts out. Otherwise what the shot struck itself is left alone. */
 export function scorch(w: Pick<Yard, 'foes' | 'events'>, x: number, y: number, r: number, harm: number, all = false) {
   for (const f of w.foes) { if (f.gone) continue; const o = heart(f) ?? (all ? [f.x, f.y + 14, 0, true] as const : null); if (!o) continue; const d = Math.hypot(o[0] - x, o[1] - y); if (d > r + o[2] || !all && (!o[3] || d < o[2] + 4)) continue; f.hp -= harm; f.pain = 1; w.events.push({ kind: 'hit', x: o[0], y: o[1] }); if (f.hp <= 0) { f.gone = f.slain = true; w.events.push({ kind: 'enemyDie', x: o[0], y: o[1] }); } } w.foes = w.foes.filter(f => !f.gone);
