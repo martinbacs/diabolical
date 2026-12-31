@@ -68,11 +68,11 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 
 | Where | s | What happens |
 |---|---|---|
-| After the reveal | 665..885 | A wound too wide to jump, with a rib arching over it. Nothing attacks. He learns the hook. |
-| Offering | 60..590 | The first new creature, alone, then two. |
-| Swat | 900..1295 | Slaps one and two: four fingers, stand between them. Then the hand lies down flat ahead of him and wipes the road clean, no gaps (`WIPE`). He hangs from the ring above, wound up short with W, and it passes under him. |
-| Turning | 1337..1693 | Waves of the new creatures. The second kind comes in here. |
-| Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. The third kind sits on the ribs. |
+| After the reveal | 665..885 | A wound too wide to jump, with a rib arching over it. Two wells throw blood up beside the ring at a slow beat (`WELLS`), so the swing has to be timed. He learns the hook. |
+| Offering | 60..590 | The gravedigger, alone, then two; the cantor. The reveal waits until they are dead. |
+| Swat | 900..1295 | Three slaps: four fingers, stand between them. Its vermin come from both sides meanwhile (`CROWD`), and it strikes them too. Then the hand lies down flat ahead of him and wipes the road clean, no gaps (`WIPE`). He hangs from the ring above, wound up short with W, and it passes under him. |
+| Turning | 1337..1693 | Six waves; from the fourth on the next comes before the last is dead. Who dies in the second half starts there again (`HALF`). |
+| Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. A well in each. |
 | Crown | halo | The same flat palm comes back, and hooks hang from the fingers of the crown. |
 | Swallowed | throat | No creatures: they made it hard to tell what to dodge. |
 
@@ -86,7 +86,10 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 
 | Creature | What it does | What gives it away | The answer | Asked again at the head by |
 |---|---|---|---|---|
-| Tick | Tunnels to where he will be and bursts out | The lump stops, clenches, swells | Be somewhere else, then shoot it while it is out | The slap |
+| Tick (gravedigger) | Crawls up in the open, leaps head first into the skin and bursts out below him as spikes | The leap; its comb coming up through the skin | Be somewhere else, shoot it before the leap or while it hangs there dizzy. Out of sight for .8 s at most | The slap |
+| Cantor | Three drops of blood circle it as a shield; it throws them one by one, then comes down and drinks new ones | It draws the drop back out of its circle | Shoot past the drops or through them (two shots each); it is bare while it drinks | |
+| Twins | Two girls swing a rope of blood, faster and faster | The rope itself, their bodies, the sound of each turn | Jump when it comes round. Kill one and the other is pulled off her feet, then runs at him | |
+| Glutton | Opens a hole in space: draws in him, his shots, everything that flies; then throws up drops in an arc | It rears and gapes | Run against it, or feed it: hurt twice while it draws in, and if it dies then it takes the others with it. The arc passes over whoever stands under its chin | |
 | Sty | Whatever its eye looks at burns, from its foot outwards | Lids peel open, the eye rolls to the ground | Jump the flames. Only an open eye can be hurt | The gaze, the burning eyes |
 | Lash | One long whip, high or low | High: reared up tall behind it. Low: folded up in front of it | Lie flat, or jump | The teeth |
 | Molar | Leaps to where he stood | Squats until its roots splay | Run underneath. The crown turns shots away, the roots don't | The slap |
@@ -110,7 +113,13 @@ All of them climb out of the skin, open their eyes wide on seeing him, follow hi
 
 Rules in Fall.ts and Heart.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Colossus.ts joins them.
 
-- **7, the fall.** No creatures. What has a hole is steered through (iris, flap), what has none is shot open: a skin tears when its knots are burst, clenched teeth break one by one. `Fall.COURSE` is the list, in seconds.
+- **7, the fall.** No creatures. A glide more than a plunge (320 to 430 units a second, 46 seconds; it was 700 to 1360 in 30). What has a hole is steered through (iris, flap, a ring of hanging clots), what has none is shot open: a skin tears when its knots are burst, clenched teeth break one by one. From the first ring of clots on more and more of it turns (`spin`); `home` is how it stands when he gets there. `Fall.COURSE` is the list, in seconds.
 - **8, what lived in its heart.** The throat runs on into its chest, and gravity swings round. He runs on the inside of a wheel of ribs (once round is about 3500 units). The heart hangs in the middle in its vessels, dead to look at; it comes down, opens its eyes and roars. After the first phase the spirit tears its way out of it, and after each phase it throws him across the wheel. Everything that hurts comes from its body: hands, mouth, jaws, and in the end the ribs it tightens. Each phase is one idea with three patterns, always in the same order, on the beat of the boss track; from the second time round each has one twist (`then` in `PHASES`), never more than two dangers at once. Only what burns can be hurt: its mouth when it uses its mouth, its eyes when it uses its hands or its teeth are stuck. A whole pattern without a hit leaves it spent and open for three beats, at double damage. No hooks, no second place to stand. tests/heart-ways-* prove a way through every pattern, plain and twisted, without a dash.
 - **9, it bursts.** Seconds, no rules: `Beyond.blast`, `blaze`, `flung`, `look`. A new press of jump skips it after a second. The black sun is a shut eye (engine/shaders/passes/gaze.glsl, `scene.look`). It opens, tightens when it sees him, and he falls in through the pupil. Zone three uses the same eye. The pupil is dark, then one dot of light, white and silence (`last`, `WHITE`), and the zone is over. The next zone starts on that white.
 - `fade` in a frame goes from -1 (white, over everything) through 0 to 1 (black).
+
+## Third pass: the giant's blood
+
+Fire belongs to act 1. What burned here is now what the giant bleeds: black and deep, with cold stars in it, and a yellow-green skin (`#c6ff3a`, `blood` in themes.ts) that nothing else in the zone has. That colour means it hurts, or is about to. The shared look is `common/blood.glsl`; `Blood.ts` draws it flat (drops, clots, streams, waves, pools, spouts), `mesh.frag.glsl` draws it on meshes (material FIRE, and `Mesh.glow` on a creature). The creatures themselves stand in cold white light from above, which the giant never gets, and burst into drops when they are slain (`Keeper.burst`).
+
+The hand on the climb is its own size, `HAND` (.72) in Climb.ts, with `FINGERTIPS` and `WIDE`; the head's hand keeps `FINGERS` and `FINGER`. Three creatures that drink the blood have their rules in `vermin/Stars.ts`.
