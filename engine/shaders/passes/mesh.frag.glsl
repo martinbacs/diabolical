@@ -27,7 +27,7 @@ void surface(){
   vec3 v=normalize(-V);float e=1.-clamp(dot(n,v),0.,1.),rip=vn(vO.xz*.035+vec2(uT*.45,-uT*.3)),hot=heat(vO.xz*.05,uT),crack=cracks(vO.xz*.045,uT);
   float skin=max(smoothstep(.88,.98,e+(rip-.5)*.1),smoothstep(.55,.3,vAO+(rip-.5)*.2));em=max(max(crack*(.3+.6*hot),skin*.6),.3*smoothstep(.45,1.,hot));fl=0.;c=mix(vec3(.006,.002,.003),vec3(.035,.006,.004),hot);al=vec3(1);ao=.3;gl=.05;}
  else if(m==5){float v=vn3(vO*.05+vec3(0,-uT*.7,uT*.2)),v2=vn3(vO*.14+vec3(uT*.3,-uT*1.6,0));em=.35+.65*smoothstep(.35,.75,v*.6+v2*.4);c=vec3(.1,.02,.01);ao=1.;}
- else if(m==8){float q=uTile<100.?pow(210./uTile,2.):1.,v=vn3(vO*.006*q+vec3(0,-uT*.35,0)),v2=vn3(vO*.019*q+vec3(uT*.2,-uT*.8,0));/* small bodies burn in small patches */em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;}
+ else if(m==8){float q=uTile<100.?pow(210./uTile,2.):1.,v=vn3(vO*.006*q+vec3(0,-uT*.35,0)),v2=vn3(vO*.019*q+vec3(uT*.2,-uT*.8,0));/* small bodies burn in small patches */em=(.25+.75*smoothstep(.3,.75,v*.55+v2*.45))*uHeat.w;c=vec3(.12,.03,.02);ao=1.;if(uPale<0.){/* burnt-out bone: black crust, and the fire only in its cracks */float k=1.-abs(2.*vn3(vO*vec3(.021,.014,.021)+vec3(0,-uT*.12,uT*.05))-1.),k2=1.-abs(2.*vn3(vO*.05+vec3(uT*.05,0,0))-1.);em=uHeat.w*(.1+1.15*pow(k,6.)+.45*pow(k2,8.));c=vec3(.02,.008,.008);ao=.5;}}
  else{ // An eye: a wet ball with a burning well in it, a slit across the opening of the lids. It looks where the camera looks, which is always him.
   float h=uHeat.x;vec3 u=normalize(vO);
   mat3 M=mat3(uModel);vec3 him=(uEye-uCamera[2]*uFar-uModel[3].xyz)*M,g=normalize(normalize(him)*vec3(.8,.8,1.)+vec3(0,0,.45)),v=normalize((uEye-vW)*M);
@@ -38,6 +38,7 @@ void surface(){
    float web=smoothstep(.1,.0,abs(vn(u.xy*7.+3.*vn(u.yx*4.))-.5));c=mix(vec3(.12,.035,.045),vec3(.3,.01,.015),web)*smoothstep(.75,.95,d)*(1.-.5*smoothstep(.9,1.2,d));
    em=iris*step(.02,h)*(.18+.8*h)*(.32+.75*fib)*mix(1.25,.5,smoothstep(.12,.8,d));em=max(em,h*.98*smoothstep(1.7,1.12,slit)*smoothstep(.95,1.1,slit)*smoothstep(.8,.5,d));}
   else{float w2=vn3(u*4.+uT*.1);c=vec3(.12,.02,.02)*w2;em=smoothstep(.62,.8,w2)*.55*max(0.,2.+h);n=normalize(n+.8*(vec3(w2,r,r2)-.5));}}
+ if(m==4&&uBloody>.5&&!gate&&uKeen<=0.&&uOwn<=0.)c*=.2,gl*=.35;// Teeth that only hang there are old and brown: pale points are for what bites.
  if(uPale>0.){c=mix(c,vec3(.34,.35,.42)*(.55+.9*r2),uPale);al=mix(al,vec3(1.3*max(al.r,al.g)),uPale);em*=1.-uPale;}// Not real yet: ash all through, and nothing in it burns.
  // Small creatures keep clean, clear colours of their own: ivory, linen and near-black, with only a little of the giant's skin on them.
  if(uOwn>0.&&m!=8&&m!=5){vec3 w=m==4?mix(vec3(.27,.17,.13),vec3(.6,.5,.37),smoothstep(.25,.85,ao))*(.62+.5*smoothstep(.3,.62,r)):m==6?mix(vec3(.22,.17,.23),vec3(.66,.6,.6),smoothstep(.3,.9,ao)):m==1?vec3(.42,.31,.42):m==2?mix(vec3(.2,.08,.33),vec3(.5,.24,.62),r2):vec3(.022,.018,.026);/* On the giant: cold bone, wet dark flesh, and black between them. */if(uBloody>.5)w=m==4?mix(vec3(.09,.06,.05),vec3(.98,.76,.36),smoothstep(.3,.95,ao))*(.72+.4*smoothstep(.3,.62,r)):m==2?mix(vec3(.07,.008,.012),vec3(.24,.035,.035),r2):m==1?vec3(.34,.28,.2):vec3(.012,.008,.012);c=mix(c,w,uOwn);al=mix(al,vec3(1),uOwn*.75);on*=1.-.6*uOwn;gl=mix(gl,m==4?.75:m==6?.2:.95,uOwn);}

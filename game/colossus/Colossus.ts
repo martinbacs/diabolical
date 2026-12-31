@@ -210,7 +210,7 @@ export class Colossus implements World {
     // Cold light from in front: on its face, and on what goes for him.
     const S = f.side, m = this.seen(this.face.mouth(f)), q0 = this.show(m[0], m[1]), cold = lin('#ecd8cc'), up = 1 - f.sunk; l.unshift({ at: [clamp(q0.x - S * 60, -230, 230), q0.y + 70, 150], range: 330, color: cold, k: 2.7 * up * ease((f.t - .5) / 1), air: .02 }); if (f.jaw > .25) l.push({ at: [q0.x, q0.y, 40], range: 90 + 60 * f.jaw, color: sick, k: 2.2 * f.jaw * flick * up, air: .14 * f.jaw });
     const d = f.demon, on = d && d.mode !== 'dead' ? this.show(d.x, 60) : this.show(h.x * .6 - S * 60, 120); l.push({ at: [on.x, on.y + 40, 130], range: 250, color: cold, k: 2.5, air: .02 });
-    { const w = this.face.hole(f); if (w && up > .1) { const p = this.seen(w), q = this.show(p[0], p[1]); l.push({ at: [clamp(q.x, -230, 230), q.y, 70], range: 150, color: sick, k: 2.4 * flick * up, air: .16 }); } }
+    { const w = this.face.hole(f); if (w && up > .1) { const p = this.seen(w), q = this.show(p[0], p[1]); l.push({ at: [clamp(q.x, -230, 230), q.y, 70], range: 130, color: sick, k: (.8 + 1.4 * f.jaw) * flick * up, air: .16 }); } }
     for (const w of f.waves) { const k = Math.min(1, w.t * 6); g.pool(w.x - (w.dir > 0 ? 100 : 16), w.x + (w.dir > 0 ? 16 : 100), -3, x => { const d = (w.x - x) * w.dir; return (d < 0 ? 15 + 1.5 * d : 21 * Math.max(0, 1 - d / 92) ** 1.4 - 6 * d / 92) * k; }, 6); g.wave(w.x - w.dir * 16, -4, 20, 27 * k, w.dir, w.id); const q = this.show(w.x, 12); if (l.length < 7) l.push({ at: [q.x, q.y, 62], range: 80, color: sick, k: 1.7 * flick, air: .2 }); if (w.t < .5) g.stream(m[0], m[1], S * Crown.EDGE, 6, 13 * (1 - w.t * 1.6), 1, 3); }
     for (const s of f.spits) g.drop(s.x, s.y, s.vx, s.vy, Crown.SPIT.r + 2, s.id);
   }
