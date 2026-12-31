@@ -77,6 +77,16 @@ The One Who Kneels: the church of the first zone stands in the palm of a giant. 
 - The giant is made of carved meshes. `tools/colossus` holds the shapes as code, and `npm run giant` (or `npm run giant -- skull`) carves them into `assets/colossus`. `engine/renderer/Deep.ts` draws them into the same surfaces as every other place, so light, air and pixels are the same.
 - Look at it without playing: `/tests/pages/giant.html?shot=reveal` for a still camera, `/tests/pages/kneels.html?from=climb&checkpoint=2` (or `from=crown&phase=1`, `from=fall`) for the real zone. There `go(3, 'bot')` and `draw()` on the console play on.
 
+## Admin mode
+
+For testing. **F2** turns it on and off while playing. Nothing on the page mentions it, it is off on every visit, and off means the game exactly as designed. While it is on, the number keys work the panel:
+
+- **1** immune: attacks still land, flash and are counted by name, but take no health and don't throw him. **2** damage x1, x5 or x25. **3** endless stamina.
+- **4** hitboxes. Red shapes must touch his white box, amber ones the dot he stands on. Dashed means about to strike, green can be hurt.
+- **5** slow motion, **6** freeze, **7** one step (1/60 s), **8** copies a report, **9** hides the panel. "Jump to" starts from any checkpoint, boss phase or the fall.
+
+`game/admin` holds it. The rules only know `game/admin/cheats.ts`. A new attack gives `blow()` its name and gets a shape with the same name in `shapes.ts`; `tests/admin.test.ts` fails when a hit lands where no such shape is.
+
 ## The studio intros
 
 `/ident.html` plays all four MARBAC GAMES intros on their own. They last 7 to 10 seconds, and any key, click or gamepad button skips them.
