@@ -32,7 +32,7 @@ void main(){
  vec2 p=uView.xy+(uv*2.-1.)*uView.zw;vec4 l2=texture(uL2,uv);ivec2 I=ivec2(gl_FragCoord.xy);vec4 w0=texelFetch(uW0,I,0);
  // The storm is only worked out where nothing stands in front of it.
  bool open=uSkyLens.x>0.;vec3 veil=open?gloom(p):vec3(0),sky=open&&w0.a>.5?veil:skyc(p),c=sky;if(!open)veil=sky;
- if(w0.a>.5){vec4 g2=texelFetch(uW2,I,0);c=shade(w0,texelFetch(uW1,I,0),g2,p,0.,1.);if(uSkyLens.x>0.){vec4 b=texelFetch(uW1,I,0);c+=burn(w0,b.rgb*b.rgb,g2,b.a,l2.a,p);};float dep=max(0.,-w0.z);float h=1.-exp(-dep*uHaze*.0026);h*=.55+.45*smoothstep(250.,20.,p.y);c=mix(c,veil*(.55+.45*g2.y),clamp(h,0.,.97));}
+ if(w0.a>.5){vec4 g2=texelFetch(uW2,I,0);c=shade(w0,texelFetch(uW1,I,0),g2,p,0.,1.);if(uSkyLens.x>0.){vec4 b=texelFetch(uW1,I,0);c+=burn(w0,b.rgb*b.rgb,g2,b.a,l2.a,p);if(g2.z<.06)c+=vec3(.42,.4,.62)*g2.w;};float dep=max(0.,-w0.z);float h=1.-exp(-dep*uHaze*.0026);h*=.55+.45*smoothstep(250.,20.,p.y);c=mix(c,veil*(.55+.45*g2.y),clamp(h,0.,.97));}
  // smoke behind the creature
  vec2 sq=swirl(vec2((p.x+uAlong.x*.4)*.016-uT*.045,p.y*.034),uT*.13);float sm=fbm(sq*1.5),low=smoothstep(uGround+95.,uGround-8.,p.y);vec3 lit=uSmokeC*(.3+.5*l2.a)+l2.rgb*.55;
  bool front=w0.z>10.&&w0.a>.5;if(!front)c=mix(c,lit,clamp(smoothstep(.32,.85,sm)*low*uSmoke*.8,0.,.9));
