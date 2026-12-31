@@ -3,7 +3,7 @@
 in vec2 uv;out vec4 o;
 uniform sampler2D uW0,uW1,uW2,uS0,uS1,uS2,uH0,uH1,uH2,uL0,uL1,uL2,uF0,uF1,uF2;
 uniform vec4 uView,uLP[8],uLC[8],uFBox;uniform vec3 uHazeIn,uHazeOut,uFire,uBloodC,uVeinA,uVeinB,uAmbC,uSmokeC;uniform vec2 uCam,uAlong,uWin,uRes;
-uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRelief,uCel,uGrid,uGround,uSky,uHurt,uRim,uHeroLight,uFrame,uBeat,uCalm,uOpen;
+uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRelief,uCel,uGrid,uGround,uSky,uHurt,uRim,uHeroLight,uFrame,uBeat,uCalm,uOpen,uQuiet;uniform vec4 uCasts[4];
 vec3 film(float x){return .5+.5*cos(6.283*(x+vec3(0.,.33,.67)));}
 vec2 swirl(vec2 p,float t){for(int i=0;i<3;i++){float f=float(i)+1.;p+=vec2(sin(p.y*1.3/f+t*.7+f*1.7),cos(p.x*1.1/f-t*.6+f*2.3))*.55/f;}return p;}
 vec3 trip(float x){return mix(uVeinA,uVeinB,.5+.5*sin(x*6.283))+.35*film(x*.5+uT*.03)*length(uVeinA);}
@@ -58,9 +58,21 @@ void main(){
  // smoke behind the creature
  vec2 sq=swirl(vec2((p.x+uAlong.x*.4)*.016-uT*.045,p.y*.034),uT*.13);float sm=fbm(sq*1.5),low=smoothstep(uGround+95.,uGround-8.,p.y);vec3 lit=uSmokeC*(.3+.5*l2.a)+l2.rgb*.55;
  bool front=w0.z>10.&&w0.a>.5;if(!front)c=mix(c,lit,clamp(smoothstep(.32,.85,sm)*low*uSmoke*.8,0.,.9));
+#ifndef SKY
+ // What can't hurt steps back while something else can: darker, greyer, and its brightest edges most of all.
+ if(uQuiet>0.)c=mix(c,mix(vec3(lum(c)),c,.7)*.62/(1.+2.4*lum(c)),uQuiet*(front?.3:1.));
+#endif
  vec4 s0=texelFetch(uS0,I,0);float cov=0.;if(s0.a>.5&&!front){vec4 g2=texelFetch(uS2,I,0);float keen=clamp(s0.a-1.,0.,1.);vec3 k=shade(s0,texelFetch(uS1,I,0),g2,p,1.,1.-.5*keen)+keen*texelFetch(uS1,I,0).rgb*texelFetch(uS1,I,0).rgb*(.2+.8*smoothstep(-.5,.8,s0.y))*.85;k=mix(k,veil,clamp(uHaze*.07*(1.-g2.x),0.,.4)*(1.-keen));k=mix(k,veil,(1.-exp(min(0.,s0.z+100.)*uHaze*.006))*(1.-.6*g2.x));// the fighting space stays quiet, so the hero and the shots stand out
-  float q=(1.-keen)*uCalm*smoothstep(uGround+88.,uGround+4.,p.y);k=mix(k,mix(vec3(lum(k)),k,.6)*.5+sky*.1,q*(1.-.8*g2.x));c=k;cov=1.;}
+  float q=(1.-keen)*uCalm*smoothstep(uGround+88.,uGround+4.,p.y);k=mix(k,mix(vec3(lum(k)),k,.6)*.5+sky*.1,q*(1.-.8*g2.x));
+#ifndef SKY
+  k*=1.-.45*uQuiet*(1.-keen)*(1.-.35*g2.x);
+#endif
+  c=k;cov=1.;}
  float s2=fbm(swirl(vec2(p.x*.021+uT*.07,p.y*.05+3.),-uT*.11)*1.4);if(!front)c=mix(c,lit*.85,clamp(smoothstep(.4,.9,s2)*smoothstep(uGround+48.,uGround-4.,p.y)*uSmoke*.75,0.,.8));
+#ifndef SKY
+ // Light and shadow of what comes down, lying on the floor. Torn by the stone, so that it never looks drawn.
+ if(s0.a<1.01)for(int i=0;i<4;i++){vec4 q=uCasts[i];if(q.w==0.)continue;vec2 d=(p-q.xy)/vec2(q.z,8.);float r=length(d)+.35*(vn(p*vec2(.35,.9))-.5);if(q.w>0.)c=mix(c+(c*2.6+uHazeIn*.035)*q.w*smoothstep(3.,1.2,r),c*.04,min(1.,q.w*1.25)*smoothstep(1.2,.8,r));else c+=(c*3.+.05)*uFire*-q.w*smoothstep(1.3,.1,r);}
+#endif
  vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);c=c*.8+heroLight(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0));
   // a hard rim keeps the player readable against anything
   float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.3,.46,.56)*(1.-min(1.,lum(c)*2.))*(.25+.75*smoothstep(-.2,.5,h0.y));cov=1.;}
