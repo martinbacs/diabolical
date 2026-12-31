@@ -1,11 +1,12 @@
-// kind 0 gnaw, 1 stilt, 2 ram, 3 bolt, 4 a torn point of the cloth, 5 shadow, 6 a great eye. Pale bone, black flesh, and rose only where and when it can hurt.
+// kind 0 gnaw, 1 stilt, 2 ram, 3 bolt, 4 a point of light, 5 shadow, 6 a great eye, 7 knot. Pale bone, black flesh, and rose only where and when it can hurt.
+// B.z: how settled it is. 1 is a body; below that it is the points of light it is made of, farther apart the lower it is.
 in vec2 p;flat in vec4 A,B,C;out vec4 o;uniform vec3 uRose;uniform float uT,uCell;
 float ell(vec2 q,vec2 r){return (length(q/r)-1.)*min(r.x,r.y);}
 float bone(vec2 q,vec2 a,vec2 b,float r,float s){vec2 d=b-a;float h=clamp(dot(q-a,d)/dot(d,d),0.,1.);return length(q-a-d*h)-mix(r,s,h);}
 vec3 col;float cov;float px;
 void lay(float d,vec3 c){float k=clamp(.5-d/px,0.,1.);col=mix(col,c,k);cov=max(cov,k);}
-void body(float d,vec3 c){float k=clamp(.5-(d-1.1)/px,0.,1.);col=mix(col,vec3(.004,.004,.006),k);cov=max(cov,k);lay(d,c);}
-vec3 pale(float l){return mix(vec3(.12,.115,.13),vec3(.98,.93,.83),clamp(l,0.,1.));}
+void body(float d,vec3 c){float k=clamp(.5-(d-.6)/px,0.,1.);col=mix(col,vec3(.004,.004,.006),k);cov=max(cov,k);lay(d,c);}
+vec3 pale(float l){l=clamp(l,0.,1.);return mix(vec3(.022,.022,.03),vec3(.92,.90,.86),l*l*(1.6-.6*l));}
 void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  float run=B.x,act=B.y,rise=B.z,hot=C.y;
  if(k==5){float d=length(p);o=vec4(0.,0.,0.,smoothstep(1.05,.35,d)*B.x);return;}
@@ -13,7 +14,8 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  vec2 q=(floor(p/px)+.5)*px;
  if(k==4){float d=length(q*vec2(.55,1.6));o=vec4(mix(vec3(.9,.92,1.),uRose,hot)*smoothstep(1.5,.2,d)*B.x,0.);return;}
  if(k==3){float d=ell(q,vec2(7.,2.9)),e=ell(q-vec2(2.,0.),vec2(3.6,1.5));vec3 c=uRose*exp(-max(d,0.)*.6)*.5;c=mix(c,uRose*1.9,clamp(.5-d/px,0.,1.));c=mix(c,vec3(1.,.9,.93)*1.6,clamp(.5-e/px,0.,1.));float s=clamp(.5-d/px,0.,1.);o=vec4(c*smoothstep(7.,3.5,abs(p.y))*smoothstep(11.,7.,abs(p.x)),s);return;}
- float tall=k==0?22.:k==1?42.:30.;q.y+=(1.-rise)*tall;if(p.y<-1.&&rise<1.)discard;
+ float tall=k==0?22.:k==1?42.:k==2?30.:44.,loose=1.-rise,grain=0.;vec2 cell=vec2(0.);
+ if(loose>.01){vec2 m=vec2(0.,tall*.42);float g=max(px*2.,mix(1.7,3.1,loose));cell=floor(p/g);vec2 r=fract(sin(vec2(dot(cell,vec2(12.99,78.23)),dot(cell,vec2(39.35,11.14))))*43758.5);if(r.x>1.12-loose*.75)discard;vec2 at=(cell+.5+(r-.5)*.5)*g;grain=step(length(p-at),max(px*.75,g*mix(.62,.27,min(1.,loose*1.6))));if(grain<.5)discard;q=m+(at-m)/(1.+loose*1.05)+(r-.5)*loose*5.;}
  float s=abs(q.x),sg=q.x<0.?-1.:1.;vec3 dark=vec3(.030,.028,.036);
  if(k==0){float up=C.z,st=sin(run*6.283+(sg>0.?0.:3.14159)),bob=abs(cos(run*6.283))*1.3;q.y/=1.-.26*act*(1.-up);q.y-=bob*.4;s=abs(q.x);vec2 z=vec2(s,q.y);
   // A long horned skull carried low between arms that are far too long. Its brow is the widest, its eyes are slits, and there is no jaw until it opens.
@@ -28,10 +30,17 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  else if(k==1){float sw=sin(run*6.283)*1.6;for(int i=0;i<3;i++){float f=float(i)-1.;vec2 kn=vec2(f*8.5+sw*(f==0.?-1.:1.),17.),ft=vec2(f*7.+sw*(.6+f),0.);body(bone(q,vec2(f*1.5,25.),kn,1.35,1.),pale(.40));body(bone(q,kn,ft,1.,.4),pale(.5));}
   body(ell(q-vec2(0.,26.),vec2(4.2,4.6)),dark*1.4);vec2 m=q-vec2(0.,34.-act*1.);float ms=abs(m.x);body(bone(vec2(ms,m.y),vec2(2.4,5.),vec2(7.4,13.5),1.2,.15),pale(.5));body(max(ell(m,vec2(4.7+act*1.6,8.8)),-m.y-6.5+ms*.8),pale(.58+.04*m.y-.05*m.x));lay(ell(m+vec2(0.,1.2),vec2(.9+act*3.1,5.2)),mix(vec3(.006),uRose*1.5,hot));lay(max(abs(m.y-4.4-.7*(ms-2.4-act))-.55,abs(ms-2.4-act)-1.1),vec3(.004));
   for(int i=0;i<3;i++){float y=2.4-2.6*float(i);lay(bone(vec2(ms,m.y),vec2(1.+act*3.,y),vec2(.4+act*1.6,y-.5),.55,.15),pale(.9));}}
- else{float low=act*2.5,gal=abs(sin(run*6.283))*2.;vec2 c=q-vec2(0.,gal*.6);s=abs(c.x);body(ell(c-vec2(0.,17.-low*.4),vec2(17.,12.)),dark*1.25);for(int i=0;i<3;i++){float f=float(i);lay(bone(vec2(s,c.y),vec2(2.+f*5.,27.-f*2.6),vec2(3.6+f*5.6,33.-f*4.),1.,.2),pale(.45));}
+ else if(k==2){float low=act*2.5,gal=abs(sin(run*6.283))*2.;vec2 c=q-vec2(0.,gal*.6);s=abs(c.x);body(ell(c-vec2(0.,17.-low*.4),vec2(17.,12.)),dark*1.25);for(int i=0;i<3;i++){float f=float(i);lay(bone(vec2(s,c.y),vec2(2.+f*5.,27.-f*2.6),vec2(3.6+f*5.6,33.-f*4.),1.,.2),pale(.45));}
   for(int i=0;i<2;i++){float f=float(i);vec2 h=vec2(9.5+f*4.,-.0+max(0.,sin(run*6.283+f*2.6+sg))*3.);body(bone(vec2(s,q.y),vec2(10.+f*3.,10.),h,2.6,1.7),dark*2.);}
   vec2 m=c-vec2(0.,11.-low);float ms=abs(m.x);vec2 b=vec2(ms,m.y);body(bone(b,vec2(7.,6.4),vec2(17.5,9.6),3.1,2.5),pale(.46));body(bone(b,vec2(17.5,9.6),vec2(22.,-.5),2.5,1.6),pale(.54));body(bone(b,vec2(22.,-.5),vec2(16.5,-9.5),1.6,.2),pale(.68));for(int i=0;i<4;i++){float f=float(i);lay(bone(b,vec2(9.5+f*2.6,3.8+f*.9),vec2(8.8+f*2.7,9.4+f*.8),.35,.3),vec3(.05));}body(max(max(m.y-8.4-.12*ms,-m.y-10.),ms*.9-4.6-.42*(m.y+4.)),pale(.60+.035*m.y-.02*m.x));
   lay(max(abs(m.y-2.6-.55*(ms-4.6))-1.5,abs(ms-4.7)-2.7),vec3(.003));lay(max(abs(m.y-2.6-.55*(ms-4.6))-.6,abs(ms-4.4)-1.5),mix(vec3(.3,.31,.35),uRose*2.5,hot));lay(ell(vec2(ms-1.7,m.y+5.6),vec2(1.,1.5)),mix(vec3(.01),uRose,hot));
   float cr=abs(m.x+sin(m.y*1.3)*.8)-.35;lay(max(max(cr,-(m.y-2.)),m.y-8.),vec3(.05));}
- float hs=fract(sin(dot(floor(q*1.4),vec2(12.9898,78.233)))*43758.5453);if(max(col.r-col.g,0.)<.12)col*=(.80+.28*hs)*mix(.5,1.,smoothstep(0.,tall*.6,q.y));
- col=mix(col,vec3(.95,.97,1.),B.w*.5*step(.02,cov));if(cov<.01)discard;o=vec4(col*cov,cov);}
+ else{
+  // A crown of long ribs bent round a light that never holds still. The more it is hurt the wider they stand apart.
+  float open=act*3.5;for(int i=0;i<4;i++){float f=float(i),w=sin(run*6.283+f*1.7)*.7;vec2 a=vec2(3.+f*3.4,0.),b=vec2(9.+f*4.4+open+w,13.-f*2.2),c=vec2(6.4+f*3.6+open*1.4+w,29.-f*5.);vec2 z=vec2(s,q.y);float back=f*.05;body(bone(z,a,b,2.3-f*.2,1.8-f*.2),pale(.34+back));body(bone(z,b,c,1.8-f*.2,1.2-f*.1),pale(.50+back));body(bone(z,c,c+vec2(-4.4+f*.5,8.-f),1.2-f*.1,.15),pale(.72));}
+  vec2 m=q-vec2(0.,14.);float d=length(m*vec2(1.,.8)),ring=.5+.5*cos(d*2.1+run*37.7);lay(d-6.4-act*1.5,vec3(.004));vec3 light=vec3(.72,.86,1.)*(ring*1.25*exp(-d*.16)+1.5*exp(-d*d*.16));lay(d-5.4-act*1.5,light);
+ }
+ float hs=fract(sin(dot(floor(q*1.4),vec2(12.9898,78.233)))*43758.5453);if(max(col.r-col.g,0.)<.12&&(k!=7||length(q-vec2(0.,14.))>7.5))col*=(.80+.28*hs)*mix(.5,1.,smoothstep(0.,tall*.6,q.y));
+ // The same net of light as the field: they are made of nothing else.
+ if(loose<=.01&&k!=3&&max(col.r-col.g,0.)<.12){float g=max(1.25,px*2.);vec2 z=abs(fract(q/g)-.5);float dot1=1.-smoothstep(.30,.62,length(z));col*=mix(.42,1.45,dot1)*mix(.72,1.12,smoothstep(-tall*.3,tall*.3,q.x+q.y-tall*.4));}
+ col=mix(col,vec3(.95,.97,1.),B.w*.5*step(.02,cov));if(cov<.01)discard;if(loose>.01){float l=dot(col,vec3(.3,.6,.1));col=mix(col,vec3(.80,.88,1.)*(.30+1.1*l),min(1.,loose*2.2));cov=1.;col*=smoothstep(1.,.7,loose);}o=vec4(col*cov,cov);}
