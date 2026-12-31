@@ -4,7 +4,7 @@
 // leaving it makes the next flight, the next blow of the hand or the way back harder. A pattern dodged without a scratch leaves it open, and then the same choice again: its eyes, or the ground.
 import sheet from '../audio/tracks.json';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
-import { CLAW, CLAWS, HALO_Y, RING, TILE, TILES } from './shape'; import { CROWN_SHOT, T as TAN, eyeOnPlane } from './space';
+import { missed } from '../clear'; import { CLAW, CLAWS, HALO_Y, RING, TILE, TILES } from './shape'; import { CROWN_SHOT, T as TAN, eyeOnPlane } from './space';
 export const ROUND = 2 * Math.PI * RING, BEAT = 60 / sheet.tracks.boss.bpm;
 /** The missing pieces. Piece i lies from i * TILE to (i + 1) * TILE. They are six apart, so that running before the flood asks for a jump about every four beats. */
 export const GAPS: number[] = [5, 11, 17, 23, 29, 35, 41, 47];
@@ -30,7 +30,6 @@ export const FLOOD = { mouth: 105, speed: { normal: 115, hard: 119, nightmare: 1
 export const CLOT = { r: 12, high: 15, hp: 3, most: 6, ripe: [12, 11, 15], spray: [0, 3, 5], crowd: 8, /** share of its life in which it swells */ swell: .35 };
 /** Drops of a burst lump: how fast sideways and up, and how they fall. */ const SPRAY = { wide: 62, up: 205, fall: 330, r: 5 };
 /** The hand feels for him: beats between two blows, and how far it moves in between, which is from a finger to the middle of a gap. */ export const DRUM = { gap: 1.5, move: 79 };
-/** Nearer than this to the side of a claw that came down, he was missed by a hair, and is told so. */ const CLOSE = 34;
 /**
  * The flat hand: it lies down beside him and is dragged along the halo, nails first. Its front hurts, and it is solid; its back is ground. He hops over the nails and rides it until the giant flings him off.
  * ahead: how far from him it lies down. wide: from the nails to the wrist. nail: this much in front carries nobody. back: how high its back is. down: when it lies, as a share of the warning. go: seconds it is dragged. toss: how fast it throws him up.
@@ -128,7 +127,7 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number, ca
   slap(f, a, _L, h, _dt) {
     const gap = DRUM.gap * BEAT, u = a.t - a.warn, v = u - Math.min(Math.max(0, Math.floor(u / gap)), a.times - 1) * gap; if (u < -.6) a.x = h.x + a.dir * CLAWS[2]; f.nod = Math.max(f.nod, .3 * ease(a.t / a.warn));
     if (u >= a.n * gap && a.n < a.times) { if (a.n) a.x += a.edge; a.n++; a.hit = true; const mine = way(h.x, a.x); /* towards the gap he stands in */ a.edge = Math.sign(mine - CLAWS.reduce((p, q) => Math.abs(q - mine) < Math.abs(p - mine) ? q : p)) * DRUM.move || a.dir * DRUM.move; say(f, 'slam', a.x); for (const c of f.clots) if (CLAWS.some(q => Math.abs(way(c.x, a.x + q)) < CLAW + 6)) { c.dead = true; splash(f, c.x, 2); } }
-    if (u >= 0 && v < .14) for (const q of CLAWS) if (near(h, a.x + q, CLAW)) h.blow(a.x + q, 'Slapping hand'); if (u >= 0 && v < .14 && v + _dt >= .14) { const q = CLAWS.map(q => way(h.x, a.x + q)).sort((p, q) => Math.abs(p) - Math.abs(q))[0]; if (Math.abs(q) < CLAW + CLOSE) f.events.push({ kind: 'close', x: h.x + q, y: 0 }); } a.done = a.n >= a.times && v > .6;
+    if (u >= 0 && v < .14) for (const q of CLAWS) if (near(h, a.x + q, CLAW)) h.blow(a.x + q, 'Slapping hand'); if (u >= 0 && v < .14 && v + _dt >= .14) { const q = missed(CLAWS.map(q => a.x + q), CLAW, x => way(h.x, x)); if (q !== null) f.events.push({ kind: 'close', x: h.x + q, y: 0 }); } a.done = a.n >= a.times && v > .6;
   },
   // It lies down flat beside him and is dragged along the halo, too long to dash through. He hops over the nails onto its back; only a sprint begun in time outruns it. An eye opens to look for him, close by, and then it flings him off.
   wipe(f, a, _L, h, dt) {
