@@ -1,4 +1,5 @@
 // The page for trying the third zone's first rooms. The rules are in game/gaze; this only shows and hears them.
+import { playIdent } from './branding/marbac-games/ident'; import { FILES as MESHES } from './game/gaze/Unseen';
 import { DEFAULTS, type Look } from './engine/renderer/settings'; import type { Stage } from './engine/core/Stage'; import { LEVELS, type Level } from './game/combat'; import { COST } from './game/player/Hero'; import { Unseen } from './game/gaze/Unseen'; import { CHECKPOINTS } from './game/gaze/shape'; import { fullscreen } from './game/ui/fullscreen'; import { gate } from './game/ui/gate'; import { GameAudio } from './game/audio/GameAudio'; import still from './assets/unseen.jpg';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, view = $('view'), hud = $('hud'), cover = $('cover'), white = $('white'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const look: Look = { ...DEFAULTS, lamp: 0 }; if (calm) Object.assign(look, { breath: 0, flow: .2, flowSpeed: .3, warp: 0, distort: 0 });
@@ -25,5 +26,7 @@ function each() {
 fullscreen(view, $('fullscreen')); const hush = () => { $('sound').textContent = audio.volumes.mute ? 'Sound is off' : 'Sound is on'; $('sound').setAttribute('aria-pressed', String(!audio.volumes.mute)); }; $('sound').onclick = () => { audio.set({ mute: !audio.volumes.mute }); hush(); }; hush();
 addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) $('sound').click(); });
 for (const k of ['music', 'effects'] as const) { const i = $<HTMLInputElement>(`vol-${k}`); i.value = String(audio.volumes[k]); i.oninput = () => audio.set({ [k]: +i.value }); }
-gate(view, look, s => { stage = s; s.beforeDraw = () => { if (hud.hidden) { hud.hidden = false; $('pause').hidden = false; } each(); }; }, { world: () => fresh(), extra: choices, intro: 'Nothing is settled until you look at it.', before: async () => { void audio.unlock(); void music(); } });
+let introduced = false;
+gate(view, look, s => { stage = s; s.beforeDraw = () => { if (hud.hidden) { hud.hidden = false; $('pause').hidden = false; } each(); }; }, { world: () => fresh(), extra: choices, intro: 'Nothing is settled until you look at it.', // While the studio intro plays, files download. The graphics card gets the game afterwards.
+  before: async () => { void audio.unlock(); for (const u of Object.values(MESHES)) fetch(u, { priority: 'low' }).catch(() => {}); if (!introduced) { introduced = true; const ctx = audio.engine?.ctx; if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]); await playIdent(view, audio.volumes.mute ? {} : { audio: ctx }).done; } void music(); } });
 (view.querySelector('.gate') as HTMLElement).style.backgroundImage = `url("${still}")`;
