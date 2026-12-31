@@ -1,0 +1,45 @@
+name: Publish
+
+# Puts the public game and the preview on GitHub Pages. Runs after the tests of main have passed (pages.yml), and after
+# every push to preview (preview.yml). It always runs from main, so work in the preview can't change how publishing works.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      checks: read
+      pages: write
+      id-token: write
+    # One at a time. Each run looks up the newest public game and preview when it starts, so a run that is
+    # skipped because a newer one is waiting loses nothing.
+    concurrency:
+      group: site
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: tools/publish/site.sh "$RUNNER_TEMP/site"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deploy
+        uses: actions/deploy-pages@v5
