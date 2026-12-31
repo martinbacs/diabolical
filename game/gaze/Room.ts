@@ -1,5 +1,5 @@
 // The rules of the third zone's first rooms: nothing is settled until it is looked at. No drawing, no clock; chance comes from a seed.
-import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided'; import { step as tick, wake, type Vigil } from './Vigil';
+import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from '../combat'; import { CHOIR, HALL, LOOK, SLABS, SOLID, STRIPE, WALLS } from './shape'; import { blades, chest, type Pose, type State } from './undecided'; import { step as tick, wake, type Vigil } from './Vigil'; import { step as bind, wed, type Vow } from './Vow';
 const { max, min, abs, hypot, sign, cos, PI, floor, exp } = Math;
 /** Something that is only real while it is watched. solid 0..1; keep: seconds until it starts to forget itself. */
 export interface Thing { solid: number; keep: number }
@@ -19,7 +19,7 @@ export const lumps = (x: number) => max(0, 1 - (min(abs(x - CHOIR.x - CHOIR.gate
 /** Fire on the ground at x, 0..1. Over SONG.deep it burns. */ export const fire = (c: Choir, x: number) => abs(x - CHOIR.x) > SONG.reach ? 0 : stripes(c, x) * (1 - c.told) + lumps(x) * c.told;
 
 export class Room {
-  slabs: Thing[] = SLABS.map(() => ({ solid: 0, keep: 0 })); walls: Thing[] = WALLS.map(() => ({ solid: 1, keep: .8 })); strays: Stray[] = []; vigils: Vigil[] = []; choir: Choir = { t: 0, hp: 60, full: 60, volley: 0, told: 0, shift: 0, way: 1, on: false, pain: 0, over: 0 };
+  slabs: Thing[] = SLABS.map(() => ({ solid: 0, keep: 0 })); walls: Thing[] = WALLS.map(() => ({ solid: 1, keep: .8 })); strays: Stray[] = []; vigils: Vigil[] = []; vow: Vow | null = null; choir: Choir = { t: 0, hp: 60, full: 60, volley: 0, told: 0, shift: 0, way: 1, on: false, pain: 0, over: 0 };
   /** What the hall does now, and how far it is. */ hall: { wave: number; t: number; on: boolean; done: boolean } = { wave: 0, t: 0, on: false, done: false }; /** The hall's floor, when it forgets itself: which part, and since when. */ rift: { a: number; b: number; t: number; thing: Thing } | null = null;
   events: Event[] = []; /** How often he has made something real. The eyes along the road count. */ looks = 0; /** How firmly he looks at something that can become real, 0..1. */ held = 0; done = false; private met = [false, false]; private ids = 0; private s: number;
   constructor(readonly level: Level, seed = 1) { this.s = seed >>> 0 || 1; this.choir.hp = this.choir.full = { normal: 60, hard: 75, nightmare: 90 }[level]; }
@@ -69,16 +69,16 @@ export class Room {
   step(dt: number, h: Target, gaze: Gaze, alive: boolean) {
     this.events.length = 0; this.held = 0; const near = (x: number, w: number, y0: number, y1: number) => !!gaze && hypot(max(0, abs(gaze[0] - x) - w), max(0, y0 - gaze[1], gaze[1] - y1)) < LOOK;
     SLABS.forEach(([x, w, y], i) => this.watch(this.slabs[i], near(x, w - 6, y - 26, y + 4), dt, x, y)); WALLS.forEach((x, i) => this.watch(this.walls[i], near(x, 6, 0, 190), dt, x, 60));
-    for (const f of this.strays) this.stray(f, h, gaze, dt); this.strays = this.strays.filter(f => !f.gone && abs(f.x - h.x) < 620); for (const v of this.vigils) { tick(v, h, gaze, dt, this.level, (k, x, y) => this.say(k, x, y)); if (v.watched) this.held = 1; } this.vigils = this.vigils.filter(v => !v.gone); if (!alive) return;
+    for (const f of this.strays) this.stray(f, h, gaze, dt); this.strays = this.strays.filter(f => !f.gone && abs(f.x - h.x) < 620); for (const v of this.vigils) { tick(v, h, gaze, dt, this.level, (k, x, y) => this.say(k, x, y)); if (v.watched) this.held = 1; } this.vigils = this.vigils.filter(v => !v.gone); if (this.vow) { const v = this.vow; bind(v, h, gaze, dt, this.level, (k, x, y) => this.say(k, x, y), [HALL.a + 40, HALL.b - 40]); if (v.early) this.held = 1; if (v.gone) this.vow = null; } if (!alive) return;
     if (!this.met[0] && h.x > 610) { this.met[0] = true; this.add(780, h.x); } if (!this.met[1] && h.x > 1230) { this.met[1] = true; this.add(1500, h.x); }
     this.crowd(dt, h); this.sing(dt, h, near);
   }
   /** The hall: they come in numbers and places nobody can know beforehand, and once the floor forgets itself. */
   private crowd(dt: number, h: Target) {
     const q = this.hall; if (q.done) return; if (!q.on) { if (h.x > HALL.at) { q.on = true; q.t = 0; this.say('lock', h.x); } return; } q.t += dt;
-    if (q.wave < 4 && q.t > (q.wave ? 1 : .5) && (this.strays.length + this.vigils.length === 0)) { q.wave++; q.t = 0; const n = [1, 0, 2, 1][q.wave - 1]; if (q.wave % 2 === 0) { const x = h.x > HALL.at ? h.x - 190 : h.x + 190; this.vigils.push(wake(this.ids++, x, h.x)); this.say('enemyWake', x, 60); } let side = this.chance() < .5 ? 1 : -1; for (let i = 0; i < n; i++, side = -side) this.add(clamp(h.x + side * (120 + 70 * this.chance()), HALL.a + 30, HALL.b - 30), h.x); if (q.wave === 3) { const w = 60 + 25 * this.chance(), m = clamp(h.x + (this.chance() - .5) * 160, HALL.a + 110, HALL.b - 110); this.rift = { a: m - w, b: m + w, t: 0, thing: { solid: 1, keep: 1.3 } }; this.say('smear', m); } }
+    if (q.wave < 5 && q.t > (q.wave ? 1 : .5) && !this.strays.length && !this.vigils.length) { q.wave++; q.t = 0; if (q.wave === 5) { this.rift = null; this.vow = wed(this.chance() < .5 ? 0 : 1, clamp(h.x, HALL.a + 80, HALL.b - 80)); this.say('enemyWake', h.x, 60); return; } const n = [1, 0, 2, 1][q.wave - 1]; if (q.wave % 2 === 0) { const x = h.x > HALL.at ? h.x - 190 : h.x + 190; this.vigils.push(wake(this.ids++, x, h.x)); this.say('enemyWake', x, 60); } let side = this.chance() < .5 ? 1 : -1; for (let i = 0; i < n; i++, side = -side) this.add(clamp(h.x + side * (120 + 70 * this.chance()), HALL.a + 30, HALL.b - 30), h.x); if (q.wave === 3) { const w = 60 + 25 * this.chance(), m = clamp(h.x + (this.chance() - .5) * 160, HALL.a + 110, HALL.b - 110); this.rift = { a: m - w, b: m + w, t: 0, thing: { solid: 1, keep: 1.3 } }; this.say('smear', m); } }
     const r = this.rift; if (r) { r.t += dt; if (r.t > 11) this.rift = null; else this.watch(r.thing, this.eyeOn(r), dt, (r.a + r.b) / 2, 0); }
-    if (q.wave === 4 && !this.strays.length && !this.vigils.length && q.t > 1) { q.on = false; q.done = true; this.rift = null; this.say('clear', h.x); }
+    if (q.wave === 5 && !this.vow && q.t > 1) { q.on = false; q.done = true; this.rift = null; this.say('clear', h.x); }
   }
   private gaze: Gaze = null; private eyeOn(r: { a: number; b: number }) { const g = this.gaze; return !!g && g[0] > r.a - LOOK && g[0] < r.b + LOOK && g[1] < LOOK; }
   /** Called before step, so that everything reads the same look. */ look(g: Gaze) { this.gaze = g; }
