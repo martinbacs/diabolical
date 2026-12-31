@@ -22,16 +22,17 @@ vec3 shade(vec4 g0,vec4 g1,vec4 g2,vec2 p,float live,float k0){
  vec3 c=al*df*2.1+sp*.55*mix(vec3(1),film(n.z*1.1+g2.w*2.+uT*.04)*1.7,uIrid);
  // veins of light creep along the grain of every surface
  float ph=g2.w*13.-uT*uFlowSpeed*.22,band=pow(.5+.5*cos(6.283*ph),60.)*(1.-.8*ao);float gate=smoothstep(.5,.85,vn(p*.021+vec2(uT*.11,-uT*.08)));
- c+=trip(g2.w*2.+uT*.05)*band*gate*uFlow*k0*.5*(.25+.75*pow(.5+.5*sin(p.y*.09+p.x*.03+uT*1.6),3.));
+ if(uSkyLens.x<=0.)c+=trip(g2.w*2.+uT*.05)*band*gate*uFlow*k0*.5*(.25+.75*pow(.5+.5*sin(p.y*.09+p.x*.03+uT*1.6),3.));
  float em=g2.x;c+=em*(k0<.5?vec3(.09,.8,1.):uFire)*(live>.5?(.75+.35*sin(uT*2.2+g2.w*30.)+uBeat*.9):1.1)*mix(.55,2.6,smoothstep(.5,1.,em));c+=(uHurt*.35)*live*.5*uFire*(1.-n.z);
  return c;}
 // A cold key that follows the player everywhere, so armour stays steel and bone stays bone in any place.
 vec3 heroLight(vec4 g0,vec4 g1,vec4 g2){vec3 n=vec3(g0.xy,sqrt(max(.03,1.-dot(g0.xy,g0.xy)))),al=g1.rgb*g1.rgb,L=normalize(vec3(-.38,.74,.56));float d=max(0.,dot(n,L)),s=pow(max(0.,dot(n,normalize(L+vec3(0,0,1)))),34.)*g1.a;d=mix(d,floor(d*4.+.5)/4.,uCel);
  return (1.-step(.25,g2.x))*(al*(vec3(.92,1.,1.08)*d*1.02+vec3(.07,.08,.14))+vec3(.8,.92,1.)*s*.42)*(.3+.7*g2.y)*uHeroLight;}
 void main(){
- vec2 p=uView.xy+(uv*2.-1.)*uView.zw;vec4 l2=texture(uL2,uv);vec3 sky=skyc(p),c=sky,veil=uSkyLens.x>0.?gloom(p):sky;
- ivec2 I=ivec2(gl_FragCoord.xy);vec4 w0=texelFetch(uW0,I,0);
- if(w0.a>.5){vec4 g2=texelFetch(uW2,I,0);c=shade(w0,texelFetch(uW1,I,0),g2,p,0.,1.);float dep=max(0.,-w0.z);float h=1.-exp(-dep*uHaze*.0026);h*=.55+.45*smoothstep(250.,20.,p.y);c=mix(c,veil*(.55+.45*g2.y),clamp(h,0.,.97));}
+ vec2 p=uView.xy+(uv*2.-1.)*uView.zw;vec4 l2=texture(uL2,uv);ivec2 I=ivec2(gl_FragCoord.xy);vec4 w0=texelFetch(uW0,I,0);
+ // The storm is only worked out where nothing stands in front of it.
+ bool open=uSkyLens.x>0.;vec3 veil=open?gloom(p):vec3(0),sky=open&&w0.a>.5?veil:skyc(p),c=sky;if(!open)veil=sky;
+ if(w0.a>.5){vec4 g2=texelFetch(uW2,I,0);c=shade(w0,texelFetch(uW1,I,0),g2,p,0.,1.);if(uSkyLens.x>0.){vec4 b=texelFetch(uW1,I,0);c+=burn(w0,b.rgb*b.rgb,g2,b.a,l2.a,p);};float dep=max(0.,-w0.z);float h=1.-exp(-dep*uHaze*.0026);h*=.55+.45*smoothstep(250.,20.,p.y);c=mix(c,veil*(.55+.45*g2.y),clamp(h,0.,.97));}
  // smoke behind the creature
  vec2 sq=swirl(vec2((p.x+uAlong.x*.4)*.016-uT*.045,p.y*.034),uT*.13);float sm=fbm(sq*1.5),low=smoothstep(uGround+95.,uGround-8.,p.y);vec3 lit=uSmokeC*(.3+.5*l2.a)+l2.rgb*.55;
  bool front=w0.z>10.&&w0.a>.5;if(!front)c=mix(c,lit,clamp(smoothstep(.32,.85,sm)*low*uSmoke*.8,0.,.9));
@@ -41,7 +42,7 @@ void main(){
  vec4 h0=texelFetch(uH0,I,0);if(h0.a>.5){c=shade(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0),p,0.,0.);c=c*.8+heroLight(h0,texelFetch(uH1,I,0),texelFetch(uH2,I,0));
   // a hard rim keeps the player readable against anything
   float e=1.;for(int i=0;i<4;i++){ivec2 q=I+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*int(ceil(uRes.y/uGrid*.5));e=min(e,texelFetch(uH0,q,0).a);}c+=(1.-e)*uRim*vec3(.3,.46,.56)*(1.-min(1.,lum(c)*2.))*(.25+.75*smoothstep(-.2,.5,h0.y));cov=1.;}
- c+=l2.rgb*uScat*.32*(1.-.72*cov);c+=uHazeIn*l2.a*uShafts*(1.-.7*cov);
+ c+=l2.rgb*uScat*.32*(1.-.72*cov);if(uSkyLens.x>0.){float a=sunAngle(p),R=uSkyLens.w;c+=mix(uHazeOut,uHazeIn,.75)*uHazeIn*l2.a*uShafts*(1.-.8*cov)*(w0.a>.5?.03*exp(-a*2.):.5*smoothstep(R*.98,R*1.05,a)*exp(-a*1.5));}else c+=uHazeIn*l2.a*uShafts*(1.-.7*cov);
  // foreground growth, nearly black, catching only edges of light
  vec2 g=vec2(uGrid*uRes.x/uRes.y,uGrid);vec2 fp=uView.xy+(((floor(uv*g)+.5)/g)*2.-1.)*uView.zw;fp.x+=sin(fp.y*.03+uT*.4)*1.6;vec2 fu=vec2((fp.x-uView.x)/uView.z*.5+.5+uCam.x*.0011*sign(uv.x-.5)*0.,(fp.y-uView.y)/uView.w*.5+.5);fu=(fu-vec2(.5,.45))*(vec2(.66,.74)-uOpen*vec2(.12,.2))+vec2(.5,.45);fu.x+=uCam.x*.0007;
  vec4 f0=texture(uF0,fu);if(f0.a>.5&&uFrame>0.){vec4 f1=texture(uF1,fu),f2=texture(uF2,fu);vec2 n=f0.xy/f0.a;vec3 k=f1.rgb*f1.rgb*uAmbC*uAmb*.12;float side=max(0.,-n.x*sign(uv.x-.5));k+=(l2.rgb*1.2+uHazeIn*.12)*pow(side,1.6)*f2.y*(.3+f1.a*.6);k+=trip(f2.w*2.)*pow(.5+.5*cos(6.283*(f2.w*11.-uT*uFlowSpeed*.16)),30.)*(1.-f2.y)*smoothstep(.5,.8,vn(fp*.02+uT*.1))*uFlow*.12;c=mix(c,k,uFrame);cov*=1.-uFrame;}
