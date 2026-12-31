@@ -8,9 +8,9 @@ export interface Weapon {
 }
 export const WEAPONS: Record<Gun, Weapon> = {
   /** Good everywhere. 7.5 a second. */ rifle: { id: 'rifle', name: 'Rifle', gap: .13, speed: 330, power: 1, sound: 'shot' },
-  /** Brutal, and only close by: 12 a second within 78. */ flame: { id: 'flame', name: 'Flamethrower', gap: .08, speed: 260, power: 1, life: .3, wide: [1, 9], sound: 'flame', every: .12 },
+  /** Brutal, and only close by: 12 a second within 105. */ flame: { id: 'flame', name: 'Flamethrower', gap: .08, speed: 300, power: 1, life: .35, wide: [1, 10], sound: 'flame', every: .12 },
   /** A little slower, and it hurts: 9 a second in single blows, and it bursts. */ missile: { id: 'missile', name: 'Missile', gap: .4, speed: 255, power: 3.6, wide: [3, 3], blast: [34, 1.6], sound: 'rocket' },
-  /** Finds its own way, and does the least: 5 a second. */ seeker: { id: 'seeker', name: 'Seeker', gap: .3, speed: 215, power: 1.5, life: 2.2, wide: [2, 2], turn: 6, sound: 'seeker' },
+  /** Finds its own way, and does the least: 6.4 a second. */ seeker: { id: 'seeker', name: 'Seeker', gap: .22, speed: 215, power: 1.4, life: 2.2, wide: [2, 2], turn: 6, sound: 'seeker' },
 };
 export const GUNS = Object.keys(WEAPONS) as Gun[];
 /** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
