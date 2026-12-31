@@ -3,12 +3,12 @@
 import type { Sprite } from '../../engine/renderer/Sprites';
 import { HERO } from './sheet'; import { WEAPONS, seek, type Shot, type Weapon } from '../weapons'; import { drawLoaded, drawShot } from './shots'; import type { Limbs, V } from './Limbs'; import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
 const { sin, cos, PI, hypot, min, max, abs, sign, round, floor } = Math;
-/** strike and strike2: fire the first and the second weapon; both together plant him where he is. hold: stand still and aim. dash: slide, or dash in the air. down on its own: lie flat. aim: from the shoulder to the point a mouse or stick aims at; it takes the place of up, down and facing. */
+/** strike and strike2: fire the first and the second weapon; both together plant him where he is. hold: stand still and aim. dash: slide, or dash in the air. down on its own: lie flat. down and dash on a platform: drop through it. aim: from the shoulder to the point a mouse or stick aims at; it takes the place of up, down and facing. */
 export interface Keys { left?: boolean; right?: boolean; up?: boolean; down?: boolean; jump?: boolean; strike?: boolean; strike2?: boolean; hold?: boolean; dash?: boolean; sprint?: boolean; /** throws the hook claw */ claw?: boolean; /** picks up what lies there for the weapon he fired last */ swap?: boolean; /** sets off a nuke */ nuke?: boolean; aim?: [number, number] | null }
 /** Height above the feet that aiming is measured from. */ export const SHOULDER = 24;
 export type { Shot, Weapon };
 /** World units per sculpture unit. He stands 40 tall. */
-const SIZE = 1.05, STRIDE = 50, RUN = 105, SPRINT = 150, GLIDE = 134, JUMP = 286, FALL = 620, DROP = 760, CUT = 1250, DASH = 370, DASH_TIME = .16, SLIDE = 275, SLIDE_SAFE = .2, CRAWL = 34, TORSO_HIP = 20.6;
+const SIZE = 1.05, STRIDE = 50, RUN = 105, SPRINT = 150, GLIDE = 134, JUMP = 286, FALL = 620, DROP = 760, CUT = 1250, DASH = 370, DASH_TIME = .16, SLIDE = 275, SLIDE_SAFE = .2, CRAWL = 34, /** how far under its top a platform is asked for what lies beneath it */ THIN = 6, TORSO_HIP = 20.6;
 /** Share of the stamina bar that one slide or one air dash takes. */ export const COST = .4;
 /** What a sprinting bounce takes. Most of it comes back before he lands. */ export const PUSH = .28;
 /** Where the far rifle lies when he holds two, seen from the near one: along the barrel, and above it. As TWIN in tools/hero/poses.ts. */ const TWIN = [2.5, 6.4], TWIN_AIR = [8, 3.6];
@@ -19,7 +19,7 @@ type State = 'free' | 'slide' | 'dash' | 'hurt' | 'dead';
 const clip = (name: string, i: number) => { const [at, n] = HERO.clips[name]; return at + max(0, min(n - 1, floor(i))); };
 export class Hero {
   x = -96; y = 0; vx = 0; vy = 0; dir = 1; fire = 0; shots: Shot[] = [];
-  /** Height of the ground under a point, at or below y. A level replaces this; -Infinity is a pit. */ floor: (x: number, y: number) => number = () => 0;
+  /** Height of the ground under a point, at or below y. A level replaces this; -Infinity is a pit. A platform he can jump up through answers with what is under it when asked from below, and that is all it takes for him to drop through it too: see drops. */ floor: (x: number, y: number) => number = () => 0;
   /** How far he may walk. Without it, the width of the screen. */ bounds: [number, number] | null = null; grounded = true;
   /** What there is to hold at a point: 'wall' for a surface he can climb all over, a number for the height of a bar, tendon or ledge there, or nothing. */ grip: ((x: number, y: number) => 'wall' | number | null) | null = null;
   /** Speed of whatever is at a point, so moving ground and walls take him along. */ carry: ((x: number, y: number) => [number, number]) | null = null;
@@ -35,7 +35,7 @@ export class Hero {
   private stride = 0; private air = 0; private open = false; private landed = 1; private held: Keys = {}; private want = 0; private mark: [number, number] | null = null;
   /** Breath for sprinting, 0 to 1. */ stamina = 1; /** Ran it empty: no sprint until some of it is back. */ winded = false; sprinting = false; /** Above 0 for a moment after he asked for a slide or dash he had no breath for. */ refused = 0;
   /** Left and right hand. With nothing in the second he can't fire two. */ weapons: [Weapon, Weapon | null] = [WEAPONS.rifle, null]; /** Firing both: he stands, or goes straight up and down. */ twin = false; /** the hand that fired last */ hand = 0; private cool = [0, 0];
-  private breath = 0; private rest = 0; private wantDash = 0; private armed = 0; /** his one dash in this jump is used */ private dashed = false; private trail = 0; /** in the air because he jumped */ private leap = false; /** in the air because the ground ended */ private edge = false; /** took off sprinting */ swift = false;
+  private breath = 0; private rest = 0; private wantDash = 0; private armed = 0; /** his one dash in this jump is used */ private dashed = false; private trail = 0; /** in the air because he jumped */ private leap = false; /** in the air because the ground ended */ private edge = false; /** took off sprinting */ swift = false; /** The height of the platform he is dropping through; it can't catch him again. */ private past = Infinity;
   /** which way he somersaults and dashes; his gun may point the other way */ private roll = 1; private dust: { x: number; y: number; vx: number; t: number }[] = [];
   /** The part that can be hit: centre and half size. Shoulders, blades and gun never count. */
   get box(): [number, number, number, number] { if (this.immune) return [this.x, -1e5, 0, 0]; if (this.on) return this.on === 'fall' ? [this.x, this.y, 8, 7] : this.on === 'flung' ? [this.x, this.y + 24, 7, 7] : this.on === 'rope' ? [this.x, this.y + MID, 5, 9] : [this.x, this.y + 23, 5, 11]; const low = this.prone || this.state === 'slide'; return low ? [this.x, this.y + 6, 5, 6] : !this.grounded && !this.open ? [this.x, this.y + 19, 5, 7] : [this.x, this.y + 14, 5, 11]; }
@@ -46,6 +46,7 @@ export class Hero {
   die() { if (this.state !== 'dead') { this.go('dead'); this.drop(); this.on = null; this.vx = -this.dir * 60; this.prone = false; this.open = true; } }
   /** Back on his feet, for a moment beyond harm. */ rise(x = this.x, y = this.y) { this.go('free'); this.claw = null; this.loose = false; this.safe = 2; this.on = null; this.slip = this.drift = 0; this.stamina = 1; this.winded = this.dashed = this.leap = this.edge = this.swift = this.sprinting = false; this.x = x; this.y = y; this.vx = this.vy = 0; }
   /** Thrown up by whatever he landed on. He somersaults, and may dash again. With sprint held he pushes off: faster through the air, for some of his breath. */ bounce(up: number) { const k = this.held; this.swift = !!k.sprint && !this.winded && this.stamina > 0; if (this.swift) { this.stamina = max(0, this.stamina - PUSH); this.breath = .45; if (!this.stamina) this.winded = true; } if (this.state === 'slide' || this.state === 'dash') this.go('free'); this.vy = up; this.drop(); this.on = null; this.drift = 0; this.grounded = this.leap = this.edge = this.dashed = this.prone = this.open = false; this.air = 0; if (abs(this.vx) > 20) this.roll = sign(this.vx); this.puff(0, 3); }
+  /** Is there a way down through what he stands on? Solid ground still answers with its own height from a little below its top. */ private drops() { const y = this.y - THIN; return this.floor(this.x, y) < y; }
   private go(s: State) { this.state = s; this.since = 0; }
   update(dt: number, k: Keys, half: number, t: number) {
     const was = this.held, way = (k.right ? 1 : 0) - (k.left ? 1 : 0), both = this.both(k), w = both ? 0 : way, v = (k.up ? 1 : 0) - (k.down ? 1 : 0), ground = this.grounded, free = this.state === 'free', tap = (n: keyof Keys) => !!k[n] && !was[n];
@@ -59,8 +60,11 @@ export class Hero {
     // Held down he lies flat, and left or right crawls. With keys alone, down while running aims down instead, so he has to lie down first.
     this.prone = free && ground && !both && !!k.down && (!w || !!k.aim || this.prone) && !k.hold && !k.jump;
     // One button: a slide on the ground, and once in every jump a level dash through the air.
-    if (free && this.wantDash > 0 && !this.rest && (ground || !this.dashed) && this.stamina < COST) { this.wantDash = 0; this.refused = .3; }
-    if (free && this.wantDash > 0 && ground && !this.rest) { this.spend(); this.roll = way || this.dir; this.go('slide'); this.wantDash = 0; this.dir = way || this.dir; this.vx = this.dir * SLIDE; this.prone = false; this.puff(-this.dir, 3); }
+    // Down and dash, with neither left nor right: straight down through a platform. It takes no breath. When dash came a moment before down, the slide it began is taken back.
+    const late = this.state === 'slide' && this.since < .06 && tap('down');
+    if (k.down && !way && ground && !this.on && (free && this.wantDash > 0 || late) && this.drops()) { if (late) { this.stamina = min(1, this.stamina + COST); this.rest = 0; this.go('free'); } this.past = this.y; this.wantDash = this.want = this.vx = this.air = 0; this.vy = -60; this.grounded = this.prone = this.leap = this.edge = this.swift = this.sprinting = this.dashed = false; this.open = true; this.puff(0, 3); }
+    else if (free && this.wantDash > 0 && !this.rest && (ground || !this.dashed) && this.stamina < COST) { this.wantDash = 0; this.refused = .3; }
+    if (free && this.wantDash > 0 && this.grounded && !this.rest) { this.spend(); this.roll = way || this.dir; this.go('slide'); this.wantDash = 0; this.dir = way || this.dir; this.vx = this.dir * SLIDE; this.prone = false; this.puff(-this.dir, 3); }
     else if (free && this.wantDash > 0 && !ground && !this.dashed && !this.rest) { this.spend(); this.go('dash'); this.wantDash = 0; this.dashed = true; this.leap = false; this.roll = way || this.dir; this.vx = this.roll * DASH; this.vy = 0; if (this.falling && v) { const n = way ? Math.SQRT1_2 : 1; this.vx = way * DASH * n; this.vy = v * DASH * n; } }
     if (this.falling && this.state === 'dash') { this.x += this.vx * dt; this.y += this.vy * dt; this.hem(this.falling); this.crept += dt * 22; }
     else if (this.reel(dt, k, way, v, was)) { this.open = true; this.dashed = this.leap = this.edge = this.prone = this.swift = this.sprinting = false; this.want = this.air = 0; }
@@ -123,7 +127,7 @@ export class Hero {
     // Just after walking off an edge he can still jump.
     if (this.want > 0 && (free || this.state === 'slide') && (ground || !this.leap && !this.dashed && this.state === 'free' && this.air < .09 && this.edge)) { this.swift = this.sprinting; this.vy = this.swift ? JUMP + 15 : JUMP; this.grounded = false; this.want = 0; this.air = 0; this.open = false; this.leap = true; this.edge = false; this.prone = false; this.roll = sign(this.vx) * +(abs(this.vx) > 20) || w || this.dir; this.puff(0, 4); if (this.state === 'slide') this.go('free'); }
     // Asked from where he was, so he lands on a ledge he falls onto and passes one he jumps up through.
-    const under = this.floor(this.x, this.y + .5);
+    if (this.grounded || this.vy > 0 || this.y < this.past - 9) this.past = Infinity; const under = this.floor(this.x, min(this.y + .5, this.past - THIN));
     if (this.grounded) { if (under > this.y - 3) this.y = under; else { this.grounded = false; this.open = true; this.vy = 0; this.air = 0; this.prone = false; this.leap = false; this.edge = true; this.swift = this.sprinting; } }
     if (!this.grounded) {
       // Letting go of jump early ends the climb sooner. He comes down a little faster than he went up.
@@ -200,7 +204,8 @@ export class Hero {
     }
   }
   /** Flickers while he cannot be hurt. */
-  private get blink() { return this.safe > 0 && this.state === 'free' && floor(this.safe * 24) % 4 === 1; }
+  /** Doesn't blink while he can't be hurt: he throws a shadow that would blink with him. */ whole = false;
+  private get blink() { return !this.whole && this.safe > 0 && this.state === 'free' && floor(this.safe * 24) % 4 === 1; }
   private get crawling() { return this.prone && abs(this.vx) > 6; }
   private get running() { return this.grounded && abs(this.vx) > 24; }
   /** Moving at sprinting speed, and forwards. */ private get fast() { return this.grounded && this.vx * this.dir > 118; }
