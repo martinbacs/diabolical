@@ -49,8 +49,8 @@ export const ARENA = {
   half: 178,
   from: 1420,
   turn: 9,
-  /** Seconds of the turn in which nothing attacks, so that he can look. */
-  still: 5,
+  /** Seconds of the turn in which nothing attacks: he looks, and when the picture is back (5.3) he gets to stand still a moment. */
+  still: 6.8,
 };
 /** The hand that chases comes in turns: it wakes when he is past `from` and lets go when he is past `to`. Between them there is time to stand and shoot. */
 export const RAKE = {
@@ -97,7 +97,11 @@ export const WAVES: Spawn[][] = [
   [at('sty', A + 90), at('tick', A - 170), at('tick', A - 130), at('tick', A + 150)],
   [at('molar', A - 330), at('molar', A + 330), at('tick', A + 140)],
   [at('lash', A + 300), at('tick', A - 165), at('tick', A - 120), at('tick', A + 120)],
-  [at('twin', A), at('cantor', A + 150, { y: 190 }), at('cantor', A - 150, { y: 170 })],
+  /* The rope alone until he has the beat of it, then one in the air, then the other. */ [
+    at('twin', A),
+    at('cantor', A + 150, { y: 190, late: 11 }),
+    at('cantor', A - 150, { y: 170, late: 18 }),
+  ],
   [at('glutton', A + 165), at('tick', A - 165), at('tick', A - 120), at('tick', A + 90), at('tick', A + 125)],
   [
     at('sty', A - 110),
@@ -108,6 +112,17 @@ export const WAVES: Spawn[][] = [
     at('tick', A - 165),
   ],
 ];
+/** In the arena everyone who walks or flies comes in from outside the picture, and the blister sinks into it from above: never out of the air beside him. */
+const EDGE = 245,
+  ROOTED: Spawn['kind'][] = ['sty', 'molar', 'lash', 'twin'];
+const outside = (s: Spawn): Spawn => {
+  if (s.kind === 'blister') return { ...s, y: 300 };
+  const d = s.x - A,
+    far = Math.abs(d);
+  return ROOTED.includes(s.kind) || far > EDGE
+    ? s
+    : { ...s, x: A + (d < 0 ? -1 : 1) * (EDGE + Math.max(0, far - 90) * 0.6) };
+};
 /** Half of the fight on the raised arm is won when this wave comes. */
 export const HALF = 3;
 /** A wave comes when only so many of the last are left: at first one by one, the last two overlap. */
@@ -159,6 +174,8 @@ export class Climb {
   private swept = false;
   /** Seconds into the wave. */
   private into = 0;
+  /** Those of the wave who are still to come. */
+  private later: Spawn[] = [];
   /** Seconds since the arm began to rise, -1 before. */
   turn = -1;
   wave = -1;
@@ -190,6 +207,13 @@ export class Climb {
       this.turn = ARENA.turn;
     }
     this.pose = this.held(x);
+  }
+  /** A new try at the raised arm, after one that got as far as `past`. He has seen it rise, so it has risen; the fight goes on from its first half or its second. */
+  again(past: Climb) {
+    this.since = past.wave >= HALF ? HALF : past.turn >= 0 ? 1 : 0;
+    this.swept = past.swept && !past.wipe;
+    if (past.turn >= 0) this.turn = ARENA.turn;
+    this.pose = this.held(CHECKPOINTS[2]);
   }
   /** Which part he is in. */
   get part(): 'offering' | 'reveal' | 'swat' | 'turning' | 'scraping' {
@@ -244,8 +268,8 @@ export class Climb {
       },
       spawn = (s: Spawn) => {
         if (s.kind === 'twin') {
-          const a = hatch(y.next(), { ...s, x: solid(s.x - 115) }, h.x),
-            b = hatch(y.next(), { ...s, x: solid(s.x + 115) }, h.x);
+          const a = hatch(y.next(), { ...s, x: solid(s.x - 290) }, h.x),
+            b = hatch(y.next(), { ...s, x: solid(s.x + 290) }, h.x);
           a.n = b.id;
           b.n = a.id;
           y.foes.push(a, b);
@@ -309,6 +333,8 @@ export class Climb {
     }
     if (this.locked && this.pause < -50) {
       this.into += dt;
+      if (!y.foes.length && this.later.length) this.into = Math.max(this.into, this.later[0].late! - 1);
+      while (this.later.length && this.into >= this.later[0].late!) spawn(this.later.shift()!);
       if (
         !this.slap &&
         alive &&
@@ -387,6 +413,7 @@ export class Climb {
         say('giantGroan');
       }
       if (
+        !this.later.length &&
         y.foes.length <= (this.pause > -50 ? LEFT[this.wave] : (LEFT[this.wave + 1] ?? 0)) &&
         !(this.turn >= 0 && this.turn < ARENA.still) &&
         !this.wipe &&
@@ -399,7 +426,8 @@ export class Climb {
           this.wipe = { x: RINGS[1][0] + WIPE.ahead, t: 0, warn: WIPE.warn * L.warn, hit: false, landed: false };
           say('handRise');
         } else if (this.pause > -50) {
-          w.forEach(spawn);
+          w.filter(s => !s.late).forEach(s => spawn(outside(s)));
+          this.later = w.filter(s => s.late).map(outside);
           this.pause = -100;
           this.into = 0;
         } else {
@@ -445,6 +473,11 @@ export class Climb {
           say('enemyDie', f.x, f.y + 12);
         }
     }
+    // Nobody does anything to him before they are in the picture.
+    if (this.locked)
+      for (const f of y.foes)
+        if (/sing|waddle/.test(f.mode) && Math.abs(f.x - A - (h.x - A) * 0.18) > (f.mode === 'sing' ? 145 : 185))
+          f.t = 0;
     for (const f of [...y.foes]) if (!f.gone) live(f, h, y, dt);
     y.foes = y.foes.filter(f => !f.gone && f.x > h.x - 700);
     for (const b of y.bolts) {

@@ -24,6 +24,8 @@ export interface Spawn {
   deep?: boolean;
   /** comes from behind the hero */
   behind?: boolean;
+  /** comes so many seconds into its wave, or when the others are dead */
+  late?: number;
 }
 export interface Ambush {
   x: number;

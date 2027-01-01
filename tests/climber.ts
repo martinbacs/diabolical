@@ -211,7 +211,8 @@ export function climber(w: Colossus, i: number): Keys {
     } else if (!(near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 78) || !h.grounded || chased)
       k.right = true;
     k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0;
-    if (chased && h.grounded && h.x - c.rake! < 130) k.sprint = true;
+    // The last wound is wider than a plain jump is sure to clear with the hand behind him.
+    if (chased && (h.grounded ? h.x - c.rake! < 130 || (h.x > 3130 && h.x < 3214) : h.x > 3190)) k.sprint = true;
   } else if (w.scene === 'crown' && w.fight) return reader(w, i);
   else if (w.scene === 'chest' && w.heart) return diver(w, i);
   else if (w.scene === 'fall' && w.fall) {
