@@ -5,7 +5,7 @@ import type { Frame, Light } from '../../engine/renderer/Renderer';
 import type { Marks } from '../Marks';
 import type { Limbs } from '../player/Limbs';
 import { clamp, ease } from '../combat';
-import { GAP, SMALL, shards } from '../bosses/Fist';
+import { END, GAP, SMALL, breach, shards } from '../bosses/Hole';
 import { THEMES, lin } from '../levels/themes';
 import { OTHERS, SUN, arm, limb, place } from './giant';
 import { START } from './Climb';
@@ -107,14 +107,14 @@ export function view(t: number): { spot: Spot; shot: Shot } {
 }
 /** How big the black sun is: he is flung at it. */
 export const swell = (t: number) => 0.15 + 0.1 * ease((t - SHUT) / 1) * (1 - ease((t - HANG - 0.3) / 1.2));
-export const flash = (t: number) => 0.85 * exp(-t * 7);
+export const flash = (t: number) => 0 * t;
 /** The slabs of the hall, still flying past. */
 export const around = (t: number): Partial<Frame> => {
   if (t > 1.9) return {};
   const s = shards(0.02 + 0.5 * t + 1.1 * max(0, t - 0.3) ** 1.6);
   s.cam[2] += 150 * ease(t / 0.9);
   s.power = 1.4 * exp(-t * 0.8) + 0.2;
-  return { shards: s };
+  return { shards: s, breach: breach(END + t, GAP) };
 };
 const rnd = (i: number) => {
   const v = sin(i * 91.3 + 5.7) * 43758.5453;
