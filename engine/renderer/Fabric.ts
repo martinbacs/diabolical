@@ -107,6 +107,8 @@ export interface Field {
   leave?: number;
   /** What flies between the two worlds, see cross.vert.glsl. */
   storm?: number[];
+  /** 0..1: time stands still in that storm. */
+  hang?: number;
   /** The great eye: see shaders/passes/great.vert.glsl. at: x, z, how big, how much of it is seen. lid: how far open, what looks out of it, for how long, how furious. look: x, z, how wide the pupil is, how far it is torn. */
   gaze?: {
     at: number[];
@@ -473,7 +475,7 @@ export class Weaver {
     }
     if (f.field.storm && f.field.storm[1] > 0.01) {
       gl.disable(gl.DEPTH_TEST);
-      this.cross.use({ ...points, uFall: f.field.storm });
+      this.cross.use({ ...points, uFall: f.field.storm, uHang: f.field.hang ?? 0 });
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 40000);
       gl.enable(gl.DEPTH_TEST);
     }

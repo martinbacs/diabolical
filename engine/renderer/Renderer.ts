@@ -175,6 +175,8 @@ export interface Frame {
   pieces: Piece[];
   limbs: { data: Float32Array; n: number };
   sprites: Sprite[];
+  /** A sheet of his that will be needed soon. */
+  soon?: Sheet;
   marks: { data: Float32Array; n: number; cap: number };
   /** The giant's blood, see game/Blood.ts. */
   blood?: { data: Float32Array; n: number };
@@ -723,6 +725,7 @@ export class Renderer {
   }
   render(f: Frame, s: Look, q = 1) {
     if (this.lost || !this.place) return;
+    if (f.soon) this.sprites.soon(f.soon);
     const seen = this.view;
     this.aim(f, s);
     let view = this.view;
