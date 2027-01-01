@@ -18,3 +18,6 @@ THEMES.unseen = { name: 'The Unseen', ruin: 0, flesh: 0, hazeIn: '#8a7cc8', haze
   palette: ['#020104', '#06040d', '#0c0818', '#150f2a', '#211840', '#33265e', '#4c3a84', '#6c58ac', '#9484c4', '#beb2d8', '#e4dcea', '#fffaf0', '#1c0818', '#3e1232', '#6e2458', '#a84888', '#d88ab8', '#2a0a06', '#7a1e08', '#d84a14', '#ff9a4a', '#18161c', '#48424e', '#8a8290'] };
 export const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 export const lin = (h: string) => rgb(h).map(c => c * c * (c * .305 + .695));
+// The shaft that tips over, a first sketch: cold iron and ash, and the sulphur green of what is thrown at him, which is nowhere else in it.
+THEMES.shaft = { name: 'The Shaft', ruin: 0, flesh: 0, hazeIn: '#7d8aa6', hazeOut: '#06070f', amb: '#333a55', smoke: '#1a1d2c', fire: '#b6ff1c', veins: ['#5a6a9a', '#3a4470'], sky: 0, win: [0, 9999], key: '#a8b8e0', fill: '#3a4a80', rim: '#a8ff3a', dust: ['#5a6278', '#7a8298', '#4a5060', '#8a90a0'], vignette: '#04050a',
+  palette: ['#020204', '#06070c', '#0c0e16', '#141824', '#1e2434', '#2c3448', '#404a62', '#5c6880', '#8290a6', '#aebac8', '#dce4e4', '#10140a', '#26340a', '#4a6a0c', '#7cb010', '#b6ff1c', '#e4ff9a', '#1c1614', '#3a302a', '#665648', '#b0a488', '#08323e', '#137a94', '#3adcf4', '#c4fbff'] };

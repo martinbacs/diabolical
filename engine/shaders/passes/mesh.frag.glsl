@@ -1,8 +1,9 @@
 #include "../common/noise.glsl"
 #include "../common/blood.glsl"
+#include "../common/tender.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO,vW,vN,vON;in float vAO,vTooth;flat in int vM;
-uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody,uKeen,uCastLight,uBoss,uHalf;uniform vec4 uCast[4],uCastUp,uCut;
+uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody,uKeen,uCastLight,uBoss,uHalf,uNeat;uniform vec4 uCast[4],uCastUp,uCut,uQuick[3];uniform vec2 uCold;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 #ifdef GHOST
 #include "psi.glsl"
@@ -42,8 +43,13 @@ void surface(){
  if(uPale>0.){c=mix(c,vec3(.34,.35,.42)*(.55+.9*r2),uPale);al=mix(al,vec3(1.3*max(al.r,al.g)),uPale);em*=1.-uPale;}// Not real yet: ash all through, and nothing in it burns.
  // Small creatures keep clean, clear colours of their own: ivory, linen and near-black, with only a little of the giant's skin on them.
  if(uOwn>0.&&m!=8&&m!=5){vec3 w=m==4?mix(vec3(.27,.17,.13),vec3(.6,.5,.37),smoothstep(.25,.85,ao))*(.62+.5*smoothstep(.3,.62,r)):m==6?mix(vec3(.22,.17,.23),vec3(.66,.6,.6),smoothstep(.3,.9,ao)):m==1?vec3(.42,.31,.42):m==2?mix(vec3(.2,.08,.33),vec3(.5,.24,.62),r2):vec3(.022,.018,.026);/* On the giant: cold bone, wet dark flesh, and black between them. */if(uBloody>.5)w=m==4?mix(vec3(.09,.06,.05),vec3(.98,.76,.36),smoothstep(.3,.95,ao))*(.72+.4*smoothstep(.3,.62,r)):m==2?mix(vec3(.07,.008,.012),vec3(.24,.035,.035),r2):m==1?vec3(.34,.28,.2):vec3(.012,.008,.012);c=mix(c,w,uOwn);al=mix(al,vec3(1),uOwn*.75);on*=1.-.6*uOwn;gl=mix(gl,m==4?.75:m==6?.2:.95,uOwn);}
+ // Where he can be hurt: raw flesh in knots, standing out of it. All round it the rest of him is colder and darker. Teeth, eyes and fire stay what they are.
+ float raw=0.;if(uCold.x>0.){float grain=vn3(vO/uTile*5.);for(int i=0;i<3;i++)if(uQuick[i].w>0.)raw=max(raw,1.-smoothstep(.72,1.,length(vW-uQuick[i].xyz)/uQuick[i].w+.5*(grain-.5)));
+  float cold=uCold.x*(1.-raw),g=dot(c,vec3(.3,.5,.2));if(m==7)cold=raw=0.;if(m==4)raw=0.;c=mix(c,g*vec3(.72,.86,1.15),cold*.85)*(1.-.25*cold);al=mix(al,vec3(dot(al,vec3(.33))),cold*.7);
+  if(m==8||m==5)em*=mix(1.,.3,cold);
+  if(raw>0.){vec4 k=cords(vO/uCold.y,uT);float rim=smoothstep(0.,.35,raw)*smoothstep(1.,.5,raw);c=mix(c,1.05*flesh(k.w,r)*(1.-.75*rim),raw);al=mix(al,vec3(1),raw);on=mix(on,vec3(0),raw);n=normalize(n+k.xyz*3.2*raw);ao=mix(ao,mix(.35,1.,k.w),raw);gl=mix(gl,1.,raw);em*=1.-raw;fl*=1.-raw;}}
  // What is where he is and can hurt has a calm surface, pale nails and a hard pale edge. Nothing else has all three.
- if(uKeen>0.){float grey=dot(al,vec3(.33));al=mix(al,vec3(max(grey,.55)),.6*uKeen);on*=1.-.55*uKeen;if(m==4)c=mix(c,mix(vec3(.16,.085,.06),vec3(.7,.62,.48),smoothstep(.5,1.,vTooth)*smoothstep(.25,.95,ao)),uKeen);/* A tooth keeps its own light and shadow: brown at the root, bone at the point. */float q=1.-max((n*uCamera).z,0.),edge=uKeen*(m==4?.62*smoothstep(.62,.9,q)*smoothstep(.2,.6,ao):.8*smoothstep(.62,.86,q)*smoothstep(.1,.45,ao));if(uBloody>.5&&m==4)edge=max(edge,uKeen*smoothstep(.6,.95,vTooth)*smoothstep(.25,.6,q));/* the end that strikes is as hot as what he bleeds */if(edge>em)em=edge,fl=1.;}
+ if(uKeen>0.){float grey=dot(al,vec3(.33));al=mix(al,vec3(max(grey,.55)),.6*uKeen);on*=1.-.55*uKeen;if(m==4)c=mix(c,mix(vec3(.16,.085,.06),vec3(.7,.62,.48),smoothstep(.5,1.,vTooth)*smoothstep(.25,.95,ao)),uKeen);/* A tooth keeps its own light and shadow: brown at the root, bone at the point. */float q=1.-max((n*uCamera).z,0.),edge=uKeen*(m==4?.62*smoothstep(.62,.9,q)*smoothstep(.2,.6,ao):.8*smoothstep(.62,.86,q)*smoothstep(.1,.45,ao));if(uBloody>.5&&m==4)edge=max(edge,uKeen*smoothstep(.6,.95,vTooth)*smoothstep(.25,.6,q));/* the end that strikes is as hot as what he bleeds */edge*=1.-raw;if(edge>em)em=edge,fl=1.;}
  // The hand between the sky and the ground: what light comes past the fingers lies on the ground, and under each finger it is dark.
  else if(uCastLight>0.&&dot(n,uCastUp.xyz)>.25){float near=1e3,dark=0.;for(int i=0;i<4;i++){vec3 d=vW-uCast[i].xyz;float y=dot(d,uCastUp.xyz);float level=1.-smoothstep(12.,30.,abs(y));if(level<=0.)continue;d-=uCastUp.xyz*y;float l=length(vec2(dot(d,uCamera[0]),.4*dot(d,uCamera[2])));near=min(near,l+130.*(1.-level));dark=max(dark,level*uCast[i].w*smoothstep(uCastUp.w*1.25,uCastUp.w*.7,l+7.*(r2-.5)));}float day=uCastLight*smoothstep(190.,60.,near);al=mix(al,al*3.2+vec3(1.1,.92,.78),day);ao=mix(ao,1.,.5*day);al*=1.-.96*dark;ao*=1.-dark;gl*=1.-dark;}
  n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);float edge=uOwn*.42*q*q*smoothstep(-.3,.7,e.y);/* On the giant they stand in pale light from above, which nothing else there has. */if(uBloody>.5){edge=uOwn*.4*pow(q,1.6)*smoothstep(-.45,.6,e.y);fl=edge>em?1.:0.;if(m!=5)c=min(c*1.25,vec3(1.));}em=max(em,edge);if(uGlow>0.&&uBloody>.5){float rim=smoothstep(.3,.55,q),cr=cracks(vO.xy*.16+vO.z*.1,uT);em=mix(em,max(rim,max(.3,cr*.8)),min(uGlow*1.6,1.));fl=rim>.5?1.:0.;c*=1.-.9*min(uGlow*1.6,1.);gl*=1.-.8*min(uGlow,1.);}else if(uGlow>0.){em=max(em,uGlow*(.8+.2*q)*mix(.45,1.,smoothstep(.1,.6,ao)));c=mix(c,vec3(1.,.8,.55),.7*min(uGlow,1.));}}if(e.z<.03)e.z=.03;e=normalize(e);
@@ -54,7 +60,7 @@ void surface(){
  /* What comes out from under it is still white-hot. */else if(uCut.w<0.){float q=-uCut.w-length(vO-uCut.xyz);em=max(em,.8*smoothstep(90.,-10.,q)*(.4+.6*vn3(vO*.04)));}
  // The two halves of a skull that has split: raw and burning along the edge.
  if(uHalf!=0.){float q=vO.x*uHalf+9.*(vn3(vO.yzz*.05)-.5);float line=smoothstep(7.,0.,q);em=max(em,1.1*line);c*=1.-line;if(line>.3)fl=1.;}
- o0=vec4(e.xy,z,1.+max(clamp(uKeen,0.,1.),.01*uBoss));/* like a piece: over 1 it is keen; a trace over 1 only tells that it belongs to the boss */o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&((uOwn>0.&&m!=8||uKeen>0.)&&em>0.||gate&&m==8)?5:m)/8.,fl);}
+ o0=vec4(e.xy,z,uNeat>.5&&uOwn>0.?3.:1.+max(clamp(uKeen,0.,1.),.01*uBoss));/* like a piece: over 1 it is keen; a trace over 1 only tells that it belongs to the boss */o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&((uOwn>0.&&m!=8||uKeen>0.)&&em>0.||gate&&m==8)?5:m)/8.,fl);}
 void main(){
 #ifdef GHOST
  float f=torn();if(f<=.1||uCopy.w>0.)ghost(f);else
