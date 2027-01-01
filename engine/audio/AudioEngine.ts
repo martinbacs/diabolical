@@ -8,7 +8,7 @@ export interface Effect { urls: string[]; /** Seconds before the same sound may 
 interface Playing { id: string; song: Song; buffer: AudioBuffer; source: AudioBufferSourceNode; gain: GainNode; began: number; offset: number; section: number; /** The blurred twin, and the gains of sharp and blurred. */ twin?: { buffer: AudioBuffer; source: AudioBufferSourceNode; sharp: GainNode; soft: GainNode } }
 
 export class AudioEngine {
-  readonly ctx: AudioContext; private buses: Record<Bus, GainNode>; private master: GainNode; private ducker: GainNode; private veil: BiquadFilterNode; readonly meter: AnalyserNode;
+  readonly ctx: AudioContext; private buses: Record<Bus, GainNode>; private master: GainNode; private ducker: GainNode; private calm: GainNode; private hushed = false; private veil: BiquadFilterNode; readonly meter: AnalyserNode;
   private buffers = new Map<string, Promise<AudioBuffer | null>>(); private effects = new Map<string, { spec: Effect; takes: { buffer: AudioBuffer; skip: number }[]; last: number; turn: number; live: Map<AudioBufferSourceNode, GainNode> }>();
   private now: Playing | null = null; private wanted = 0; private bed: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   /** Before the music's volume: 0 while it rests. */ private still: GainNode;
@@ -19,7 +19,7 @@ export class AudioEngine {
     // A last safety net. Files are mastered with room to spare, so it only works when many loud things land together.
     const net = c.createDynamicsCompressor(); net.threshold.value = -7; net.knee.value = 5; net.ratio.value = 12; net.attack.value = 0.002; net.release.value = 0.14;
     this.meter = c.createAnalyser(); this.meter.fftSize = 2048; net.connect(this.meter); this.meter.connect(c.destination);
-    this.master = gain(net); this.ducker = gain(this.master); this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.connect(this.ducker);
+    this.master = gain(net); this.calm = gain(this.master); this.ducker = gain(this.calm); this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.connect(this.ducker);
     this.buses = { music: gain(this.veil), effects: gain(this.master), ambience: gain(this.veil) }; this.still = gain(this.buses.music);
   }
   /** Browsers may start silent. Call from a click or key press. */
@@ -52,6 +52,8 @@ export class AudioEngine {
     return true;
   }
 
+  /** Takes everything but the effects down to almost nothing, slowly, and back quickly. */
+  hush(on: boolean) { if (on === this.hushed) return; this.hushed = on; this.calm.gain.setTargetAtTime(on ? 0.05 : 1, this.ctx.currentTime, on ? 0.15 : 0.06); }
   private held = new Map<string, { source: AudioBufferSourceNode; gain: GainNode; level: number }>();
   /** Keeps a repeating sound at a level, for as long as the level is above 0. Call it as often as the level changes. */
   hold(name: string, level: number) {
