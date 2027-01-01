@@ -2,13 +2,16 @@
 in vec2 uv;
 out vec4 o;
 uniform sampler2D uC, uW0, uW1, uW2, uS0, uS1, uS2, uH0, uLit, uAir;
-uniform float uDim;
+uniform float uDim, uHim, uBig;
 void main() {
   vec4 C = texture(uC, uv);
   float s = texture(uS0, uv).a,
     he = step(0.5, texture(uH0, uv).a),
     be = step(0.5, s) * (1.0 - he),
     keen = be * clamp(s - 1.0, 0.0, 1.0);
+  float w = texture(uW0, uv).a,
+    big = uBig * (1.0 - he) * (1.0 - be) * step(1.004, w);
+  keen = max(keen, big * step(1.5, w));
   vec3 al;
   vec2 E;
   float here = 1.0;
@@ -24,7 +27,7 @@ void main() {
     here = step(0.5, texture(uW0, uv).a);
   }
   float hot = smoothstep(0.2, 0.5, E.x),
-    keep = 1.0 - uDim * (he > 0.5 ? 0.0 : be > 0.5 ? 0.6 : 1.0) * (1.0 - keen) * (1.0 - hot);
+    keep = 1.0 - uDim * (he > 0.5 ? 0.0 : be > 0.5 ? 0.6 : 1.0 - 0.8 * big) * (1.0 - keen) * (1.0 - hot);
   vec3 c =
     C.rgb * keep +
     al *
@@ -35,10 +38,17 @@ void main() {
       (1.0 - keen) *
       (1.0 - 0.6 * hot) *
       (he > 0.5
-        ? 1.5
+        ? uHim
         : be > 0.5
           ? 1.9
-          : 5.0) +
-    texture(uAir, uv).rgb * 0.036 * (1.0 - 0.8 * max(he, keen)) * (be > 0.5 ? 0.45 : 1.0);
+          : big > 0.5
+            ? 1.5
+            : 5.0 + 7.0 * uBig) +
+    texture(uAir, uv).rgb *
+      (0.036 + 0.06 * uBig) *
+      (1.0 - 0.8 * max(he, keen)) *
+      (be + big > 0.5
+        ? mix(0.45, 0.12, big)
+        : 1.0);
   o = vec4(c, C.a);
 }

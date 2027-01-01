@@ -142,6 +142,8 @@ export interface Frame {
   blaze?: Blaze[];
   /** How much of the place's own light gives way to it, 0..1. */
   dim?: number;
+  /** How much of that light falls on him. Left out: 1.5. */
+  him?: number;
   /** What his shots can hurt right now, in the picture: x, y, radius. Only this gets the whole dark outline, see neat.glsl. Left out: everything does. */
   soft?: number[][];
   /** He and what he rides, as a scene of its own in front of everything. */
@@ -1079,6 +1081,8 @@ export class Renderer {
         {
           time: T,
           dim: f.dim ?? 0,
+          him: f.him ?? 1.5,
+          big: !!f.scene,
           view,
           lines: Math.round(Math.min(s.spriteRes, D)),
           focus: o ? swing(o, ...f.focus, 24) : f.focus,

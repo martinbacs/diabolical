@@ -520,8 +520,8 @@ addEventListener('keydown', e => {
   )
     return;
   const [key, on, off] = TASTES[e.code];
-  if (!(run instanceof Run)) {
-    say(`${e.code.slice(3)}: only in act 1`, 2);
+  if (!(run instanceof Run) && !(key === 'living' && run instanceof Colossus)) {
+    say(key === 'living' ? 'T: only in acts 1 and 2' : 'Y: only in act 1', 2);
     return;
   }
   taste(key, look[key] > 0 ? 0 : 1);

@@ -2,6 +2,8 @@
 import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Run } from '../game/Run';
+import { Colossus } from '../game/colossus/Colossus';
+import { climber } from './climber';
 import { DEFAULTS } from '../engine/renderer/settings';
 import { bot } from './bot';
 it('is there from the start', () => {
@@ -66,6 +68,22 @@ it('lights the road only where something burns', () => {
   }
   expect(most).toBeGreaterThan(0.8);
   expect(none).toBeGreaterThan(0);
+});
+it('lights the chest with the heart, and nothing else of act 2', () => {
+  const fight = new Colossus('normal', { heart: 1 });
+  let most = 0;
+  for (let i = 0; i < 700; i++) {
+    fight.step(1 / 60, climber(fight, i), 192);
+    fight.health = fight.max;
+    if (i % 5) continue;
+    const f = fight.frame(DEFAULTS, 192),
+      b = f.blaze ?? [];
+    expect(b.every(q => [q.x, q.y, q.z, q.reach, q.wide, q.k, ...q.color].every(Number.isFinite))).toBe(true);
+    expect(f.dim ?? 0).toBeLessThanOrEqual(0.38);
+    most = Math.max(most, b.length);
+  }
+  expect(most).toBeGreaterThan(1);
+  expect(new Colossus('normal', { checkpoint: 0 }).frame(DEFAULTS, 192).blaze).toBeUndefined();
 });
 it('breaks pieces off what is hit, and all of what dies', () => {
   const run = new Run('normal', { checkpoint: 1 }),

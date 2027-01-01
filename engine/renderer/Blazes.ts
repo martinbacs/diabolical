@@ -17,6 +17,10 @@ export interface Burning {
   time: number;
   /** How much of the other light gives way, 0..1. */
   dim: number;
+  /** How much of this light falls on him. */
+  him: number;
+  /** The creature is a part of the place (act 2). */
+  big: boolean;
   view: number[];
   lines: number;
   /** The middle of him. */
@@ -68,6 +72,7 @@ export class Blazes {
       uThin: this.thin,
       uHero: f.focus,
       uT: f.time,
+      uBig: f.big ? 1 : 0,
     });
     tri();
     to.bind();
@@ -80,6 +85,8 @@ export class Blazes {
       uLit: this.cast.tex[0],
       uAir: this.cast.tex[1],
       uDim: f.dim,
+      uHim: f.him,
+      uBig: f.big ? 1 : 0,
     });
     tri();
   }

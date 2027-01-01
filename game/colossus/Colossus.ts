@@ -1,4 +1,5 @@
 // The second zone, The One Who Kneels: joins the climb, the throw, the fight round its head and the fall, and moves the camera. Rules are in Climb, CrownFight and Fall.
+import type { Blaze } from '../../engine/renderer/Blazes';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
 import type { Mesh } from '../../engine/renderer/Deep';
 import { Arsenal, type Field } from '../Arsenal';
@@ -120,6 +121,8 @@ const CLOSE: Shot = { half: 80, x: 26, y: 44, yaw: -0.24, pitch: 0.04, roll: 0 }
   RING_SHOT: Shot = { ...CROWN_SHOT, x: 0, yaw: 0, pitch: 0, roll: 0 };
 export class Colossus implements World {
   time = 0;
+  /** What burns in the heart's chest and lights it. Empty everywhere else. */
+  private blaze: Blaze[] = [];
   pointer: [number, number] | null = null;
   onHit: (x: number, y: number, /** 1 and 2: his own shots. 3: its blood. */ cold?: 1 | 2 | 3 | 4) => void = () => {};
   readonly places = [...Object.keys(BROOD), 'hide'];
@@ -1216,6 +1219,7 @@ export class Colossus implements World {
   }
 
   frame(look: Look, _half: number): Frame {
+    this.blaze.length = 0;
     const T = THEMES.giant,
       C = colours('giant'),
       t = this.time,
@@ -1330,6 +1334,9 @@ export class Colossus implements World {
     if (l.length > 8) l.length = 8;
     const hot = lin(T.blood ?? T.fire);
     return {
+      ...(this.scene === 'chest'
+        ? { blaze: this.blaze, dim: 0.38 * Math.min(1, this.blaze.reduce((a, b) => a + b.k, 0) / 2), him: 0.5 }
+        : {}),
       soft: this.soft(),
       marks: m,
       blood: this.gore,
@@ -1890,6 +1897,8 @@ export class Colossus implements World {
     if (f?.attacks.some(a => a.t > a.warn * 0.4)) this.clear.quiet = Math.max(this.clear.quiet, 0.7);
     if (this.clear.casts) this.clear.casts.light *= 0.4;
     if (f && f.change === null) Depths.bleeding(f, h.x, this.gore, l, (x, y) => this.show(x, y), t, flick);
+    if (f && f.change === null && !torn)
+      Depths.burning(f, h.x, this.blaze, (x, y) => this.show(x, y), this.still ? 0.9 : flick);
   }
   private under(
     l: Light[],

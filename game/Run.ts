@@ -959,6 +959,8 @@ export class Run implements World {
   private air: Stir[] = [];
   private airAt = -1;
   private blaze: Blaze[] = [];
+  /** How far his heart's light steps back because many shots cross the walls it lights, and when that was last worked out. */
+  private hush = [0, 0];
   /** Blows that drive the smoke along the floor: where, when, how hard. */
   private gusts: [number, number, number][] = [];
   private airWas: Record<string, [number, number]> = {};
@@ -1491,7 +1493,12 @@ export class Run implements World {
       );
       {
         // What lights the hall itself, for the look that lets its air live: the heart behind its ribs, the hand or the skull that is hot, and what burns on the floor.
-        const strike = Math.max(burns[-1] ?? 0, burns[1] ?? 0);
+        const strike = Math.max(burns[-1] ?? 0, burns[1] ?? 0),
+          H = this.hush,
+          full = Math.min(1, f.bolts.length / 8 + (f.fires.length + f.waves.length ? 0.45 : 0));
+        H[0] += (full - H[0]) * (1 - Math.exp(-5 * Math.max(0, Math.min(0.1, t - H[1]))));
+        H[1] = t;
+
         B.push({
           x: p.core[0] + jitter(1),
           y: p.core[1] + jitter(2),
@@ -1502,11 +1509,12 @@ export class Run implements World {
           color: c(bare > 0.02 ? '#ffc98a' : '#ff8a4c'),
           k:
             bare > 0.02
-              ? 0.8 + 1.3 * bare
+              ? (0.8 + 1.3 * bare) * (1 - 0.8 * H[0])
               : (1.7 + 1.5 * beat + 0.5 * hot + 0.25 * this.hurt) *
                 flick *
                 (1 - 0.6 * strike) *
-                (1 - 0.7 * swell(bite)),
+                (1 - 0.7 * swell(bite)) *
+                (1 - 0.8 * H[0]),
         });
         for (const d of [-1, 1])
           if (burns[d])
