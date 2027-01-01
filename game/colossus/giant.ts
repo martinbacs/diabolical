@@ -250,12 +250,12 @@ export const scene = (cam: Camera, meshes: Mesh[], sunSize = 0.15, inside = fals
   eyes: EYES.flat(),
 });
 /** Where the sun stands on the stage, for the light that streams from it. */
-export function sunAt(c: Camera): [number, number] {
-  const w = -(SUN[0] * c.back[0] + SUN[1] * c.back[1] + SUN[2] * c.back[2]);
+export function sunAt(c: Camera, sun: readonly number[] = SUN): [number, number] {
+  const w = -(sun[0] * c.back[0] + sun[1] * c.back[1] + sun[2] * c.back[2]);
   if (w < 0.12) return [0, 9999];
   const k = 108 / (w * T);
   return [
-    (SUN[0] * c.right[0] + SUN[1] * c.right[1] + SUN[2] * c.right[2]) * k,
-    108 + (SUN[0] * c.up[0] + SUN[1] * c.up[1] + SUN[2] * c.up[2]) * k,
+    (sun[0] * c.right[0] + sun[1] * c.right[1] + sun[2] * c.right[2]) * k,
+    108 + (sun[0] * c.up[0] + sun[1] * c.up[1] + sun[2] * c.up[2]) * k,
   ];
 }
