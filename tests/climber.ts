@@ -40,10 +40,9 @@ export function climber(w: Colossus, i: number): Keys {
     k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0; if (chased && h.grounded && h.x - c.rake! < 130) k.sprint = true;
   } else if (w.scene === 'crown' && w.fight) return reader(w, i); else if (w.scene === 'chest' && w.heart) return diver(w, i);
   else if (w.scene === 'fall' && w.fall) {
-    const f = w.fall, far = Down.travel(f.t), gate = f.gates.find(g => g.at > far); let gx = 0, gy = 0; if (gate?.kind === 'flap') { const a = gate.home ?? gate.angle; gx = -Math.sin(a) * 62; gy = Math.cos(a) * 62; }
-    if (gate?.kind === 'clots') { const q = { ...gate, angle: gate.home ?? gate.angle }; let top = 1e9; for (let x = -120; x <= 120; x += 12) for (let y = -120; y <= 120; y += 12) if (Math.hypot(x, y) < 130 && [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].every(([a, b]) => !Down.solid(q, x + a, y + b))) { const d = Math.hypot(x - h.x, y - h.y); if (d < top) { top = d; gx = x; gy = y; } } }
-    // He shoots at the tooth nearest to him, then goes for the nearest gap.
-    if (gate?.kind === 'clench') { const c = Math.cos(gate.angle), s = Math.sin(gate.angle), u = h.x * c + h.y * s, open = gate.parts!.filter(p => p.hp <= 0 && Math.abs(p.x) < 130).sort((a, b) => Math.abs(a.x - u) - Math.abs(b.x - u))[0]; if (open) { gx = open.x * c; gy = open.x * s; } else { gx = h.x; gy = h.y; } }
+    // He looks at the next things in the way as they will stand when he gets there, and goes to the nearest place that is free in the first and not far from free in the ones after it.
+    const f = w.fall, far = Down.travel(f.t), next = f.gates.filter(g => g.at > far && Down.when(g.at) - f.t < 3).slice(0, 3).map(g => ({ ...g, left: Down.when(g.at) - f.t, lead: 0, angle: g.spin ? g.home ?? g.angle : g.angle })), open = (g: typeof next[number], x: number, y: number, m: number) => g.kind === 'caul' || (g.kind === 'spit' && !g.aim) || (g.kind === 'clench' && Math.hypot(x, y) < 130 && g.parts!.every(p => p.hp > 0)) || [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([a, b]) => !Down.solid(g, x + a, y + b));
+    let gx = h.x, gy = h.y, top = 1e9; for (let x = -130; x <= 130; x += 10) for (let y = -130; y <= 130; y += 10) { const d = Math.hypot(x - h.x, y - h.y); if (Math.hypot(x, y) > 132) continue; let cost = d; next.forEach((g, n) => { if (!open(g, x, y, 11)) cost += n ? 60 / n : 900; if (!open(g, x, y, 2)) cost += n ? 30 / n : 900; if (g.kind === 'spit' && !g.aim && !n) cost += Math.hypot(x, y) * .3; }); if (cost < top) { top = cost; gx = x; gy = y; } }
     if (gx - h.x > 5) k.right = true; else if (gx - h.x < -5) k.left = true; if (gy - h.y > 5) k.up = true; else if (gy - h.y < -5) k.down = true; k.strike = !!Down.shut(f);
   } return k;
 }
