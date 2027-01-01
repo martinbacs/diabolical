@@ -250,13 +250,7 @@ vec3 nrm(vec3 p, float e) {
       k.xxx * map(p + k.xxx * e).x
   );
 }
-// Black steel: each plane gets one flat tone, light on top, dark below, so a plate reads as a single shape.
-vec3 metal(vec3 n) {
-  vec3 a = mix(hex(0x0d1017), hex(0x2e3a4a), smoothstep(-0.35, -0.05, n.y));
-  a = mix(a, hex(0x4a5a6d), smoothstep(0.15, 0.4, n.y));
-  a = mix(a, hex(0x9db2c2), smoothstep(0.62, 0.8, n.y));
-  return a * (1.0 - 0.35 * smoothstep(0.2, 0.7, -n.x));
-}
+// What he is made of, without any light in it; the light falls on him in the game. Black lacquered shell, rubbed to bare steel along its edges; a dull hide of fibres under it; warm dark gunmetal; pale steel where he cuts.
 void main() {
   vec3 ro = vec3(uBox.xy + (uv * 2.0 - 1.0) * uBox.zw, -24.0 / uDeep);
   float t = 0.0;
@@ -296,26 +290,25 @@ void main() {
   float g,
     e = 0.0;
   if (m < 1.5) {
-    a = metal(n) * (0.94 + 0.12 * f2);
-    a = mix(a, hex(0xaebfcd), edge);
-    g = 0.9;
+    a = hex(0x8e969d) * (0.8 + 0.3 * f2);
+    g = 0.8;
   } else if (m < 2.5) {
     a = mix(hex(0x9c8f78), hex(0xe8dfc8), smoothstep(-0.4, 0.6, n.y));
     g = 0.5;
   } else if (m < 3.5) {
-    a = mix(hex(0x07070b), hex(0x16161f), smoothstep(-0.2, 0.9, n.y));
-    g = 0.35;
+    a = mix(hex(0x1a161a), hex(0x3a3136), smoothstep(0.35, 0.7, f2));
+    g = 0.22;
   } else if (m > 6.5) {
     map(p);
     vec3 l = PT.xyz;
-    a = metal(n) * (0.5 + 0.3 * f2);
-    a = mix(a, hex(0x7f93a4), edge * 0.8);
-    g = 0.9;
+    a = mix(hex(0x0f1117), hex(0x1b1f29), smoothstep(0.3, 0.75, f));
+    a = mix(a, hex(0x8a929b), edge * (0.35 + 0.45 * smoothstep(0.35, 0.6, f2)));
+    g = 0.95;
     // gills: short ticks in a band beside the seam; veins: thin cracks that wander over the shell
     float w = PT.w;
     if (w == 1.0)
       e =
-        step(abs(fract((l.x + l.z * 0.5) / 1.55) - 0.5), 0.19) *
+        step(abs(fract((l.x + l.z * 0.5) / 2.1) - 0.5), 0.2) *
         step(abs(l.z - 0.15), 1.05 - 0.035 * (l.x - 3.4) * (l.x - 3.4)) *
         step(1.5, l.x) *
         step(l.x, 7.2);
@@ -323,23 +316,23 @@ void main() {
     if (w == 3.0) {
       if (length(l.xy - vec2(1.6, 0.9)) < 0.75) e = 1.0;
       float v = abs(vn3(l * 0.62 + 7.0) * 2.0 - 1.0) + 0.12 * vn3(l * 1.7);
-      e = max(e, step(v, 0.13) * step(0.9, l.y));
+      e = max(e, step(v, 0.07) * step(0.9, l.y));
       e = max(e, step(abs(fract(atan(l.x, l.z) * 2.1) - 0.5), 0.2) * step(l.y, -0.3) * step(-1.05, l.y));
     }
     if (e > 0.5) {
       a = hex(0x36c4dc);
-      e = 0.4 * (1.0 - J[25].w);
+      e = 0.36 * (1.0 - J[25].w);
     }
   } else if (m < 4.5) {
     a = hex(0x5ff2ff);
     g = 0.4;
     e = (0.72 + 0.28 * f2 - 0.1 * n.z) * (1.0 - J[25].w);
   } else {
-    a = metal(n) * 0.5;
-    a = mix(a, hex(0x9aa8b4), edge * 0.8);
-    g = 1.0;
+    a = mix(hex(0x1d1a18), hex(0x332c25), smoothstep(0.35, 0.7, f2));
+    a = mix(a, hex(0xa89c86), edge * 0.55);
+    g = 0.7;
   }
-  a *= mix(0.38, 1.0, smoothstep(0.1, 0.75, ao)) * (1.0 - 0.35 * max(0.0, cav));
+  a *= mix(0.55, 1.0, smoothstep(0.1, 0.75, ao)) * (1.0 - 0.45 * max(0.0, cav));
   if (m > 3.5 && m < 4.5 || e > 0.3) a = mix(m < 4.5 ? hex(0x5ff2ff) : a, hex(0x141a22), J[25].w);
   o0 = vec4(n.x, n.y, -p.z * uDeep, 1);
   o1 = vec4(sqrt(clamp(a, 0.0, 1.0)), g);

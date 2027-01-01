@@ -74,6 +74,8 @@ const clip = (name: string, i: number) => {
   const [at, n] = HERO.clips[name];
   return at + max(0, min(n - 1, floor(i)));
 };
+/** A movement that goes round: k runs 0..1 through it, and on. However many pictures it has, its speed is the same. */
+const turning = (name: string, k: number) => clip(name, (((k % 1) + 1) % 1) * HERO.clips[name][1]);
 export class Hero {
   x = -96;
   y = 0;
@@ -1077,9 +1079,9 @@ export class Hero {
     return (this.fast ? 'dive' : this.running ? 'lean' : 'aim') + (fire ? 'Fire' : '');
   }
   private legs(t: number) {
-    if (!this.grounded) return this.vy > 30 ? clip('rise', 0) : clip('fall', this.vy < -160 ? 1 : 0);
-    if (this.running) return clip(this.fast ? 'sprint' : 'run', (((this.stride % 1) + 1) % 1) * 12);
-    return this.landed < 0.09 ? clip('land', 0) : clip('stand', (t * 3.2) % 4);
+    if (!this.grounded) return clip('air', this.vy > 30 ? 2 - this.vy / 60 : 3 - (this.vy + 20) / 70);
+    if (this.running) return turning(this.fast ? 'sprint' : 'run', this.stride);
+    return this.landed < 0.09 ? clip('land', 0) : turning('stand', t * 0.8);
   }
   private last = 0;
   private breathing = 0;
@@ -1108,7 +1110,7 @@ export class Hero {
     if (this.state === 'slide') return [one(clip('slide', this.since < 0.05 || this.since > 0.29 ? 0 : 1))];
     if (this.prone)
       return this.crawling && this.fire <= 0.45
-        ? [one(clip('crawl', (((((this.stride * STRIDE) / 20) % 1) + 1) % 1) * 8))]
+        ? [one(turning('crawl', (this.stride * STRIDE) / 20))]
         : [one(clip('prone', this.fire > 0.45 ? 1 : 0), 0, this.crawling ? 1.4 : 0)];
     if (this.falling && (this.on === 'fall' || this.state === 'dash')) {
       const hot = this.fire > 0.45;
@@ -1127,7 +1129,7 @@ export class Hero {
     if (this.state === 'dash') return [one(clip('dash', 0), 0, 0, this.roll)];
     // The somersault never stops for a shot: the body turns with his flight, the rifle stays on the target.
     if (this.split) {
-      const i = this.on ? this.crept % 8 : (this.air * 22) % 8,
+      const i = (this.on ? this.crept : this.air * 22) / 8,
         body = this.on ? { wall: 'climb', bar: 'hang', fall: 'plunge', flung: 'flungBall' }[this.on] : 'ball',
         q = round(this.shown),
         a = (q * PI) / 8,
@@ -1146,10 +1148,10 @@ export class Hero {
                   ),
                 ]
               : []),
-            this.on ? one(clip(body, i)) : one(clip(body, i), 0, 4, this.roll),
+            this.on ? one(turning(body, i)) : one(turning(body, i), 0, 4, this.roll),
             one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ...this.arm, this.dir, 50),
           ]
-        : [one(clip('spin', i), 0, 4, this.roll)];
+        : [one(turning('spin', i), 0, 4, this.roll)];
     }
     const [x, y] = this.waist();
     return [

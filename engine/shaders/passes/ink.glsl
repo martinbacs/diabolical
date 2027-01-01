@@ -3,7 +3,35 @@
 uniform sampler2D uC, uI;
 uniform vec4 uInk;
 /* how many tones, how strictly, how dark it gets behind a nearer part, how far its edges follow the light */
+uniform float uRamps;
+/* 0..1: each material keeps to a few colours of its own, as in a drawn figure */
 out vec4 o;
+// Four steps of one material, from its shadow to where the light lies on it.
+vec3 ramp(vec3 a, vec3 b, vec3 c, vec3 d, float v) {
+  return v < 0.25
+    ? a
+    : v < 0.5
+      ? b
+      : v < 0.75
+        ? c
+        : d;
+}
+/* v: how bright it is round here, so that no lone cell falls out of its step. */
+vec3 plain(vec3 c, float v, float m) {
+  if (m > 1.5 && m < 2.5)
+    return ramp(vec3(0.15, 0.11, 0.13), vec3(0.34, 0.28, 0.3), vec3(0.56, 0.5, 0.49), vec3(0.82, 0.76, 0.71), v * 1.12);
+  if (m != 5.0 && c.r > 1.45 * c.g && c.r > 1.45 * c.b && v > 0.2)
+    return c.g < c.r * 0.33 && c.r < 0.6
+      ? vec3(0.34, 0.05, 0.07)
+      : ramp(vec3(0.16, 0.06, 0.07), vec3(0.34, 0.12, 0.13), vec3(0.52, 0.19, 0.19), vec3(0.68, 0.31, 0.29), v * 1.3);
+  return ramp(
+    vec3(0.04, 0.035, 0.05),
+    vec3(0.13, 0.11, 0.135),
+    vec3(0.26, 0.225, 0.26),
+    vec3(0.45, 0.41, 0.45),
+    v * 1.9
+  );
+}
 vec3 eye(vec3 c) {
   return sqrt(min(c, vec3(1.0)));
 }
@@ -43,6 +71,18 @@ void main() {
       t = pow(max(floor(pow(v, 0.6) * uInk.x + 0.5), 0.5) / uInk.x, 1.667);
     /* more steps in the dark, where most of it is */
     c *= mix(1.0, t / max(v, 0.001), uInk.y);
+    if (uRamps > 0.0) {
+      float sum = 0.0,
+        k = 0.0;
+      for (int i = 0; i < 9; i++) {
+        vec3 e = eye(n[i].rgb);
+        float q = max(e.r, max(e.g, e.b)),
+          w = step(0.001, n[i].a) * step(abs(q - v), 0.16);
+        sum += q * w;
+        k += w;
+      }
+      c = mix(c, plain(c, k > 0.0 ? sum / k : v, floor(texelFetch(uI, p, 0).r * 8.0 + 0.5)), uRamps);
+    }
     o.rgb = c * c;
   }
   // No line is drawn round it. Where it meets what lies behind, the side towards the light catches its own colour's light and the side away from it sinks into the dark; where one part stands in front of another, what is behind darkens.
