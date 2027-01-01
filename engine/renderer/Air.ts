@@ -39,9 +39,9 @@ export class Air {
     this.both.size(W * 2, H).bind(); for (const [i, t] of [this.glow, this.smoke[0]].entries()) { t.read(); gl.blitFramebuffer(0, 0, W, H, i * W, 0, i * W + W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
   }
   /** Lights the finished surfaces of the hall with the four strongest of these. to has to be as large as the picture. */
-  blaze(all: Blaze[], f: { time: number; ground: number; view: number[]; lines: number; world: WebGLTexture[]; foe: WebGLTexture[]; hero: WebGLTexture[]; picture: WebGLTexture }, to: Target) {
+  blaze(all: Blaze[], f: { time: number; ground: number; view: number[]; lines: number; /** The middle of him. */ focus: [number, number]; world: WebGLTexture[]; foe: WebGLTexture[]; hero: WebGLTexture[]; picture: WebGLTexture }, to: Target) {
     const { gl, p } = this, four = all.filter(b => b.k > .01).sort((a, b) => b.k - a.k).slice(0, 4); this.lampHue.fill(0); four.forEach((b, i) => { this.lampAt.set([b.x, b.y, b.z, b.reach], i * 4); this.lampHue.set([...b.color.map(v => v * b.k), b.wide], i * 4); });
-    const same = { uW0: f.world[0], uS0: f.foe[0], uS2: f.foe[2], uH0: f.hero[0], uView: f.view, uAt: this.lampAt, uHue: this.lampHue };
+    const same = { uW0: f.world[0], uS0: f.foe[0], uS2: f.foe[2], uH0: f.hero[0], uView: f.view, uAt: this.lampAt, uHue: this.lampHue, uHero: f.focus };
     this.cast.size(Math.round(f.lines * f.view[2] / f.view[3]), f.lines).bind(); p.cast.use(same); gl.drawArrays(gl.TRIANGLES, 0, 3);
     to.bind(); p.blaze.use({ ...same, ...this.tex, uC: f.picture, uW1: f.world[1], uW2: f.world[2], uS1: f.foe[1], uCast: this.cast.tex[0], uT: f.time, uDim: DIM, uGround: f.ground }); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
