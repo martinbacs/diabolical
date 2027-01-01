@@ -1,6 +1,7 @@
 // How the spider stands and moves: eight legs that find their own footing, and where every carved piece of it goes. No rules here. Lengths as carved in tools/spider/shapes.ts, times SIZE.
 import type { Bone } from '../../../engine/renderer/Beast';
 import { BIRTH, HOLDS, grip, heave, torn } from './birth';
+import { FALL, Fall } from './fall';
 import { DANCE, DART, DIVE, STAB, STOMP, YOUNG, spike, type Spider } from './Spider';
 const { sin, cos, min, max, hypot, PI } = Math;
 type V = [number, number, number];
@@ -575,6 +576,16 @@ export class Body {
     return s.darting
       ? [7, 3].map((i, n) => ({ bones: this.old[i]?.bones ?? [], k: [0.12, 0.26][n] })).filter(g => g.bones.length)
       : [];
+  }
+  private ruin: Fall | null = null;
+  /** Its heavy pieces, once what held it has let go. ending: seconds since its last hit. */
+  fallen(s: Spider, ending: number): Bone[] | null {
+    if (s.act !== 'dead' || ending < FALL.gives) {
+      this.ruin = null;
+      return null;
+    }
+    this.ruin ??= new Fall(this.bones(s), s.x, s.z, this.yaw);
+    return this.ruin.bones(ending);
   }
   bones(s: Spider): Bone[] {
     const o: Bone[] = [],
