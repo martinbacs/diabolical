@@ -8,11 +8,33 @@ import { END, FLANK, SIDE_RESTS, SIDE_ROWS, TALL } from './shape';
 /** How far out from the skin the middle of his body hangs. */
 export const OFF = 17;
 /** One claw that stabs across. hover: how far out its point waits; back: how far it is drawn back before the blow, for `lock` seconds, and no longer follows him. Until then it aims at where he will be if he goes on as he does, so that a steady climber climbs into it. then: later on a second claw comes so long after the first. */
-export const LANCE = { warn: 1.4, lock: 0.8, then: 1.05, thrust: 0.09, hurts: 0.12, stuck: 0.95, lift: 0.5, hover: 118, back: 168, far: 330, r: 14 };
+export const LANCE = {
+  warn: 1.4,
+  lock: 0.8,
+  then: 1.05,
+  thrust: 0.09,
+  hurts: 0.12,
+  stuck: 0.95,
+  lift: 0.5,
+  hover: 118,
+  back: 168,
+  far: 330,
+  r: 14,
+};
 /** Every other claw, and then the ones between. apart: from claw to claw. beat: seconds from one blow to the next. */
 export const SAW = { apart: 48, beat: 0.98, times: 5, stuck: 0.3, lock: 0.42 };
 /** The taunt. come: it hangs close, and then draws back to `out` as if it were leaving. lure: how long it beckons. bite: how far he may climb before it strikes. ahead: how far above him, and how much further the first time. leave: how long the way is really free after it has given up. */
-export const TAUNT = { come: 0.95, lure: 2.5, bite: 30, ahead: 52, first: 24, warn: 0.42, stuck: 1.1, leave: 1.9, out: 176 };
+export const TAUNT = {
+  come: 0.95,
+  lure: 2.5,
+  bite: 30,
+  ahead: 52,
+  first: 24,
+  warn: 0.42,
+  stuck: 1.1,
+  leave: 1.9,
+  out: 176,
+};
 export const JOINT = { hp: 60, r: 13, out: 48, most: 2 };
 export interface Lance {
   /** Which finger. */
@@ -172,7 +194,8 @@ export class Flank {
       p.hit = Math.max(0, p.hit - dt * 7);
     }
     for (const o of this.holes) o.t += dt;
-    if (this.was === this.was) this.speed += (clamp((h.y - this.was) / dt, -100, 100) - this.speed) * Math.min(1, dt * 7);
+    if (this.was === this.was)
+      this.speed += (clamp((h.y - this.was) / dt, -100, 100) - this.speed) * Math.min(1, dt * 7);
     this.was = h.y;
     for (let i = 0; i < 4; i++) this.hurt[i] = Math.max(0, this.hurt[i] - dt * 5);
     this.skids = up && this.soft(0, h.y + 26) && !this.soft(0, h.y + 29) && h.y < END - 40;
@@ -189,7 +212,10 @@ export class Flank {
       const was = this.lure;
       this.lure += dt;
       if (was === 0) say('handNear', h.x - 120);
-      if (Math.floor((was - TAUNT.come) / 0.8) < Math.floor((this.lure - TAUNT.come) / 0.8) && this.lure < TAUNT.lure + 0.3)
+      if (
+        Math.floor((was - TAUNT.come) / 0.8) < Math.floor((this.lure - TAUNT.come) / 0.8) &&
+        this.lure < TAUNT.lure + 0.3
+      )
         say('beckon', h.x - 120, h.y + 80);
       /* It gives way before him, and always stays above. */
       if (h.y > this.from + TAUNT.bite && this.lure > TAUNT.come && alive) {
@@ -232,7 +258,8 @@ export class Flank {
         if (!touches(h, h.x, n.y, LANCE.r) && missed([n.y - h.y - 23], LANCE.r + 11, v => v) !== null)
           say('close', h.x, n.y);
       }
-      if (u >= 0 && u < LANCE.hurts && n.torn < 0 && touches(h, h.x, n.y, LANCE.r)) h.blow(h.x - 20, 'Claw from the side');
+      if (u >= 0 && u < LANCE.hurts && n.torn < 0 && touches(h, h.x, n.y, LANCE.r))
+        h.blow(h.x - 20, 'Claw from the side');
       const j = this.joint(n);
       if (j)
         for (const s of h.shots)

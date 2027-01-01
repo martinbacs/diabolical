@@ -18,6 +18,8 @@ export interface Cut {
   mis: Float32Array;
   on: Uint8Array;
   muzzle: [number, number];
+  /** of the far rifle, if he holds two */
+  other: [number, number] | null;
   hip: [number, number];
 }
 const gl = createGL(document.createElement('canvas')),
@@ -73,6 +75,7 @@ export function carve(p: Pose, part: Part, box: [number, number, number, number]
       mis: new Float32Array(N * 2),
       on: new Uint8Array(N),
       muzzle: s.muzzle,
+      other: s.other,
       hip: p.hip,
     };
   for (let i = 0; i < N; i++) {
