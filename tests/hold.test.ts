@@ -134,6 +134,12 @@ test('when the last finger lets go it is quiet first, nothing can hurt him, and 
   expect(w.finished).toBe(true);
   expect(w.hero.on).toBe('wall');
 });
-test('the other hand leaves time to move between its blows', () => {
+test('the last cord stands out only while the other hand comes, and that leaves time to move between its blows', () => {
+  const r = awake([0, 1, 2]),
+    he = { ...far(), x: 0, y: 0 } as any;
+  r.step(1 / 60, he, true, []);
+  expect(r.cord(r.fingers[3])).toEqual([]);
+  for (let i = 0; i < 600 && !r.nails.some(n => n.struck); i++) r.step(1 / 60, he, true, []);
+  expect(r.cord(r.fingers[3]).length).toBe(1);
   expect(OTHER.gap).toBeGreaterThan(0.5);
 });

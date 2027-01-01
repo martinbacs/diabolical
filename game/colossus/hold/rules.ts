@@ -25,7 +25,7 @@ export const SHAKE = 0.5;
 /** How far beside its own place a finger reaches. */
 export const SPAN = 132;
 /** Shots it takes to cut a cord, and how much of it one of its own nails cuts. */
-export const CUT = { hp: 24, last: 48, nail: 0.5, r: 12 };
+export const CUT = { hp: 24, last: 72, nail: 0.5, r: 12 };
 /** How much steeper the halo hangs the further from the middle it is held. */
 export const SAG = 0.16;
 /** What a stump throws up, and what runs down the halo from it. rise: seconds in the air, where it can be seen coming. */
@@ -276,7 +276,8 @@ export class Hold {
           const g = this.fingers[n];
           return !!g && !this.holds(g);
         }),
-        goal = this.holds(f) && (near || lone) ? 1 : 0;
+        /* the last one is strained when the giant leans on it to reach him */
+        goal = this.holds(f) && (lone ? this.nails.length : near) ? 1 : 0;
       if (goal && f.pull < 0.6 && f.pull + dt * 3.4 >= 0.6)
         say('cordTaut', this.mid(f, CORD[1]), this.high(f, CORD[1]));
       f.pull = clamp(f.pull + (goal ? 3.4 : -3) * dt, 0, 1);

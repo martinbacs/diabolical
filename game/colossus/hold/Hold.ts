@@ -646,16 +646,19 @@ export class Hold implements World {
       const u = this.flash.t,
         k = 1 - u / 0.5,
         { x, y } = this.flash;
-      /* each end curls up as it flies back */
-      for (const s of [-1, 1]) {
-        let [px, py] = [x + s * (4 + 60 * u), y + 4 + 40 * u],
-          a = 1.1 - 2.2 * u;
-        for (let i = 0; i < 9; i++) {
+      /* one end is thrown up and over, the other drops down the finger */
+      for (const [s, turn, bend, n] of [
+        [-1, 1.25, -0.24, 10],
+        [1, -0.25, -0.13, 7],
+      ]) {
+        let [px, py] = [x + s * (3 + 74 * u), y + 5 + (s < 0 ? 66 * u - 150 * u * u : -40 * u - 190 * u * u)],
+          a = turn - 1.5 * u;
+        for (let i = 0; i < n; i++) {
           const nx = px + s * 7 * cos(a),
             ny = py + 7 * sin(a);
-          G.stream(px, py, nx, ny, 2.8 * k * (1 - i * 0.09), 0, s + 2);
+          G.stream(px, py, nx, ny, 2.8 * k * (1 - i / (n + 2)), 0, s + 2);
           [px, py] = [nx, ny];
-          a += 0.1 + 0.07 * i * (1 + 2 * u);
+          a += bend * (1 + u) + 0.12 * sin(i * 1.9 + s);
         }
       }
       const q = this.show(x, y);
