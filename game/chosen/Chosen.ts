@@ -36,7 +36,7 @@ export class Chosen implements World {
   private begin(first = false) {
     const h = this.hero; this.scene = 'play'; this.t = 0; this.solids = solids(); this.coins = COINS.map(([x, y], i) => ({ x, y, vx: 0, vy: 0, t: 0, loose: false, r: 6, seed: i * .37 })); this.nails = []; this.bits = []; this.reaches = NESTS.filter(n => n.from <= this.run).map(n => { const p = pipeAt(n.pipe); return Arm.reach(p.x, p.top, n.from); });
     const at = this.half ? HALF_WAY : START; this.coming = STRUNG.filter(([c, r]) => r <= this.run && c * T > at + 120); this.strung = this.fallen.filter(x => Math.abs(x - at) > 70).map(x => Str.strung(this.born++, x, true)); this.stream = 3;
-    const c = this.counter; Object.assign(c, { mode: 'hang', t: 0, pain: 0, bank: 0, drip: 0, angry: 0, spits: 0, gap: 1.2, shown: this.score }); h.bounds = null; h.floor = (x, y) => this.floor(x, y); h.shots = []; h.rise(at, first ? T : 90); h.safe = 1; h.grounded = first; h.dir = 1; this.safe = at; this.cam = at + 90; c.x = this.cam + COUNT.x; c.y = this.high; this.lid = this.half ? 1 : .9; this.dark = 0; this.wait = 0; this.kit.clear();
+    const c = this.counter; Object.assign(c, { mode: 'hang', t: 0, pain: 0, bank: 0, drip: 0, angry: 0, spits: 0, gap: 1.2, shown: this.score }); h.bounds = null; h.floor = (x, y) => this.floor(x, y); h.shots = []; h.rise(at, first ? T : 90); h.safe = first ? 0 : 1; h.grounded = first; h.dir = 1; this.safe = at; this.cam = at + 90; c.x = this.cam + COUNT.x; c.y = this.high; this.lid = this.half ? 1 : .9; this.dark = 0; this.wait = 0; this.kit.clear();
   }
   /** Seconds since it all came apart, -1 before. */ get apart() { return this.scene === 'zero' ? this.t : this.scene === 'out' ? this.gone + this.t : -1; }
   private get high() { return this.run > 1 ? COUNT.low : COUNT.y; }
@@ -71,14 +71,14 @@ export class Chosen implements World {
   }
   /** There is nothing left to hold him by. */
   private nothing() {
-    const h = this.hero; this.scene = 'zero'; this.t = 0; this.last = this.cam; this.counter.shown = 0; this.halt.hold(this.still ? 0 : 22); this.jolt = 12; this.nails = []; this.coins = []; for (const s of this.strung) { s.mode = 'free'; s.t = -this.chance() * .5; } for (const q of this.reaches) { q.mode = 'torn'; q.t = 0; } this.burst(this.counter.x, this.counter.y, 24, 2, 150); this.say('countBreak', this.counter.x, this.counter.y); this.line = 'It has nothing left to hold you by'; h.safe = 9;
+    const h = this.hero; this.scene = 'zero'; this.t = 0; this.last = this.cam; this.counter.shown = 0; this.halt.hold(this.still ? 0 : 22); this.jolt = 12; this.nails = []; this.coins = []; for (const s of this.strung) { s.mode = 'free'; s.t = -this.chance() * .5; } for (const q of this.reaches) { q.mode = 'torn'; q.t = 0; } this.burst(this.counter.x, this.counter.y, 24, 2, 150); this.say('countBreak', this.counter.x, this.counter.y); this.line = 'It has nothing left to hold you by'; /* Nothing can hurt him any more, so he doesn't flicker either. */ h.safe = 0;
   }
   step(dt: number, keys: Keys, half: number) {
     const go = this.halt.pass(keys); if (!go) return; keys = go; this.events.length = 0; this.time += dt; this.t += dt; if (this.scene === 'play') this.seconds += dt; const h = this.hero; this.hurt = Math.max(0, this.hurt - dt * 3); this.jolt *= 1 - 7 * dt; this.knocked += dt; if (this.cheats.breath) h.stamina = 1;
     if (this.scene === 'out') { const beat = (t: number, kind: string) => { if (this.t >= t && this.t - dt < t) this.say(kind, 0); }; beat(.1, 'outPull'); beat(4.9, 'outFace'); beat(8.3, 'outSees'); beat(10.1, 'outDark'); this.heard.push(...this.events); return; }
     /* The first thing there is to see is him, and the block under his feet. */ if (this.scene === 'play') this.lid = this.t < .6 && !this.half ? .9 : Math.max(0, this.lid - dt * .9);
     const before = h.y, tied = this.scene === 'post'; this.walls(h); h.prey = this.soft().map(s => [s[0], s[1]]); h.update(dt, tied ? {} : keys, half, this.time); this.ceiling(h, before);
-    if (tied) { h.vx = 0; h.x += (POLE - 7 - h.x) * Math.min(1, dt * 8); h.safe = .2; }
+    if (tied) { h.vx = 0; h.x += (POLE - 7 - h.x) * Math.min(1, dt * 8); h.safe = 0; }
     this.follow(dt); for (const s of this.solids) { s.struck += dt; if (s.kind === 'eye') s.open += ((s.spent ? 1 : Math.abs(s.x0 + 12 - h.x) < 70 ? .55 : .08) - s.open) * Math.min(1, dt * 6); }
     for (const b of this.bits) { b.t += dt; b.vy -= 520 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; if (b.y < 3 && b.vy < 0 && onGround(b.x)) { b.vy *= -.32; b.vx *= .6; b.va *= .5; b.y = 3; } } this.bits = this.bits.filter(b => b.t < 1.6 && b.y > -60);
     this.shots(); this.foes(dt); this.money(dt); this.number(dt); this.pins(dt);
