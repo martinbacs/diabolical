@@ -4,7 +4,7 @@
 import { chromium } from 'playwright-core';
 const url = process.argv[2] ?? 'http://localhost:5199/', win = process.platform === 'win32', browser = await chromium.launch({ ...process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }, args: win ? ['--use-angle=d3d11-warp', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 /** The horde is brought over after the spider. Take this line away then, so that it counts too. */ const SMALL_LATER = false; let bad = 0, seen = 0;
-for (const [name, checkpoint] of [['small ones', 2], ['spider, closed', 5], ['spider, torn open', 6]]) {
+for (const [name, checkpoint] of [['small ones', 1], ['spider, closed', 4], ['spider, torn open', 5]]) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.on('pageerror', e => { console.log('FAIL', name, e.message); bad++; }); await page.goto(`${url}tests/pages/swarm.html?checkpoint=${checkpoint}`); await page.waitForSelector('body[data-ok]', { timeout: 240000 });
   const all = await page.evaluate(() => { go(9, 'bot', true); return hand(); }), him = all.hero;
   for (const who of ['spider', 'small']) { const h = all[who]; if (h.cells < 3000) continue; seen++; const why = [h.inside > .03 && `it changes inside his pixels (${h.inside}, at most .03)`, h.soft > him.soft * 1.5 + .05 && `its shading is too smooth (${h.soft}, his is ${him.soft})`, h.specks > him.specks + .05 && `it is too grainy (${h.specks}, his is ${him.specks})`].filter(Boolean); const late = who === 'small' && SMALL_LATER; if (why.length && !late) bad++; console.log(!why.length ? 'ok  ' : late ? 'LATER' : 'FAIL', name, why.join(', ') || JSON.stringify(h)); }
