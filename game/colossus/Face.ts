@@ -1,0 +1,50 @@
+// Draws the fight at the head: the face beside him, its fingers, the blood from its burst eye and the pieces it bites off. The rules are in CrownFight.ts; nothing here decides anything.
+import type { Mesh } from '../../engine/renderer/Deep'; import { Clear } from '../clear'; import { ease } from '../combat'; import * as Crown from './CrownFight'; import * as Giant from './giant'; import { add, onHalo, type V3 } from './space'; import { TILE } from './shape'; import { stand } from './Stalker'; import type { Blood } from '../Blood';
+const { sin, cos, atan2, acos, hypot, min, max, abs, exp } = Math; type P = [number, number];
+
+/** Where its face is: how far round the halo, how high, how near, and how it is turned. */
+interface Look { s: number; y: number; z: number; yaw: number; pitch: number; roll: number; k: number; jaw: number }
+/** Middle of each eye on its head, and how its slit is turned. */ const PITS: [V3, number, number][] = [[[-168, 45, 296], -.5, 1], [[168, 45, 296], .5, 1], [[0, 215, 312], Math.PI / 2, 1.16]];
+export class Face {
+  private chunks: { i: number; t: number; dir: number }[] = []; private was: boolean[] = []; private phase = -1; /** The eye that has burst, or -1. */ burst = -1; private t = 0;
+  step(f: Crown.Fight, dt: number) {
+    this.t += dt; if (this.phase < 0 ? f.phase > 0 : f.phase > 0 && this.phase === 0) this.burst = f.side < 0 ? 1 : 0; this.phase = f.phase; f.gone.forEach((g, i) => { if (g && this.was[i] === false) this.chunks.push({ i, t: 0, dir: f.side }); }); this.was = [...f.gone]; for (const c of this.chunks) c.t += dt; this.chunks = this.chunks.filter(c => c.t < 1.8);
+  }
+  /** end: seconds since it died. */
+  private look(f: Crown.Fight, end: number): Look {
+    const S = f.side, t = this.t, sunk = max(f.sunk, 1 - ease((f.t - .5) / 1.1), ease((end - .3) / 1.1)), pain = f.change > 0 ? ease(f.change / .8) * (1 - ease((f.change - 1.9) / .5)) : end > 0 ? 1 : 0, L = f.lunge, /** Hurt, it bows its head, so that the eye in its forehead comes down into the picture. */ bow = f.phase && !(this.old && f.phase === 1) ? (1 - L) * (f.phase === 1 ? ease(1 - f.change / 2.4) : 1) : 0, home = S * (322 - 10 * bow + 24 * f.rear + 7 * f.flinch), chew = L > .9 ? sin(t * 23) * 3 : 0;
+    const mix = (a: number, b: number) => a + (b - a) * L;
+    // At home it hangs behind the halo, so that it never hides him, and only its mouth comes over the edge when it bites.
+    return { s: mix(home, Crown.lips(f) + S * REACH), y: mix(140 - 46 * bow + 40 * f.rear, 128) + 5 * sin(t * .9) + chew + pain * 6 * sin(t * 41) - 520 * sunk, z: mix(-140, -45), yaw: -S * (.66 - .03 * L + .05 * sin(t * .7) - .25 * pain), pitch: .15 + .16 * bow - .13 * L - .24 * f.rear - .05 * f.flinch - .3 * pain + .03 * sin(t * 1.1) + chew * .006, roll: -S * (.05 * sin(t * .6) + .12 * pain * sin(t * 13)), k: mix(.45, .37), jaw: max(f.jaw, pain, .1 + .05 * sin(t * .8)) };
+  }
+  private on(q: Look, [x, y, z]: V3, low = 0): V3 { const cr = cos(q.roll), sr = sin(q.roll), cp = cos(q.pitch + low), sp = sin(q.pitch + low), cy = cos(q.yaw), sy = sin(q.yaw); x *= q.k; y *= q.k; z *= q.k; [x, y] = [x * cr - y * sr, x * sr + y * cr]; [y, z] = [y * cp - z * sp, y * sp + z * cp]; [x, z] = [x * cy + z * sy, z * cy - x * sy]; const h = onHalo(q.s); return add(add([h.p[0] + x, h.p[1] + y, h.p[2] + z], h.u, q.y), h.n, q.z); }
+  /** The eye he can hurt, in the world. */ eye(f: Crown.Fight): V3 { const [[x, y, z]] = PITS[this.which(f)]; return this.on(this.look(f, 0), [x, y, z + 40]); }
+  /** Which eye that is: the nearest at first; when that one is gone, the one in its forehead. */ which(f: Crown.Fight) { return f.phase === 0 ? f.side < 0 ? 1 : 0 : 2; }
+  /** The hole where its eye was, once it burns. */ hole(f: Crown.Fight): V3 | null { return this.form(f) === 1 && this.burst >= 0 ? this.on(this.look(f, 0), [this.burst ? 184 : -184, 44, 250]) : null; }
+  /** A finger on its way to its burst eye, or lying over it: down from its brow, its nail below the hole. It trembles while it squeezes. */
+  private clasp(f: Crown.Fight, i: number, p: Crown.Finger): Mesh {
+    const [rx, ry] = Crown.nail(f, i), dir = i < 3 ? -1 : 1, slot = Crown.hand(f).indexOf(i), q = onHalo(rx), h = onHalo(f.side * 180), k = p.hold, w = this.hole(f) ?? add(q.p, q.u, ry), t = this.t, away = f.side, rest = add(add(q.p, q.u, ry), q.n, 0), shake = f.squeeze * 2.2 * sin(t * 60 + i) + p.hurt * 2.4 * sin(t * 90), over = add(add(add(w, h.t, away * (-31 + 21 * slot) + shake), h.u, -22 + 7 * abs(slot - 1) + 5 * f.squeeze), h.n, 34 + 4 * slot);
+    const a = (-.42 + .2 * slot) * k * dir, m = (p: number, r: number): V3 => [h.t[0] * p + h.u[0] * r, h.t[1] * p + h.u[1] * r, h.t[2] * p + h.u[2] * r], size = .5 + .22 * k, arc = 60 * sin(Math.PI * k), at: V3 = add([rest[0] + (over[0] - rest[0]) * k, rest[1] + (over[1] - rest[1]) * k, rest[2] + (over[2] - rest[2]) * k], h.u, arc);
+    return { mesh: 'digit', model: Giant.place(at, m(dir * cos(a), sin(a)), m(-dir * sin(a), cos(a)), h.n, [size, size, size]), tile: 120, dim: 1 - .5 * k, keen: k > .6 ? .2 + .6 * p.hurt : 0 };
+  }
+  /** Between its teeth, in the world. */ mouth(f: Crown.Fight, end = 0): V3 { return this.on(this.look(f, end), [0, -150, 270]); }
+  /** Which of its three faces it wears: whole, broken open where its eye burst, or naked horn and teeth. The new one shows once the picture is covered. */ form(f: Crown.Fight) { return f.phase - +(this.old && f.phase > 0); } /** The picture has not covered it yet. */ old = false;
+  draw(f: Crown.Fight, clear: Clear, g: Blood, end: number): Mesh[] {
+    const q = this.look(f, end), out: Mesh[] = [], t = this.t, bite = f.attacks.find(a => a.kind === 'bite'), axis = (low = 0): [V3, V3, V3] => { const o = this.on(q, [0, 0, 0], low); return ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map(a => { const p = this.on(q, a, low); return [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; }) as [V3, V3, V3]; };
+    if (q.y > -330) {
+      const hot = min(1, .55 + .45 * f.heat + .4 * f.flinch), heat: Mesh['heat'] = [0, 1, 2].map(i => i === this.burst ? 0 : hot) as V3 & [number, number, number, number]; const form = this.form(f), bare = form === 2; heat![3] = form === 1 ? .62 + .1 * sin(t * 1.4) + .5 * f.squeeze + .3 * min(1, f.bare * 3) + .25 * f.flinch + .8 * max(0, f.jaw - .3) : .6; const up = Giant.place(this.on(q, [0, 0, 0]), ...axis()), flip = form === 1 && this.burst === 0 ? Giant.place(this.on(q, [0, 0, 0]), ...(([X, Y, Z]) => [[-X[0], -X[1], -X[2]], Y, Z] as [V3, V3, V3])(axis())) : up, low = Giant.place(this.on(q, Giant.HINGE), ...axis(q.jaw * .62)), head: Mesh[] = [[SKULLS[form], flip], ['fangs', up], ['jaw', low], ['tusks', low]].map(([mesh, model], i) => ({ mesh, model, heat, keen: .35, pale: bare && !(i % 2) ? .42 : form === 1 && !i ? -1 : 0 }) as Mesh);
+      PITS.forEach(([c, a, k], i) => { if (bare && i < 2 || form && i === this.burst) return; if (bare) k *= 1.22; const dead = i === this.burst, [X, Y, Z] = axis(), r = dead ? 0 : a, target = f.phase !== 1 && i === this.which(f) && f.change <= 0 && !f.won, v = dead ? 0 : target ? .85 + .15 * sin(t * 5) : .3; head.push({ mesh: dead ? 'wound' : 'ball', model: Giant.place(this.on(q, c), add([X[0] * cos(r), X[1] * cos(r), X[2] * cos(r)], Y, sin(r)), add([Y[0] * cos(r), Y[1] * cos(r), Y[2] * cos(r)], X, -sin(r)), Z, [k, k, k]), heat: [v, v, v, .6], tile: 90, keen: target ? .5 : .1 }); });
+      if (bite) { const u = bite.t - bite.warn; clear.threat(u < Crown.BITE.hurts ? ease(bite.t / .5) : .35, ...head.slice(0, 4)); if (u < 0) clear.shade([onHalo(Crown.middle(bite.lane)).p], 230 * -u / bite.warn, 40, ease(bite.t / .6)); }
+      out.push(...head);
+    }
+    f.fingers.forEach((p, i) => {
+      const dir = i < 3 ? -1 : 1; if (p.cut) { const u = p.cut; if (u < 1.5) { out.push({ mesh: 'digit', model: stand(p.at[1] ? p.at[0] : p.x, p.at[1] * .8 - 430 * u * u + 40 * u, 12 + 60 * u, -.9 * u * dir, dir, DIGIT), tile: 120 }); for (let j = 0; j < 11; j++) { const vx = 120 * sin(j * 2.4 + i) - dir * 20, vy = 150 + 90 * cos(j * 1.9); if (u < .9) g.drop((p.at[1] ? p.at[0] : p.x) + vx * u, 74 + p.at[1] * .3 + vy * u - 300 * u * u, vx, vy - 600 * u, 3 + (j * 1.3) % 4, j + i * 11); } } return; }
+      if (p.hold > .01) { out.push(this.clasp(f, i, p)); return; } const [x, y] = Crown.nail(f, i), u = p.t - p.warn, live = p.on && u < Crown.STAB.hurts, near = live ? ease(p.t / .4) : 0, grow = p.on ? u < 0 ? ease(p.t / (p.warn * .5)) : 1 - ease((u - Crown.STAB.stuck * Crown.BEAT) / Crown.STAB.lift) : 0, end1 = end > 0 || f.sunk > 1 ? 400 * ease(end) : 0, m: Mesh = { mesh: 'digit', model: stand(x + p.hurt * 2.4 * sin(t * 90), y - end1, 0, (p.on ? .1 * max(0, y / 120) : 0) * dir, dir, .5 + (DIGIT - .5) * grow), tile: 120, keen: Crown.stuck(p) ? .22 + .6 * p.hurt : 0 };
+      if (near) { clear.threat(near, m); if (u > -.75) clear.shade([onHalo(p.x).p], y, Crown.STAB.r + 5, near); } out.push(m);
+    });
+    for (const c of this.chunks) out.push({ mesh: 'halo', model: stand(c.i * TILE - 3 * TILE + TILE / 2, -26 - 330 * c.t * c.t, 20 + 30 * c.t, c.t * .9 * c.dir, 1, .8, -TILE * .4), tile: 120 });
+    return out;
+  }
+}
+const SKULLS = ['skull', 'skull-torn', 'skull-bare'];
+/** From the front of its mouth to the middle of its head. */ export const REACH = 77; const DIGIT = .85;

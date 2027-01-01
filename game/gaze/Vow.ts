@@ -32,8 +32,14 @@ export function vow(p: Pose): Mesh[] {
     for (const f of [1, -1]) put('w-door', on([1.6, HEART[1]]), lean, 7.4 * f, open * 1.9 * f, f < 0);
     const arm = (b: Blow, solid: number, pale: number) => { const H = mix(hand(b, p.u, t), [10, 4], ease(dead * 2)), S = on(SHOULDER), h: V = [H[0] + base[0], H[1] + (p.u ? 0 : bob)], q = (k: number) => along(b, p.u, S, h, k), n = 9; let a: V = S, turn = 0; for (let j = 1; j <= n; j++) { const e = q(j / n), l = hypot(e[0] - a[0], e[1] - a[1]); turn = atan2(e[1] - a[1], e[0] - a[0]) + PI / 2; put('w-link', a, turn, 4, 0, false, max(.45, l / 8), solid, pale); a = e; }
       const aim = b === 'fire' ? 1.25 : b === 'clasp' ? PI / 2 : p.u < 1 ? PI * .55 : .25; put('w-hand', h, turn + (aim - turn) * ease(p.u * 3) * (p.u > 2 ? 3 - p.u : 1), 4, b === 'fall' ? 0 : .5, false, 1, solid, pale, 1.45); };
-    if (p.u === 0 || p.told >= 1 || dead) arm(p.blow, 1, 0); else for (const b of BLOWS) arm(b, b === p.blow ? .3 + .7 * p.told : .3 * (1 - p.told), 1 - p.told);
+    if (p.u === 0 || p.told >= 1 || dead) arm(p.blow, 1, 0); else if (p.told > .02) arm(p.blow, .25 + .75 * p.told, 1 - p.told);// Until then its arms are waves, see arms().
   }
+  return out;
+}
+/** Its arms while nobody knows which blow it is: all three, for both halves, from shoulder to hand, in the world. k: how much of each is left. */
+export function arms(p: Pose): { line: V[]; k: number }[] {
+  if (!p.u || p.told >= 1 || p.dead) return []; const t = p.time ?? 0, out: { line: V[]; k: number }[] = [], bob = 2 * sin(t * 1.1);
+  for (const d of [1, -1]) for (const b of BLOWS) { const S: V = [SHOULDER[0], SHOULDER[1] + bob], h = hand(b, p.u, t); out.push({ line: [0, 1, 2, 3, 4, 5, 6].map(i => { const q = along(b, p.u, S, h, i / 6); return [p.x + d * (q[0] - APART), p.y + q[1]] as V; }), k: 1 - p.told }); }
   return out;
 }
 /** Where the fire along the ground is now, in the world, for the drawing. */ export function flames(p: Pose): number[] { const d = run(p); return d === null || p.told < 1 ? [] : [p.x - APART + d, p.x + APART - d]; }

@@ -5,7 +5,7 @@ import { THEMES, lin, rgb } from './levels/themes'; import { Limbs, MATS } from 
 const cache: Record<string, Colours> = {};
 export function colours(theme: string): Colours {
   const t = THEMES[theme]; const pal = [...t.palette, ...t.palette.slice(0, 16)].slice(0, 40).flatMap(rgb);
-  return cache[theme] ??= { hazeIn: lin(t.hazeIn), hazeOut: lin(t.hazeOut), amb: lin(t.amb), smoke: lin(t.smoke), fire: lin(t.fire), veinA: lin(t.veins[0]), veinB: lin(t.veins[1]), vignette: lin(t.vignette).map(v => v * 1.5), dust: new Float32Array(t.dust.flatMap(lin)), palette: new Float32Array(pal), sky: t.sky, win: t.win, mats: new Float32Array(MATS.flatMap(lin)) };
+  return cache[theme] ??= { hazeIn: lin(t.hazeIn), hazeOut: lin(t.hazeOut), amb: lin(t.amb), smoke: lin(t.smoke), fire: lin(t.fire), ...(t.blood ? { blood: lin(t.blood) } : {}), veinA: lin(t.veins[0]), veinB: lin(t.veins[1]), vignette: lin(t.vignette).map(v => v * 1.5), dust: new Float32Array(t.dust.flatMap(lin)), palette: new Float32Array(pal), sky: t.sky, win: t.win, mats: new Float32Array(MATS.flatMap(lin)) };
 }
 export class Encounter {
   time = 0; player = new Hero(); hurt = 0; cam = 0; pointer: [number, number] | null = null; onHit: (x: number, y: number) => void = () => {}; private limbs = new Limbs(); readonly marks = new Marks(); private targets: [number, number, number][] = []; readonly ground = 42;

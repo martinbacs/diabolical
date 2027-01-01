@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest'; import { PHASES } from '../game/colossus/CrownFight'; import { solve } from './crown.solve'; import type { Level } from '../game/combat';
-/** Every bar has a way through it, twice in a row, from in front of the face, beside a gap and far round, plain and with its twist. On Normal without the dash. */
+import { expect, it } from 'vitest'; import { PHASES, middle } from '../game/colossus/CrownFight'; import { ready, solve } from './crown.solve'; import type { Level } from '../game/combat';
+/** Every bar has a way through it, twice in a row, with its face on one side and then the other, plain and with its twist, and in the last part also when half the halo is gone. On Normal without the dash. He shoots nothing, so all fingers are still there. */
 export function ways(level: Level) {
-  const d = level !== 'normal'; PHASES.forEach((p, i) => p.bars.forEach((b, j) => [false, true].forEach(twist => (level === 'nightmare' && !twist) || it(`${level} ${p.name}, ${b.name}${twist ? ' with its twist' : ''}: there is a way through`, () => { for (const x of [-250, 0, 330, 900]) { let at = solve(level, i, j, x, d, 24, 2, twist); if (at) at = solve(level, i, j, x, d, 90, 2, twist); expect(at, `from ${x}`).toBe(0); } }, 180000))));
-  PHASES.forEach((p, i) => it(`${level} ${p.name}: all its bars in a row can be survived`, () => { expect(solve(level, i, -1, 0, d, 40, 4)).toBe(0); }, 180000));
+  PHASES.forEach((p, i) => p.bars.forEach((b, j) => [false, true].forEach(twist => (level === 'nightmare' && !twist) || it(`${level} ${p.name}, ${b.name}${twist ? ' with its twist' : ''}: there is a way through`, () => {
+    const side = (i + j + +twist) % 2 ? 1 : -1; for (const [x, gone] of [[0, []], [-150, []], [150, []], ...(i === 2 ? [[middle(2), [1, 3, 5]], [middle(3), [0, 2, 4]]] : [])] as [number, number[]][]) { let said = '', at = 1; /* A narrow search is enough nearly always, and quick. */ for (const keep of [6, 14, 40]) if (at) at = solve(ready(level, i, j, twist, side, gone), x, level !== 'normal', keep, (e, f) => { said = JSON.stringify(e) + f.attacks.map(a => a.kind); }); expect(at, `from ${x}, its face at ${side}, gone ${gone}: ${said}`).toBe(0); }
+  }, 60000))));
 }

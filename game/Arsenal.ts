@@ -11,7 +11,7 @@ export interface Field {
 }
 export class Arsenal {
   drops: Drop[] = []; nukes = NUKE.start; /** Seconds since he set one off, or null. */ bomb: number | null = null; /** Where its ring starts: his chest as it lands. */ at: [number, number] = [0, 0]; bursts: { x: number; y: number; t: number }[] = []; /** Counts up whenever what he holds changes. */ news = 0; /** Admin mode: they never run out. */ endless = false;
-  private luck = DROPS.chance; private pause = 1; private s: number; private was: Keys = {}; private quiet: Record<string, number> = {};
+  private luck = DROPS.chance; private pause = 1; private s: number; private was: Keys = {}; private quiet: Record<string, number> = {}; /** How long each gun has been firing without a pause, 0..1. */ private burst: Record<string, number> = {}; private shots = 0;
   constructor(private hero: Hero, seed = 1) { this.s = seed >>> 0 || 1; }
   /** 0..1, from the seed. */ private chance() { let t = this.s = this.s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   has(w: Thing) { return this.hero.weapons.some(q => q?.id === w); }
@@ -29,8 +29,8 @@ export class Arsenal {
     const lie = (w: Thing) => this.has(w) || this.drops.some(d => d.what === w), guns = GUNS.filter(w => !lie(w)); this.leave(this.chance() < DROPS.nuke && this.nukes < NUKE.most || !guns.length ? 'nuke' : guns[Math.floor(this.chance() * guns.length)], x, y); return true;
   }
   step(dt: number, keys: Keys, f: Field) {
-    const h = this.hero, tap = (k: 'swap' | 'nuke') => !!keys[k] && !this.was[k], say = (kind: string, x = h.x, y = h.y) => f.events.push({ kind, x, y }), swap = tap('swap'), nuke = tap('nuke'), alive = h.state !== 'dead'; this.was = { swap: keys.swap, nuke: keys.nuke }; this.pause -= dt; if (this.endless) this.nukes = NUKE.most; 
-    for (const k in this.quiet) this.quiet[k] -= dt; for (const q of h.fired) if (!(this.quiet[q.gun.sound] > 0)) { say(q.gun.sound); this.quiet[q.gun.sound] = q.gun.every ?? .02; }
+    this.hero.duel = !f.drops; const h = this.hero, tap = (k: 'swap' | 'nuke') => !!keys[k] && !this.was[k], say = (kind: string, x = h.x, y = h.y) => f.events.push({ kind, x, y }), swap = tap('swap'), nuke = tap('nuke'), alive = h.state !== 'dead'; this.was = { swap: keys.swap, nuke: keys.nuke }; this.pause -= dt; if (this.endless) this.nukes = NUKE.most; 
+    for (const k in this.quiet) this.quiet[k] -= dt; for (const k in this.burst) this.burst[k] = Math.max(0, this.burst[k] - dt * .85); for (const q of h.fired) if (!(this.quiet[q.gun.sound] > 0)) { const { sound, hush, gap } = q.gun; if (hush) { const b = this.burst[sound] ?? 0; f.events.push({ kind: sound, x: h.x, y: h.y, level: (1 - (1 - hush) * b) * [1, .84, .94, .8, .9][this.shots++ % 5] }); this.burst[sound] = Math.min(1, b + gap * 1.7); } else say(sound); this.quiet[q.gun.sound] = q.gun.every ?? .02; }
     if (f.drops && alive) for (const e of [...f.events]) if (e.kind === 'enemyDie' && this.fell(e.x, e.y)) say('weaponDrop', e.x, e.y);
     // Missiles that struck something burst there, and hurt what stands beside it.
     for (const s of h.shots) if (s.dead && s.gun?.blast && !s.burst) { s.burst = true; const [r, harm] = s.gun.blast; this.bursts.push({ x: s.x, y: s.y, t: 0 }); say('rocketBoom', s.x, s.y); f.blast(s.x, s.y, r, harm); } else if (s.dead && s.gun?.turn && !s.burst) { s.burst = true; say('seekerHit', s.x, s.y); }
@@ -42,6 +42,6 @@ export class Arsenal {
     if (alive) for (const d of [...this.drops]) if (d.t > .35 && Math.abs(d.x - h.x) < DROPS.reach && Math.abs(d.y - h.y) < 34) { if (d.what === 'nuke') { if (this.nukes >= NUKE.most) continue; this.nukes++; say('nukeTake'); } else if (h.weapons[1] || this.has(d.what)) continue; else { this.give(1, d.what); say('weaponTake'); } this.drops.splice(this.drops.indexOf(d), 1); this.news++; }
     const q = swap ? this.near : null; if (q) { const hand = this.hand, old = h.weapons[hand]; this.drops.splice(this.drops.indexOf(q), 1); this.give(hand, q.what as Gun); if (old) this.leave(old.id, q.x, q.y + 4, true, q.stays); say('weaponTake'); }
     if (nuke && alive && f.live && this.bomb === null) { if (this.nukes > 0) { this.nukes--; this.news++; this.bomb = 0; h.ward = Math.max(h.ward, NUKE.draw + NUKE.ward); say('nukeDraw'); } else say('dry'); }
-    if (this.bomb !== null) { const t = this.bomb; this.bomb += dt; if (t < NUKE.draw && this.bomb >= NUKE.draw) { this.at = [h.x, h.y + 24]; say('nuke'); f.nuke(); } if (this.bomb > NUKE.draw + NUKE.lasts) this.bomb = null; }
+    if (this.bomb !== null) { const t = this.bomb, heard = NUKE.draw - NUKE.weight; this.bomb += dt; if (t < heard && this.bomb >= heard) say('nuke'); if (t < NUKE.draw && this.bomb >= NUKE.draw) { this.at = [h.x, h.y + 24]; say('nukeLand'); f.nuke(); } if (this.bomb > NUKE.draw + NUKE.lasts) this.bomb = null; }
   }
 }

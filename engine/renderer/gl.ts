@@ -25,8 +25,8 @@ export class Program {
   }
   /** False while the browser is still compiling in the background. Asking never makes the page wait. */
   ready(ext: { COMPLETION_STATUS_KHR: number } | null) { return !!this.info || !ext || !!this.gl.getProgramParameter(this.p, ext.COMPLETION_STATUS_KHR); }
-  /** Finishes the link now, so the cost lands in loading and not in the first frame. */
-  warm() { if (!this.info) this.finish(); }
+  /** Finishes the link now and draws with it once, out of sight. Many drivers only build the real thing at the first drawing call, which would otherwise be a stutter in the middle of a fight. */
+  warm() { if (this.info) return; this.finish(); rehearse(this.gl, this.p, this.f); }
   // Checked on first use, so the browser can compile every program in parallel.
   private finish() {
     const { gl, p } = this;
@@ -49,6 +49,12 @@ export class Program {
   }
 }
 
+/** Two tiny pictures to rehearse on: with one layer, and with three. */ const stages = new WeakMap<GL, [Target, Target]>();
+function rehearse(gl: GL, p: WebGLProgram, f: WebGLShader) {
+  let s = stages.get(gl); if (!s) stages.set(gl, s = [new Target(gl, [gl.RGBA16F]), new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8])]); const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null, many = /layout\s*\(\s*location\s*=\s*1\s*\)\s*out/.test(gl.getShaderSource(f) ?? '');
+  s[many ? 1 : 0].size(2, 2).bind(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null); gl.useProgram(p); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
 // A render target that reallocates only when its size changes.
 export class Target {
   w = 0; h = 0; tex: WebGLTexture[] = []; private fb: WebGLFramebuffer; private rb: WebGLRenderbuffer | null = null;
@@ -66,6 +72,7 @@ export class Target {
     gl.drawBuffers(this.formats.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); this.clear(); return this;
   }
   bind(): this { this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.fb); this.gl.viewport(0, 0, this.w, this.h); return this; }
+  /** To copy out of. */ read() { this.gl.bindFramebuffer(this.gl.READ_FRAMEBUFFER, this.fb); this.gl.readBuffer(this.gl.COLOR_ATTACHMENT0); }
   clear(): this { const { gl } = this; this.bind(); this.formats.forEach((_, i) => gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0])); if (this.depth) gl.clearBufferfv(gl.DEPTH, 0, [1]); return this; }
   dispose(all = true) { this.tex.forEach(t => this.gl.deleteTexture(t)); this.tex = []; if (this.rb) this.gl.deleteRenderbuffer(this.rb); this.rb = null; if (all) this.gl.deleteFramebuffer(this.fb); }
   get res(): [number, number] { return [this.w, this.h]; }
