@@ -1,6 +1,6 @@
 // The living air of the Saint's hall: what stirs it, that it changes nothing in the game itself, and that Direct3D can take its shaders.
 import { expect, it } from 'vitest'; import { readFileSync } from 'node:fs';
-import { Run } from '../game/Run'; import { DEFAULTS } from '../engine/renderer/settings'; import { bot } from './bot';
+import { Run } from '../game/Run'; import { Colossus } from '../game/colossus/Colossus'; import { climber } from './climber'; import { DEFAULTS } from '../engine/renderer/settings'; import { bot } from './bot';
 it('is there from the start', () => { expect([DEFAULTS.living, DEFAULTS.shreds]).toEqual([1, 1]); });
 it('is stirred by a dash and by shots in the hall, and not there on the road', () => {
   const run = new Run('normal', { saint: true }); for (let i = 0; i < 200; i++) run.step(1 / 60, {}, 192); run.frame(DEFAULTS, 192); run.step(1 / 60, { right: true, dash: true, strike: true }, 192);
@@ -15,6 +15,10 @@ it('lights the road only where something burns', () => {
   const run = new Run('normal', { checkpoint: 6 }); let most = 0, none = 0; for (let i = 0; i < 480; i++) { run.step(1 / 60, bot(run, i), 192); run.health = run.max; const f = run.frame(DEFAULTS, 192), b = f.blaze!; expect(b.every(q => [q.x, q.y, q.k, ...q.color].every(Number.isFinite))).toBe(true); expect(f.dim).toBeLessThanOrEqual(.36); most = Math.max(most, ...b.map(q => q.k)); }
   const calm = new Run('normal', { checkpoint: 1 }); for (let i = 0; i < 480; i++) { calm.step(1 / 60, bot(calm, i), 192); calm.health = calm.max; const f = calm.frame(DEFAULTS, 192); if (!f.blaze!.length) { none++; expect(f.dim).toBe(0); } }
   expect(most).toBeGreaterThan(.8); expect(none).toBeGreaterThan(0);
+});
+it('lights the chest with the heart, and nothing else of act 2', () => {
+  const fight = new Colossus('normal', { heart: 1 }); let most = 0; for (let i = 0; i < 700; i++) { fight.step(1 / 60, climber(fight, i), 192); fight.health = fight.max; if (i % 5) continue; const f = fight.frame(DEFAULTS, 192), b = f.blaze ?? []; expect(b.every(q => [q.x, q.y, q.z, q.reach, q.wide, q.k, ...q.color].every(Number.isFinite))).toBe(true); expect(f.dim ?? 0).toBeLessThanOrEqual(.38); most = Math.max(most, b.length); }
+  expect(most).toBeGreaterThan(1); expect(new Colossus('normal', { checkpoint: 0 }).frame(DEFAULTS, 192).blaze).toBeUndefined();
 });
 it('breaks pieces off what is hit, and all of what dies', () => {
   const run = new Run('normal', { checkpoint: 1 }), seen: number[] = []; run.onShred = s => { expect([s.x, s.y, s.r, s.n, s.power].every(Number.isFinite)).toBe(true); seen.push(s.stone ?? 0); }; for (let i = 0; i < 240; i++) { run.step(1 / 60, bot(run, i), 192); run.health = run.max; }
