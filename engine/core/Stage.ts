@@ -5,8 +5,8 @@ import { HERO } from '../../game/player/sheet';
 import { CARVINGS, FILES } from '../../game/carvings';
 import { Encounter } from '../../game/Encounter';
 import type { Keys } from '../../game/player/Hero';
+import { Pace, STEP } from './Pace';
 
-const STEP = 1 / 60;
 const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'strike', KeyX: 'strike', KeyB: 'strike2', KeyI: 'strike2', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'hold', KeyQ: 'hold', KeyE: 'claw', KeyU: 'claw', KeyR: 'swap', KeyG: 'nuke' };
 
 /** Anything a stage can run: the first encounter, a scrolling zone, a boss room. */
@@ -28,7 +28,7 @@ export class Stage {
   // Where the pointer is on the page, and whether it was used more recently than the arrow or fire keys.
   private spot: [number, number] | null = null; private mouse = false;
   /** Mouse buttons now down that began on the stage. */ private buttons = 0; private fired = false;
-  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
+  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private pace = new Pace(); private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
@@ -77,7 +77,7 @@ export class Stage {
     // One long frame (a scene change, another program) must not cost a fast machine its detail, so it counts as 40 ms at most; a machine that is slow all the time still shows.
     this.ms += (Math.min(gap, 40) - this.ms) * .05; this.adapt(Math.min(gap, 200));
     const w0 = this.world, at = w0.pointer = this.spot && this.toWorld(this.spot); this.keys.aim = at && this.mouse ? w0.aim(at) : null;
-    if (!this.paused && this.frozen) { this.debt = 0; for (; this.nudge > 0; this.nudge--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; } } else if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
+    if (!this.paused && this.frozen) { this.pace.clear(); for (; this.nudge > 0; this.nudge--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; } } else if (!this.paused) for (let n = this.pace.steps(gap, look.speed); n > 0; n--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; }
     this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality);
   };
   /** Allows the full chosen resolution again and climbs towards it. */
