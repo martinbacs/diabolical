@@ -2,8 +2,7 @@
 import type { Shape } from '../admin/shapes';
 import { cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
 import type { Swarm } from './Swarm';
-import { DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, spike } from './boss/Spider';
-import { DANCE } from './boss/harp';
+import { DANCE, DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, spike } from './boss/Spider';
 const { sin, cos } = Math,
   LONG = 420;
 /** How wide a blow is for the point he stands on, and how high he must be to be over it. */
@@ -84,31 +83,29 @@ export function dangers(w: Swarm): Shape[] {
       else if (f.act === 'coil' && (f.dx || f.dz)) lane(name, f.x, f.z, f.dx, f.dz, f.kind === 'ram' ? 285 : 70, k.r);
     }
   if (!s) return out;
-  if (s.act === 'play' && s.harp) {
-    const h = s.harp;
-    out.push({
-      name: 'The edge of its web',
-      by: 'feet',
-      circle: [h.x, h.z, DANCE.rim + 300],
-      hole: DANCE.rim,
-      coming: h.beats < -1,
-    });
-    h.keys.forEach(([tight, hits], i) => {
+  if (s.act === 'play')
+    s.keys.forEach(([tight, hits], i) => {
       if (!tight && hits < 1) return;
-      const { a, c } = h.rays[i],
-        k = DANCE.glow * 1.277,
-        p = (u: number, l: number): [number, number] => [
-          h.x + (c + u) * cos(a) + l * sin(a),
-          h.z - (c + u) * sin(a) + l * cos(a),
-        ];
-      out.push({
-        name: 'A strand it plays',
-        by: 'feet',
-        area: [p(-k, -DANCE.rim), p(k, -DANCE.rim), p(k, DANCE.rim), p(-k, DANCE.rim)],
-        coming: hits < 1,
-      });
+      const way = i < 3 ? 0 : 1,
+        a = DANCE.way + (way * Math.PI) / 2,
+        mid = Math.round(((w.x - s.harp[0]) * cos(a) - (w.z - s.harp[1]) * sin(a)) / DANCE.wide),
+        along = (w.x - s.harp[0]) * sin(a) + (w.z - s.harp[1]) * cos(a);
+      for (let n = mid - 7; n <= mid + 7; n++)
+        if (((n % 3) + 3) % 3 === i % 3) {
+          const c = n * DANCE.wide,
+            p = (u: number, l: number): [number, number] => [
+              s.harp[0] + u * cos(a) + (along + l) * sin(a),
+              s.harp[1] - u * sin(a) + (along + l) * cos(a),
+            ],
+            h = DANCE.half;
+          out.push({
+            name: 'A strand it plays',
+            by: 'feet',
+            area: [p(c - h, -260), p(c + h, -260), p(c + h, 260), p(c - h, 260)],
+            coming: hits < 1,
+          });
+        }
     });
-  }
   if (s.act === 'stomp')
     for (let r = 20; r < 300; r += 18)
       for (let n = 0; n < 72; n++) {
@@ -142,6 +139,5 @@ export const weak = (w: Swarm): [number, number, number][] => [
     .filter(f => f.hp > 0 && Math.hypot(f.x - w.x, f.z - w.z) < 300)
     .map(f => [f.x, f.z, KINDS[f.kind].r] as [number, number, number]),
   ...(w.spider?.young.map(y => [y.x, y.z, YOUNG.r + 1] as [number, number, number]) ?? []),
-  ...(w.spider?.act === 'play' ? (w.spider.harp?.targets ?? []) : []),
   ...(w.spider && !w.spider.shut ? w.spider.targets : []),
 ];

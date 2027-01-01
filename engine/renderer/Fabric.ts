@@ -20,7 +20,7 @@ import { BeastPass, type Beast } from './Beast';
 import type { Loaded } from './Deep';
 /** data: per point its height, light, danger and how torn it is. at: the first cell and how wide a cell is. imps: twelve numbers each, the farthest first; the first `behind` of them stand behind him. */
 const NONE = [0, 0, 0, 0],
-  RAYS = new Array(64).fill(0),
+  KEYS = new Array(12).fill(0),
   DARK = new Array(16).fill(1e5),
   four = (a: number[] = []) => [...a, ...new Array(16).fill(0)].slice(0, 16);
 export interface Fabric {
@@ -45,11 +45,10 @@ export interface Fabric {
   strands?: number[];
   /** For each: how bright, how hot, how far it trembles, nothing. */
   taut?: number[];
-  /** Her harp: see harp() in cloth.frag.glsl. lane: x, z, how much of it, how wide. rays, knots: sixteen times four. */
+  /** Her harp: see harp() in cloth.frag.glsl. lane: x, z, way, how much of it. keys: six times two. */
   harp?: {
     lane: number[];
-    rays: number[];
-    knots: number[];
+    keys: number[];
   };
   /** What gets out between them before it breaks. */
   leak?: number;
@@ -404,8 +403,7 @@ export class Weaver {
       uStrand: four(f.strands),
       uTaut: four(f.taut),
       uLane: f.harp?.lane ?? NONE,
-      uRay: f.harp?.rays ?? RAYS,
-      uKnot: f.harp?.knots ?? RAYS,
+      uKey: f.harp?.keys ?? KEYS,
       uEmber: f.ember ?? 0,
       uWeb: web,
       uEye: f.field.eye,
