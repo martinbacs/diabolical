@@ -52,6 +52,15 @@ export class AudioEngine {
     return true;
   }
 
+  private held = new Map<string, { source: AudioBufferSourceNode; gain: GainNode; level: number }>();
+  /** Keeps a repeating sound at a level, for as long as the level is above 0. Call it as often as the level changes. */
+  hold(name: string, level: number) {
+    const e = this.effects.get(name), c = this.ctx, t = c.currentTime, v = Math.min(1, Math.max(0, level)); let h = this.held.get(name); if (!h && (v < 0.01 || !e?.spec.loop || c.state !== 'running')) return;
+    if (v < 0.01) { h!.gain.gain.setTargetAtTime(0, t, 0.1); h!.source.stop(t + 0.6); this.held.delete(name); return; }
+    if (!h) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = e!.takes[0].buffer; s.loop = true; s.loopStart = e!.spec.loop![0]; s.loopEnd = e!.spec.loop![1]; g.gain.value = 0; s.connect(g); g.connect(this.buses[e!.spec.bus ?? 'effects']); s.onended = () => g.disconnect(); s.start(t, s.loopStart); this.held.set(name, h = { source: s, gain: g, level: 0 }); }
+    if (Math.abs(v - h.level) > 0.01) { h.level = v; h.gain.gain.setTargetAtTime(v, t, 0.08); }
+  }
+  letGo() { for (const n of [...this.held.keys()]) this.hold(n, 0); }
   /** Fades out every voice of a sound. */
   stop(name: string, fade = 0.12) { const e = this.effects.get(name), t = this.ctx.currentTime; if (!e) return; for (const [s, g] of e.live) { g.gain.setTargetAtTime(0, t, fade / 3); s.stop(t + fade * 1.5); } e.live.clear(); }
 
