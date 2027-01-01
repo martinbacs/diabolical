@@ -49,7 +49,7 @@ void main() {
   float held = stuck * smoothstep(26.0, 12.0, ds);
   Form F = none();
   if (max(uOld.x, uNew.x) > 0.5 && k < 1.0) {
-    F = become(home, uHero.xy);
+    F = become(home);
     F.on *= 1.0 - k;
     F.blade *= 1.0 - k;
     F.lift *= 1.0 - k;

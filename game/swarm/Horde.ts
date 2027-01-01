@@ -11,8 +11,6 @@ export type Kind = 'gnaw' | 'stilt' | 'ram' | 'knot' | 'cow' | 'king' | 'shade' 
 export interface Foe {
   /** A hole took it: nothing of it is left to lie about. */
   lost?: boolean;
-  /** The last blow it took, [x, z]: what is left of it is thrown that way. Only its direction counts. */
-  blow?: [number, number];
   id: number;
   kind: Kind;
   x: number;
@@ -38,8 +36,12 @@ export interface Foe {
   /** what the reaper is about to do, and how many times it has */
   way?: 'slash' | 'pounce' | 'call';
   turn?: number;
+  /** a crawler that comes from afar: it crouches, its tail bends back, and it shoots forward */
+  long?: boolean;
   /** a hunter that has left the circle and comes for him */
   out?: boolean;
+  /** The blow that hit it last: which way it throws the body, and how hard, units a second. */
+  blow?: [number, number];
 }
 export interface Bolt {
   x: number;
@@ -107,7 +109,7 @@ export const KINDS: Record<
 > = {
   gnaw: { hp: 0.75, r: 6, slow: 52, fast: 96, rise: 0.5, split: 7, ring: 36 },
   stilt: { hp: 2.5, r: 7, slow: 40, fast: 34, rise: 0.7, split: 1e9, ring: 48 },
-  shade: { hp: 1.5, r: 7, slow: 46, fast: 74, rise: 0.75, split: 11, ring: 38 },
+  shade: { hp: 1.1, r: 7, slow: 46, fast: 94, rise: 0.55, split: 11, ring: 38 },
   /* the one that takes a while: worth it, for its death clears everything round it */ ram: {
     hp: 48,
     r: 14,
@@ -117,11 +119,36 @@ export const KINDS: Record<
     split: 1e9,
     ring: 118,
   },
-  cow: { hp: 7, r: 12, slow: 34, fast: 50, rise: 0.5, split: 1e9, ring: 46 },
-  king: { hp: 110, r: 19, slow: 30, fast: 42, rise: 0.6, split: 1e9, ring: 130 },
-  reaper: { hp: 150, r: 17, slow: 0, fast: 50, rise: 1.5, split: 1e9, ring: 130 },
-  hunter: { hp: 16, r: 11, slow: 92, fast: 64, rise: 0.8, split: 1e9, ring: 50 },
+  cow: { hp: 4.5, r: 12, slow: 34, fast: 50, rise: 0.5, split: 1e9, ring: 46 },
+  king: { hp: 90, r: 19, slow: 30, fast: 42, rise: 0.6, split: 1e9, ring: 130 },
+  reaper: { hp: 110, r: 17, slow: 0, fast: 50, rise: 1.5, split: 1e9, ring: 130 },
+  hunter: { hp: 9, r: 11, slow: 92, fast: 64, rise: 0.8, split: 1e9, ring: 50 },
   knot: { hp: 16, r: 13, slow: 0, fast: 0, rise: 1.1, split: 1e9, ring: 60 },
+};
+/** What a blow does to bodies. hits: how hard a shot pushes one that lives. throws: how hard it throws one that dies. Whoever stands behind it, within `far`, is hit by the body: shoved as hard as `shoves` says and out of step for `reels` seconds, so a crowd opens where he shoots into it. through: a shot that has killed flies on with what is left of it, if that is more than this. */
+export const IMPACT = {
+  hits: { gnaw: 95, shade: 95, stilt: 40, cow: 62, hunter: 46, ram: 8, king: 0, reaper: 0, knot: 0 } as Record<
+    Kind,
+    number
+  >,
+  throws: {
+    gnaw: 210,
+    shade: 230,
+    stilt: 130,
+    cow: 165,
+    hunter: 185,
+    ram: 40,
+    king: 50,
+    reaper: 50,
+    knot: 0,
+  } as Record<Kind, number>,
+  far: 40,
+  shoves: { gnaw: 210, shade: 210, stilt: 60, cow: 120, hunter: 80, ram: 0, king: 0, reaper: 0, knot: 0 } as Record<
+    Kind,
+    number
+  >,
+  reels: 0.32,
+  through: 0.4,
 };
 /** One ladder for the whole act. He is 41 high. The crawlers are half of that, nothing in the hunt is taller than he is but what leads a part, and the spider is the biggest of all. */
 export const SIZES: Record<Kind, number> = {
@@ -148,6 +175,20 @@ export const RING_SPEED = 236,
     lasts: 0.3,
     rest: 0.8,
   },
+  /** Or it charges, from between `near` and `far`. settles: seconds before in which its way is fixed. once, more: how many at a time, at the start of the hunt and later. every: seconds between two of them, so that he can answer each. waits: seconds on its feet before it may. */
+  RUSH = {
+    near: 84,
+    far: 172,
+    coil: 0.62,
+    settles: 0.16,
+    speed: 345,
+    lasts: 0.52,
+    rest: 0.9,
+    once: 2,
+    more: 4,
+    every: 0.42,
+    waits: 0.35,
+  },
   LEAP = { near: 58, coil: 0.36, speed: 262, lasts: 0.27, rest: 0.55 },
   CHARGE = {
     coil: 0.75,
@@ -167,6 +208,8 @@ export const RING_SPEED = 236,
   CREST = { speed: 150, half: 9, high: 13 };
 /** The herd walks, all in one step, and nothing hurries it. near: how close it comes before it lifts the blade. coil: how long the blade is up. reach, wide: how far in front of it and how far aside the blade comes down. The king's blow lands as much farther away (king) and is as much wider (broad), so close to his feet he can't reach. */
 export const CLEAVE = { near: 28, coil: 0.6, lasts: 0.16, rest: 1.05, reach: 19, wide: 14, king: 2.1, broad: 1.7 };
+/** How far apart two of the herd stay, in their own widths, so that each can be told from the next. */
+const ROOM = 1.45;
 /** Where a blade comes down, and how wide. */
 export const cleaves = (f: Foe) => {
   const k = f.kind === 'king' ? CLEAVE.king : 1;
@@ -232,8 +275,10 @@ const HARD: Record<Level, { leaps: number; bolts: number; more: number }> = {
   hard: { leaps: 7, bolts: 5, more: 1.6 },
   nightmare: { leaps: 9, bolts: 5, more: 1.9 },
 };
-/** The hunt grows with every second he is in it. fast: how much quicker they run at the end, on top and under the cloth. coil: how much less they wait before a leap. leaps: how many more may leap at once. */
-export const HUNT = { fast: 0.8, under: 1.7, coil: 0.3, leaps: 14 };
+/** The hunt grows with every second he is in it. fast: how much quicker they run at the end, on top and under the cloth. coil: how much less they wait before a leap. chase: how much quicker they come under the cloth while they are far behind him, so that running away is no rest. leaps: how many more may leap at once. */
+export const HUNT = { fast: 0.8, under: 1.7, chase: 1.5, coil: 0.3, leaps: 14 };
+/** How far from him a crawler climbs out of the field: each at its own distance, so a wave is seen coming, and farther away as the hunt goes on. */
+export const RISES = { near: 84, more: 84, late: 50 };
 /** What ends it: everything there is comes at once and does not stop, and only a nuke can. swells: seconds of quiet before. every: seconds between two rings of them, and how many in each. after: seconds of stillness when it is over. mercy: seconds after which a nuke goes off by itself, so that nobody is ever stuck in it. */
 export const FLOOD = { mercy: 20, swells: lasts([SHOW.all]), every: 2.1, ring: 70, leaps: 6, after: 1.3 };
 /** Two minutes, in parts. Dying takes him back to the start of a part. at: seconds into it. from: radians, or all around. */
@@ -244,6 +289,8 @@ export interface Wave {
   from?: number;
   /** the shape they come in, so that he can read it under the cloth and make a plan. wall: a broad front. spear: a narrow column. jaws: two walls from opposite sides. ring: all around, with one way out. */
   form?: 'wall' | 'spear' | 'jaws' | 'ring';
+  /** how far from him it starts, if not from outside the picture */
+  off?: number;
 }
 export interface Part {
   name: string;
@@ -271,25 +318,27 @@ const small = (k: Kind) => k === 'gnaw' || k === 'shade';
 export const PARTS: Part[] = [
   {
     name: 'The eye',
-    theme: 1,
+    theme: 0,
     shows: [SHOW.crawler],
     small: 'shade',
-    need: 16,
-    pack: 7,
+    need: 34,
+    pack: 9,
     sees: 160,
     mood: [0, 0, 0, 0],
     hell: 0.34,
     lasts: 39,
-    cap: 74,
+    cap: 90,
     crests: [17],
     waves: [
-      { at: 3, kind: 'shade', n: 3, from: 0 },
-      { at: 5.5, kind: 'shade', n: 10, from: 2.6, form: 'wall' },
-      { at: 10, kind: 'shade', n: 16, from: -0.6, form: 'spear' },
-      { at: 14.5, kind: 'shade', n: 24, from: 0, form: 'jaws' },
+      { at: 0.3, kind: 'shade', n: 8, from: 0, off: 200 },
+      { at: 2.8, kind: 'shade', n: 12, from: 2.6, form: 'wall' },
+      { at: 6, kind: 'shade', n: 18, from: -0.6, form: 'spear' },
+      { at: 10, kind: 'shade', n: 28, from: 0, form: 'jaws' },
+      { at: 15, kind: 'shade', n: 26, from: 2.2, form: 'wall' },
       { at: 19.5, kind: 'reaper', n: 1, from: 0.5 },
-      { at: 25, kind: 'shade', n: 18, from: 0, form: 'jaws' },
-      { at: 32.5, kind: 'shade', n: 36, from: 1.4, form: 'ring' },
+      { at: 24, kind: 'shade', n: 26, from: 0, form: 'jaws' },
+      { at: 28.5, kind: 'shade', n: 28, from: -1.2, form: 'spear' },
+      { at: 32.5, kind: 'shade', n: 44, from: 1.4, form: 'ring' },
     ],
   },
   {
@@ -297,8 +346,8 @@ export const PARTS: Part[] = [
     theme: 3,
     shows: [SHOW.skull],
     small: 'cow',
-    need: 18,
-    pack: 3,
+    need: 24,
+    pack: 5,
     sees: 176,
     mood: [0.25, 1, 0, 0],
     hell: 0.64,
@@ -306,14 +355,14 @@ export const PARTS: Part[] = [
     cap: 150,
     crests: [],
     waves: [
-      { at: 0.2, kind: 'cow', n: 5, from: 0, form: 'wall' },
-      { at: 4.5, kind: 'cow', n: 8, from: 2.9, form: 'wall' },
-      { at: 9, kind: 'cow', n: 10, from: 0.9, form: 'wall' },
-      { at: 13.5, kind: 'cow', n: 12, from: 0.4, form: 'jaws' },
+      { at: 0.2, kind: 'cow', n: 8, from: 0, form: 'wall' },
+      { at: 3.5, kind: 'cow', n: 11, from: 2.9, form: 'wall' },
+      { at: 7.5, kind: 'cow', n: 14, from: 0.9, form: 'jaws' },
+      { at: 12, kind: 'cow', n: 16, from: 2.2, form: 'wall' },
       { at: 18, kind: 'king', n: 1, from: -0.3 },
-      { at: 18.5, kind: 'cow', n: 8, from: -0.3, form: 'wall' },
-      { at: 24, kind: 'cow', n: 14, from: 1.9, form: 'jaws' },
-      { at: 30.5, kind: 'cow', n: 18, from: 1.2, form: 'ring' },
+      { at: 18.5, kind: 'cow', n: 9, from: -0.3, form: 'wall' },
+      { at: 24, kind: 'cow', n: 16, from: 1.9, form: 'jaws' },
+      { at: 30.5, kind: 'cow', n: 22, from: 1.2, form: 'ring' },
     ],
   },
   {
@@ -321,7 +370,7 @@ export const PARTS: Part[] = [
     theme: 4,
     shows: [SHOW.teeth, SHOW.split],
     small: 'hunter',
-    need: 6,
+    need: 9,
     pack: 3,
     sees: 180,
     mood: [0.35, 0, 1, 0],
@@ -330,11 +379,12 @@ export const PARTS: Part[] = [
     cap: 30,
     crests: [14.5, 23],
     waves: [
-      { at: 1.5, kind: 'hunter', n: 4, from: 0 },
-      { at: 6.5, kind: 'hunter', n: 5, from: 2.4 },
-      { at: 12, kind: 'hunter', n: 6, from: 0.6, form: 'jaws' },
-      { at: 18.5, kind: 'hunter', n: 7, from: -1, form: 'ring' },
-      { at: 26, kind: 'hunter', n: 10, from: 2.2, form: 'ring' },
+      { at: 0.6, kind: 'hunter', n: 6, from: 0 },
+      { at: 4.5, kind: 'hunter', n: 6, from: 2.4 },
+      { at: 9.5, kind: 'hunter', n: 8, from: 0.6, form: 'jaws' },
+      { at: 15.5, kind: 'hunter', n: 9, from: -1, form: 'ring' },
+      { at: 21, kind: 'hunter', n: 8, from: 1.4, form: 'jaws' },
+      { at: 26.5, kind: 'hunter', n: 12, from: 2.2, form: 'ring' },
     ],
   },
 ];
@@ -366,6 +416,8 @@ export const SHELF: Part[] = [
 ];
 /** After so many deaths in a row, one out of the other, a ring only wakes. */
 const LINKS = 6;
+/** The packs between the waves. first: seconds he has to himself in the very first part. slow, quick: seconds between two looks whether there are enough, at the start of a part and once it is `full` seconds old. */
+const PRESS = { first: 3, slow: 1.1, quick: 0.6, full: 14 };
 export const MOST = 420,
   FAR = 400;
 const CELL = 24,
@@ -406,6 +458,8 @@ export class Horde {
   private rocks = new Map<number, Spire | null>();
   private warn;
   private pack = 0;
+  /** Seconds until the next crawler may charge. */
+  private rushed = 0;
   private packs = 0;
   constructor(
     readonly level: Level = 'normal',
@@ -632,7 +686,7 @@ export class Horde {
     const n = small(w.kind) || w.kind === 'hunter' ? Math.round(w.n * this.hard.more) : w.n,
       from = w.from ?? this.chance() * 2 * PI,
       form = w.form ?? 'wall',
-      D = 290,
+      D = w.off ?? 290,
       gap = w.kind === 'gnaw' ? 15 : small(w.kind) ? 24 : w.kind === 'hunter' ? 42 : 60;
     for (let i = 0; i < n && this.foes.length < MOST; i++) {
       let x: number, z: number;
@@ -670,7 +724,8 @@ export class Horde {
         row = min(m, 6),
         at = ((q % row) - (row - 1) / 2) * 34,
         d = 318 + floor(q / row) * 36 + this.chance() * 14,
-        f = this.add(w.kind, p.x + cos(a) * d - sin(a) * at, p.z + sin(a) * d * 0.92 + cos(a) * at);
+        j = () => (this.chance() - 0.5) * 22,
+        f = this.add(w.kind, p.x + cos(a) * d - sin(a) * at + j(), p.z + sin(a) * d * 0.92 + cos(a) * at + j());
       f.state = 'up';
       f.at = 0;
     }
@@ -704,6 +759,34 @@ export class Horde {
     f.flash = max(f.flash, 0.5);
     if (f.state === 'under') this.wake(f, 0, true);
     if (f.hp <= 0) this.kill(f, link);
+  }
+  /** It was hit from there: the way its body goes. */
+  private struck(f: Foe, x: number, z: number, k = 1) {
+    const d = hypot(x, z) || 1,
+      v = IMPACT.throws[f.kind] * k;
+    f.blow = [(x / d) * v, (z / d) * v];
+  }
+  /** A body is thrown into those behind it. */
+  private topple(f: Foe) {
+    if (!f.blow) return;
+    const v = hypot(...f.blow) || 1,
+      ux = f.blow[0] / v,
+      uz = f.blow[1] / v;
+    this.near(f.x, f.z, IMPACT.far, g => {
+      const X = g.x - f.x,
+        Z = g.z - f.z,
+        d = hypot(X, Z) || 1,
+        ahead = (X * ux + Z * uz) / d;
+      if (g === f || g.hp <= 0 || g.state !== 'up' || g.act === 'strike' || d > IMPACT.far || ahead < 0.25) return;
+      const push = IMPACT.shoves[g.kind] * ahead * (1 - (0.6 * d) / IMPACT.far);
+      // Half the way of the blow, half aside, so that they part.
+      g.vx += (ux + X / d) * 0.6 * push;
+      g.vz += (uz + Z / d) * 0.6 * push;
+      if (push && g.act === 'walk') {
+        g.act = 'rest';
+        g.at = IMPACT.reels;
+      }
+    });
   }
   private kill(f: Foe, link: number) {
     this.kills++;
@@ -748,7 +831,11 @@ export class Horde {
   }
   /** A missile burst, or a nuke. */
   blast(x: number, z: number, r: number, harm: number) {
-    for (const f of [...this.foes]) if (hypot(f.x - x, f.z - z) < r + KINDS[f.kind].r) this.hurt(f, harm);
+    for (const f of [...this.foes])
+      if (hypot(f.x - x, f.z - z) < r + KINDS[f.kind].r) {
+        this.struck(f, f.x - x, f.z - z, 1.25);
+        this.hurt(f, harm);
+      }
     this.ring(x, z, r + 30, 0);
   }
   private near(x: number, z: number, r: number, each: (f: Foe) => void) {
@@ -760,6 +847,7 @@ export class Horde {
   }
   step(dt: number, p: Prey, live: boolean) {
     this.fade -= dt;
+    this.rushed -= dt;
     if (this.fade <= 0) this.chain = 0;
     if (live) this.direct(dt, p);
     this.grid.clear();
@@ -785,21 +873,16 @@ export class Horde {
       if (hit) {
         const f = hit as Foe,
           was = f.state;
-        s.dead = true;
-        f.blow = [s.vx, s.vy];
-        this.hurt(f, s.power ?? 1);
+        const power = s.power ?? 1,
+          had = f.hp;
+        this.struck(f, s.vx, s.vy);
+        this.hurt(f, power);
+        if (f.hp <= 0) this.topple(f);
+        // What is left of a shot that has killed flies on.
+        if (f.hp <= 0 && power - had > IMPACT.through) s.power = power - had;
+        else s.dead = true;
         const L = hypot(s.vx, s.vy) || 1,
-          push = small(f.kind)
-            ? 95
-            : f.kind === 'stilt'
-              ? 40
-              : f.kind === 'cow'
-                ? 26
-                : f.kind === 'hunter'
-                  ? 22
-                  : f.kind === 'ram'
-                    ? 8
-                    : 0;
+          push = IMPACT.hits[f.kind];
         if (f.act !== 'strike') {
           f.vx += (s.vx / L) * push;
           f.vz += (s.vy / L) * push;
@@ -826,7 +909,10 @@ export class Horde {
         if (f.hp <= 0 || r.met.has(f.id) || hypot(f.x - r.x, f.z - r.z) > R) return;
         r.met.add(f.id);
         if (f.state === 'under') this.wake(f, 0.05 * this.chance());
-        else if (r.harm && f.state === 'up') this.hurt(f, r.harm, r.link);
+        else if (r.harm && f.state === 'up') {
+          this.struck(f, f.x - r.x, f.z - r.z, 0.6);
+          this.hurt(f, r.harm, r.link);
+        }
       });
     }
     this.rings = this.rings.filter(r => r.t * RING_SPEED < r.reach);
@@ -856,7 +942,16 @@ export class Horde {
       if (f.state === 'under') {
         this.creep(f, dt, d, ux, uz, live, under);
         if (
-          d < (f.kind === 'stilt' ? 112 : f.kind === 'ram' ? 105 : f.kind === 'hunter' ? 165 : 46 + 50 * this.heat) &&
+          d <
+            (f.kind === 'stilt'
+              ? 112
+              : f.kind === 'ram'
+                ? 105
+                : f.kind === 'hunter'
+                  ? 165
+                  : f.kind === 'shade'
+                    ? RISES.near + RISES.more * f.seed + RISES.late * this.heat
+                    : 46 + 50 * this.heat) &&
           live &&
           this.bright(f.x, f.z, knots) > 0.3
         )
@@ -874,12 +969,14 @@ export class Horde {
       f.z += f.vz * dt;
       if (f.act !== 'strike' && f.kind !== 'knot') {
         const r = k.r;
-        this.near(f.x, f.z, r + (f.kind === 'hunter' ? 44 : 14), g => {
+        this.near(f.x, f.z, r + (f.kind === 'hunter' ? 44 : f.kind === 'cow' ? 24 : 14), g => {
           if (g === f || (g.state === 'under') !== (f.state === 'under')) return;
           const a = f.x - g.x,
             b = f.z - g.z,
             D = hypot(a, b) || 0.01,
-            m = (r + KINDS[g.kind].r) * 0.95;
+            m =
+              (r + KINDS[g.kind].r) *
+              (f.kind === 'cow' && g.kind === 'cow' ? ROOM * (0.8 + 0.2 * (f.seed + g.seed)) : 0.95);
           if (D < m) {
             const q = ((m - D) / D) * 0.22;
             f.x += a * q;
@@ -937,8 +1034,8 @@ export class Horde {
   /** Between the waves there is never nobody: small packs, in turn from where he is going, from behind him and from the sides. */
   private press(dt: number, p: Prey) {
     const need = this.now.need * this.hard.more;
-    if ((this.part === 0 && this.clock < 11) || (this.pack -= dt) > 0) return;
-    this.pack = 1.5 - 0.8 * this.heat;
+    if ((this.part === 0 && this.clock < PRESS.first) || (this.pack -= dt) > 0) return;
+    this.pack = PRESS.slow - (PRESS.slow - PRESS.quick) * min(1, this.clock / PRESS.full);
     if (this.foes.length >= need) return;
     const go = hypot(p.vx, p.vz) > 30 ? atan2(p.vz, p.vx) : this.chance() * 2 * PI,
       a = go + [0, PI, 1.6, -1.6][this.packs++ % 4] + (this.chance() - 0.5) * 0.7;
@@ -1011,7 +1108,10 @@ export class Horde {
   private creep(f: Foe, dt: number, d: number, ux: number, uz: number, live: boolean, all: number) {
     const k = KINDS[f.kind],
       sway = sin(f.t * (f.kind === 'ram' ? 1.1 : 2.3) + f.seed * 40) * (f.kind === 'ram' ? 0.8 : 0.55),
-      v = k.slow * (0.8 + 0.4 * f.seed) * (live ? 1 + HUNT.under * this.heat : 0.2),
+      v =
+        k.slow *
+        (0.8 + 0.4 * f.seed) *
+        (live ? 1 + HUNT.under * this.heat + HUNT.chase * max(0, min(1, (d - 130) / 110)) : 0.2),
       go = 3 * dt;
     f.vx += ((ux - uz * sway) * v - f.vx) * go;
     f.vz += ((uz + ux * sway) * v - f.vz) * go;
@@ -1026,6 +1126,19 @@ export class Horde {
         f.vz = -g.vz;
       }
     }
+  }
+  /** What a small one or a ram does when it goes. */
+  private way(f: Foe) {
+    return f.kind === 'ram' ? CHARGE : f.long ? RUSH : f.kind === 'shade' ? GRIP : LEAP;
+  }
+  /** Whether one more may charge now. */
+  private rushes(f: Foe) {
+    if (this.rushed > 0) return false;
+    let n = 0;
+    for (const g of this.foes) if (g.long && (g.act === 'coil' || g.act === 'strike')) n++;
+    if (n >= RUSH.once + Math.round(RUSH.more * this.heat)) return false;
+    this.rushed = RUSH.every * (0.7 + 0.6 * f.seed);
+    return true;
   }
   /** What it does on top of the cloth. Returns 1 when it begins to coil for a leap. */
   private live(f: Foe, dt: number, p: Prey, d: number, ux: number, uz: number, live: boolean, leaps: number): number {
@@ -1061,8 +1174,15 @@ export class Horde {
           d < own.near &&
           leaps < this.hard.leaps + HUNT.leaps * this.heat + (this.flood > 0 ? FLOOD.leaps : 0)
         ) {
+          f.long = false;
           act('coil', own.coil * this.warn * (1 - HUNT.coil * this.heat));
           this.say('coil', f.x, f.z, 0.5);
+          return 1;
+        }
+        if (f.kind === 'shade' && d > RUSH.near && d < RUSH.far && f.t > RUSH.waits && this.rushes(f)) {
+          f.long = true;
+          act('coil', RUSH.coil * this.warn);
+          this.say('coil', f.x, f.z, 0.9);
           return 1;
         }
         if (f.kind === 'stilt' && d < SPIT.near) {
@@ -1077,7 +1197,7 @@ export class Horde {
     } else if (f.act === 'coil') {
       // It fixes on him until shortly before it goes. Then the way is settled, and he can leave it.
       to(0, 0, 12);
-      if (f.at > (f.kind === 'ram' ? 0.28 : 0.1) || (!f.dx && !f.dz)) {
+      if (f.at > (f.kind === 'ram' ? 0.28 : f.long ? RUSH.settles : 0.1) || (!f.dx && !f.dz)) {
         const q = f.kind === 'ram' ? 0.3 : f.kind === 'stilt' ? (d / SPIT.speed) * 0.55 : 0.2,
           X = p.x + p.vx * q - f.x,
           Z = p.z + p.vz * q - f.z,
@@ -1102,13 +1222,13 @@ export class Horde {
           this.say('stiltSpit', f.x, f.z);
           act('walk', SPIT.rest);
         } else {
-          const q = f.kind === 'ram' ? CHARGE : f.kind === 'shade' ? GRIP : LEAP;
-          act('strike', q.lasts * (small(f.kind) ? 1 + 0.35 * this.heat : 1));
+          const q = this.way(f);
+          act('strike', q.lasts * (small(f.kind) && !f.long ? 1 + 0.35 * this.heat : 1));
           this.say(f.kind === 'ram' ? 'ramCharge' : f.kind === 'shade' ? 'shadeGrip' : 'leap', f.x, f.z, 0.6);
         }
       }
     } else if (f.act === 'strike') {
-      const q = f.kind === 'ram' ? CHARGE : f.kind === 'shade' ? GRIP : LEAP;
+      const q = this.way(f);
       f.vx = f.dx * q.speed;
       f.vz = f.dz * q.speed;
       if (hypot(f.x - p.x, f.z - p.z) < k.r * 0.8 + 6 && p.up < (f.kind === 'ram' ? 20 : 15))
@@ -1142,7 +1262,9 @@ export class Horde {
     void dt;
     if (f.act === 'walk') {
       /* Nobody sees them hurry. Beyond the edge of the light they do, so there is no walking away from them. */ const v =
-          KINDS[f.kind].fast * (0.9 + 0.2 * f.seed) * (1 + 2.6 * max(0, min(1, (d - 215) / 70))),
+          KINDS[f.kind].fast *
+          (f.kind === 'king' ? 1 : 0.78 + 0.44 * f.seed) *
+          (1 + 2.6 * max(0, min(1, (d - 150) / 60))),
         [a, b] = this.pull(f.x, f.z);
       to(ux * v - a * 2.2 - b * 0.8, uz * v - b * 2.2 + a * 0.8, 5);
       if (live && f.at <= 0 && !p.dead && d < CLEAVE.near * big + 4) {

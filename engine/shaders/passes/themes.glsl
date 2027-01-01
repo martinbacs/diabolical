@@ -1,4 +1,4 @@
-// What the field becomes in each part of the hunt. A rule for every theme: where the nearest line of it is, and the points slide there. 1 eyes that open and look at him, 2 a choir: its tones sort the points into figures, 3 burnt ground that still smoulders in its cracks, 4 a mouth: ring after ring of teeth.
+// What the field becomes in each part of the hunt. A rule for every theme: where the nearest line of it is, and the points slide there. 2 a choir: its tones sort the points into figures, 3 burnt ground that still smoulders in its cracks, 4 a mouth: ring after ring of teeth.
 uniform vec4 uOld, uNew;
 /* which theme, where it began x, z, seconds since */
 uniform sampler2D uWorn;
@@ -22,85 +22,6 @@ void nearer(inout float best, inout vec2 to, float d, vec2 t) {
     best = d;
     to = t;
   }
-}
-void arc(vec2 q, float r, inout float best, inout vec2 to) {
-  float L = length(q) + 0.01;
-  nearer(best, to, abs(L - r), q / L * (r - L));
-}
-// Their lids. The great one among them is drawn by itself, in great.vert.glsl.
-float shut1(float t, float at, float hold) {
-  return smoothstep(at - 0.11, at, t) * (1.0 - smoothstep(at + hold, at + hold + 0.26, t));
-}
-float lids(float t, float seed) {
-  return 1.0 - shut1(mod(t + seed * 9.0, 7.0 + 4.0 * seed), 3.0, 0.05);
-}
-Form eyes(vec2 p, float t, float T, vec2 hero) {
-  /* t: since it came to this point, T: since it began, so that a lid closes as one */
-  const vec2 CELL = vec2(560.0, 350.0);
-  vec2 g = p / CELL;
-  float row = floor(g.y + 0.5);
-  g.x += 0.5 * mod(row, 2.0);
-  float col = floor(g.x + 0.5);
-  if (row == 0.0 && col == 0.0) return Form(vec2(0.0), 0.0, 0.0, 0.0, vec2(0.0), vec3(1.0));
-  vec2 id = vec2(col, row),
-    mid = vec2(col - 0.5 * mod(row, 2.0), row) * CELL;
-  float seed = h21(id + 3.7),
-    big = 0.6 + 0.35 * seed;
-  mid += (vec2(h21(id + 9.1), h21(id + 5.3)) - 0.5) * 50.0;
-  vec2 q = (p - mid) / big,
-    look = hero - mid;
-  float L = length(look) + 0.01;
-  look = look / L * min(80.0, L * 0.5) * vec2(1.0, 0.5);
-  float late = 1.3 * seed,
-    open = smoothstep(0.5 + late, 1.5 + late, t) * lids(T - late, seed),
-    a = 172.0,
-    u = q.x / a,
-    lid = 1.0 - u * u,
-    b = mix(3.0, 86.0, open);
-  float best = 1e5;
-  vec2 to = vec2(0.0);
-  if (abs(u) < 1.0) {
-    float e = b * lid * (q.y < 0.0 ? -1.0 : 0.82);
-    nearer(best, to, abs(q.y - e), vec2(0.0, e - q.y));
-    // Folds of skin round it, each looser than the one before.
-    for (int i = 1; i < 4; i++) {
-      float f = float(i),
-        y =
-          (q.y < 0.0
-            ? -1.0
-            : 0.82) *
-          (b * lid + sqrt(lid) * (13.0 * f + 5.0 * vn(vec2(q.x * 0.03, f + seed * 9.0))) * (0.35 + 0.65 * open));
-      if (h21(vec2(floor(q.x / 58.0), f + seed)) > 0.22 * f)
-        nearer(best, to, abs(q.y - y) + 1.0 + f, vec2(0.0, y - q.y));
-    }
-  }
-  vec2 w = q - look;
-  float r = length(w),
-    in1 = b * lid - abs(q.y) * (q.y < 0.0 ? 1.0 : 1.22);
-  if (abs(u) < 1.0 && in1 > 2.0) {
-    arc(w, 64.0, best, to);
-    vec2 s = w / vec2(0.3, 1.0);
-    float S = length(s);
-    if (S < 44.0 && S > 30.0) nearer(best, to, abs(S - 37.0) * 0.5, (s / S * 37.0 - s) * vec2(0.3, 1.0));
-    if (r < 62.0 && S > 38.0) {
-      float n = 34.0,
-        an = atan(w.y, w.x) / 6.2831853 * n,
-        c = floor(an + 0.5) / n * 6.2831853;
-      vec2 dir = vec2(cos(c), sin(c));
-      float own = h11(floor(an + 0.5) + seed * 50.0);
-      if (r > 22.0 + 14.0 * own && r < 46.0 + 18.0 * own)
-        nearer(best, to, abs(w.x * dir.y - w.y * dir.x) + 1.0, dir * dot(w, dir) - w);
-    }
-    if (S < 34.0) best = 1e4;
-  }
-  Form f;
-  f.on = smoothstep(8.0, 2.0, best) * (abs(u) < 1.0 && r < 66.0 ? 1.15 : 0.9);
-  f.to = to * big;
-  f.lift = abs(u) < 1.0 ? 5.0 * open * max(0.0, 1.0 - r / 70.0) : 0.0;
-  f.blade = 0.0;
-  f.lean = vec2(0.0);
-  f.tint = vec3(0.86, 0.78, 0.6);
-  return f;
 }
 float tone2(vec2 q, vec2 n, out vec2 g) {
   vec2 a = q * n.x,
@@ -254,27 +175,26 @@ Form none() {
   return Form(vec2(0.0), 0.0, 0.0, 0.0, vec2(0.0), vec3(1.0));
 }
 
-Form theme(vec4 k, float T, vec2 p, vec2 hero) {
+Form theme(vec4 k, vec2 p) {
   vec2 q = p - k.yz;
   float t = k.w;
   Form f = none();
   if (k.x < 0.5 || t <= 0.0) return f;
-  if (k.x < 1.5) f = eyes(q, t, T, hero - k.yz);
-  else if (k.x < 2.5) f = choir(q);
+  if (k.x < 2.5) f = choir(q);
   else if (k.x < 3.5) f = herd(p, t);
   else f = maw(q, t);
   return f;
 }
 // What begins runs out over the field from where he stood, and what was there before gives way to it.
-Form become(vec2 p, vec2 hero) {
+Form become(vec2 p) {
   float s = uNew.w - length(p - uNew.yz) / 230.0,
     k = uNew.w < 0.0 ? 0.0 : smoothstep(0.0, 1.3, s);
   vec4 n = uNew;
   n.w = max(0.0, s);
   Form a = none(),
     b = none();
-  if (k < 1.0) a = theme(uOld, uOld.w, p, hero);
-  if (k > 0.0) b = theme(n, uNew.w, p, hero);
+  if (k < 1.0) a = theme(uOld, p);
+  if (k > 0.0) b = theme(n, p);
   return Form(
     mix(a.to, b.to, k),
     mix(a.on, b.on, k),
