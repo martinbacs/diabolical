@@ -11,7 +11,8 @@ export interface Bolt { x: number; z: number; vx: number; vz: number; t: number 
 export interface Ring { x: number; z: number; t: number; reach: number; harm: number; met: Set<number>; /** how many deaths led here */ link: number }
 /** A line of cloth standing up and running over the field: everything where x*nx + z*nz = d. */ export interface Crest { nx: number; nz: number; d: number; end: number; hit: boolean; /** Or a ring of it, running outwards from here; d is how far. */ from?: [number, number]; /** It runs home again: d grows smaller, and at 0 it is gone. */ back?: boolean; /** It stands still. */ still?: boolean; /** It rises only while it runs, and can't hurt before it has come this far. */ quiet?: number }
 /** How far a place is ahead of a ridge; below 0 it has passed. */ export const ahead = (c: Crest, x: number, z: number) => c.from ? hypot(x - c.from[0], z - c.from[1]) - c.d : x * c.nx + z * c.nz - c.d;
-export interface Spire { x: number; z: number; r: number; high: number }
+/** A hole pulls everything that comes near: from `reach` times its own width, up to `most` units a second at its edge. He runs at 116, so he can always walk out of it, and a dash or a jump carries him over. What stands within `falls` of its middle is gone. */ export const PULL = { reach: 6, most: 105, falls: .85 };
+/** A hole in the field: how wide, and how deep. */ export interface Spire { x: number; z: number; r: number; high: number }
 /** He, as the rules see him. */ export interface Prey { x: number; z: number; /** where he is going, units a second */ vx: number; vz: number; up: number; dead: boolean; blow(x: number, z: number, what: string): boolean; shots: Shot[] }
 /** r: how wide its body is. slow: under the cloth, fast: on top of it, units a second. rise: seconds it needs to tear through by itself. A hit does it in a third. */
 export const KINDS: Record<Kind, { hp: number; r: number; slow: number; fast: number; rise: number; split: number; ring: number }> = {
@@ -43,10 +44,15 @@ export class Horde {
   /** It loses its hold on being one thing. */ daze(f: Foe, s: number) { if (f.kind === 'ram' || f.kind === 'knot' || f.hp <= 0) return; if (f.state === 'under') this.wake(f, 0, true); f.daze = max(f.daze, s); if (f.state === 'up') { f.act = 'rest'; f.at = max(f.at, s); } }
   /** He dashes: everything he goes through. Returns how many are new to it. */ rush(x: number, z: number) { let n = 0; this.near(x, z, DAZE.wake + 8, f => { if (f.daze < DAZE.dash - .4 && f.kind !== 'ram' && f.kind !== 'knot' && hypot(f.x - x, f.z - z) < DAZE.wake) { this.daze(f, DAZE.dash); n++; } }); return n; }
   private say(kind: string, x: number, z: number, level?: number) { this.events.push({ kind, x, y: z, level }); }
-  /** Holes in the field. He and they go round them; shots, bolts and a ram that runs into one are gone. */
+  /** Holes in the field. Waves go round them, bodies fall in; shots, bolts and a ram that runs into one are gone. */
   private rock(i: number, j: number): Spire | null { const key = (i + 5000) * 10007 + j + 5000; let q = this.rocks.get(key); if (q === undefined) { let h = imul(i * 374761393 + j * 668265263 + this.seed * 97, 1274126177); h ^= h >>> 13; const f = (n: number) => { h = imul(h ^ h >>> 15, 2246822519); return (h >>> 0) / 4294967296 * n; }; f(1); const on = f(1) < .42, r = 8 + f(4), x = (i + .2 + f(.6)) * BLOCK, z = (j + .2 + f(.6)) * BLOCK; q = on && hypot(x, z) > 90 ? { x, z, r, high: 46 + f(26) } : null; this.rocks.set(key, q); } return q; }
   spires(x: number, z: number, reach: number): Spire[] { const o: Spire[] = []; for (let i = floor((x - reach) / BLOCK); i <= floor((x + reach) / BLOCK); i++) for (let j = floor((z - reach) / BLOCK); j <= floor((z + reach) / BLOCK); j++) { const q = this.rock(i, j); if (q) o.push(q); } return o; }
-  /** Moves a body out of the thorns. True if it stood in one. */
+  /** Where the holes draw something that stands here, units a second. */
+  pull(x: number, z: number): [number, number] { let a = 0, b = 0; for (const s of this.spires(x, z, 12 * PULL.reach)) { const X = s.x - x, Z = s.z - z, d = hypot(X, Z) || 1, R = s.r * PULL.reach; if (d < R) { const k = PULL.most * min(1, (1 - d / R) / (1 - 1 / PULL.reach)) ** 3 / d; a += X * k; b += Z * k; } } return [a, b]; }
+  /** The hole that something here falls into. */ mouth(x: number, z: number) { return this.spires(x, z, 14).find(s => hypot(s.x - x, s.z - z) < s.r * PULL.falls) ?? null; }
+  /** Closes the holes that would pull within so far of a place. */ mend(x: number, z: number, r: number) { for (const s of this.spires(x, z, r + 80)) if (hypot(s.x - x, s.z - z) < r + s.r * PULL.reach) for (const [k, q] of this.rocks) if (q === s) this.rocks.set(k, null); }
+  /** It falls in. That sends out no ring: a hole gives nothing back. */ private swallow(f: Foe) { f.hp = 0; this.kills++; this.fallen.push(f); this.say('holeTake', f.x, f.z, f.kind === 'gnaw' ? .5 : 1); }
+  /** Moves a body that is still a wave round the holes. True if it stood in one. */
   clear(b: { x: number; z: number }, r: number): boolean { let hit = false; for (const s of this.spires(b.x, b.z, 40)) { const X = b.x - s.x, Z = b.z - s.z, d = hypot(X, Z) || 1, m = s.r + r; if (d < m) { b.x = s.x + X / d * m; b.z = s.z + Z / d * m; hit = true; } } return hit; }
   add(kind: Kind, x: number, z: number): Foe { const k = KINDS[kind], f: Foe = { id: this.id++, kind, x, z, vx: 0, vz: 0, state: 'under', t: 0, hp: k.hp, split: k.split * (.7 + .6 * this.chance()), act: 'walk', at: 0, dx: 0, dz: 0, flash: 0, seed: this.chance(), daze: 0 }; this.foes.push(f); return f; }
   private spawn(w: Wave, p: Prey) {
@@ -80,11 +86,11 @@ export class Horde {
       else if (f.kind !== 'knot') leaps += this.live(f, dt, p, d, ux, uz, live, leaps);
       f.x += f.vx * dt; f.z += f.vz * dt;
       if (f.act !== 'strike' && f.kind !== 'knot') { const r = k.r; this.near(f.x, f.z, r + 14, g => { if (g === f || g.state === 'under' !== (f.state === 'under')) return; const a = f.x - g.x, b = f.z - g.z, D = hypot(a, b) || .01, m = (r + KINDS[g.kind].r) * .95; if (D < m) { const q = (m - D) / D * .22; f.x += a * q; f.z += b * q; } }); }
-      if (this.clear(f, k.r * .6) && f.kind === 'ram' && f.act === 'strike') { this.say('ramCrash', f.x, f.z); this.hurt(f, 99); }
+      if (f.state !== 'up' || f.kind === 'knot') this.clear(f, k.r * .6); else { const [a, b] = this.pull(f.x, f.z), q = f.kind === 'ram' ? .45 : 1; f.x += a * q * dt; f.z += b * q * dt; if (this.mouth(f.x, f.z)) { if (f.kind === 'ram') this.say('ramCrash', f.x, f.z); this.swallow(f); continue; } }
       if (d > FAR + 120 && f.kind !== 'knot') { const a = atan2(Z, X) + (this.chance() - .5); f.x = p.x + cos(a) * FAR * .85; f.z = p.z + sin(a) * FAR * .8; if (f.state !== 'under') { f.state = 'under'; f.hp = k.hp; f.t = 0; } }
     }
     this.foes = this.foes.filter(f => f.hp > 0);
-    for (const b of this.bolts) { b.t += dt; b.x += b.vx * dt; b.z += b.vz * dt; if (hypot(b.x - p.x, b.z - p.z) < 9 && p.up < 24 && p.blow(b.x, b.z, "A stilt's spit")) b.t = 99; for (const r of this.spires(b.x, b.z, 20)) if (hypot(b.x - r.x, b.z - r.z) < r.r * .8) b.t = 99; } this.bolts = this.bolts.filter(b => b.t < 3.4);
+    for (const b of this.bolts) { b.t += dt; { const [X, Z] = this.pull(b.x, b.z); b.vx += X * 2.5 * dt; b.vz += Z * 2.5 * dt; } b.x += b.vx * dt; b.z += b.vz * dt; if (hypot(b.x - p.x, b.z - p.z) < 9 && p.up < 24 && p.blow(b.x, b.z, "A stilt's spit")) b.t = 99; for (const r of this.spires(b.x, b.z, 20)) if (hypot(b.x - r.x, b.z - r.z) < r.r * .8) b.t = 99; } this.bolts = this.bolts.filter(b => b.t < 3.4);
   }
   /** Between the waves there is never nobody: small packs, in turn from where he is going, from behind him and from the sides. */
   private press(dt: number, p: Prey) { const need = NEED[this.part] * this.hard.more; if (this.part === 0 && this.clock < 11 || (this.pack -= dt) > 0) return; this.pack = 1.9; if (this.foes.length >= need) return; const go = hypot(p.vx, p.vz) > 30 ? atan2(p.vz, p.vx) : this.chance() * 2 * PI, a = go + [0, PI, 1.6, -1.6][this.packs++ % 4] + (this.chance() - .5) * .7; this.spawn({ at: 0, kind: 'gnaw', n: 5 + 2 * this.part, from: a, form: this.packs % 3 ? 'spear' : 'wall' }, p); }
@@ -103,7 +109,7 @@ export class Horde {
   private live(f: Foe, dt: number, p: Prey, d: number, ux: number, uz: number, live: boolean, leaps: number): number {
     f.at -= dt; const k = KINDS[f.kind], to = (vx: number, vz: number, r: number) => { const q = min(1, r * dt); f.vx += (vx - f.vx) * q; f.vz += (vz - f.vz) * q; }, act = (a: Foe['act'], s: number) => { f.act = a; f.at = s; };
     if (f.act === 'walk') {
-      const want = f.kind === 'stilt' ? d > SPIT.near * .8 ? 1 : d < 70 ? -1 : 0 : f.kind === 'gnaw' && d < 30 ? -.4 : 1, sway = .35 * sin(f.t * 3 + f.seed * 30), v = k.fast * (.85 + .3 * f.seed) * want; to((ux - uz * sway) * v, (uz + ux * sway) * v, 7);
+      const want = f.kind === 'stilt' ? d > SPIT.near * .8 ? 1 : d < 70 ? -1 : 0 : f.kind === 'gnaw' && d < 30 ? -.4 : 1, sway = .35 * sin(f.t * 3 + f.seed * 30), v = k.fast * (.85 + .3 * f.seed) * want, [a, b] = this.pull(f.x, f.z); /* It knows the holes, and keeps off them while it can. */ to((ux - uz * sway) * v - a * 2.2 - b * .8, (uz + ux * sway) * v - b * 2.2 + a * .8, 7);
       if (live && f.at <= 0 && !p.dead) { if (f.kind === 'gnaw' && d < LEAP.near && leaps < this.hard.leaps) { act('coil', LEAP.coil * this.warn); this.say('coil', f.x, f.z, .5); return 1; } if (f.kind === 'stilt' && d < SPIT.near) { act('coil', SPIT.coil * this.warn); this.say('stiltDraw', f.x, f.z); } if (f.kind === 'ram' && d < 165) { act('coil', CHARGE.coil * this.warn); this.say('ramDraw', f.x, f.z); } }
     } else if (f.act === 'coil') {
       // It fixes on him until shortly before it goes. Then the way is settled, and he can leave it.
