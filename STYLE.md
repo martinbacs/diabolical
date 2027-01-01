@@ -25,6 +25,8 @@ Different styles and layers may be mixed. What meets in play has to look as if i
 
 **No outline on act 3's creatures.** It was tried on the spider and turned down: it doesn't match her design and feel. She and the horde are made of light and points on black, and that is what sets them apart from the place. `neat.glsl` leaves act 3 seen from above alone.
 
+What she got instead, and the user picked: hard cells on his grid (`playerRes` in the settings, 360 up the picture) and about 12 tones. `engine/renderer/Ink.ts` does it for creatures in 3D. It and the check below come with act 3's own pull request.
+
 So the outline belongs to acts 1 and 2, not to everything. What holds everywhere is the aim: what matters is found at once, its surfaces are calm, and it looks as if it belongs beside him. A new world first finds out what does that in its own design. Show a sample before it is built in.
 
 ## How it is done
@@ -46,3 +48,5 @@ It can be switched off for a world that has a look of its own. The numbers, in p
 ## Before it counts as done
 
 Put it beside him in one picture at game size. It belongs if both look drawn by the same hand, and if it is found at once without a glow. Then look at it moving: no edge may crawl.
+
+`node tools/look/hand.mjs` measures a creature beside him in the real picture and fails when it is drawn far finer than he is. Backgrounds are not measured, because styles may be mixed between layers.
