@@ -107,7 +107,7 @@ W.draw = (more = {}) => {
         ? gullet(
             o.s,
             [
-              { at: o.s + 420, kind: 'iris', angle: 0 },
+              { at: o.s + 420, kind: 'gulp', angle: 0 },
               { at: o.s + 1300, kind: 'flap', angle: 1 },
             ].slice(+(o.gate ?? 0)) as any,
           )
