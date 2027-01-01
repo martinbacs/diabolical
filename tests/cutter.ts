@@ -21,6 +21,11 @@ export function cutter(w: Hold, i: number, shoots = true): Keys {
   const h = w.hero,
     r = w.rules;
   if (w.scene !== 'fight' || w.dying) return {};
+  /* nothing strikes before he has touched the hand: straight to a finger, and up */
+  if (r.woken < 0) {
+    const d = r.left.map(f => f.x - h.x).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+    return Math.abs(d) > 9 && h.on !== 'wall' ? (d > 0 ? { right: true } : { left: true }) : { up: true };
+  }
   if (i % 7 === 0) {
     let top = -1e9;
     /* up on a finger that isn't about to strike, beside one that could be cut */
