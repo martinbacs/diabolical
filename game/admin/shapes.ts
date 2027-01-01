@@ -2,6 +2,8 @@
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { Ride } from '../flight/Ride';
+import { Ascent } from '../colossus/ascent/Ascent';
+import { DRAG, NAIL, POUR } from '../colossus/ascent/rules';
 import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
 import { out as reached, spine } from '../chosen/Reach';
@@ -396,8 +398,30 @@ function picked(w: Chosen): Shape[] {
       : []),
   ];
 }
-export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen;
+/** The nails where they strike, and the fire that runs out of its wounds. */
+function climbing(w: Ascent): Shape[] {
+  if (w.scene !== 'climb') return [];
+  const r = w.rules;
+  return [
+    ...r.nails.flatMap(n => {
+      const u = n.t - n.warn;
+      return n.t > 0 && u < NAIL.hurts
+        ? [ball('Nail', n.x, n.y, NAIL.r, { coming: u < 0 })]
+        : n.drag >= 0 && n.drag < DRAG.far && u > 0
+          ? [ball('Claws dragged out', n.x, n.y, DRAG.r, { coming: u < DRAG.after })]
+          : [];
+    }),
+    ...r.wounds.flatMap(o => {
+      const p = r.pour(o);
+      return p
+        ? [{ name: 'Fire from a wound', by: 'body' as const, area: box(o.x - POUR.r, o.x + POUR.r, p[0], p[1] - 8) }]
+        : [];
+    }),
+  ];
+}
+export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen | Ascent;
 export function dangers(w: World): Shape[] {
+  if (w instanceof Ascent) return climbing(w);
   if (w instanceof Chosen) return picked(w);
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.dangers(w);
@@ -415,7 +439,7 @@ export function dangers(w: World): Shape[] {
 }
 /** Circles his shots hurt right now. */
 export function weak(w: World): [number, number, number][] {
-  if (w instanceof Chosen) return w.soft();
+  if (w instanceof Ascent || w instanceof Chosen) return w.soft();
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.weak(w);
   if (w instanceof Unseen) return w.room.soft();

@@ -301,7 +301,8 @@ void surface() {
       float level = 1.0 - smoothstep(12.0, 30.0, abs(y));
       if (level <= 0.0) continue;
       d -= uCastUp.xyz * y;
-      float l = length(vec2(dot(d, uCamera[0]), 0.4 * dot(d, uCamera[2])));
+      /* On a wall that faces us a shadow is round; on the ground it is seen from the side. */
+      float l = uCastUp.z > 0.7 ? length(d) : length(vec2(dot(d, uCamera[0]), 0.4 * dot(d, uCamera[2])));
       near = min(near, l + 130.0 * (1.0 - level));
       dark = max(dark, level * uCast[i].w * smoothstep(uCastUp.w * 1.25, uCastUp.w * 0.7, l + 7.0 * (r2 - 0.5)));
     }
