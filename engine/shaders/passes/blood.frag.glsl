@@ -1,5 +1,6 @@
 #include "../common/noise.glsl"
 #include "../common/blood.glsl"
+#include "../common/tender.glsl"
 // What the giant bleeds and vomits. Thick, slow, with a skin on it: it hangs together, stretches, and tears into drops. Drawn at 20 pictures a second on the pixel grid.
 in vec2 P;flat in vec4 a,b;out vec4 o;uniform vec4 uView;uniform vec2 uRes;uniform float uT,uGrid;uniform sampler2D uH0;
 float join(float x,float y,float k){float h=clamp(.5+.5*(x-y)/k,0.,1.);return mix(y,x,h)+k*h*(1.-h);}
@@ -43,8 +44,8 @@ void paint(){
   float w=(b.y*a.w+p.x-a.y),y=p.y-a.z,l=0.,cut=0.;for(int i=0;i<4;i++){float j=float(i),at=-1.5-3.6*j+5.*(vn(vec2(w*.03,j*9.))-.5)+2.*(vn(vec2(w*.11,j*5.+2.))-.5),d=abs(y-at)/px;if(d>1.6||vn(vec2(w*.07,j*17.+3.))<.34)continue;cut=max(cut,min(1.,b.x*3.));if(d<.6)l=max(l,smoothstep(.1+.45*h11(j+2.),.9,b.x+.25*(vn(vec2(w*.2,j*5.))-.5)));}
   if(cut<=0.)discard;vec3 c=l>.02?mix(vec3(.2,.014,.004),vec3(.95,.22,.03),l*l):vec3(.012,.004,.004);o=vec4(c*cut,cut*.85);return;}
  float h=shape(p,px,T);vec4 f=blood(h,g,b.w,T);
- bool calm=k==1&&b.y>1.5; // a lump that is not danger: 2 can be shot apart, pale bone; 3 is only flesh, dark. Neither burns
- if(calm&&f.a>0.){float l=dot(f.rgb,vec3(.4));f.rgb=b.y<2.5?l*vec3(.4,.33,.26)+vec3(.045,.032,.028):l*vec3(.45,.09,.1)+vec3(.04,.004,.01);}
+ bool calm=k==1&&b.y>1.5; // a lump that is not danger: 2 can be shot apart, the same raw flesh as wherever a boss can be hurt (common/tender.glsl); 3 is only flesh, dark. Neither burns
+ if(calm&&f.a>0.){float l=dot(f.rgb,vec3(.4));f.rgb=b.y<2.5?flesh(cord(vec3((p-a.yz)*.17+b.w*9.,0.),T),.35)*(.2+.75*l):l*vec3(.45,.09,.1)+vec3(.04,.004,.01);}
  if(f.a<=0.){
   if(calm)discard;
   vec2 up=k==0?-vec2(cos(b.x),sin(b.x))*b.y+vec2(0,.55):vec2(0,1);float len=k==0?a.w*2.2:k==2?a.w*1.1:k==4?17.:k==3?15.:a.w*.9+6.;len=clamp(len,5.,24.);
