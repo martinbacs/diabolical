@@ -12,7 +12,7 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  // Long waves that only breathe: where two of them cancel it stays dark.
  float y=m.y*m.y;c+=vec3(.010,.021,.050)*y*back*1.3;
  // The glow a blow leaves behind, soft and blue, until the current has carried it off.
- c+=vec3(.007,.016,.052)*fl.z*fl.z*back;
+ c+=vec3(.004,.008,.026)*fl.z*fl.z/(1.+fl.z*fl.z)*1.3*back;
  c+=pearl*lit*(1.-torn)+vec3(.0015,.013,.017)*near;
  // The softer pictures: what nothing stands on steps back, and bright threads give up some of their light.
  c*=1.-uRest.x*.35*(1.-near)-uRest.y*.15;

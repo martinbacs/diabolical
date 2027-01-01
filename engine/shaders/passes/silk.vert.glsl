@@ -1,6 +1,6 @@
 #include "../common/noise.glsl"
-// Threads of light in the field. They are born at places of their own, in no row, and lie along the current: short and all but dark at rest, long and bright where it runs.
-uniform sampler2D uStill,uFlow;uniform mat4 uPV;uniform vec4 uAt,uHero;uniform vec2 uSize,uRes;uniform float uT;out float vL;out float vS;out vec3 vC;
+// Threads of light round the black holes, and only there: what shows that they pull. They are born at places of their own, in no row, and lie along the current: short and all but dark at rest, long and bright where it runs.
+uniform sampler2D uStill,uFlow;uniform mat4 uPV;uniform vec4 uAt,uHero,uHole[8];uniform vec2 uSize,uRes;uniform float uT;out float vL;out float vS;out vec3 vC;
 const float S=8.5;const int N=7;
 vec2 uvAt(vec2 p){return (p/uAt.z-uAt.xy)/uSize;}
 void main(){int wide=int(ceil(uSize.x*uAt.z/S));vec2 cell=floor(uAt.xy*uAt.z/S)+vec2(gl_InstanceID%wide,gl_InstanceID/wide);vec2 id=mod(cell,977.);
@@ -14,4 +14,5 @@ void main(){int wide=int(ceil(uSize.x*uAt.z/S));vec2 cell=floor(uAt.xy*uAt.z/S)+
  // A slow breath passes over all of it, wide and faint.
  float far=length(q-uHero.xy),breath=smoothstep(.45,.85,vn(q*.011+vec2(uT*.11,-uT*.07))),deep=smoothstep(-34.,-4.,m.x),life=smoothstep(0.,.22,t)*smoothstep(1.,.65,t);vec2 c=min(u,1.-u);
  float l=.003+.026*breath+.010*exp(-far*far/3600.)+.30*e*e/(1.+.6*e*e);l*=life*(1.-x*.8)*deep*(.3+.7*exp(-far*far/80000.))*smoothstep(0.,.13,min(c.x,c.y))*(1.-smoothstep(.1,.5,m.z));
- vL=l;vS=side*(w+.8)/max(w,.01);vC=mix(vec3(.24,.42,1.),vec3(.86,.93,1.),smoothstep(.45,1.2,e)*.8);}
+ float held=0.;for(int i=0;i<8;i++){vec4 h=uHole[i];if(h.z>0.)held=max(held,smoothstep(h.z*.95,h.w*1.4,length(q-h.xy)));}
+ vL=l*held;vS=side*(w+.8)/max(w,.01);vC=mix(vec3(.24,.42,1.),vec3(.86,.93,1.),smoothstep(.45,1.2,e)*.8);}
