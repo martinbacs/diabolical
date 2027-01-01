@@ -200,6 +200,7 @@ audio.gaze(1);                   // third zone, every drawn frame: 1 while he lo
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
 - Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
 - What lands harder than -16 is eased when it is made (`ease` in `sounds.ts`): a third of the excess comes off, half its edge above 1500 Hz, and most of what lies under 50 Hz. What repeats fast is `lean`: nothing under about 60 Hz. The nuke is marked `keep` and stays as made.
+- Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
 - Decoders add different slivers of silence to an mp3, which would break loops. Each track hides one tick before the music, and the player finds it.
 
