@@ -121,7 +121,9 @@ He carries two at most and starts with the rifle alone. Enemies on the road some
 - The rifle is a machine gun: many small shots, all of them where he aims, good everywhere. The scattergun fires a cone that reaches across the picture, wide when he aims close by and narrow when he aims far away: for swarms, weak against bosses. The flamethrower is the strongest and reaches the least. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
 - A nuke clears the small enemies on the screen and takes 15 % of a boss phase, but never ends one. He has one at the start and carries three at most.
 - **Every number is in `game/weapons.ts`.** `game/Arsenal.ts` is what he carries, what lies around and the bomb; each zone owns one and tells it what a blast or a nuke hits there. `game/player/shots.ts` draws it all, `engine/shaders/passes/nuke.glsl` is the ring, `game/ui/arms.ts` the corner of the picture.
-- Bosses are timed for one rifle, which does 9 a second. If its rate changes, its `power` has to change with it. Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.
+- A weapon's `power` only compares it with the others. `MIGHT` multiplies every shot and burst: three times on the road, twice in a boss fight, so a rifle does 27 a second to what walks the road and 18 to a boss. Bosses are timed for one rifle; if its rate changes, its `power` has to change with it.
+- Most of what walks the road dies in two to four rifle shots. Now and then comes one that takes two or three seconds of nothing else, and there is a reason to go for it first: the matron (act 1) keeps bearing husks that die with her, the glutton (act 2) drags what stands near into its death if it is killed with its mouth open, and a ram's death (act 3) clears the field round it. Where they can be hurt they are brown, raw flesh, like the bosses. `tests/tanks.test.ts` holds the numbers.
+- Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.
 - In admin mode either hand can be given any weapon, and nukes can be endless.
 
 ## Admin mode
@@ -184,7 +186,7 @@ Creatures and architecture are 3D shapes carved once, in development, into norma
 
 ## Sound
 
-All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. For now one tune, "Two Gates" in `gates.ts`, plays through the whole game: at 100 beats a minute in the third zone, 108 on the road (`zone.ts`) and 114 for the bosses (`boss.ts`). Those speeds are also the clock of the lungs and of every boss attack, so a new track either keeps its speed or changes the fights. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`). Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A boss track may have the sections `intro` and `phase1` to `phase3`, which follow the fight.
+All music and most effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. For now one tune, "Two Gates" in `gates.ts`, plays through the whole game: at 100 beats a minute in the third zone, 108 on the road (`zone.ts`) and 114 for the bosses (`boss.ts`). Those speeds are also the clock of the lungs and of every boss attack, so a new track either keeps its speed or changes the fights. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`). Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A boss track may have the sections `intro` and `phase1` to `phase3`, which follow the fight.
 
 ```
 npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
@@ -209,6 +211,7 @@ audio.gaze(1);                   // third zone, every drawn frame: 1 while he lo
 - The third zone's track, `gates.ts`, exists twice, bar for bar the same: sharp, and blurred as if nobody were looking. The engine plays both and fades between them with `gaze`.
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
 - Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
+- Monsters are smooth, not gritty. Hits, deaths and voices are real CC0 recordings played slowly (`recorded.ts`; origins in `recordings/SOURCES.md`), and the recipes of everything else a monster does are made without distortion and with little hiss (`smooth` in `sounds.ts`). His own steps and guns, the nuke, the places and the menus are listed in `AS_THEY_WERE` and keep their grit.
 - What lands harder than -16 is eased when it is made (`ease` in `sounds.ts`): a third of the excess comes off, half its edge above 1500 Hz, and most of what lies under 50 Hz. What repeats fast is `lean`: nothing under about 60 Hz. The nuke is marked `keep` and stays as made.
 - Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.

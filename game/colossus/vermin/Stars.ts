@@ -4,13 +4,13 @@
 //   twin     two imps hold a thread of it between them and swing it: a skipping rope that turns faster and faster
 //            jump when it comes round; kill one, and it pulls the other off its feet
 //   glutton  opens a hole in space instead of a mouth: he, his shots and all that flies are drawn in, and then it spits
-//            run against it, or feed it: what it swallows hurts twice, and if it dies with its mouth open it takes the others with it
+//            it takes a lot: run against it and feed it, for what it swallows hurts far more, and if it dies with its mouth open it takes the others with it
 import { LEVELS, clamp, ease, touches, type Level, type Target } from '../../combat'; import type { Foe, Yard } from '../../enemies/Brood';
 const { sin, cos, abs, sign, hypot, PI } = Math;
 export const CANTOR = { high: 100, away: 108, sing: 1.7, /** seconds between two throws; the last part of it the drop is drawn back */ gap: .62, back: .38, moons: 3, ring: 25, size: 5, speed: 215, drink: .7, low: 60 };
 export const TWIN = { half: 80, follow: 55, speed: 112, /** seconds of the first turn, how much shorter each is, and the shortest */ turn: 1.9, faster: .93, least: 1.12, hand: 27, high: 78, deep: 26, wide: 46, r: 3, stun: 1.6, rush: 96 };
-export const GLUTTON = { walk: 24, rest: 1.5, gape: .65, inhale: 2.5, full: .45, pull: 62, reach: 270, mouth: 24, spits: 4, blast: 170 };
-export const STARS_HP = { cantor: 9, twin: 7, glutton: 18 };
+export const GLUTTON = { walk: 24, rest: 1.5, gape: .65, inhale: 2.5, full: .45, pull: 62, reach: 270, mouth: 24, spits: 4, blast: 170, /** What every shot down its throat is multiplied by, while it breathes in. */ deep: 2.5 };
+export const STARS_HP = { cantor: 9, twin: 7, /* the big one of this road, and the rest hide behind it */ glutton: 66 };
 export type Star = keyof typeof STARS_HP; export const isStar = (k: string): k is Star => k in STARS_HP;
 export const STARS_FIRST: Record<Star, string> = { cantor: 'sing', twin: 'walk', glutton: 'waddle' };
 /** Where they can be hurt. */

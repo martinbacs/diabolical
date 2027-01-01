@@ -1,6 +1,6 @@
 // The giant's body, one shape per mesh. y is up and +z comes towards the camera.
 import { BONE, CABLE, EYE, FIRE, HEART, SINEW, STONE, TOOTH, abs, along, atan2, clamp, cone, cos, ell, exp, fbm, floor, h1, hose, hypot, max, min, mix, muscle, PI, pow, round, sign, sin, smin, smax, spine, sqrt, step, turn, vn, type Blend, type P, type Shape } from './kit.ts';
-import type { Part } from './mesh.ts'; import { CHEST, ELBOW, EYES, FINGERS, FINGER, BROKEN, HOOPS, RIB, SHOULDER_AT, THROAT, TILE, WOUNDS } from '../../game/colossus/shape.ts';
+import type { Part } from './mesh.ts'; import { CHEST, ELBOW, EYES, FINGERS, FINGER, BROKEN, HOOPS, RIB, SHOULDER_AT, gulpAt, THROAT, TILE, WOUNDS } from '../../game/colossus/shape.ts';
 const rough = (r: Blend, x: number, y: number, z: number, f: number, a: number, near: number) => { if (r.d < near) r.d += (fbm(x * f, y * f, z * f) - .45) * a; };
 /** Several joined pieces of tube. */ const path = (x: number, y: number, z: number, pts: P[], ra: number, rb: number, n: number, amp: number) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) d = min(d, hose(x, y, z, pts[i], pts[i + 1], mix(ra, rb, i / (pts.length - 1)), mix(ra, rb, (i + 1) / (pts.length - 1)), n, amp)); return d; };
 
@@ -229,6 +229,7 @@ const iris: Shape = (x, y, z, r) => { // a wall of muscle drawn together round a
   for (let i = 0; i < 7; i++) { const g = i * .8976 + .2; r.add(path(x, y, z, [[cos(g) * 268, sin(g) * 268, 78], [cos(g + .16) * 205, sin(g + .16) * 205, 66], [cos(g + .05) * 150, sin(g + .05) * 150, 34]], 13, 7, 8, .12), i % 3 ? SINEW : CABLE, 14); }
   r.d = max(r.d, 86 - l); rough(r, x, y, z, .03, 5, 12);
 };
+/** The same, drawn together beside the middle: whoever stays in the middle hits it. */ const gulp: Shape = (x, y, z, r) => { const [X, Y] = gulpAt(x, y); iris(X, Y, z, r); r.d *= .62; };
 /** Half the way closed by a slab of tongue. It fills everything under y=-6. */
 const flap: Shape = (x, y, z, r) => {
   const lip = -20 - 9 * abs(sin(x * .03)) - 5 * sin(x * .083 + 1), dep = max(0, lip - y), strand = abs(sin(x * .075 + .9 * sin(y * .02))), thick = 26 + 30 * sin(min(1, dep / 150) * PI * .5) - 11 * (1 - strand) * min(1, dep / 40) + 4 * sin(dep * .13); r.add(smax(max(abs(z - 14 * cos(x * .012)) - thick, hypot(x, y) - THROAT - 45), y - lip, 26) * .7, SINEW);
@@ -326,7 +327,11 @@ const hooks: Shape = (x, y, z, r) => {
 /** One rib of the cage that closes over the last thing's face: hinged at 0, up and then inwards along x, to a point. */ const cage: Shape = (x, y, z, r) => { let last: P = [0, 0, 0]; const N = 7; for (let i = 1; i <= N; i++) { const a = i / N * PI / 2, p: P = [84 * (1 - cos(a)), 150 * sin(a), 5 * sin(a * 3)], w = (k: number) => 8.8 * (1 - k) ** .7 + .8; r.add(cone(x, y, z, last, p, w((i - 1) / N), w(i / N)), BONE, 5); last = p; } r.add((hypot(x, y, z) - 14 - 2 * sin(atan2(z, x) * 5)) * .8, SINEW, 9); for (const [k, l] of [[.34, 17], [.6, 13]]) { const a = k * PI / 2, px = 84 * (1 - cos(a)), py = 150 * sin(a); r.add(cone(x, y, z, [px, py, 0], [px - l * cos(a) * .9 - 4, py + l * .7, 0], 4.6, .5), BONE, 4); } };
 const thorn: Shape = (x, y, z, r) => { const k = clamp(y / 100, 0, 1), a = atan2(z, x); r.add(max(hypot(x - 3 * sin(k * 3), z) - 13 * (1 - k) ** .7 * (1 - .12 * abs(sin(a * 3 + k * 5))) - .8, y - 100, -y - 14) * .75, BONE); r.add((hypot(x, y - 3, z) - 15 - 2 * sin(a * 5)) * .8, SINEW, 8); for (const [h, g] of [[34, 0], [54, 2.6], [72, 4.4]]) r.add(cone(x, y, z, [cos(g) * 5, h, sin(g) * 5], [cos(g) * 15, h + 14, sin(g) * 15], 4, .5), BONE, 3); };
 /** A vessel, from x=0 to 1000. */
-const vessel: Shape = (x, y, z, r) => { const a = atan2(z, y), k = x * .012; r.add(max(hypot(y, z) - 15 - 2.4 * sin(k) - 2 * abs(sin(a * 3 + x * .008)), -x, x - 1000) * .7, SINEW); for (const q of [0, 2.1, 4.2]) { const g = q + x * .006; r.add(max(hypot(y - cos(g) * 15, z - sin(g) * 15) - 4, -x, x - 1000) * .7, CABLE, 5); } };
+const teat: Shape = (x, y, z, r) => { // the open end of a vein that stands out of the wall: thick at the root, a neck, then a swollen lip round a hole; the wall's sinews climb up it
+  const a = atan2(z, y), q = hypot(y, z), root = 30 * exp(-max(0, x) / 34), lip = 11 * exp(-(((x - 104) / 17) ** 2)), R = 24 + root + lip + 2.2 * sin(a * 7 + x * .05) + 1.6 * sin(x * .32);
+  r.add(max(q - R, -x - 30, x - 118, (x > 40 ? 15 + lip * .5 : -1) - q) * .6, SINEW, 4); for (let i = 0; i < 5; i++) { const g = i * 1.2566 + .012 * x + .3 * sin(i * 9), w = 25 + root + lip * .7; r.add(max(hypot(y - cos(g) * w, z - sin(g) * w) - 5 + x * .03, -x - 30, x - 96) * .6, CABLE, 6); }
+};
+/** One blood vessel, laid along x. */ const vessel: Shape = (x, y, z, r) => { const a = atan2(z, y), k = x * .012; r.add(max(hypot(y, z) - 15 - 2.4 * sin(k) - 2 * abs(sin(a * 3 + x * .008)), -x, x - 1000) * .7, SINEW); for (const q of [0, 2.1, 4.2]) { const g = q + x * .006; r.add(max(hypot(y - cos(g) * 15, z - sin(g) * 15) - 4, -x, x - 1000) * .7, CABLE, 5); } };
 /** Clotted blood with something alight in it. */
 
 export const PARTS: Record<string, Part> = {
@@ -339,10 +344,10 @@ export const PARTS: Record<string, Part> = {
   ball: { shape: ball, lo: [-56, -56, -20], hi: [56, 56, 56], cell: 4.6 }, lid: { shape: lid, lo: [-84, -16, -34], hi: [84, 74, 84], cell: 3 },
   wound: { shape: wound, lo: [-84, -180, -30], hi: [84, 78, 76], cell: 3.4 },
   body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 }, idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
-  halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
+  halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 }, gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 }, iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, gulp: { shape: gulp, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 }, flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
   caul: { shape: skin(false), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 }, torn: { shape: skin(true), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 }, knot: { shape: knot, lo: [-56, -56, -28], hi: [56, 56, 44], cell: 3.2 }, fang: { shape: fang, lo: [-48, -56, -48], hi: [48, 304, 76], cell: 4.6 },
   chest: { shape: chest, lo: [-190, -700, -740], hi: [190, 0, 64], cell: 9 }, fiend: { shape: fiend, lo: [-160, -130, -110], hi: [160, 216, 130], cell: 3.6 }, maw: { shape: maw, lo: [-104, -132, -40], hi: [104, 60, 110], cell: 3 }, shade: { shape: shade, lo: [-216, -250, -170], hi: [216, 250, 130], cell: 4 }, riven: { shape: riven, lo: [-280, -250, -110], hi: [280, 300, 130], cell: 3.8 }, hooks: { shape: hooks, lo: [-110, -112, -40], hi: [110, 60, 128], cell: 3 }, flank: { shape: flank, lo: [-370, -1300, -100], hi: [370, -620, 190], cell: 19 }, 
-  cage: { shape: cage, lo: [-24, -18, -20], hi: [92, 158, 20], cell: 3 }, thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 }, vessel: { shape: vessel, lo: [-8, -30, -30], hi: [1008, 30, 30], cell: 4.4 }, 
+  cage: { shape: cage, lo: [-24, -18, -20], hi: [92, 158, 20], cell: 3 }, thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 }, teat: { shape: teat, lo: [-34, -74, -74], hi: [124, 74, 74], cell: 3.6 }, vessel: { shape: vessel, lo: [-8, -30, -30], hi: [1008, 30, 30], cell: 4.4 }, 
 };
 // Rougher copies for far away: in the great look back a face is still smaller than a pixel. Deep.ts picks them by itself.
 for (const [name, cell] of Object.entries({ arm: 20, palm: 21, grip: 21, skull: 21, jaw: 20, lid: 9, ball: 14, gullet: 17, halo: 5.6, chest: 18, flank: 32, fiend: 8, maw: 7, shade: 8.5, riven: 8.5, vessel: 11, limb: 24 })) PARTS[`${name}-far`] = { ...PARTS[name], cell };

@@ -28,7 +28,7 @@ export const CLUTCH = { every: 2, fly: 1.1, fall: 520, r: 10, land: 15, burn: .6
 export interface Cue { at: number; kind: Attack; /** how often it comes in a row */ times?: number }
 export interface Bar { name: string; beats: number; cues: Cue[]; /** The same pattern the next time it comes, with more in it. */ twist: Cue[]; /** beats of that */ long: number; /** Afterwards the face goes over to the other side. */ cross?: boolean }
 const cue = (at: number, kind: Attack, times = 1): Cue => ({ at, kind, times });
-/** Full health is for one rifle, 9 a second: 20 to 26 seconds a part if every shot hits. The fight must not drag. */
+/** Full health is for one rifle, 18 a second (see MIGHT in weapons.ts): 10 to 13 seconds a part if every shot hits. The fight must not drag. */
 export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
   // One finger at a time, then all of them in turn, then half of them at once.
   { name: 'Its Fingers', hp: 190, bars: [

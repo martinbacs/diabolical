@@ -2,8 +2,8 @@
 import { expect, it } from 'vitest'; import { Run } from '../game/Run'; import { Colossus } from '../game/colossus/Colossus'; import { Unseen } from '../game/gaze/Unseen'; import { LAIR, Swarm } from '../game/swarm/Swarm'; import { fighter } from './fighter'; import { seer } from './seer'; import type { Cheats } from '../game/admin/cheats'; import { dangers, hits, weak } from '../game/admin/shapes'; import { SPOTS } from '../game/admin/spots'; import { hatch, type Foe } from '../game/enemies/Brood'; import { bot } from './bot'; import type { Keys } from '../game/player/Hero';
 const DT = 1 / 60, FALLS = ['Fell into a pit', 'Fell off', 'Fell where nobody looked'];
 /** Plays badly on purpose, and checks that every hit came from a shape with its name. */
-function watch(w: Run | Colossus | Unseen | Swarm, seconds: number, keys: (i: number) => Keys) {
-  const seen = new Map<string, number>(), wrong: string[] = []; let before = dangers(w), now: { what: string; x: number; y: number; box: [number, number, number, number] }[] = []; w.cheats = { immune: true, power: 1, breath: true, struck: (what, x, y) => { now.push({ what, x, y, box: w.hero.box }); } }; const full = w.health;
+function watch(w: Run | Colossus | Unseen | Swarm, seconds: number, keys: (i: number) => Keys, power = 1) {
+  const seen = new Map<string, number>(), wrong: string[] = []; let before = dangers(w), now: { what: string; x: number; y: number; box: [number, number, number, number] }[] = []; w.cheats = { immune: true, power, breath: true, struck: (what, x, y) => { now.push({ what, x, y, box: w.hero.box }); } }; const full = w.health;
   for (let i = 0; i < seconds * 60; i++) { now = []; w.step(DT, keys(i), 192); const after = dangers(w); weak(w); w.heard.length = 0; for (const h of now) { seen.set(h.what, (seen.get(h.what) ?? 0) + 1); if (!FALLS.includes(h.what) && ![...before, ...after].some(s => s.name === h.what && hits(s, h, 9))) wrong.push(`${h.what} at ${Math.round(h.x)}, ${Math.round(h.y)}`); } before = after; }
   expect(wrong).toEqual([]); expect(w.deaths).toBe(0); expect(w.health).toBe(full); return seen;
 }
@@ -17,7 +17,7 @@ it('names every hit of the second zone, and shows where it was', () => {
   expect([...all]).toEqual(expect.arrayContaining(['Slapping hand', 'Hand that chases', 'Finger', 'What it brings up', 'Blood from its eye', 'Burning blood', 'Its teeth', 'Wall of the throat', 'Stabbing ribs', 'Wave of blood', 'Its fist', 'Its claws', 'Its artery', 'Spat blood', 'Its jaws', 'Screaming dead'])); expect(all.has('Something')).toBe(false);
 }, 150000);
 it('names every hit of the third zone, and shows where it was', () => {
-  const all = new Set<string>(); for (const from of [2, 3, 4]) for (const l of ['normal', 'nightmare'] as const) for (const bad of [true, false]) { const w = new Unseen(l, 5, from); watch(w, 80, i => { const k = seer(w); return bad ? i % 400 < 330 ? { aim: k.aim, strike: k.strike } : k : w.room.vigils.length && i % 1800 < 900 ? { aim: [0, 300] } : k; }).forEach((_, k) => all.add(k)); }
+  const all = new Set<string>(); for (const from of [2, 3, 4]) for (const l of ['normal', 'nightmare'] as const) for (const bad of [true, false]) { const w = new Unseen(l, 5, from); watch(w, 80, i => { const k = seer(w); return bad ? i % 400 < 330 ? { aim: k.aim, strike: k.strike } : k : w.room.vigils.length && i % 1800 < 900 ? { aim: [0, 300] } : k; }, 1 / 3 /* so that they live long enough to hit him */).forEach((_, k) => all.add(k)); }
   expect([...all]).toEqual(expect.arrayContaining(['The Undecided', 'The Vigil', 'The Vow', 'The Many', 'The Choir'])); expect(all.has('Something')).toBe(false);
 }, 150000);
 it('names every hit seen from above, of the horde and of the spider, and shows where it was', () => {

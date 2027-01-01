@@ -1,6 +1,6 @@
 import type { Lung } from './lungs'; import type { Hook } from '../player/claw';
 // The Procession, as data. x runs along the road, y is height above it. Nothing here draws or decides.
-export type Kind = 'husk' | 'moth' | 'throat' | 'cocoon' | 'bearer' | /* the giant's own, see game/colossus/vermin */ 'tick' | 'sty' | 'lash' | 'molar' | 'blister' | 'cantor' | 'twin' | 'glutton';
+export type Kind = 'husk' | 'moth' | 'throat' | 'cocoon' | 'bearer' | 'matron' | /* the giant's own, see game/colossus/vermin */ 'tick' | 'sty' | 'lash' | 'molar' | 'blister' | 'cantor' | 'twin' | 'glutton';
 export interface Spawn { kind: Kind; x: number; y?: number; /** a moth that comes out of the background */ deep?: boolean; /** comes from behind the hero */ behind?: boolean }
 export interface Ambush { x: number; waves: Spawn[][] }
 /** The road left of 292 teaches: walk, a small gap, a higher step, something slow that throws at him, the same thing above him, a runner, a flame to wait for, a pit too wide for a plain jump, a lung. One thing at a time, without a word, and falling costs nothing yet. */
@@ -15,19 +15,20 @@ export const CHECKPOINTS = [START, 318, 1085, 1533, 2133, 3275, 3735];
 export const SPAWNS: Spawn[] = [
   { kind: 'bearer', x: -410 }, { kind: 'bearer', x: -265, y: 50 }, { kind: 'husk', x: -95 },
   { kind: 'husk', x: 440 }, { kind: 'husk', x: 500 }, { kind: 'cocoon', x: 455, y: 158 },
-  { kind: 'moth', x: 650 }, { kind: 'throat', x: 720 }, { kind: 'bearer', x: 800, y: 46 }, { kind: 'husk', x: 850 }, { kind: 'throat', x: 902, y: 74 }, { kind: 'husk', x: 940 }, { kind: 'moth', x: 960, deep: true },
-  { kind: 'husk', x: 1130 },
-  { kind: 'husk', x: 1700 },
-  { kind: 'cocoon', x: 3345, y: 160 }, { kind: 'husk', x: 3400 }, { kind: 'throat', x: 3465 }, { kind: 'husk', x: 3535 }, { kind: 'husk', x: 3575 }, { kind: 'moth', x: 3615, deep: true }, { kind: 'throat', x: 3650 }, { kind: 'moth', x: 3700 }, { kind: 'husk', x: 3725 }, { kind: 'bearer', x: 3770 },
-  { kind: 'moth', x: 4070 },
+  { kind: 'moth', x: 650 }, { kind: 'throat', x: 720 }, { kind: 'bearer', x: 800, y: 46 }, { kind: 'husk', x: 850 }, { kind: 'husk', x: 885 }, { kind: 'throat', x: 902, y: 74 }, { kind: 'husk', x: 940 }, { kind: 'moth', x: 960, deep: true },
+  { kind: 'husk', x: 1130 }, { kind: 'husk', x: 1168 },
+  { kind: 'moth', x: 1610 }, { kind: 'husk', x: 1655 }, { kind: 'husk', x: 1700 },
+  { kind: 'cocoon', x: 3345, y: 160 }, { kind: 'husk', x: 3400 }, { kind: 'throat', x: 3465 }, { kind: 'husk', x: 3535 }, { kind: 'husk', x: 3575 }, { kind: 'moth', x: 3615, deep: true }, { kind: 'matron', x: 3690 }, { kind: 'moth', x: 3700 }, { kind: 'husk', x: 3725 }, { kind: 'bearer', x: 3770 },
+  { kind: 'moth', x: 4070 }, { kind: 'husk', x: 4105 },
   { kind: 'bearer', x: 4560 }, { kind: 'husk', x: 4590 }, { kind: 'moth', x: 4600 }, { kind: 'husk', x: 4640 },
 ];
-/** The camera stops until every wave is dead. */
+/** The camera stops until every wave is dead. The matron has one to herself: he meets her here, and again on the far side of the bridge with the others round her. */
 export const AMBUSHES: Ambush[] = [{ x: 1828, waves: [
-  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 1623 }, { kind: 'husk', x: 2078 }],
+  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 1623 }, { kind: 'husk', x: 2078 }, { kind: 'moth', x: 1628 }],
   [{ kind: 'moth', x: 1778, deep: true }, { kind: 'moth', x: 2028 }, { kind: 'bearer', x: 2033 }],
   [{ kind: 'cocoon', x: 1753, y: 172 }, { kind: 'cocoon', x: 1903, y: 172 }, { kind: 'throat', x: 1986 }],
-  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 2073 }, { kind: 'husk', x: 1623 }, { kind: 'moth', x: 1868, deep: true }, { kind: 'moth', x: 1628 }],
+  [{ kind: 'matron', x: 2043 }],
+  [{ kind: 'husk', x: 2033 }, { kind: 'husk', x: 2073 }, { kind: 'husk', x: 1623 }, { kind: 'moth', x: 1868, deep: true }, { kind: 'moth', x: 1628 }, { kind: 'bearer', x: 2043 }],
 ] }];
 /** The choir throws burning coals out of the picture while the hero is between these. */
 export const RAINS: { from: number; to: number }[] = [{ from: 1508, to: 1648 }, { from: 2078, to: 2123 }];
