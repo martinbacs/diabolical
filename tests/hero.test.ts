@@ -393,6 +393,31 @@ it('rolls through a jump with both weapons, which fire away from each other all 
     expect(h.vx).toBeLessThan(-300);
   }
 });
+it('stands for a moment between two sprays where the field is seen from above, and nowhere else', () => {
+  const rest = (above: boolean, both: boolean) => {
+    const h = new Hero();
+    h.weapons = [WEAPONS.rifle, WEAPONS.rifle];
+    h.above = above;
+    let down = 0,
+      least = 99,
+      jumps = 0;
+    for (let i = 0; i < 400; i++) {
+      const spray = both || !h.grounded;
+      play(1, () => ({ strike: true, strike2: spray, jump: i % 2 === 0 || h.vy > 0, aim: [90, 0] }), h);
+      if (h.grounded) down++;
+      else {
+        if (down && jumps++) least = Math.min(least, down);
+        down = 0;
+      }
+    }
+    expect(jumps).toBeGreaterThan(3);
+    return least / 60;
+  };
+  expect(rest(true, true)).toBeGreaterThan(0.22);
+  expect(rest(true, true)).toBeLessThan(0.3);
+  expect(rest(true, false)).toBeLessThan(0.1);
+  expect(rest(false, true)).toBeLessThan(0.1);
+});
 it('sends both shots through the point he aims at', () => {
   for (const aim of [
     [120, 0],

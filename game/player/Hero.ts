@@ -59,7 +59,9 @@ const TWIN_AIR = [8, 3.6],
   TURNS = 2.75,
   ROLLS = 1.9,
   /** how long he takes to plant himself */
-  PLANT = 0.1;
+  PLANT = 0.1,
+  /** In the field from above nothing reaches him in the middle of a jump, so after a spray he stands for so long before the next one. A jump without it is free at once. */
+  STAND = 0.25;
 /** Height of his gripping hand above his feet when he hangs. */
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
@@ -176,6 +178,8 @@ export class Hero {
   /** The field is seen from above: he turns upright, and his shots go round over the ground. Their y is then how far towards us. */
   above = false;
   private planted = 0;
+  /** His last jump was a spray. */
+  private sprayed = false;
   /** the hand that fired last */
   hand = 0;
   private cool = [0, 0];
@@ -314,7 +318,8 @@ export class Hero {
     this.trail = this.dodging ? 1 : max(0, this.trail - dt * 7);
     this.armed = (k.strike || (k.strike2 && this.weapons[1])) && free ? 0.3 : max(0, this.armed - dt);
     // A press is remembered for a moment, so one that comes just before landing still counts.
-    this.want = tap('jump') ? 0.12 : max(0, this.want - dt);
+    const stands = this.above && both && ground && this.sprayed && this.landed < STAND;
+    this.want = tap('jump') ? 0.12 : stands ? this.want : max(0, this.want - dt);
     this.wantDash = tap('dash') ? 0.12 : max(0, this.wantDash - dt);
     if (this.state === 'hurt' && this.since > 0.38) this.go('free');
     if (this.state === 'slide' && this.since > 0.34) this.go('free');
@@ -688,6 +693,7 @@ export class Hero {
     // Just after walking off an edge he can still jump.
     if (
       this.want > 0 &&
+      !(this.above && this.sprayed && ground && this.landed < STAND && k.strike && k.strike2) &&
       (free || this.state === 'slide') &&
       (ground || (!this.leap && !this.dashed && this.state === 'free' && this.air < 0.09 && this.edge))
     ) {
@@ -696,7 +702,7 @@ export class Hero {
       this.grounded = false;
       this.want = 0;
       this.air = 0;
-      this.open = false;
+      this.open = this.sprayed = false;
       this.leap = true;
       this.edge = false;
       this.prone = false;
@@ -908,6 +914,7 @@ export class Hero {
     const rolls = this.rolling,
       rolled = this.rolled;
     this.rolled = rolls;
+    if (rolls) this.sprayed = true;
     this.planted = this.twin && this.grounded ? (rolled ? PLANT : min(PLANT, this.planted + dt)) : 0;
     if (!free) return;
     // In the roll two of the same kind fire at once, so that they draw one figure.
@@ -1098,7 +1105,12 @@ export class Hero {
           t: 0,
           gun,
           tight: gun.tight?.[1],
-          power: gun.power * (rolls ? ROLL : 1) * this.might * (this.duel ? (gun.boss ?? 1) : 1) * (gun.tight?.[1] ?? 1),
+          power:
+            gun.power *
+            (rolls && gun.turn ? ROLL : 1) *
+            this.might *
+            (this.duel ? (gun.boss ?? 1) : 1) *
+            (gun.tight?.[1] ?? 1),
           wide: gun.wide?.[0],
         };
       if (rolls) s.stray = true;
@@ -1144,8 +1156,7 @@ export class Hero {
   private legs(t: number) {
     if (!this.grounded) return clip('air', this.vy > 30 ? 2 - this.vy / 60 : 3 - (this.vy + 20) / 70);
     if (this.running) return turning(this.fast ? 'sprint' : 'run', this.stride);
-    if (this.twin && !this.on)
-      return clip('plant', this.landed < 0.08 ? 3 : min(2, (this.planted / PLANT) * 2.99));
+    if (this.twin && !this.on) return clip('plant', this.landed < 0.08 ? 3 : min(2, (this.planted / PLANT) * 2.99));
     return this.landed < 0.09 ? clip('land', 0) : turning('stand', t * 0.8);
   }
   private last = 0;

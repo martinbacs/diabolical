@@ -112,7 +112,7 @@ const look = (tilt: number, side: number, bank: number): M3 => {
   return [r, u, d] as M3;
 };
 /** Seen from somewhere round him, and from above by so much. */
-const round = (a: number, high: number): M3 => {
+const circling = (a: number, high: number): M3 => {
   const r = [cos(a), 0, sin(a)],
     h = [-sin(a), 0, cos(a)];
   return [r, [h[0] * sin(high), cos(high), h[2] * sin(high)], [h[0] * cos(high), -sin(high), h[2] * cos(high)]] as M3;
@@ -287,7 +287,7 @@ export const CLIPS: Record<string, Clip> = {
         kick: 0.8,
         open: 1,
         beat: 1,
-        view: round(i * 22.5 * D, 30 * D),
+        view: circling(i * 22.5 * D, 30 * D),
       }),
     ),
   },

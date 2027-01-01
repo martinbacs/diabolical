@@ -136,10 +136,8 @@ export function solve(q: Pose) {
     dn = max(0, -ay);
   const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * 0.4, -5.8],
     wheel = q.twin === 'wheel',
-    /* Level, one lies above the other; steep, one on either side of him. Never in one line, or they would look like one long gun. */ k = min(
-      1,
-      max(0, (abs(ay) - 0.4) / 0.28),
-    ),
+    /* Level, one lies above the other; steep, one on either side of him. Never in one line, or they would look like one long gun. */ k =
+      min(1, max(0, (abs(ay) - 0.4) / 0.28)),
     apart = k * k * (3 - 2 * k),
     still: V = !q.twin
       ? put(piv, gm, [(q.reach ?? 3.4) - up * 1.2 - dn * 2.2, -1.4, 0])
