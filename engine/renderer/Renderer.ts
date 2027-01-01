@@ -8,6 +8,7 @@ import { type Look } from './settings';
 import { Timer } from './Timer';
 import { PickedPass, type Picked } from './Picked';
 import { Air, type Stir } from './Air';
+import { Day } from './Day';
 import { Blazes, type Blaze } from './Blazes';
 import { Bits, type Shred } from './Bits';
 import { WoundMaps, type Wave, type Wound } from './Wounds';
@@ -365,6 +366,7 @@ export class Renderer {
   private parallel: any = null;
   private fence: WebGLSync | null = null;
   private deep: Deep | null = null;
+  private day: Day | null = null;
   private place = '';
   private loaded = '';
   private flip = false;
@@ -1142,6 +1144,27 @@ export class Renderer {
       );
       [t.comp, t.calm] = [t.calm, t.comp];
     }
+    if (f.scene?.day) {
+      const d = (this.day ??= new Day(gl));
+      t.calm.size(...L(D));
+      d.draw(
+        f.scene,
+        f.scene.day,
+        this.deep!,
+        this.quad,
+        {
+          time: T,
+          view,
+          lines: Math.round(Math.min(s.worldRes, D)),
+          grid: s.worldRes,
+          world: W.tex,
+          hero: H.tex,
+          picture: t.comp.tex[0],
+        },
+        t.calm,
+      );
+      [t.comp, t.calm] = [t.calm, t.comp];
+    } else this.day?.rest();
     if (f.sea && f.scene) {
       const q = f.sea,
         c = f.scene,

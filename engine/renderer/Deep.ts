@@ -3,6 +3,7 @@ import { load } from '../core/load';
 import { Program, Target, type GL } from './gl';
 import type { Carvings } from './Carvings';
 import type { Look } from './settings';
+import type { Sunlight } from './Day';
 import meshV from '../shaders/passes/mesh.vert.glsl';
 import meshF from '../shaders/passes/mesh.frag.glsl';
 import pixelF from '../shaders/passes/pixel.glsl';
@@ -76,6 +77,8 @@ export interface Scene {
   look?: [number, number];
   fog: [number, number];
   eyes: number[];
+  /** Its light really shines in, see Day.ts. */
+  day?: Sunlight;
   /** Inside the black sun instead of under the sky. k: how deep, 0..1; travel: how far he has fallen, in world units; roll: turns everything, in radians. */
   trip?: {
     k: number;
@@ -218,7 +221,7 @@ export class Deep {
   constructor(private gl: GL) {
     this.mesh = new Program(gl, 'mesh', meshF, meshV);
     this.pixel = new Program(gl, 'pixel', pixelF);
-    this.t = new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8], true);
+    this.t = new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8], 'kept');
   }
   /** Draws what is not settled yet. Only made for places that have such things. */
   private unsettled() {
@@ -272,6 +275,10 @@ export class Deep {
   /** The giant's skin: shape, colour, and what lies under it. It repeats. */
   get skins(): WebGLTexture[] {
     return this.hide;
+  }
+  /** How far away everything in the last picture was. */
+  get depth() {
+    return this.t.depth;
   }
   /** A mesh of the place that is shown. */
   loaded(name: string): Loaded | undefined {

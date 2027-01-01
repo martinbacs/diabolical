@@ -126,8 +126,17 @@ vec3 abyss(vec2 p) {
     smoothstep(R * 1.2, 0.7, ang);
   // Crown of fire: a white-hot thread round the black, and long tongues that lean with the storm.
   float lean = g + x * 1.4,
-    ray = fbm(vec2(lean * 2.6, t * 0.06)) + 0.5 * fbm(vec2(lean * 9.0, t * 0.11 - ang * 2.0)),
-    tongue = smoothstep(0.62, 1.12, ray);
+    ray = fbm(vec2(lean * 2.6, t * 0.06)) + 0.5 * fbm(vec2(lean * 9.0, t * 0.11 - ang * 2.0));
+  /* Once round it has to meet itself again. */
+  if (g > 2.44) {
+    float b = lean - 6.28319;
+    ray = mix(
+      ray,
+      fbm(vec2(b * 2.6, t * 0.06)) + 0.5 * fbm(vec2(b * 9.0, t * 0.11 - ang * 2.0)),
+      smoothstep(2.44, 3.14159, g)
+    );
+  }
+  float tongue = smoothstep(0.62, 1.12, ray);
   float X = max(x, 0.0);
   c +=
     vec3(1.0, 0.09, 0.03) * exp(-X * mix(17.0, 4.6, tongue)) * (0.1 + 0.75 * ray * ray) +
