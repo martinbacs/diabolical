@@ -1,6 +1,6 @@
 // How the Watcher looks: one shut eye in a crown of bone rays between two masks; then the eye open between them like between two doors; then two eyes that can't agree; then one. Reads the fight, decides nothing.
 import type { Mesh } from '../../engine/renderer/Deep'; import type { Strand } from '../../engine/renderer/Renderer'; import { ease } from '../combat'; import type { Marks } from '../Marks';
-import { ASH, brow, glance, EYE, FACE, FIRE, HALL, LAST, NAIL, STARE, TILE, TILES, WAKE, fire, middle, place, pupil, slumped, type Act, type Fight } from './Watcher'; import { WATCH } from './shape'; import { along } from './waves';
+import { ASH, brow, glance, EYE, FACE, FIRE, HALL, LAST, NAIL, STARE, TILE, TILES, WAKE, fire, middle, place, pupil, slumped, targets, type Act, type Fight } from './Watcher'; import { WATCH } from './shape'; import { along } from './waves';
 type V3 = [number, number, number]; const { sin, cos, min, max, abs, PI, floor } = Math, X = WATCH.x, mix = (a: number, b: number, k: number) => a + (b - a) * k, k01 = (v: number) => max(0, min(1, v));
 export type Lamp = (x: number, y: number, z: number, range: number, color: 'hot' | 'pale', k: number, air: number) => void;
 /** a: leaning to the camera, b: round the upright, c: in the picture. */
@@ -52,6 +52,8 @@ export function watcher(f: Fight, t: number, m: Marks, lamp: Lamp, see: (x: numb
     if (stand > .5) for (const x of f.told > .5 ? [-FIRE.x, FIRE.x] : [-1, 0, 1].map(i => f.shift + i * FIRE.apart)) lamp(X + x, 14, 62, 90, 'hot', 2.2 * flick, .35); }
   // Where it looks when it looks back: pale, it holds the floor and does no harm.
   if (P === 1 && f.lid < .9 && f.open <= 0) lamp(f.look, 18, 46, 105, 'pale', 2.6 * (1 - f.lid) * go, .5);
+  // Bone and horn, and raw flesh where it can be hurt: round an eye that is open. At first only its masks can be hurt: the one that is real has warm skin of its own.
+  const at = targets(f).map(([x, y, r]) => [x + shake, y - 9 * sag, 4, r * 1.75] as [number, number, number, number]).slice(0, 3); for (const q of out) if (q.mesh.startsWith('o-') && q.mesh !== 'o-ball' && !q.glow && (P || !/live|dead|jaw/.test(q.mesh))) q.quick = { at, cold: .75 * here, cord: 7 };
   return { meshes: out, strands };
 }
 /** The hall's floor: six loose stones while it looks back, before and after that the road goes on. k: how much of the road is there. */
