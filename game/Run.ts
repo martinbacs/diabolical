@@ -503,11 +503,13 @@ export class Run implements World {
       this.fight.late = Math.min(0.4, this.fight.late + HALT[k] / 60);
     }
     const part = k === 'hit' && this.fight && partsAt(this.fight, e.x, e.y);
-    if (part) {
+    const shown = k !== 'hit' || this.kit.sparks();
+    if (shown && part) {
       const p = part,
         at = this.flesh.tear(this.body(), p.keys, e, e.x, G + e.y, [p.x, G + p.y], this.cheats.power);
       this.onHit(...(this.cheats.torn ? at : ([e.x, G + e.y + 2] as const)), cold);
-    } else if (k === 'hit' || k === 'spark' || k === 'coalLand' || k === 'land-') this.onHit(e.x, G + e.y + 2, cold);
+    } else if ((shown && k === 'hit') || k === 'spark' || k === 'coalLand' || k === 'land-')
+      this.onHit(e.x, G + e.y + 2, cold);
     /* A death has no sparks: it has pieces. */
     if (k === 'cocoon' || k === 'hurt') {
       this.onHit(e.x, G + e.y);

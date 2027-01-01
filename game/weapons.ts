@@ -49,18 +49,18 @@ export const WEAPONS: Record<Gun, Weapon> = {
     sound: 'scatter',
     hush: 0.7,
   },
-  /** A chain of single flames, small at the gun and tall at the end. Each keeps the way it left, so the chain bends after him like a whip when he swings the aim. The most of all over time, within 140; its last flames burn a little hotter and reach widest, but they arrive more than half a second after he aimed. */
+  /** A blast of flames, thirty a second, so close that they join. Each keeps the way it left, so the whole blast bends after him like a whip when he swings the aim. The most of all over time, within 140; at its end it burns a little hotter and reaches widest, but that fire arrives more than half a second after he aimed. Each flame does little: together they do 12 a second before any might. */
   flame: {
     id: 'flame',
     name: 'Flamethrower',
-    gap: 5 / 60,
+    gap: 2 / 60,
     speed: 225,
-    power: 1,
+    power: 0.4,
     life: 0.62,
     wide: [2, 12],
     ripe: 1.2,
     sound: 'flame',
-    every: 0.16,
+    every: 0.12,
   },
   /** A little slower, and it hurts: the hardest single blow there is, 10 a second, and it bursts. For what is big and slow. */
   missile: {
@@ -112,6 +112,11 @@ export const NUKE = {
 export const DROPS = { chance: 0.1, more: 0.06, pause: 5, nuke: 0.14, lies: 16, most: 3, reach: 17 };
 /** In a horde: weapons rain, he takes one by running over it, and for so many seconds a weapon he has just taken makes all he holds fire faster, by this share of the pause between two shots. */
 export const RAIN = { chance: 0.05, more: 0.012, pause: 4.2, nuke: 0.12, hot: 9, gap: 0.58 };
+/** The same weapon, firing faster: k is the share of the pause between two shots that is left. What can't fire any faster hits harder instead. */
+export const hasten = (w: Weapon, k: number): Weapon => {
+  const gap = Math.max(w.gap * k, Math.min(w.gap, 2 / 60));
+  return { ...w, gap, power: (w.power * gap) / (w.gap * k) };
+};
 /** Dying takes his weapons and leaves the rifle. nukes: what he comes back with at least. */
 export const DEATH = {
   weapons: true,

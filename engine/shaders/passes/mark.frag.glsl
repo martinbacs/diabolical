@@ -107,14 +107,14 @@ void paint() {
     return;
   }
   if (k == 8) {
-    // One flame of his chain: a ball of cold fire that grows a tongue on its way, then tears loose from below and is gone.
+    // One flame of his blast: licks from the first moment, grows on its way, then tears loose from below and is gone.
     fire = vec3(0.04, 0.46, 0.68);
     warm = vec3(0.14, 0.92, 1.12);
     core = vec3(0.8, 1.05, 1.1);
     float g = cos(b.x),
       q = sin(b.x),
       age = b.y,
-      tall = smoothstep(0.08, 0.75, age),
+      tall = 0.42 + 0.58 * smoothstep(0.0, 0.7, age),
       gone = smoothstep(0.84, 1.0, age);
     vec2 d = mat2(g, q, -q, g) * (p - c) / r;
     float up = max(0.0, d.y),
@@ -134,14 +134,23 @@ void paint() {
         x = d.x - j * (0.62 + 0.16 * up);
       if (up < top && d.y > -0.45) h = max(h, (1.0 - abs(x) / (0.44 * max(0.05, 1.0 - up / max(top, 0.05)))) * 0.7);
     }
-    h = mix(1.0 - length(d * vec2(1.0, 0.85)), h, smoothstep(0.0, 0.45, tall));
     h = h * mix(1.5, 1.12, tall) + 0.1;
     h += (n - 0.5) * (0.25 + 0.95 * tall * smoothstep(-0.7, 1.2, d.y));
     h -= sinew(vec2(d.x * 1.25 + s * 9.0, d.y * 0.55 - T * 2.2)) * 0.6 * tall * smoothstep(-0.7, 0.6, d.y);
-    // white only in its seat
-    h = min(h, mix(1.3, 1.24 - 0.55 * smoothstep(0.0, 0.75, y), tall));
+    // white only in its seat, and further out only in every third, or it would be a string of lamps
+    h = min(
+      h,
+      mix(
+        1.3,
+        (fract(s * 7.0) > 0.62 ? 1.24 : 1.1 - 0.3 * age) - 0.6 * smoothstep(0.0, 0.7, y),
+        smoothstep(0.1, 0.4, age)
+      )
+    );
     h -= gone * (1.5 - 0.42 * d.y + 0.5 * n);
     vec4 f = ramp(h);
+    // They overlap: no dark edge may part one from the next, and what stands behind the blast shows through it.
+    f.a *= h < 0.32 ? 0.22 : h < 0.56 ? 0.55 : 0.78;
+    f.rgb *= 0.88;
     o = vec4(f.rgb * f.a, f.a);
     if (f.a <= 0.0) discard;
     return;

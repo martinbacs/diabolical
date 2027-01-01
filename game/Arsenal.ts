@@ -1,5 +1,5 @@
 // What he carries, what enemies leave behind, and the nuke. Every zone owns one and calls step after its own rules. No drawing, no clock; chance comes from a seed.
-import { DEATH, DROPS, GUNS, NUKE, THUD, RAIN, WEAPONS, type Gun } from './weapons';
+import { DEATH, DROPS, GUNS, NUKE, THUD, RAIN, WEAPONS, type Gun, hasten } from './weapons';
 import type { Event } from './combat';
 import type { Hero, Keys } from './player/Hero';
 export type Thing = Gun | 'nuke';
@@ -46,6 +46,14 @@ export class Arsenal {
   /** How hard the newest burst jolts the picture. */
   thud = THUD.first;
   private rings = 0;
+  private glint = 0;
+  /** Whether a hit throws sparks and leaves its mark. Flames strike thirty times a second: one in three does, or the sparks would hide what they burn. */
+  sparks() {
+    if (this.hero.weapons[this.hero.hand]?.id !== 'flame') return true;
+    if (this.glint > 0) return false;
+    this.glint = 0.09;
+    return true;
+  }
   /** Counts up whenever what he holds changes. */
   news = 0;
   /** Admin mode: they never run out. */
@@ -115,7 +123,7 @@ export class Arsenal {
   private heat() {
     const g = this.hero.weapons,
       k = this.hot > 0 ? RAIN.gap : 1,
-      q = (w: Gun) => (k < 1 ? { ...WEAPONS[w], gap: WEAPONS[w].gap * k } : WEAPONS[w]);
+      q = (w: Gun) => (k < 1 ? hasten(WEAPONS[w], k) : WEAPONS[w]);
     g[0] = q(g[0].id);
     if (g[1]) g[1] = q(g[1].id);
   }
@@ -207,6 +215,7 @@ export class Arsenal {
     this.was = { swap: keys.swap, nuke: keys.nuke };
     this.pause -= dt;
     this.rings -= dt;
+    this.glint -= dt;
     if (this.hot > 0 && (this.hot = f.drops ? Math.max(0, this.hot - dt) : 0) === 0) this.heat();
     if (this.endless) this.nukes = NUKE.most;
     for (const k in this.quiet) this.quiet[k] -= dt;
