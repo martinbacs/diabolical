@@ -48,7 +48,7 @@ const bare: Shape = (x, y, z, r) => {
   const X = abs(x); let m = chest(x, y * 1.12, z) - grain(x, y, z); m = max(m, -(ell(X - 19, y - 9, z + 2, 9, 8, 11))); r.add(m * .78, FLESH);
   const S: P[] = [[0, 10, -18], [0, 16, -38], [0, 21, -58], [0, 30, -76], [0, 45, -90], [0, 64, -96]]; for (let i = 1; i < S.length; i++) r.add(cap(x, y, z, S[i - 1], S[i], 6.4 - .8 * i, 5.8 - .8 * i), FLESH, 3); for (let i = 0; i < 13; i++) { const u = i / 12 * 4.99, k = Math.floor(u), b = S[k].map((v, n) => mix(v, S[k + 1][n], u - k)) as P, w = 1 - i * .05; r.add(ell(x, y - b[1], z - b[2], 8.6 * w, 5.4 * w, 3.6), BONE); r.add(tusk(x, y, z, [0, b[1] + 3, b[2]], [0, b[1] + 11 * w, b[2] - 3 - i * .4], [0, b[1] + 17 * w, b[2] - 10 * w - i * .6], 3 * w), BONE); }
   for (let g = 0; g < 6; g++) { const q = -28 - g * 10, t = 17 + g * 2.6, w = 1 - .08 * abs(g - 2); r.add(tusk(X, y, z, [3, t, q], [46 * w, t + 9, q - 3], [13, -20 * w + g * 2, q + 5], 3.9), BONE); }
-  r.add(ell(x, y + 1, z + 53, 12, 11, 16) + 1.5 * sin(x * .4) * sin(z * .35 + y * .3), FIRE); head(x, y, z, r, 2);
+  r.add(ell(x, y - 15 + (z + 56) * .28, z + 56, 36, 20, 33) + 2.2 * sin(x * .3 + z * .08) * sin(z * .24 + y * .2), FIRE); head(x, y, z, r, 2);
 };
 /** One of its young, all of a piece, in the middle of a step. way: 1 or -1, which feet are forward. */
 const young = (way: number): Shape => (x, y, z, r) => {
