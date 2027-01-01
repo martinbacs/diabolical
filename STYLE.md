@@ -1,0 +1,42 @@
+# The look of the game
+
+Approved on 1 January 2027. The place stays filthy, hazy and deep. He, and everything that matters to him, is drawn clean on top of it: calm surfaces, a thin dark outline, firm light and shade. That contrast is the style.
+
+## The place
+
+- Haze, colours, depth and detail stay as rich as they are. Never flatten a background to make a creature readable; clean the creature instead.
+- Nothing in the background gets an outline or a lit upper edge. That is how the eye tells what it can touch.
+- The one exception is the edge he stands on, which catches the light.
+
+## He, creatures, bosses and things that matter
+
+1. **Shape first.** As a black shape at game size it must still say what it is.
+2. **Outline.** One pixel of the hero's size, nearly black, all the way around. Also where one limb crosses another. Never a coloured or glowing outline, which would be mistaken for danger.
+3. **Calm surfaces.** A few large forms. Small scratches, noise and grain are smoothed away, more on a boss than on him.
+4. **Light from the upper left.** Upper edges are lit, undersides and folds fall into dark. Few, clear steps on small creatures; smooth on a giant, where steps turn into blotches.
+5. **Own colours.** The cleaning changes light and dark, not which colour a thing has.
+6. **Quiet right behind it.** The place is a little darker just around it, within about eight of his pixels.
+7. **What burns keeps its own light.** Hot, sharp edges are only for what hurts right now (game/clear.ts). A boss's weak spot stands out by its material, not by its outline.
+8. **Few sparks.** Hit sparks never cover what he is aiming at.
+
+Different styles and layers may be mixed. What meets in play has to look as if it belongs together, so a thing beside him must not be drawn much finer than he is.
+
+## How it is done
+
+`engine/shaders/passes/neat.glsl` does this to the lit picture, for everything drawn as a piece or as a mesh marked `own`, `keen` or `boss`. Use those and it comes by itself. `neat` in `engine/renderer/settings.ts` is how much of it there is.
+
+Act 3 seen from above draws its own creatures on its cloth and is not touched by it. What is drawn there, or in any picture of its own, has to follow the rules itself. The numbers to start from, in pixels of his size (360 lines on the screen):
+
+| What | Value |
+| --- | --- |
+| Outline | 1 pixel, 5 % of the brightness behind it |
+| Quiet behind | up to 42 % darker, gone after about 8 pixels |
+| Light comes from | (-0.42, 0.78, 0.46): left, up, towards us |
+| Lit upper edge | 1 pixel, about 1.7 times as bright |
+| Folds, and behind a nearer limb | 22 % of the brightness, 45 % on a giant |
+| Steps of light | about 9 on small creatures, 12 on him, none on a giant |
+| Hit sparks | 45 % of what they were |
+
+## Before it counts as done
+
+Put it beside him in one picture at game size. It belongs if both look drawn by the same hand, and if it is found at once without a glow. Then look at it moving: the outline must not crawl.
