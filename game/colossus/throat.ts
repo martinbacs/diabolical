@@ -19,6 +19,8 @@ export interface Gate {
   /** how many ribs stand in a turning hoop */
   n?: number;
 }
+/** How bright what stands in the way is. mesh.frag.glsl knows it by this number and gives it the skin of the walls. */
+const WAY = 1.3;
 /** How much of a flap's half lies past the middle. */
 export const OVER = 36;
 /** A rib that stabs out of the wall: how long it takes, and how many seconds before he is there it is all the way out. */
@@ -63,7 +65,7 @@ function tie(
     model: place([x * c - y * s, x * s + y * c, z - 6], [V, -U, 0], [U, V, 0], [0, 0, 1], [1, (long * left) / 200, 1]),
     bend,
     tile: 60,
-    dim: 1.3,
+    dim: WAY,
   };
 }
 /** One rib and the wound it stands in. It is there like the others, but it trembles, and then it is out. Past him it is pulled back, or it would cover what comes next. */
@@ -85,7 +87,7 @@ function stabbing(
     X: V3 = [c, s, 0],
     Y: V3 = [-s, c, 0],
     at = (x: number, y: number): V3 => [x * c - y * s, x * s + y * c, z],
-    skin = { bend, tile: 80, dim: 1.3 },
+    skin = { bend, tile: 80, dim: WAY },
     w = 0.94 + 0.1 * k;
   return [
     {
@@ -126,7 +128,7 @@ export function gullet(travel: number, gates: Gate[] = [], time = 0): Mesh[] {
         X: V3 = [c, s, 0],
         Y: V3 = [-s, c, 0],
         z = travel - g.at,
-        put = (mesh: string, x = 0, y = 0, dz = 0, k: V3 = [1, 1, 1], flip = 1, heat = 1, dim = 1.3): Mesh => ({
+        put = (mesh: string, x = 0, y = 0, dz = 0, k: V3 = [1, 1, 1], flip = 1, heat = 1, dim = WAY): Mesh => ({
           mesh,
           model: place(
             [x * c - y * s, x * s + y * c, z + dz],

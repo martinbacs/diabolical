@@ -79,7 +79,7 @@ void surface() {
     f3;
   bool plain = m == 5 || m == 7 || m == 8;
   bool gate = uDim > 1.0,
-    way = gate && uOwn <= 0.0; // What stands in the way down the throat has the same skin as its walls, only paler and wetter.
+    way = abs(uDim - 1.3) < 0.01 && uOwn <= 0.0; // What stands in the way down the throat has the same skin as its walls, only paler and wetter. Its dim is its mark (WAY in throat.ts).
   float kt =
     (m == 4 ? way ? 0.65 : uBloody > 0.5 && uDim < 0.7 ? 0.55 : 0.25 : m == 3 ? 0.4 : 1.0) * (gate && !way ? 0.3 : 1.0);
   // Each size fades in as its details become larger than a pixel.
