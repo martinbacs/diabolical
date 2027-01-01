@@ -395,6 +395,8 @@ const laugh = (
 const GATES = [0.4, 2.3, 3.47, 4.2];
 
 export interface Sound {
+  /** Kilobits a second in the file. Left out: 96. Less is enough for what is long and dark. */
+  rate?: number;
   /** How its loudness moves once it is made: [seconds, decibels]. What `warm` has pressed flat gets its blows back. */
   moves?: [number, number][];
   /** One maker, called once for each variation. */
@@ -7311,6 +7313,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** Time stops in that storm (game/swarm/slow.ts): it runs down like a tape in half a second. What is left for 5 seconds is a hold that is felt more than heard, and his heart. Then air is drawn in, and time is back. */
   webStill: {
     takes: 1,
+    rate: 32,
     level: -19,
     deep: true,
     soft: 0.42,
