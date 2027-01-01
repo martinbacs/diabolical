@@ -190,6 +190,7 @@ audio.gaze(1);                   // third zone, every drawn frame: 1 while he lo
 - The third zone's track, `gates.ts`, exists twice, bar for bar the same: sharp, and blurred as if nobody were looking. The engine plays both and fades between them with `gaze`.
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
 - Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
+- Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
 - Decoders add different slivers of silence to an mp3, which would break loops. Each track hides one tick before the music, and the player finds it.
 

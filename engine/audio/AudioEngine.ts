@@ -4,7 +4,7 @@ import { findTick, nextBar, place, position, type Section } from './timing';
 
 export type Bus = 'music' | 'effects' | 'ambience';
 export interface Song { url: string; bpm: number; sections: Section[]; /** Songs with the same tune have the same bars at another speed. One takes over from the other where it is, at a bar line. */ tune?: string; /** The same track out of focus, bar for bar. Heard while focus is 0. */ blurred?: string }
-export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** How far the music steps back, 0 to 1. */ duck?: number; /** Seconds it stays back. Left out, it follows the length of the sound. */ hold?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
+export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** Sounds that start over with their first take, so that two lists can be heard in the same order. */ again?: string[]; /** How far the music steps back, 0 to 1. */ duck?: number; /** Seconds it stays back. Left out, it follows the length of the sound. */ hold?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
 interface Playing { id: string; song: Song; buffer: AudioBuffer; source: AudioBufferSourceNode; gain: GainNode; began: number; offset: number; section: number; /** The blurred twin, and the gains of sharp and blurred. */ twin?: { buffer: AudioBuffer; source: AudioBufferSourceNode; sharp: GainNode; soft: GainNode } }
 
 export class AudioEngine {
@@ -41,7 +41,7 @@ export class AudioEngine {
   /** Plays a short sound at a place in the world. Returns false when it was held back or is not loaded. */
   play(name: string, x = this.view.x, level = 1): boolean {
     const e = this.effects.get(name), c = this.ctx; if (!e || c.state !== 'running') return false;
-    const { spec } = e, t = c.currentTime; if (t - e.last < (spec.gap ?? 0.03)) return false; e.last = t;
+    const { spec } = e, t = c.currentTime; if (t - e.last < (spec.gap ?? 0.03)) return false; e.last = t; for (const n of spec.again ?? []) { const o = this.effects.get(n); if (o) o.turn = 0; }
     // Past the limit the oldest one gives way, so the newest event is always heard.
     if (e.live.size >= (spec.voices ?? 4)) { const old = e.live.keys().next().value!; old.stop(); e.live.delete(old); }
     const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), at = spec.centre ? { pan: 0, gain: 1 } : place(x, this.view.x, this.view.half), take = e.takes[e.turn++ % e.takes.length];
