@@ -84,13 +84,13 @@ export class Spider {
     if (n < this.ways && this.t >= FURY.draws + n * beat) { const q = this.lanes[n - 1], [x, z] = q ? q.to : [this.x, this.z], k = n % 2 ? FURY.leads : .1, X = p.x + p.vx * k - x, Z = p.z + p.vz * k - z, d = hypot(X, Z) || 1, a = atan2(X, Z) + (n ? (n % 3 - 1) * FURY.aside / max(40, d) : 0), l = min(215, max(140, d + DART.past)); const lane: Lane = { from: [x, z], to: [x + sin(a) * l, z + cos(a) * l], yaw: a, at: before + n * beat }; this.lanes.push(lane);
       // Badly hurt, it no longer chooses: where two futures are open to it, both of them happen.
       if (n && this.share < FURY.splits && n % 2) { const b = a + (n % 4 === 1 ? 1 : -1) * 1.45, e = n % 4 === 1 ? -.1 : .5, X = p.x + p.vx * e, Z = p.z + p.vz * e, u = FURY.across; lane.twin = { from: [X - sin(b) * u, Z - cos(b) * u], to: [X + sin(b) * u, Z + cos(b) * u], yaw: b, at: lane.at }; }
-      this.say('spiderFuture', x, z, .7); }
+      this.say('spiderFuture', x, z, .7); if (lane.twin) this.say('spiderTwin', ...lane.twin.from, .7); }
     const q = this.lanes[this.gone]; if (!q) { if (this.gone >= this.ways) { this.lanes = []; if (this.tired) this.breathe(); else { this.go('watch'); this.rest = .15; } } return; }
-    if (this.t < q.at) { this.face({ x: q.to[0], z: q.to[1] }, dt, 20); return; } if (!this.set) { this.set = true; this.met = this.met2 = false; this.say('spiderDart'); }
+    if (this.t < q.at) { this.face({ x: q.to[0], z: q.to[1] }, dt, 20); return; } if (!this.set) { this.set = true; this.met = this.met2 = false; this.say('spiderDart'); if (q.twin) this.say('spiderBoth', ...q.twin.from); }
     const runs = FURY.runs * h, k = min(1, (this.t - q.at) / runs), L = hypot(q.to[0] - q.from[0], q.to[1] - q.from[1]); this.yaw = q.yaw; this.x = q.from[0] + (q.to[0] - q.from[0]) * k; this.z = q.from[1] + (q.to[1] - q.from[1]) * k; this.vx = sin(q.yaw) * L / runs; this.vz = cos(q.yaw) * L / runs;
     const [a, b] = this.point; if (!this.met && !p.dead && hypot(p.x - a, p.z - b) < DART.r) this.met = p.blow(this.x, this.z, 'Its two blades'); const o = this.other; if (o && !this.met2 && !p.dead && hypot(p.x - o[0], p.z - o[1]) < DART.r) this.met2 = p.blow(o[0], o[1], 'Its other self'); if (k >= 1) { this.gone++; this.set = false; if ((this.share >= FURY.splits || this.gone % FURY.lands === 0) && !this.ridge) { /* both blades strike the floor, so what crosses runs on the way it was going and back */ const e = atan2(p.x - this.x, p.z - this.z) + Math.PI / 2; for (const i of [-1, 1]) this.pulses.push({ x: this.x + sin(e) * FURY.feet * i, z: this.z + cos(e) * FURY.feet * i, d: 4 }); this.say('spiderStomp', this.x, this.z, .6); } }
   }
-  private breathe() { this.tired = false; this.breath = BREATH; this.go('reel'); this.say('spiderOpen'); }
+  private breathe() { this.tired = false; this.breath = BREATH; this.go('reel'); this.say('spiderPant'); }
   /** It walks after him and stabs without a pause. What it leaves in the floor strikes back where he came from, so he has to keep going, and somewhere else. */
   private hunt(dt: number, p: Prey) {
     const h = this.haste; this.face(p, dt, 8); const X = this.x - p.x, Z = this.z - p.z, d = hypot(X, Z) || 1; this.walk(p.x + X / d * HUNT.near, p.z + Z / d * HUNT.near, HUNT.speed, dt); if (this.t < .25) return;
