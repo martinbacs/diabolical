@@ -21,14 +21,14 @@ export class Stage {
   /** Runs just before each frame is drawn. */ beforeDraw: () => void = () => {};
   /** Smoothed milliseconds between drawn frames. */ ms = 16.7;
   /** Share of the chosen detail resolution in use. Starts low, climbs while the machine is comfortable, and drops for good when it is not. */ quality = .5;
-  autoQuality = true;
+  autoQuality = true; /** The machine could not keep up with the living air, or can't draw it, so it was switched off. */ onTired: (why: string) => void = () => {};
   /** Shift and drag moves the picture (the Laboratory), so it doesn't fire. */ shiftMoves = false;
   /** Called with 0..1 while a place is being sculpted, then once with 1. */ onProgress: (p: number) => void = () => {};
   /** The graphics card gave up, or loading failed. The stage has stopped. */ onStop: (why: string) => void = () => {};
   // Where the pointer is on the page, and whether it was used more recently than the arrow or fire keys.
   private spot: [number, number] | null = null; private mouse = false;
   /** Mouse buttons now down that began on the stage. */ private buttons = 0; private fired = false;
-  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
+  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private debt = 0; private shown = -1; private settle = 0; private raf = 0; private aired = false; private ceiling = 1; private off = new AbortController();
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
@@ -78,13 +78,15 @@ export class Stage {
     this.ms += (Math.min(gap, 40) - this.ms) * .05; this.adapt(Math.min(gap, 200));
     const w0 = this.world, at = w0.pointer = this.spot && this.toWorld(this.spot); this.keys.aim = at && this.mouse ? w0.aim(at) : null;
     if (!this.paused && this.frozen) { this.debt = 0; for (; this.nudge > 0; this.nudge--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; } } else if (!this.paused) { this.debt = Math.min(this.debt + gap / 1000 * look.speed, STEP * 6); while (this.debt >= STEP) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; this.debt -= STEP; } }
-    this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality);
+    this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality); if (r.alive !== this.aired) { this.aired = r.alive; if (r.alive) { this.settle = 0; this.ms = 16.7; /* its first pictures are always slow */ } } if (look.living > 0 && r.airless) { look.living = 0; this.onTired('not possible'); }
   };
   /** Allows the full chosen resolution again and climbs towards it. */
   restoreQuality() { this.ceiling = this.light ? .5 : 1; this.ms = 16.7; this.settle = 0; }
   // After a drop the old size is never tried again by itself, so a borderline machine does not flicker between two sizes.
   private adapt(gap: number) {
     if (!this.autoQuality || (this.settle += gap) < 1500) return;
+    // The living air is the first thing to go, before any detail does.
+    if (this.ms > 21 && this.look.living > 0 && this.renderer.alive) { this.look.living = 0; this.settle = 0; this.ms = 16.7; this.onTired('too slow'); return; }
     if (this.ms > 21 && this.quality > .3) { this.quality = Math.max(.3, this.quality - .125); this.ceiling = this.quality; this.settle = 0; }
     else if (this.ms < 18.5 && this.quality < this.ceiling) { this.quality = Math.min(this.ceiling, this.quality + .125); this.settle = 0; }
   }
