@@ -11,7 +11,8 @@ layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
 vec2 from(vec2 l) {
-  return (vB.xy + l * vec2(1.0, vS) * vB.z * (vS < 1.0 ? 1.45 : 1.0) - vec2(0, 8.0)) / uNScale / uNBox.zw * 0.5 + vec2(0.5, 0.0);
+  return (vB.xy + l * vec2(1.0, vS) * vB.z * (vS < 1.0 ? 1.45 : 1.0) - vec2(0, 8.0)) / uNScale / uNBox.zw * 0.5 +
+  vec2(0.5, 0.0);
 }
 void main() {
   vec2 cell = (floor(gl_FragCoord.xy / uRes.y * uGrid) + 0.5) * uRes.y / uGrid - gl_FragCoord.xy,
@@ -19,7 +20,7 @@ void main() {
   float w = atan(l.y, l.x),
     r = length(l);
   // Splintered, never round.
-  if (r > 0.98 || r > 0.58 + 0.44 * vn(vec2(w * 1.6, vC.z * 7.0)) + 0.16 * vn(vec2(w * 5.0, vC.z)) ) discard;
+  if (r > 0.98 || r > 0.58 + 0.44 * vn(vec2(w * 1.6, vC.z * 7.0)) + 0.16 * vn(vec2(w * 5.0, vC.z))) discard;
   vec4 m = textureLod(uNA, from(vec2(0)), 0.0),
     a = textureLod(uNA, from(l), 0.0);
   if (a.a < 0.5) discard;

@@ -15,7 +15,8 @@ void main() {
   vA = a.z;
   vB = b;
   vC = c;
-  float s = sin(a.z), k = cos(a.z);
+  float s = sin(a.z),
+    k = cos(a.z);
   vec2 p = mat2(k, s, -s, k) * (q * vec2(1.0, slim * max(0.25, abs(c.x))) * a.w * (slim < 1.0 ? 1.45 : 1.0)) + a.xy;
   gl_Position = vec4((p - uView.xy) / uView.zw, 0, 1);
 }

@@ -1,6 +1,7 @@
 // What changes the whole picture may only play while nothing can reach him, on every level and before every phase.
 import { expect, it } from 'vitest';
 import { Run } from '../game/Run';
+import { LASTS as LASTING } from '../game/bosses/Tearing';
 import { LASTS, look } from '../game/omens';
 import { BLOW, Omen } from '../game/omens';
 import { swing } from '../engine/renderer/Renderer';
@@ -40,7 +41,8 @@ for (const level of LEVELS) {
       for (let i = 0; i < 260; i++) run.step(DT, {}, 192);
       run.fight!.hp = 0.01;
       run.hero.shots.push({ x: 0, y: 67, vx: 300, vy: 0, t: 0, power: 1, wide: 20 } as never);
-      for (let i = 0; i < 30 && run.omen.kind !== 'split'; i++) run.step(DT, {}, 192);
+      // For his last body he tears his hall down first.
+      for (let i = 0; i < (phase ? 300 : 30) && run.omen.kind !== 'split'; i++) run.step(DT, {}, 192);
       expect(run.omen.kind).toBe('split');
       expect(run.fight!.phase).toBe(phase + 1);
       expect(first(run).plays, `into phase ${phase + 1}`).toBeUndefined();
@@ -258,4 +260,39 @@ it('there is no flash for whoever asked for less motion', () => {
   }
   expect(most).toBeLessThan(0.45);
   expect(jump).toBeLessThan(0.03);
+});
+it('he tears his hall down for his last body, in time with its sounds, and it stays down', () => {
+  const look = { animFps: 15 } as never,
+    run = new Run('normal', { saint: true, phase: 1 });
+  let struck = false;
+  for (let i = 0; i < 260; i++) run.step(DT, {}, 192);
+  expect(run.frame(look, 192).torn).toBeUndefined();
+  run.fight!.hp = 0.01;
+  run.hero.shots.push({ x: 0, y: 67, vx: 300, vy: 0, t: 0, power: 1, wide: 20 } as never);
+  for (let i = 0; i < 30 && run.fight!.phase < 2; i++) run.step(DT, {}, 192);
+  run.health = run.max;
+  run.cheats = { ...run.cheats, immune: true, struck: () => (struck = true) };
+  const kinds: string[] = run.heard.map(e => e.kind);
+  run.heard.length = 0;
+  let flying = 0;
+  for (let i = 0; i < LASTING * 60; i++) {
+    run.step(DT, {}, 192);
+    const f = run.frame(look, 192);
+    flying = Math.max(flying, f.torn!.n);
+    expect(f.torn!.data.every(Number.isFinite)).toBe(true);
+    expect(run.fight!.attacks.length).toBe(0);
+  }
+  kinds.push(...run.heard.map(e => e.kind));
+  expect(kinds).toContain('tearing');
+  expect(kinds).toContain('split');
+  expect(kinds).not.toContain('break');
+  expect(struck).toBe(false);
+  expect(flying).toBeGreaterThan(150);
+  expect(flying).toBeLessThan(400);
+  for (let i = 0; i < 60; i++) run.step(DT, {}, 192);
+  const after = run.frame(look, 192).torn!;
+  expect(after.n).toBe(0);
+  expect(after.gone.every(v => v === 1)).toBe(true);
+  // Who dies there, or starts there, finds it torn down.
+  expect(new Run('normal', { saint: true, phase: 2 }).frame(look, 192).torn!.gone.every(v => v === 1)).toBe(true);
 });

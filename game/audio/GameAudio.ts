@@ -28,6 +28,7 @@ export const EFFECTS = {
   drink: { voices: 1, duck: 0.75, hold: 1.3, stops: POURS },
   throb: { voices: 1, duck: 0.75, hold: 1.5, stops: POURS },
   kindle: { voices: 1, duck: 0.4 },
+  tearing: { voices: 1, duck: 0.7, hold: 3.9 },
   split: { voices: 1, duck: 0.75, hold: 1.2 },
   respawn: { voices: 1, stops: POURS },
   pickup: { voices: 2 },

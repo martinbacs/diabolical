@@ -22,7 +22,8 @@ export const TEARS = [
 export const DARK = 3.85,
   BLOW = DARK + 0.8,
   LASTS = BLOW + 1.7;
-/** How long a piece of the hall takes to come off once he pulls. */ const OFF = 0.16;
+/** How long a piece of the hall takes to come off once he pulls. */
+const OFF = 0.16;
 interface Bone {
   from: [number, number];
   half: number;
@@ -41,7 +42,8 @@ export class Tearing {
   t = 0;
   private was = 0;
   private bones: Bone[] = [];
-  /** 12 numbers each, see bone.vert.glsl. */ readonly data: Float32Array;
+  /** 12 numbers each, see bone.vert.glsl. */
+  readonly data: Float32Array;
   n = 0;
   constructor() {
     // Where they go: along the ribs and the thorns of the body he is going to have.
@@ -83,7 +85,14 @@ export class Tearing {
     }
     this.data = new Float32Array(this.bones.length * 12);
   }
-  /** True in the step where this moment passes. */ past(at: number) {
+  /** The hall as he has left it. */
+  static done() {
+    const q = new Tearing();
+    q.t = q.was = LASTS;
+    return q;
+  }
+  /** True in the step where this moment passes. */
+  past(at: number) {
     return this.was < at && this.t >= at;
   }
   step(dt: number) {
@@ -93,13 +102,16 @@ export class Tearing {
   get over() {
     return this.t >= LASTS;
   }
-  /** How far each piece of the hall is gone. */ get torn(): number[] {
+  /** How far each piece of the hall is gone. */
+  get torn(): number[] {
     return TEARS.map(q => clamp((this.t - q.at) / 0.3, 0, 1));
   }
-  /** How dark the hall has become. */ get bare() {
+  /** How dark the hall has become. */
+  get bare() {
     return TEARS.reduce((a, q) => a + ease((this.t - q.at) / 0.4), 0) / TEARS.length;
   }
-  /** How hard his heart burns with the last pull. */ get pull() {
+  /** How hard his heart burns with the last pull. */
+  get pull() {
     return TEARS.reduce((a, q) => Math.max(a, this.t < q.at ? 0 : Math.exp(-(this.t - q.at) * 5)), 0);
   }
   /** Where his hand is: out at the bones, then back with them. side: -1, 1. x, y: where it would be otherwise. */

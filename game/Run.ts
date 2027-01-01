@@ -86,8 +86,7 @@ export class Run implements World {
   still = false;
   /** Admin mode. */
   cheats: Cheats = FAIR;
-  /** He tears his own hall down for his last body. A film first: only when this is set. */
-  tears = false;
+  /** He tears his own hall down for his last body, and it stays that way. */
   private tearing: Tearing | null = null;
   private events: Event[] = [];
   private yard: Yard;
@@ -346,7 +345,7 @@ export class Run implements World {
     this.waves = [];
     this.scene = 'saint';
     this.fight = Saint.begin(this.level, phase);
-    this.tearing = null;
+    this.tearing = phase === 2 ? Tearing.done() : null;
     this.fight.wait = again ? 1.5 : 3.2;
     this.health = this.max;
     this.rise = again ? 0.7 : 0;
@@ -386,9 +385,9 @@ export class Run implements World {
     const go = this.halt.pass(keys);
     if (!go) return;
     keys = go;
-    this.tear(dt);
     if (this.cheats.breath) this.hero.stamina = 1;
     this.events.length = 0;
+    this.tear(dt);
     this.time += dt;
     if (this.scene !== 'won') this.seconds += dt;
     const h = this.hero,
@@ -497,9 +496,10 @@ export class Run implements World {
       if (k === 'slam') this.shock(e.x, 0, 0.45);
       if (k === 'bite') this.shock(e.x, 8, 0.85);
       if (k === 'weight') this.shock(0, 0, 1.1);
-      if (k === 'break' && this.tears && this.fight.phase === 2) {
+      if (k === 'break' && this.fight.phase === 2) {
         this.tearing = new Tearing();
         this.fight.change = TAKES;
+        e.kind = 'tearing';
       } else if (k === 'break') {
         this.omen.start('split');
         e.kind = 'split'; /* it has a sound of its own, that waits for the bones */
@@ -893,7 +893,10 @@ export class Run implements World {
       this.gusts.push([a.x, this.time, 0.5]);
       this.hurt = Math.max(this.hurt, 0.25);
     });
-    if (q.past(DARK)) this.omen.start('split');
+    if (q.past(DARK)) {
+      this.omen.start('split');
+      this.say('split', 0);
+    }
   }
   /** How the Saint stands at a moment of his animation. */
   private pose(at: number) {
@@ -1542,10 +1545,11 @@ export class Run implements World {
               ? (0.8 + 1.3 * bare) * (1 - 0.8 * H[0])
               : (1.7 + 1.5 * beat + 0.5 * hot + 0.25 * this.hurt) *
                 flick *
+                (f.won ? 1 - ease((this.wait - 0.6) / 2) : 1) /* dead, he takes the light down with him */ *
                 (1 - 0.6 * strike) *
                 (1 - 0.7 * swell(bite)) *
                 (1 - 0.8 * H[0]) *
-                (1 + 0.9 * night + 1.2 * (this.tearing?.pull ?? 0)),
+                (1 + 0.9 * night + (this.still ? 0.3 : 1.2) * (this.tearing?.pull ?? 0)),
         });
         for (const d of [-1, 1])
           if (burns[d])

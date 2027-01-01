@@ -1579,6 +1579,39 @@ export const SOUNDS: Record<string, Sound> = {
         800,
       ),
   },
+  /** He tears his own hall down (TEARS in game/bosses/Tearing.ts, same times): ten pulls, quicker each time, each with stone groaning, a dry crack and bones that rattle into him. It ends before the dark comes. */
+  tearing: {
+    takes: 1,
+    level: -13,
+    deep: true,
+    make: (_, r) => {
+      // The great blows, the torn skin and the bones are ones the game already has, slower and deeper, and higher with every pull.
+      const slowed = (name: string, take: number, speed: number, seconds = 9) => {
+          const b = SOUNDS[name].make(take, r),
+            n = min(Math.floor(b.length / speed) - 1, Math.floor(seconds * SR)),
+            top = peak([b, b]) || 1;
+          return new Float32Array(n).map((_, i) => {
+            const x = i * speed,
+              k = Math.floor(x);
+            return ((b[k] + (b[k + 1] - b[k]) * (x - k)) / top) * min(1, (n - i) / (0.4 * n));
+          });
+        },
+        pulls = [0.55, 1.25, 1.8, 2.22, 2.55, 2.8, 2.99, 3.14, 3.26, 3.35];
+      return all(
+        3.9,
+        ...pulls.flatMap((at, i): [Mono, number, number][] => [
+          [slowed('slam', i % 2, 0.72 + 0.05 * i, i < 6 ? 0.8 : 0.45), 1.7 - 0.09 * i, at],
+          [slowed('caulTear', 0, 0.8 + 0.05 * i, i < 4 ? 0.9 : 0.45), 0.8 - 0.04 * i, at - 0.12],
+          [slowed('collapse', i % 3, 0.7 + 0.04 * i), 0.5, at + 0.03],
+          ...Array.from({ length: i < 5 ? 4 : 2 }, (_, j): [Mono, number, number] => [
+            slowed('boneLand', j % 3, 0.8 + 0.4 * r()),
+            0.2 + 0.015 * i,
+            min(3.45, at + 0.16 + (0.95 - 0.1 * at) * (0.7 + 0.4 * r())),
+          ]),
+        ]),
+      );
+    },
+  },
   /** The Saint is broken open (split in game/omens.ts, same times): the shot goes in and everything goes dead still, his heart strains twice behind his ribs, bone creaks, and at 0.8 all of it gives way. */
   split: {
     takes: 1,
