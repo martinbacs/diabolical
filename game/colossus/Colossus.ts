@@ -1292,7 +1292,7 @@ export class Colossus implements World {
       this.jolt = 6;
       for (let i = 0; i < 12; i++) puff(Math.sin(i * 2.4) * 14 * i, Math.cos(i * 2.4) * 14 * i);
     }
-    if (k === 'enemyDie' || k === 'cocoon' || k === 'hurt') {
+    if (k === 'cocoon' || k === 'hurt') {
       puff(e.x, e.y);
       puff(e.x, e.y);
     }
@@ -1790,7 +1790,7 @@ export class Colossus implements World {
     if (!wide) {
       meshes.push(...this.keeper.draw(x => this.at(x), [h.x, h.y], t, this.level));
       bleed(this.yard.foes, G, t, this.level);
-      this.keeper.burst(G);
+      this.keeper.bleed(F);
       // The rope's light runs over the ground before the rope is there.
       for (const f of this.yard.foes) {
         const m = f.kind === 'twin' && mate(f, this.yard.foes);

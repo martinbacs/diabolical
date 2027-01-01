@@ -102,7 +102,7 @@ Their bodies are one kit of bones (`tools/colossus/vermin.ts`, carve with `npm r
 | Twins | Two imps with ram's horns and one gut between them |
 | Glutton | Jaws of ribs from hip to shoulder, and what little body it needs to carry them |
 
-All of them climb out of the skin, follow him with their heads, wince, open their jaws when he bleeds, and take most of a second to die. `Keeper` holds these feelings; the rules know nothing of them. `Mesh.own` gives small creatures clean colours instead of the giant's.
+All of them climb out of the skin, follow him with their heads, wince, open their jaws when he bleeds, and fall apart at their joints when they die. `Keeper` holds these feelings; the rules know nothing of them. `Mesh.own` gives small creatures clean colours instead of the giant's.
 
 `whip()` gives the rules and the drawing the same points. `tests/vermin.answers.ts` holds the plain answer to each; `tests/vermin.test.ts` proves it works on all three difficulties and that standing still doesn't.
 

@@ -23,6 +23,7 @@ import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } fro
 import * as Zone from './zone/level';
 import { BEARER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
 import { arm, drawFoe, putter } from './enemies/draw';
+import { Carcasses } from './enemies/carcass';
 import { drawRing } from './player/claw';
 import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
@@ -152,6 +153,9 @@ export class Run implements World {
   private awake = Lungs.rest();
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
+  /** What lies about of the slain, and who was there a step ago. */
+  private fallen = new Carcasses();
+  private had: Foe[] = [];
   private marks = new Marks(400);
   private segs = new Float32Array(16);
   private target: Target;
@@ -302,6 +306,8 @@ export class Run implements World {
     this.fires = [];
     this.calm();
     y.foes = [];
+    this.had = [];
+    this.fallen.clear();
     y.bolts = [];
     this.coming = Zone.SPAWNS.filter(s => s.x > x + 60);
     h.hooks = Zone.RINGS;
@@ -413,8 +419,12 @@ export class Run implements World {
     this.dark = Math.max(0, this.dark - dt * 1.4);
     for (const w of this.waves) w.t += dt;
     this.waves = this.waves.filter(w => w.t < 1.1);
-    if (road) this.walk(dt, T);
-    else {
+    if (road) {
+      this.walk(dt, T);
+      for (const f of this.had) if (f.slain) this.fallen.add(f, h.x, this.time, this.level);
+      this.had = [...this.yard.foes];
+      this.fallen.step(dt, this.yard.floor);
+    } else {
       this.stand(dt, T);
       this.flesh.step(dt, this.ground);
       this.scars.step(dt, this.ground);
@@ -491,7 +501,8 @@ export class Run implements World {
         at = this.flesh.tear(this.body(), p.keys, e, e.x, G + e.y, [p.x, G + p.y], this.cheats.power);
       this.onHit(...(this.cheats.torn ? at : ([e.x, G + e.y + 2] as const)), cold);
     } else if (k === 'hit' || k === 'spark' || k === 'coalLand' || k === 'land-') this.onHit(e.x, G + e.y + 2, cold);
-    if (k === 'enemyDie' || k === 'cocoon' || k === 'hurt') {
+    /* A death has no sparks: it has pieces. */
+    if (k === 'cocoon' || k === 'hurt') {
       this.onHit(e.x, G + e.y);
       this.onHit(e.x, G + e.y);
     }
@@ -548,15 +559,16 @@ export class Run implements World {
     if (k === 'vent') for (const d of [-7, 7]) this.onHit(e.x + d, G + 4);
     if (k === 'enemyDie') this.jolt = Math.max(this.jolt, 0.7);
   }
-  /** What breaks loses pieces of its own picture, for the look that asks for it: a few where a shot lands, all of it when a creature dies, chips of the floor under a blow. */
+  /** What breaks loses pieces of its own picture, for the look that asks for it: a few where a shot lands on the Saint, chips of the floor under a blow. The creatures of the road bleed instead, and come apart in large pieces: see enemies/carcass.ts. */
   private shred({ kind: k, x, y }: { kind: string; x: number; y: number }) {
     const f = this.onShred,
       Y = this.ground + y,
       h = this.hero,
       off = Math.sign(h.x - x) || 1;
-    if (k === 'hit') f({ x, y: Y + 2, r: 7, n: 11, dx: off * 40, dy: 45, power: 45 });
-    else if (k === 'rocketBoom') f({ x, y: Y, r: 15, n: 60, dx: off * 50, dy: 70, power: 130 });
-    else if (k === 'enemyDie') f({ x, y: Y, r: 19, n: 340, dy: 45, power: 105, size: 2, stone: -1 });
+    if (k === 'hit') {
+      if (this.fight) f({ x, y: Y + 2, r: 7, n: 11, dx: off * 40, dy: 45, power: 45 });
+      else this.fallen.blood.add(x, y, Math.PI / 2 + off * 0.7, 1, 90, 0.8, x + this.time * 7);
+    } else if (k === 'rocketBoom') f({ x, y: Y, r: 15, n: 60, dx: off * 50, dy: 70, power: 130 });
     else if (k === 'bossDie')
       for (let i = 0; i < 5; i++)
         f({
@@ -1086,6 +1098,7 @@ export class Run implements World {
       }
       const near = [...this.yard.foes].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x));
       for (const f of this.yard.foes) drawFoe(f, ox, G, at, this.level, keen, F);
+      this.fallen.draw(pieces, F, ox, G);
       /* what ties her children to the matron */ for (const f of this.yard.foes)
         if (f.tied !== undefined) {
           const m = this.yard.foes.find(q => q.id === f.tied);
@@ -1098,6 +1111,10 @@ export class Run implements World {
             F.part([x, low, 34], 1.1, [b[0], b[1], 36], 1.3, 1, 9);
           }
         }
+      /* The light a creature carried goes out with it, slowly enough to see it fall. */
+      for (const q of this.fallen.glows())
+        if (l.length < 6 && Math.abs(q.x + ox) < 220)
+          l.push({ at: [q.x + ox, G + q.y + 16, 66], range: 58, color: c('#ffe2c4'), k: 2.1 * q.k, air: 0.01 });
       // An enemy flares before it strikes.
       for (const f of near) {
         const o = heart(f);

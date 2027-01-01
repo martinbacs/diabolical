@@ -5,7 +5,8 @@ import type { Foe } from '../../enemies/Brood';
 import type { Spot, V3 } from '../space';
 import { LEVELS, clamp, ease, type Level } from '../../combat';
 import { CANTOR, GLUTTON, TWIN, turned } from './Stars';
-import type { Blood } from '../../Blood';
+import type { Limbs } from '../../player/Limbs';
+import { Spurt, chunk, settle, type Chunk } from '../../Remains';
 import { BLISTER, BONES, LASH, MOLAR, STY, TICK, spikes, whip, isPest, type Pest } from './Vermin';
 const { sin, cos, PI, max, min, abs, atan2, hypot, sign } = Math,
   mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -27,11 +28,9 @@ function at(f: Frame, o: V3, a = 0, b = 0, c = 0): Frame {
   [y, z] = [sum(y, cos(c), z, sin(c)), sum(z, cos(c), y, -sin(c))];
   return { p: go(f, o), x, y, z };
 }
-export const LAST = 0.85;
 interface Life {
   f: Foe;
   age: number;
-  dead: number;
   /** Smells his blood: 1.3 seconds from the moment he is hit. */
   thirst: number;
 }
@@ -47,14 +46,20 @@ export const SIZE: Record<Pest, number> = {
   glutton: 0.82,
 };
 type Horn = [mesh: 'p-horn' | 'p-curl', x: number, y: number, z: number, back: number, out: number, size: number];
+/** Which piece of the body a mesh belongs to when it comes apart: the head with its jaw and horns, each arm or leg as a whole, the rest. */
+type Part = string;
 class Rig {
   out: Mesh[] = [];
+  /** The same length as out. */
+  of: Part[] = [];
+  part: Part = 'body';
+  private limbs = 0;
   heat = 1;
-  solid = 1;
   /** Only what hurts burns. */
   glow = 0;
   put(mesh: string, f: Frame, k: V3 | number = 1, heat = this.heat) {
     const [a, b, c] = typeof k === 'number' ? [k, k, k] : k;
+    this.of.push(mesh === 'p-wing' ? `wing${this.limbs++}` : (WHOLE[mesh] ?? this.part));
     this.out.push({
       mesh,
       model: [
@@ -77,7 +82,6 @@ class Rig {
       tile: 46,
       own: 1,
       glow: this.glow,
-      ...(this.solid < 1 ? { solid: this.solid, spread: [3, 2, 0] as V3, fades: true } : {}),
     });
   }
   /** A bone from one point of a frame to another. long: how long its mesh is. */
@@ -93,6 +97,7 @@ class Rig {
   }
   /** An arm or a leg: knee is how far the joint in the middle is pushed out, and where to. */
   limb(f: Frame, a: V3, b: V3, knee: V3, thick = 1, hand = 0) {
+    this.part = `limb${this.limbs++}`;
     const m: V3 = [(a[0] + b[0]) / 2 + knee[0], (a[1] + b[1]) / 2 + knee[1], (a[2] + b[2]) / 2 + knee[2]];
     this.link('p-bone', f, a, m, 10, thick * 1.4);
     this.link('p-bone', f, m, b, 10, thick * 1.15);
@@ -108,26 +113,31 @@ class Rig {
         hand,
       );
     }
+    this.part = 'body';
   }
   /** A hind leg with one joint more than ours: knee forward, heel up. */
   shank(f: Frame, a: V3, b: V3, thick = 1) {
+    this.part = `limb${this.limbs++}`;
     const h = a[1] - b[1],
       k: V3 = [mix(a[0], b[0], 0.35) + 4.5, a[1] - h * 0.36, mix(a[2], b[2], 0.5) + sign(b[2]) * 1.2],
       q: V3 = [b[0] - 4.2, b[1] + h * 0.34 + 0.8, b[2]];
     this.link('p-bone', f, a, k, 10, thick * 1.5);
     this.link('p-bone', f, k, q, 10, thick * 1.2);
     this.link('p-hand', f, q, [b[0] + 0.6, b[1], b[2]], 10, thick * 0.8);
+    this.part = 'body';
   }
   /** A tail of bone, or anything else that swings: from a, n links of length l, each turned further. */
   tail(f: Frame, a: V3, n: number, l: number, from: number, bend: (i: number) => number, thick = 0.5) {
     let p = a,
       u = from;
+    this.part = 'tail';
     for (let i = 0; i < n; i++) {
       u += bend(i);
       const q: V3 = [p[0] + cos(u) * l, p[1] + sin(u) * l, p[2]];
       this.link('p-vert', f, q, p, 10, thick * (1 - (0.6 * i) / n));
       p = q;
     }
+    this.part = 'body';
   }
   /** Skull or snout, with its jaw, horns and eyes. open: how far the jaw hangs, 0 to 1. lid: 0 shut, 1 open. */
   head(f: Frame, kind: 'p-skull' | 'p-snout', k: number, open: number, horns: Horn[], lid: number, eye = 1.6) {
@@ -138,6 +148,7 @@ class Rig {
         z: f.z.map(v => v * k) as V3,
       },
       long = kind === 'p-snout';
+    this.part = 'head';
     this.put(kind, g);
     this.put(
       'p-jaw',
@@ -148,6 +159,7 @@ class Rig {
       for (const e of [-1, 1])
         this.put(mesh, at(g, [x, y, e * z], back, 0, e * out), [size, size, mesh === 'p-curl' ? size * e : size]);
     this.eyes(g, long ? 4.1 : 5.2, long ? 5.1 : 5.6, long ? 2.9 : 2.1, lid, 0.5, 0.95, eye * this.heat);
+    this.part = 'body';
   }
   /** Two burning eyes. open 0..1, cross: brows down. */
   eyes(f: Frame, x: number, y: number, z: number, open: number, cross: number, size = 1, heat = 1.5) {
@@ -155,9 +167,46 @@ class Rig {
       this.put('p-eye', at(f, [x, y, s * z], 0, s * 0.25, -s * cross), [size, size * max(0.12, open), size], heat);
   }
 }
+/** What is a piece of its own wherever it sits. 'none': what strikes, which goes out with it. */
+const WHOLE: Record<string, Part> = {
+    'p-monstrance': 'eye',
+    'p-gulp-up': 'head',
+    'p-spike': 'none',
+  },
+  /** How each is thrown: away from him, up, and how fast it turns. */
+  THROWN: Record<string, V3> = {
+    head: [84, 130, 5.5],
+    body: [16, 40, 2.2],
+    tail: [-30, 70, 3],
+    lash: [44, 60, -2.6],
+    eye: [60, 110, 5],
+    shell: [34, 95, 2.4],
+    wing: [30, 70, 1.5],
+  },
+  /** The road is flat for what falls on it. What hangs beside it falls past. */
+  ROAD = () => 0;
+/** The two ends of a mesh in the world, to know how large a piece is. */
+const ends = ({ mesh, model: m }: Mesh): V3[] => {
+  const l = mesh === 'p-bone' || mesh === 'p-hand' ? -10 : mesh === 'p-vert' ? 10 : mesh === 'p-ribs' ? 16 : 0,
+    p: V3 = [m[12], m[13], m[14]];
+  return l ? [p, [p[0] + m[4] * l, p[1] + m[5] * l, p[2] + m[6] * l]] : [p];
+};
+/** One heavy piece of a body, in the place where it came off. */
+interface Piece {
+  c: Chunk;
+  meshes: Mesh[];
+  mid: V3;
+  was: Spot;
+  /** How far towards the camera. */
+  deep: number;
+}
 /** Knows since when each has been there, and what it feels. */
 export class Keeper {
   private lives = new Map<number, Life>();
+  /** Slain, and still whole: the next picture knows how it stood. */
+  private slain: Life[] = [];
+  private pieces: Piece[] = [];
+  private blood = new Spurt();
   private struck = 0;
   /** hurt: 1 at the moment he is hit, falling. */
   step(foes: readonly Foe[], dt: number, hurt: number) {
@@ -169,81 +218,170 @@ export class Keeper {
       if (l) {
         l.age += dt;
         l.thirst = hit ? 1.3 : max(0, l.thirst - dt);
-      } else this.lives.set(f.id, { f, age: 0, dead: 0, thirst: 0 });
+      } else this.lives.set(f.id, { f, age: 0, thirst: 0 });
     }
     for (const [id, l] of this.lives)
       if (l.f.gone || !foes.includes(l.f)) {
-        if (!l.f.slain || (l.dead += dt) > LAST) this.lives.delete(id);
+        if (l.f.slain) this.slain.push(l);
+        this.lives.delete(id);
       }
+    this.pieces = settle(this.pieces, dt, ROAD);
+    this.blood.step(dt, ROAD);
   }
   clear() {
     this.lives.clear();
+    this.slain = [];
+    this.pieces = [];
+    this.blood.clear();
   }
-  /** Whoever is slain bursts: the blood it had drunk flies up in a crown and falls, so that a death is never missed. */
-  burst(g: Blood) {
-    for (const l of this.lives.values()) {
-      if (!l.dead) continue;
-      const f = l.f,
-        u = l.dead / LAST,
-        big = f.kind === 'glutton' ? 1.7 : 1,
-        y0 = f.y + (f.y > 60 ? 0 : 16);
-      for (let i = 0; i < 11; i++) {
-        const a = PI * (0.08 + (0.84 * i) / 10),
-          v = (95 + 60 * ((i * 0.618 + f.id * 0.37) % 1)) * big,
-          vx = cos(a) * v,
-          vy = sin(a) * v * 1.15 - 330 * l.dead,
-          y = y0 + sin(a) * v * 1.15 * l.dead - 165 * l.dead ** 2;
-        if (y > -4 || f.y > 60)
-          g.drop(f.x + vx * l.dead, y, vx, vy, (2.2 + 2.6 * ((i * 0.37) % 1)) * big * (1 - u * 0.75), f.id * 11 + i);
+  /** Comes apart at its joints, in the pose it died in. */
+  private part(l: Life, spot: (x: number) => Spot, him: [number, number], t: number, level: Level) {
+    const r = new Rig(),
+      f = { ...l.f, pain: 0 },
+      q = spot(f.x),
+      by = new Map<Part, Mesh[]>(),
+      away = sign(f.x - him[0]) || -f.dir,
+      big = f.kind === 'glutton' || f.kind === 'molar';
+    this.body(r, { ...l, f, age: max(l.age, 1), thirst: 0 }, spot, him, t, level);
+    r.out.forEach((m, i) => {
+      const k = r.of[i];
+      if (k !== 'none') by.set(k, [...(by.get(k) ?? []), m]);
+    });
+    /* Two arms or legs fly for themselves. The others stay on its ribs: a few large pieces, not a rain of bones. */
+    const limbs = [...by.keys()].filter(k => k.startsWith('limb')),
+      body = by.get('body') ?? [];
+    limbs.slice(2).forEach(k => {
+      body.push(...by.get(k)!);
+      by.delete(k);
+    });
+    if (body.length) by.set('body', body);
+    let i = 0;
+    for (const [k, meshes] of by) {
+      const at: V3[] = meshes.flatMap(ends),
+        mid = [0, 1, 2].map(j => at.reduce((n, p) => n + p[j], 0) / at.length) as V3,
+        flat = (p: V3): [number, number] => [
+          (p[0] - q.p[0]) * q.t[0] + (p[1] - q.p[1]) * q.t[1] + (p[2] - q.p[2]) * q.t[2],
+          (p[0] - q.p[0]) * q.u[0] + (p[1] - q.p[1]) * q.u[1] + (p[2] - q.p[2]) * q.u[2],
+        ],
+        m = flat(mid),
+        n = at.map(p => flat(p)).map(([x, y]) => [x - m[0], y - m[1]]),
+        /* Which way it is longest. */ tilt =
+          atan2(
+            n.reduce((s, [x, y]) => s + 2 * x * y, 0),
+            n.reduce((s, [x, y]) => s + x * x - y * y, 0),
+          ) / 2,
+        reach = (a: number) => max(...n.map(([x, y]) => abs(x * cos(a) + y * sin(a)))),
+        some = (j: number) => ((f.id * 0.618 + i * 0.37 + j * 0.21) % 1) - 0.5,
+        [vx, vy, spin] =
+          THROWN[k.startsWith('wing') ? 'wing' : k] ??
+          (k.startsWith('limb') ? [i % 2 ? 74 : -22, 120, i % 2 ? 9 : -8] : THROWN.body);
+      this.pieces.push({
+        meshes,
+        mid,
+        was: q,
+        deep: (mid[0] - q.p[0]) * q.n[0] + (mid[1] - q.p[1]) * q.n[1] + (mid[2] - q.p[2]) * q.n[2],
+        c: chunk({
+          x: f.x + m[0],
+          y: m[1],
+          tilt,
+          long: k === 'head' ? 6 : min(22, reach(tilt)),
+          thick: k === 'head' ? 4 : k.startsWith('limb') ? 1.6 : min(big ? 9 : 6, 1.5 + reach(tilt + PI / 2)),
+          late: k === 'body' ? 0.1 : 0,
+          light: k.startsWith('wing') ? 1 : 0,
+          vx: away * vx * (1 + some(1) * 0.5) + clamp(f.vx, -90, 90) * 0.35,
+          vy: vy * (1 + some(2) * 0.4) * (f.y > 60 ? 0.4 : 1),
+          spin: -away * spin * (1 + some(3) * 0.5),
+        }),
+      });
+      i++;
+    }
+    this.blood.add(
+      f.x,
+      f.y + (f.y > 60 ? 4 : 22),
+      PI / 2 - away * 0.8,
+      big ? 3 : 2,
+      big ? 210 : 165,
+      big ? 2.3 : 1.7,
+      f.id,
+    );
+  }
+  /** The blood of the slain: dark, and gone when it reaches the ground. What burns here hurts, so this must not. */
+  bleed(F: Limbs) {
+    this.blood.draw(F);
+  }
+  private remains(spot: (x: number) => Spot): Mesh[] {
+    const out: Mesh[] = [];
+    for (const { c, meshes, mid, was, deep } of this.pieces) {
+      const q = spot(c.x),
+        y = c.y - c.sunk,
+        to = [0, 1, 2].map(i => q.p[i] + q.u[i] * y + q.n[i] * deep),
+        a = cos(c.a),
+        b = sin(c.a),
+        /* turned in the plane of the road */ turn = (v: ArrayLike<number>): V3 => {
+          const s = v[0] * was.t[0] + v[1] * was.t[1] + v[2] * was.t[2],
+            w = v[0] * was.u[0] + v[1] * was.u[1] + v[2] * was.u[2],
+            n = v[0] * was.n[0] + v[1] * was.n[1] + v[2] * was.n[2],
+            S = s * a - w * b,
+            W = s * b + w * a;
+          return [0, 1, 2].map(i => q.t[i] * S + q.u[i] * W + q.n[i] * n) as V3;
+        },
+        out1 = max(0, 1 - c.t * 5),
+        /* Cold and grey like the ground before it lies there: what still is pale is alive. */ cold = ease(
+          (c.t - 0.1) / 0.5,
+        );
+      for (const m of meshes) {
+        const M = m.model,
+          x = turn([M[0], M[1], M[2]]),
+          u = turn([M[4], M[5], M[6]]),
+          z = turn([M[8], M[9], M[10]]),
+          p = turn([M[12] - mid[0], M[13] - mid[1], M[14] - mid[2]]),
+          h = (m.heat?.[0] ?? 0) * out1;
+        out.push({
+          ...m,
+          model: [...x, 0, ...u, 0, ...z, 0, p[0] + to[0], p[1] + to[1], p[2] + to[2], 1],
+          heat: [h, h, h, h],
+          glow: 0,
+          own: 1 - 0.55 * cold,
+          dim: 1 - 0.5 * cold,
+          quick: undefined,
+        });
       }
     }
+    return out;
   }
   /** spot: the place on the giant under a point of the road. him: where he is, on the flat road. */
   draw(spot: (x: number) => Spot, him: [number, number], t: number, level: Level): Mesh[] {
     const r = new Rig();
-    for (const l of this.lives.values()) {
-      const f = l.f,
-        q = spot(f.x),
-        d = f.dir,
-        neg = (v: V3): V3 => (d < 0 ? [-v[0], -v[1], -v[2]] : v);
-      const big = (v: V3): V3 => [
-        v[0] * SIZE[f.kind as Pest],
-        v[1] * SIZE[f.kind as Pest],
-        v[2] * SIZE[f.kind as Pest],
-      ];
-      let root: Frame = { p: q.p, x: neg(q.t), y: q.u, z: neg(q.n) };
-      const u = l.dead / LAST;
-      r.solid = 1;
-      r.heat = 1;
-      root = at(root, [f.pain * sin(t * 70) * 1.2, f.y, 0]);
-      if (u > 0) {
-        r.solid = 1 - ease((u - 0.45) / 0.55);
-        r.heat = max(0, 1 - u * 2.4);
-        if (f.kind !== 'molar' && f.kind !== 'sty')
-          root = at(
-            root,
-            [-14 * u, 16 * sin(min(1, u * 1.5) * PI) - (f.y > 60 ? 130 * u * u : 12 * u * u), 0],
-            1.5 * ease(u * 1.4),
-          );
-      } else if (f.kind !== 'blister' && f.kind !== 'cantor') {
-        const e = ease(l.age / 0.5);
-        if (e < 1) root = at(root, [0, -34 * (1 - e), 0], 0.5 * (1 - e));
-      }
-      const S = SIZE[f.kind as Pest];
-      BODY[f.kind as Pest](
-        r,
-        { p: root.p, x: big(root.x), y: big(root.y), z: big(root.z) },
-        f,
-        l,
-        (d * (him[0] - f.x)) / S,
-        (him[1] + 24 - f.y) / S,
-        t + f.id * 1.7,
-        level,
-        d,
-        root,
-      );
+    for (const l of this.slain) this.part(l, spot, him, t, level);
+    this.slain = [];
+    for (const l of this.lives.values()) this.body(r, l, spot, him, t, level);
+    return [...r.out, ...this.remains(spot)];
+  }
+  private body(r: Rig, l: Life, spot: (x: number) => Spot, him: [number, number], t: number, level: Level) {
+    const f = l.f,
+      q = spot(f.x),
+      d = f.dir,
+      S = SIZE[f.kind as Pest],
+      neg = (v: V3): V3 => (d < 0 ? [-v[0], -v[1], -v[2]] : v),
+      big = (v: V3): V3 => [v[0] * S, v[1] * S, v[2] * S];
+    let root: Frame = { p: q.p, x: neg(q.t), y: q.u, z: neg(q.n) };
+    root = at(root, [f.pain * sin(t * 70) * 1.2, f.y, 0]);
+    if (f.kind !== 'blister' && f.kind !== 'cantor') {
+      const e = ease(l.age / 0.5);
+      if (e < 1) root = at(root, [0, -34 * (1 - e), 0], 0.5 * (1 - e));
     }
-    return r.out;
+    BODY[f.kind as Pest](
+      r,
+      { p: root.p, x: big(root.x), y: big(root.y), z: big(root.z) },
+      f,
+      l,
+      (d * (him[0] - f.x)) / S,
+      (him[1] + 24 - f.y) / S,
+      t + f.id * 1.7,
+      level,
+      d,
+      root,
+    );
   }
 }
 /** o: its own place, in the measure its bones are carved in. hx, hy: him, seen from there. d: 1 when its near side is +z. flat: the same place in the measure of the road, for what the rules count in. */
@@ -262,8 +400,7 @@ type Body = (
 /** How it turns its head to him, never further than a neck allows. */
 const nod = (hx: number, hy: number, y: number) => clamp(atan2(hy - y, max(12, hx)), -0.75, 0.75);
 /** Slits: they shut in pain, and are wide when it has just seen him. */
-const lids = (f: Foe, l: Life, usual = 0.9) =>
-  l.dead > 0 ? 0.15 : f.pain > 0.4 ? 0.2 : usual + 0.5 * (1 - ease((l.age - 0.4) / 0.5));
+const lids = (f: Foe, l: Life, usual = 0.9) => (f.pain > 0.4 ? 0.2 : usual + 0.5 * (1 - ease((l.age - 0.4) / 0.5)));
 /** Hunger: his blood makes the jaws drop and shiver. */
 const crave = (l: Life, t: number) => min(1, l.thirst * 2) * (0.8 + 0.2 * sin(t * 37));
 const BODY: Record<Pest, Body> = {
@@ -273,9 +410,8 @@ const BODY: Record<Pest, Body> = {
       ph = f.from[0] * 0.15,
       want = crave(l, t),
       s = spikes(f),
-      dead = l.dead > 0,
       horns: Horn[] = [['p-horn', -1.6, 7, 2.6, 0.95, 0.3, 0.85]];
-    if ((f.mode === 'crawl' || f.mode === 'dive') && !dead) {
+    if (f.mode === 'crawl' || f.mode === 'dive') {
       const run = min(1, abs(f.vx) / 60),
         k = f.mode === 'dive' ? clamp(f.t / TICK.dive, 0, 1) : -1,
         sit = k < 0 ? ease((f.t - 0.25) / 0.45) * ease(1 - f.cool * 3) * (abs(hx) < TICK.near ? 1 : 0) : 0,
@@ -321,7 +457,7 @@ const BODY: Record<Pest, Body> = {
       }
       return;
     }
-    if (f.mode === 'under' && !dead) return;
+    if (f.mode === 'under') return;
     const thorns = [
       [0, 0, 1],
       [-10, 0.19, 0.84],
@@ -329,7 +465,7 @@ const BODY: Record<Pest, Body> = {
       [-4, 0.07, 0.66],
       [5, -0.09, 0.7],
     ] as const;
-    if (f.mode === 'clench' && !dead) {
+    if (f.mode === 'clench') {
       // Nothing but thorns comes up through the skin, shivering, higher and higher.
       const k = f.t / (TICK.clench * L.warn),
         up = ease(k * 1.6),
@@ -340,7 +476,7 @@ const BODY: Record<Pest, Body> = {
       r.glow = 0;
       return;
     }
-    if (s > 0 && !dead) {
+    if (s > 0) {
       r.glow = 0.35 + 0.65 * s;
       for (const [x, a, k] of thorns)
         r.put('p-spike', at(flat, [x, -1, (abs(x) === 10 ? 0 : 5) * d], a), [0.8, (s * k * TICK.high) / 61, 0.8]);
@@ -348,7 +484,7 @@ const BODY: Record<Pest, Body> = {
       return;
     }
     // Out as far as the hips and stuck: it claws at the air and at the ground.
-    const out = dead ? 1 : f.mode === 'out' ? ease(f.t / 0.2) : 1,
+    const out = f.mode === 'out' ? ease(f.t / 0.2) : 1,
       free = f.mode === 'climb' ? ease(f.t / TICK.sink) : 0,
       w = sin(t * 9),
       y = 14 * out - 13 + 6 * free,
@@ -371,7 +507,6 @@ const BODY: Record<Pest, Body> = {
     // The priest on its knees. It doesn't look; it lifts up what looks.
     const S = SIZE.sty,
       L = LEVELS[level],
-      dead = l.dead / LAST,
       tired = f.mode === 'tired' ? ease(f.t / 0.4) : 0,
       open =
         f.mode === 'shut'
@@ -381,14 +516,8 @@ const BODY: Record<Pest, Body> = {
             : 1 - 0.45 * tired,
       stare = f.mode === 'stare' ? 1 : 0,
       want = crave(l, t),
-      sway = 0.04 * sin(t * 1.4),
-      fall = ease(dead * 1.6);
-    const b = at(
-      o,
-      [-8 - 4 * fall, 8 - 4 * fall, 0],
-      -0.16 + sway + 0.2 * open - 0.14 * tired + 0.16 * f.pain + 1.2 * fall,
-      0.35 * d,
-    );
+      sway = 0.04 * sin(t * 1.4);
+    const b = at(o, [-8, 8, 0], -0.16 + sway + 0.2 * open - 0.14 * tired + 0.16 * f.pain, 0.35 * d);
     r.put('p-ribs', b, [1, 1.05, 1]);
     r.head(
       at(b, [0.4, 16, 0], -0.55 + 0.95 * open - 0.5 * tired + 0.5 * f.pain + 0.06 * sin(t * 31) * stare, 0.3 * d),
@@ -399,19 +528,11 @@ const BODY: Record<Pest, Body> = {
       lids(f, l, 0.7),
     );
     const Y = STY.eye / S,
-      E: V3 = [
-        7 + 16 * dead,
-        mix(Y - 5, Y, open) +
-          sin(t * 47) * 0.5 * (f.mode === 'open' ? 1 : 0) -
-          4 * tired -
-          (dead ? 95 * dead * dead - 26 * dead : 0),
-        0,
-      ],
+      E: V3 = [7, mix(Y - 5, Y, open) + sin(t * 47) * 0.5 * (f.mode === 'open' ? 1 : 0) - 4 * tired, 0],
       gx = f.mode === 'shut' ? max(20, hx) : max(8, ((f.aim[0] - f.x) * f.dir) / S),
       gy = f.mode === 'shut' ? hy - E[1] : -E[1],
       look = f.mode === 'shut' ? clamp(atan2(gy, gx), -0.6, 0.5) : atan2(gy, gx);
-    if (dead) E[1] = max(8, E[1]);
-    const m = at(o, E, look * 0.55 * (dead ? 1 - 4 * dead : 1), 0.8 * d * (1 - 0.3 * stare));
+    const m = at(o, E, look * 0.55, 0.8 * d * (1 - 0.3 * stare));
     r.put('p-monstrance', m, 0.92, (0.12 + 1.5 * open * (1 - 0.7 * tired) + 0.9 * stare) * r.heat);
     for (const e of [-1, 1]) {
       r.limb(o, [-8, 9, e * 3], [3, 1.6, e * 5], [0, 1.5, e], 1.25);
@@ -422,15 +543,14 @@ const BODY: Record<Pest, Body> = {
         [-1, -0.3],
       ] as const)
         r.put('p-rag', at(b, [x + 6, 1.5, e * 3.4], u + 0.06 * sin(t * 1.9 + x + e), 0, e * 0.12), [0.9, 0.5, 1]);
-      if (!dead)
-        r.limb(
-          o,
-          [-7 + 3 * open, 22.4, e * 5],
-          [E[0] - 1.5, E[1] - 10.5, e * 2.4],
-          [-1.5, -5 + 2 * open, e * 5],
-          1.15,
-          0.5,
-        );
+      r.limb(
+        o,
+        [-7 + 3 * open, 22.4, e * 5],
+        [E[0] - 1.5, E[1] - 10.5, e * 2.4],
+        [-1.5, -5 + 2 * open, e * 5],
+        1.15,
+        0.5,
+      );
     }
   },
   lash(r, o, f, l, hx, hy, t, level, d, flat) {
@@ -477,9 +597,10 @@ const BODY: Record<Pest, Body> = {
         0.55,
       );
     }
-    r.glow = l.dead ? 0 : max(0.75 * wind * (f.mode === 'rear' ? 1 : 0), f.mode === 'crack' ? 1 : hit * 0.8);
+    r.glow = max(0.75 * wind * (f.mode === 'rear' ? 1 : 0), f.mode === 'crack' ? 1 : hit * 0.8);
     const p = whip(f, level);
     for (let i = p.length - 2; i >= 0; i--) {
+      r.part = i < 5 ? 'tail' : 'lash';
       const A = p[i],
         B = p[i + 1];
       r.link('p-bone', flat, [A[0] * f.dir, A[1], 0], [B[0] * f.dir, B[1], 0], 10, 0.7 - 0.035 * i);
@@ -492,8 +613,10 @@ const BODY: Record<Pest, Body> = {
         BONES[i] * (0.052 + 0.026 * min(1, r.glow * 1.6)),
       );
     }
+    r.part = 'lash';
     const u = atan2(p[10][1] - p[9][1], (p[10][0] - p[9][0]) * f.dir);
     r.put('p-horn', at(flat, [p[10][0] * f.dir, p[10][1], 0], u - PI / 2), [0.55, 0.62, 0.55]);
+    r.part = 'body';
     r.glow = 0;
   },
   molar(r, o, f, l, hx, hy, t, level, d) {
@@ -504,20 +627,17 @@ const BODY: Record<Pest, Body> = {
       land = f.mode === 'land' ? 1 : 0,
       ph = f.from[0] / 5,
       walk = f.mode === 'walk' ? 1 : 0,
-      u = l.dead / LAST,
       want = crave(l, t),
       shock = land * (1 - ease((f.t - 0.1) / 0.4)),
       by = MOLAR.hip / S + walk * abs(sin(ph)) * 1.5 - c * 6 - shock * 7,
       up = f.vy > 0 ? 1 : -1,
       tilt = air ? 0.22 * up : walk * 0.05 * sin(ph) - 0.12 * c + shock * 0.16 * cos(f.t * 30);
-    const m =
-      u > 0
-        ? at(o, [-10 * u, max(1, 14 + 60 * u - 150 * u * u), 0], 1.1 * ease(u * 1.3), 0.3 * d)
-        : at(o, [0, by + 2 + 2 * air + c * sin(t * 50) * 0.5, 0], tilt + 0.1 * f.pain, 0.42 * d);
+    const m = at(o, [0, by + 2 + 2 * air + c * sin(t * 50) * 0.5, 0], tilt + 0.1 * f.pain, 0.42 * d);
+    r.part = 'shell';
     r.put('p-shell', m, 0.98);
     for (const e of [-1, 1]) r.put('p-horn', at(m, [-1, 21, e * 9], 1.15, 0, e * 0.7), [1.7, 1.45, 1.7]);
-    if (u > 0) return;
     r.eyes(m, 11.4, 13.6, 6.4, 1, 0.4, 1.5, air || c ? 1.5 : 0.5);
+    r.part = 'body';
     r.head(
       at(o, [6 + 2 * c, by - 4.6 + c, 0], 0.3 * nod(hx, hy, 14) + tilt - 0.1, 0.5 * d),
       'p-skull',
@@ -552,10 +672,7 @@ const BODY: Record<Pest, Body> = {
   blister(r, o, f, l, hx, hy, t, level, d) {
     // A gargoyle that can keep nothing down. Before it lets go, its head sinks and its ribs heave.
     const L = LEVELS[level],
-      k =
-        f.mode === 'float' && !l.dead
-          ? ease((f.n - BLISTER.every * (0.5 + 0.55 * L.rest)) / (BLISTER.swell * L.warn))
-          : 0,
+      k = f.mode === 'float' ? ease((f.n - BLISTER.every * (0.5 + 0.55 * L.rest)) / (BLISTER.swell * L.warn)) : 0,
       wake = f.mode === 'hang' ? 0.12 : ease(f.t / 0.5),
       beat = sin(t * 11),
       want = crave(l, t),
@@ -636,10 +753,10 @@ const BODY: Record<Pest, Body> = {
     const S = SIZE.twin,
       ph = f.from[1] * 0.2,
       k = turned(f.from[0]),
-      two = f.mode === 'walk' && !l.dead,
+      two = f.mode === 'walk',
       want = crave(l, t),
       run = f.mode === 'rush' ? 1 : 0,
-      stun = f.mode === 'pulled' && !l.dead ? 1 - ease((f.t - TWIN.stun + 0.5) / 0.5) : 0,
+      stun = f.mode === 'pulled' ? 1 - ease((f.t - TWIN.stun + 0.5) / 0.5) : 0,
       bob = abs(sin(ph)) * 1.4 + (two ? 3.2 * cos(k) : 0),
       y = 13.5 + bob - 8 * stun - 2 * run,
       b = at(
@@ -685,32 +802,28 @@ const BODY: Record<Pest, Body> = {
   glutton(r, o, f, l, hx, hy, t, level, d) {
     // Hardly more than a pair of jaws from hip to shoulder, and what little body it needs to carry them.
     const L = LEVELS[level],
-      dead = l.dead / LAST,
       gape = f.mode === 'gape' ? ease(f.t / (GLUTTON.gape * L.warn)) : 0,
       pull = f.mode === 'inhale' ? 1 : 0,
       full = f.mode === 'full' ? ease(f.t / 0.2) : 0,
       out = f.mode === 'belch' ? 1 - ease(f.t / 0.4) : 0,
       ph = f.from[0] * 0.22,
       want = crave(l, t),
-      wide = l.dead
-        ? 0.3
-        : 0.1 +
-          0.55 * gape +
-          pull * (0.95 + 0.04 * sin(t * 31)) +
-          0.7 * out +
-          0.15 * want +
-          0.04 * sin(t * 2.3) -
-          0.08 * full,
+      wide =
+        0.1 +
+        0.55 * gape +
+        pull * (0.95 + 0.04 * sin(t * 31)) +
+        0.7 * out +
+        0.15 * want +
+        0.04 * sin(t * 2.3) -
+        0.08 * full,
       shake = pull * sin(t * 43) * 0.4 + full * sin(t * 57) * 0.8,
       H = GLUTTON.mouth / SIZE.glutton - 2 + abs(sin(ph)) * 1.4 * (f.mode === 'waddle' ? 1 : 0) - 1.5 * pull;
-    const b = at(o, [-7 + shake, H, 0], 0.05 * sin(ph) + 0.1 * out + 0.1 * f.pain - 0.8 * dead, 0.2 * d),
+    const b = at(o, [-7 + shake, H, 0], 0.05 * sin(ph) + 0.1 * out + 0.1 * f.pain, 0.2 * d),
       upper = at(b, [0, 0, 0], 0.95 * wide),
       fat = 1 + 0.08 * full;
     r.put('p-gulp-low', at(b, [0, 0, 0], -0.42 * wide), [1, fat, fat], 1.4);
     r.put('p-gulp-up', upper, [1, fat, fat], 1.4);
-    /* Its gullet is the way in: raw and brown, it bulges out between the plates, and lies open when the jaws do. */ if (
-      !l.dead
-    ) {
+    /* Its gullet is the way in: raw and brown, it bulges out between the plates, and lies open when the jaws do. */ {
       const k = 1 + 0.03 * sin(t * 2.3) + 0.1 * full + 0.08 * pull;
       r.put('p-gut', at(b, [0, 0, 0], -0.2 * wide), [1, k, k], 0);
       for (const m of r.out.slice(-3)) m.quick = { at: [[...go(b, [0, 0, 0]), 60]], cold: 0.01, cord: 7 };
