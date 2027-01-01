@@ -9,6 +9,10 @@ import type { Shot } from '../weapons';
 const { hypot, max, min, abs, floor, sin, cos, atan2, PI, imul } = Math;
 export type Kind = 'gnaw' | 'stilt' | 'ram' | 'knot' | 'cow' | 'king' | 'shade' | 'reaper' | 'hunter';
 export interface Foe {
+  /** A hole took it: nothing of it is left to lie about. */
+  lost?: boolean;
+  /** The last blow it took, [x, z]: what is left of it is thrown that way. Only its direction counts. */
+  blow?: [number, number];
   id: number;
   kind: Kind;
   x: number;
@@ -563,6 +567,7 @@ export class Horde {
   }
   /** It falls in. That sends out no ring: a hole gives nothing back. */
   private swallow(f: Foe) {
+    f.lost = true;
     f.hp = 0;
     this.kills++;
     this.fallen.push(f);
@@ -781,6 +786,7 @@ export class Horde {
         const f = hit as Foe,
           was = f.state;
         s.dead = true;
+        f.blow = [s.vx, s.vy];
         this.hurt(f, s.power ?? 1);
         const L = hypot(s.vx, s.vy) || 1,
           push = small(f.kind)

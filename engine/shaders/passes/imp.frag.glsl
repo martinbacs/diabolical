@@ -1,7 +1,7 @@
 // kind 0 gnaw, 1 stilt, 2 ram, 3 bolt, 4 a point of light, 5 shadow, 6 a great eye, 7 knot. Pale bone, black flesh, and rose only where and when it can hurt.
 // B.z: how settled it is. 1 is a body; below that it is still points of the field.
 in vec2 p;
-flat in vec4 A, B, C;
+flat in vec4 A, B, C, D;
 out vec4 o;
 uniform sampler2D uHerd, uDots;
 uniform vec3 uRose;
@@ -39,7 +39,7 @@ vec3 pale(float l) {
   l = mix(l, floor(l * 6.0 + 0.5) / 6.0, 0.7);
   return mix(vec3(0.03, 0.012, 0.018), vec3(0.92, 0.9, 0.86), l * l * (1.6 - 0.6 * l));
 }
-void main() {
+void being() {
   int k = int(A.w + 0.5);
   col = vec3(0);
   cov = 0.0;
@@ -420,4 +420,42 @@ void main() {
     cov *= dots;
     o = vec4(col * cov, cov * mix(1.0, 0.55, w));
   } else o = vec4(col * cov, cov);
+}
+float tall(int k) {
+  return k == 0
+    ? 22.0
+    : k == 2 || k == 9 || k == 13
+      ? 30.0
+      : k == 8
+        ? 60.0
+        : k == 7
+          ? 44.0
+          : k == 10
+            ? 78.0
+            : 42.0;
+}
+void main() {
+  if (D.x < 0.5) {
+    being();
+    return;
+  }
+  // Slain: torn across the middle, and this is one half of it. D: which, how far it has turned, where the ground is, how cold.
+  float T = tall(int(A.w + 0.5)),
+    side = D.x < 1.5 ? 1.0 : -1.0,
+    w = T / 30.0,
+    u = p.x / w + fract(B.x * 13.0) * 40.0,
+    d =
+      side *
+      (p.y -
+        T * 0.5 -
+        p.x * (fract(B.x * 7.0) - 0.5) * 0.7 -
+        w * (1.0 * sin(u * 0.43) + 0.7 * sin(u * 0.97 + 1.0) + 0.4 * sin(u * 2.3)));
+  vec2 e = p - vec2(0.0, T * (side > 0.0 ? 0.72 : 0.26));
+  float y = e.x * sin(D.y) + e.y * cos(D.y);
+  if (d < 0.0 || y < D.z) discard;
+  being();
+  // Raw brown meat along the tear. Nothing of it shines any more.
+  float raw = 1.0 - step(T * (0.045 + 0.03 * sin(u * 0.71 + 2.0)), d);
+  o.rgb = min(o.rgb, mix(0.6, 0.24, D.w) * o.a) * (1.0 - 0.25 * D.w);
+  o.rgb = mix(o.rgb, vec3(0.115, 0.032, 0.024) * (0.8 + 0.4 * sin(u * 1.3 + p.y)) * o.a, raw);
 }

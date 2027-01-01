@@ -9,7 +9,6 @@ import { Timer } from './Timer';
 import { PickedPass, type Picked } from './Picked';
 import { Air, type Stir } from './Air';
 import { Blazes, type Blaze } from './Blazes';
-import { Bits, type Shred } from './Bits';
 import { WoundMaps, type Wave, type Wound } from './Wounds';
 import unpackF from '../shaders/passes/unpack.glsl';
 import pieceV from '../shaders/passes/piece.vert.glsl';
@@ -85,6 +84,10 @@ export interface Piece {
   lip?: [number, number];
   /** Where it can be hurt it is raw flesh: where on the sculpture, how finely corded, how far out. */
   quick?: [number, number, number, number];
+  /** 0..1: it is a piece of something slain. Its fire goes out and its colours sink. */
+  dead?: number;
+  /** Nothing of it is seen below this height on the stage: the floor has taken that. */
+  floor?: number;
 }
 export interface Colours {
   hazeIn: number[];
@@ -625,19 +628,12 @@ export class Renderer {
   }
   /** Another world has a clock of its own: sparks of the old one must not wake up in it. */
   settle() {
-    this.bits?.settle();
     this.burst.fill(-99);
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.bB);
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.burst);
   }
-  private bits: Bits | null = null;
-  /** The look asks for pieces instead of sparks. */
-  private shreds = false;
-  private from = 0;
-  /** Something breaks: with that look, pieces of its own picture fly. */
-  shred(s: Shred, time: number) {
-    if (this.shreds && this.bits) this.bits.add(s, time);
-  }
+  /** In acts 1 and 2 only a few sparks fly where something is hit. */
+  private few = false;
   splash(
     x: number,
     y: number,
@@ -648,7 +644,7 @@ export class Renderer {
     cold: boolean | number = false,
   ) {
     if (cold === true) this.softs.hit(x, y);
-    if (this.shreds && this.bits && +cold < 2) n = cold ? 1 : Math.ceil(n * 0.22);
+    if (this.few && +cold < 2) n = cold ? 1 : Math.ceil(n * 0.22);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28,
         v = power * (0.2 + Math.random());
@@ -729,15 +725,7 @@ export class Renderer {
       box = (n: string) => this.sculptures[n].box;
     const D = Math.min(s.detailRes, 1080) * q;
     gl.disable(gl.BLEND);
-    this.shreds = s.shreds > 0 && !f.scene && !f.fabric;
-    if (this.shreds) {
-      const b = (this.bits ??= new Bits(gl));
-      if (b.program.ready(this.parallel) && t.comp.w > 2) {
-        b.program.warm();
-        b.take(t.comp.tex[0], t.foe.tex[0], seen, this.from);
-      }
-    }
-    this.from = f.road?.x ?? 0;
+    this.few = !f.scene && !f.fabric;
     gl.bindVertexArray(this.quad);
     const skin = { uSurf: s.surf, uOrg: s.organic, uCx: s.complex, uTexRes: s.texRes, uLT: T };
     clock.begin('Surfaces');
@@ -827,6 +815,7 @@ export class Renderer {
         uFlail: k.flail,
         uChar: k.char ?? 0,
         uKeen: k.keen ?? 0,
+        uFell: [k.dead ?? 0, k.floor ?? -1e4],
         uLip: k.lip ?? [0, 0],
         uQuick: k.quick ?? NO_QUICK,
         uHue: s.neat > 0 ? (HUES[k.piece] ?? 0) : 0,
@@ -1215,13 +1204,6 @@ export class Renderer {
       p.mark.use({ uH0: H.tex[0], uView: view, uRes: t.comp.res, uFire: C.fire, uT: T, uGrid: s.playerRes });
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.marks.n, 256));
       gl.disable(gl.BLEND);
-      gl.bindVertexArray(this.quad);
-    }
-    if (this.shreds && this.bits!.program.ready(this.parallel)) {
-      t.comp.bind();
-      gl.colorMask(true, true, true, false);
-      this.bits!.draw(view, Math.min(s.playerRes, D), t.comp.h, T, f.ground, this.from);
-      gl.colorMask(true, true, true, true);
       gl.bindVertexArray(this.quad);
     }
     if (f.strands?.length) {

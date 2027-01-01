@@ -487,41 +487,31 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyO' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && stage && cover.hidden && !hud.hidden)
     looks.next();
 });
-/** The light of what burns and the smoke of the Saint's hall: T switches them. Y switches between pieces and sparks where something is hit. Both are on, and off at once where the machine can't keep up. That is remembered, and so is what the player chose. */
+/** The light of what burns and the smoke of the Saint's hall: T switches them. They are on, and off at once where the machine can't keep up. That is remembered, and so is what the player chose. */
 const TASTES = {
     KeyT: ['living', 'The new light and smoke', 'The old light and smoke'],
-    KeyY: ['shreds', 'They break into pieces', 'The old sparks'],
   } as const,
   TASTE = 'diabolical-light';
-const taste = (key: 'living' | 'shreds', on: number) => {
+const taste = (key: 'living', on: number) => {
   look[key] = on;
   try {
-    localStorage.setItem(TASTE, JSON.stringify({ living: look.living, shreds: look.shreds }));
+    localStorage.setItem(TASTE, JSON.stringify({ living: look.living }));
   } catch {
     /* optional */
   }
 };
 try {
   const q = JSON.parse(localStorage.getItem(TASTE) ?? '{}');
-  for (const k of ['living', 'shreds'] as const) if (q[k] === 0) look[k] = 0;
+  if (q.living === 0) look.living = 0;
 } catch {
   /* optional */
 }
 addEventListener('keydown', e => {
-  if (
-    !(e.code === 'KeyT' || e.code === 'KeyY') ||
-    e.repeat ||
-    e.ctrlKey ||
-    e.metaKey ||
-    e.altKey ||
-    !stage ||
-    !cover.hidden ||
-    hud.hidden
-  )
+  if (e.code !== 'KeyT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !stage || !cover.hidden || hud.hidden)
     return;
   const [key, on, off] = TASTES[e.code];
-  if (!(run instanceof Run) && !(key === 'living' && run instanceof Colossus)) {
-    say(key === 'living' ? 'T: only in acts 1 and 2' : 'Y: only in act 1', 2);
+  if (!(run instanceof Run || run instanceof Colossus)) {
+    say('T: only in acts 1 and 2', 2);
     return;
   }
   taste(key, look[key] > 0 ? 0 : 1);
