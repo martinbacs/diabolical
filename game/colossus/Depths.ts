@@ -10,6 +10,7 @@ import { clamp, ease } from '../combat';
 import { limb, place } from './giant';
 import { CHEST } from './shape';
 import * as Heart from './Heart';
+import * as Tip from './Tip';
 import * as Turns from './Turns';
 import { add, mixShot, unit, type Camera, type Shot, type Spot, type V3 } from './space';
 const { sin, cos, PI, abs, hypot, max, min } = Math,
@@ -29,6 +30,8 @@ export function inside(x: number): Spot {
 }
 /** Close, so that he is nearly as large as in the first act: the user's rule is that the picture never zooms far out while he fights. All that can hurt him or that he has to shoot fits in it. */
 export const SHOT: Shot = { half: 124, x: 0, y: 84, yaw: 0, pitch: 0, roll: 0 };
+/** The middle of the wheel, from the floor. */
+export const HIGH = R;
 const WHOLE: Shot = { half: 720, x: 0, y: 0, yaw: 0, pitch: 0, roll: 0 };
 /** Seconds: falling in, and thrown across. */
 export const FALL_IN = 3.3,
@@ -306,20 +309,44 @@ export function chest(
   deep = -1,
   clear?: Clear,
   turn: number | null = null,
+  /** His x where the giant's fall has thrown him, once it has fallen; before that the x he left, see Tip.ts. */
+  tipped = 0,
 ): Mesh[] {
   const out: Mesh[] = [],
     mad = f ? f.phase / 2 : 0,
     thump = f?.thump ?? 0;
-  const dark = f && gulp(f) !== null ? 1 - 0.8 * ease((gulp(f)! - 0.2) / 0.7) : 1;
+  const tip = Tip.at(f),
+    broken = f ? f.phase > 1 || (tip !== null && tip >= Tip.AT.blow) : false,
+    onto = tip !== null ? Heart.across(tipped) : tipped;
+  const dark =
+    tip !== null ? 1 - 0.35 * Tip.limp(tip) : f && gulp(f) !== null ? 1 - 0.8 * ease((gulp(f)! - 0.2) / 0.7) : 1;
   for (let i = 0; i < 12; i++) {
     const c = cos((i * PI) / 6),
       s = sin((i * PI) / 6);
     out.push(
-      { mesh: 'chest', model: place([0, 0, 0], [c, s, 0], [-s, c, 0]), tile: 150, dim: 0.8 * dark },
-      { mesh: 'flank', model: place([0, 0, 0], [c, s, 0], [-s, c, 0]), tile: 210, dim: 0.6 * dark },
+      {
+        mesh: broken && Tip.open(i, onto) ? 'breach' : 'chest',
+        model: place([0, 0, 0], [c, s, 0], [-s, c, 0]),
+        tile: 150,
+        dim: 0.8 * dark,
+      },
+      {
+        mesh: 'flank',
+        model: place([0, 0, 0], [c, s, 0], [-s, c, 0]),
+        tile: 210,
+        dim: 0.6 * dark,
+      },
     );
+    if (broken) {
+      // Its outer folds no longer meet.
+      const [far, back, a] = Tip.knocked(i),
+        C = cos((i * PI) / 6 + a),
+        S = sin((i * PI) / 6 + a);
+      out[out.length - 1].model = place([S * far, -C * far, back], [C, S, 0], [-S, C, 0]);
+    }
   }
   if (deep > 0) out.push(...neck(deep));
+  if (tip !== null) out.push(...Tip.blood(tipped, tip), ...Tip.bones(tipped, tip));
   const q = f ?? { ...Heart.begin('normal', 0, -1, true) },
     hot = clamp((f ? 0.35 + 0.5 * thump + 0.4 * mad : 0.1) * Heart.awake(q) + torn * 2.2, 0, 2.6);
   if (torn < 1) out.push(...body(q, x, time, hot, torn, clear, turn));
@@ -372,17 +399,30 @@ function body(
     [X, Y] = Heart.plane(f.x, f.y),
     u0 = Heart.facing(f.x) + PI,
     change = f.change ?? -1,
-    old = turn !== null && turn < Turns.SWAP.drink,
-    pain = change >= 0 && turn !== null ? Turns.throes(turn, f.phase > 0) : null,
+    tip = Tip.at(f),
+    old = tip !== null ? tip < Tip.AT.blow : turn !== null && turn < Turns.SWAP.drink,
+    pain = change >= 0 && turn !== null ? Turns.throes(turn) : null,
     form = f.phase + +(change >= 0 && !old),
     second = form > 0,
     last = form > 1,
     shake = torn * 9 * sin(time * 71) + (pain && !old ? 7 * sin(time * 67) * (1 - ease((change - 1) / 0.4)) : 0),
     T: V3 = [sin(u0), -cos(u0), 0],
     U: V3 = [cos(u0), sin(u0), 0],
-    o: V3 = add([X, Y, -26 + (pain?.near ?? 0)], T, shake);
+    o: V3 = add([X, Y, -26], T, shake);
+  if (tip !== null) {
+    const dead = Tip.limp(tip);
+    m.yaw *= 1 - dead;
+    m.pitch = 0.1 + 0.3 * dead;
+    m.roll = Tip.roll(tip);
+    m.jaw = 0.1 + 0.32 * dead + 0.06 * sin(time * 1.1) * dead;
+    m.eyes = 1 - 0.7 * dead;
+    if (tip > Tip.AT.rights) {
+      m.jaw = ease((tip - Tip.AT.rights - 0.45) / 0.2);
+      m.pitch = -0.2 * m.jaw;
+    }
+  }
   if (pain) {
-    /* drawn together, its head down; then it roars in his face */ const k = old && !f.phase ? 0 : 1;
+    /* drawn together, its head down; then it roars in his face */ const k = old ? 0 : 1;
     m.jaw = k;
     m.eyes = k;
     m.pitch = k ? -0.25 : 0.35;
@@ -430,20 +470,24 @@ function body(
       dim: 1.25,
       ...more,
     });
-  if (pain?.gap && old)
+  out.push(whole(FORMS[min(2, form)], [0, 0, 0]));
+  // The blow has split its old skull: the halves fly off what was under it.
+  if (tip !== null && tip >= Tip.AT.blow && tip < Tip.AT.blow + 1.1)
     for (const half of [-1, 1]) {
-      const w = [
-        [cos(0.42 * half * pain.gap), -sin(0.42 * half * pain.gap), 0],
-        [sin(0.42 * half * pain.gap), cos(0.42 * half * pain.gap), 0],
-        [0, 0, 1],
-      ] as V3[];
+      const u = tip - Tip.AT.blow,
+        a = half * (0.3 + 2.6 * u),
+        w = [
+          [cos(a), -sin(a), 0],
+          [sin(a), cos(a), 0],
+          [0, 0, 1],
+        ] as V3[],
+        p = add(at([half * (26 + 420 * u), 0, 20 + 60 * u]), U, 700 * u * u - 120 * u);
       out.push({
-        ...whole(FORMS[1], [half * 30 * pain.gap, -10 * pain.gap, 0]),
-        model: place(at([half * 30 * pain.gap, -10 * pain.gap, 0]), ...(w.map(v => turn2(v)) as [V3, V3, V3]), S),
+        ...whole(FORMS[1], [0, 0, 0]),
+        model: place(p, ...(w.map(v => turn2(v)) as [V3, V3, V3]), S),
         half,
       });
     }
-  else out.push(whole(FORMS[min(2, form)], [0, 0, 0]));
   const gape = max(0, m.jaw);
   out.push(whole(last ? 'hooks' : 'maw', [0, -34 - 12 * gape, second ? -8 : -4], m.pitch + 0.62 * gape));
   {
@@ -566,6 +610,22 @@ function body(
           });
       },
       idle = { phase: i * 1.7, sag: -14 + 9 * sin(i * 2.1) };
+    // Nothing runs in them any more: they hang slack, and the blow tears some of them off.
+    if (tip !== null) {
+      const loose = Tip.afloat(tip),
+        gone = tip >= Tip.AT.blow && i % 3 === 1,
+        sway = {
+          phase: i * 1.7 + 0,
+          sag: idle.sag + 95 * loose * sin(i * 2.7),
+          writhe: 3 + 22 * loose,
+          long: 2,
+        };
+      root(0.8, 0.6);
+      if (gone)
+        out.push(vein(to, part(to, low, 0.18), 0.34, 0.7, sway), vein(low, part(low, to, 0.14), 0.34, 0.7, sway));
+      else out.push(vein(to, low, 0.34, 0.75, sway));
+      continue;
+    }
     // It drinks the room: fire climbs all of them at once, first from the far side, and it swells on it.
     if (gulp(f) !== null && v.plant === null) {
       const t = f.change! + Heart.GULP,
@@ -665,10 +725,25 @@ function body(
   for (const q of out) if (q.mesh !== 'sprout') q.boss = q.mesh === 'vessel' ? 2 : 1;
   const body = out.length;
   // Two arms. Each hand stands where the rules say that it strikes, in his own plane.
-  const hand = hands(f, x, time);
+  const falls = tip,
+    hand = hands(f, x, time),
+    adrift = (t: number, side: number): Spot => {
+      const k = Tip.afloat(t),
+        c = cos(m.roll),
+        n = sin(m.roll),
+        t2: V3 = [T[0] * c - U[0] * n, T[1] * c - U[1] * n, 0],
+        u2: V3 = [U[0] * c + T[0] * n, U[1] * c + T[1] * n, 0],
+        h = hand[side > 0 ? 1 : 0].y;
+      return {
+        t: t2,
+        u: u2,
+        n: [0, 0, 1],
+        p: add(add([X, Y, 0], t2, side * (88 + 46 * k)), u2, -44 + 40 * k * sin(t * 0.9 + side) - h),
+      };
+    };
   for (const [i, h] of hand.entries()) {
     const side = i ? 1 : -1,
-      q = inside(h.x),
+      q = falls === null ? inside(h.x) : adrift(falls, side),
       c = cos(h.tilt),
       s = sin(h.tilt),
       w = h.wide,
@@ -837,11 +912,13 @@ export function bleeding(
   }
 }
 /** The light in there: its face from below, a cold rim from above, and a little of its violet everywhere. */
-export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0): Light[] {
+export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0, still = false): Light[] {
+  const tip = Tip.at(f),
+    out = f ? (f.phase > 1 ? 1 : tip !== null ? Tip.shone(tip, still) : 0) : 0;
   const at: V3 = f ? ([...Heart.plane(f.x, f.y), 60] as V3) : [0, 0, 60],
     p = cam.see(at),
     mad = f ? f.phase / 2 : 0,
-    live = f ? Heart.awake(f) : 0.25;
+    live = f ? Heart.awake(f) * (tip === null ? 1 : 1 - Tip.limp(tip)) : 0.25;
   return [
     {
       at: [p.x, p.y - 30, 100],
@@ -850,8 +927,28 @@ export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0): Light[] {
       k: (0.8 + 0.7 * (f?.thump ?? 0) + 0.25 * mad + 2 * (f?.choke ?? 0)) * live + 5 * torn,
       air: 0.05 + 0.1 * (f?.thump ?? 0) + torn * 0.5,
     },
-    { at: [-170, 230, 110], range: 420, color: lin('#8f7bff'), k: 1.7, air: 0.0001 },
-    { at: [0, 24, 105], range: 210, color: lin('#f2d2c0'), k: 1.3, air: 0.0001 },
+    /* Through the torn wall: the black sun. */ out
+      ? {
+          at: [-190, 215, 70],
+          range: 460,
+          color: lin('#ff8450'),
+          k: 1.2 + 1.5 * out,
+          air: 0.02,
+        }
+      : {
+          at: [-170, 230, 110],
+          range: 420,
+          color: lin('#8f7bff'),
+          k: 1.7,
+          air: 0.0001,
+        },
+    {
+      at: [0, 24, 105],
+      range: 210,
+      color: lin('#f2d2c0'),
+      k: 1.3,
+      air: 0.0001,
+    },
     {
       at: [190, -10, 90],
       range: 330,
@@ -860,6 +957,21 @@ export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0): Light[] {
       air: 0.0001,
     },
   ];
+}
+/** Once the giant has fallen, the black sun shines in through the torn wall and throws hard shadows. win: where it stands in the picture. */
+export function sunlit(f: Heart.Fight, out: Blaze[], win: { x: number; y: number }, close: number, still: boolean) {
+  const tip = Tip.at(f),
+    k = f.phase > 1 ? 1 : tip !== null ? Tip.shone(tip, still) : 0;
+  if (k > 0 && abs(win.x) < 400)
+    out.push({
+      x: win.x,
+      y: win.y,
+      z: 60,
+      reach: 330,
+      wide: 20,
+      color: lin('#ff8450'),
+      k: (1.3 + 1.1 * (1 - close)) * k,
+    });
 }
 /** What burns in there and throws its light on the ribs: the heart, harder with every beat, its mouth as it fills, its blood where it lands and runs. The light is paler than the blood, and round each of them it stays dark, so that the blood stands out. */
 export function burning(

@@ -26,7 +26,6 @@ import moshF from '../shaders/passes/mosh.glsl';
 import bendF from '../shaders/passes/bend.glsl';
 import nukeF from '../shaders/passes/nuke.glsl';
 import blindF from '../shaders/passes/blind.glsl';
-import bareF from '../shaders/passes/bare.glsl';
 import drinkF from '../shaders/passes/drink.glsl';
 import lastF from '../shaders/passes/last.glsl';
 import kindleF from '../shaders/passes/kindle.glsl';
@@ -235,7 +234,7 @@ export interface Frame {
 }
 /** A great moment: it lights the real surfaces for a while, see game/omens.ts. at, to: on the stage; hot: what burns here; k, m: what they mean is told in each shader. */
 export interface Omen {
-  kind: 'kindle' | 'split' | 'blind' | 'bare' | 'drink' | 'last';
+  kind: 'kindle' | 'split' | 'blind' | 'drink' | 'last';
   at: [number, number];
   to?: [number, number];
   hot: number[];
@@ -402,7 +401,6 @@ export class Renderer {
       nuke: P('nuke', nukeF),
       kindle: P('kindle', kindleF),
       blind: P('blind', blindF),
-      bare: P('bare', bareF),
       drink: P('drink', drinkF),
       last: P('last', lastF),
       split: P('split', splitF),

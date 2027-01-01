@@ -33,7 +33,9 @@ import * as Giant from './giant';
 import * as Heart from './Heart';
 import * as Depths from './Depths';
 import * as Beyond from './Beyond';
+import * as Tip from './Tip';
 import * as Turns from './Turns';
+import * as Stands from './Stands';
 import * as Cast from './Cast';
 import { HALO_Y, RING, RINGS, THROAT, TILE, TILES, WOUNDS } from './shape';
 import {
@@ -68,9 +70,8 @@ const HALT: Record<string, number> = {
   spent: 9,
   eyeBurst: 16,
   blind: 16,
-  bare: 16,
+  stands: 16,
   drink: 16,
-  throb: 16,
   giantDie: 24,
   heartDie: 26,
   nukeLand: NUKE.hold,
@@ -144,6 +145,10 @@ export class Colossus implements World {
   fight: Crown.Fight | null = null;
   fall: Down.Fall | null = null;
   heart: Heart.Fight | null = null;
+  /** Seconds since its second form was beaten and it began to stand up, or null while it still kneels: Stands.ts. */
+  tall: number | null = null;
+  /** Where the fight's camera was when that began, and what it looked at. */
+  private left: [V3, V3] = [HEAD, HEAD];
   checkpoint = 0;
   /** Seconds in this scene. */
   since = 0;
@@ -171,6 +176,8 @@ export class Colossus implements World {
   private straight = new Depths.Straight();
   private held = true;
   private thrown = 0;
+  /** Which x `air` stands for: between the heart's forms it follows him from where he stood, and from the moment he leaves the ground that is 0. */
+  private base = 0;
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
   private marks = new Marks(700);
@@ -254,6 +261,9 @@ export class Colossus implements World {
   }
   /** Which track belongs here. */
   get song(): 'zone' | 'boss' | null {
+    const tip = Tip.at(this.heart);
+    if (this.scene === 'chest' && tip !== null && tip < Tip.AT.end - 0.6) return null;
+    if (this.rising) return null;
     return this.scene === 'crown' ||
       this.scene === 'fall' ||
       this.scene === 'land' ||
@@ -281,6 +291,10 @@ export class Colossus implements World {
           index: f.phase,
         }
       : null;
+  }
+  /** It stands up now, and the fight waits. */
+  get rising() {
+    return this.scene === 'crown' && this.tall !== null && this.tall < Stands.DONE;
   }
   /** Where sound is heard from. */
   get ear() {
@@ -410,6 +424,7 @@ export class Colossus implements World {
     this.scene = scene;
     this.since = 0;
     this.air = null;
+    this.base = 0;
     h.shots = [];
     h.flung = false;
     h.falling = null;
@@ -433,6 +448,7 @@ export class Colossus implements World {
     this.checkpoint = checkpoint;
     this.fresh('climb');
     this.fight = null;
+    this.tall = null;
     const half = checkpoint === 2 && this.climb.wave >= Up.HALF ? Up.HALF : 0;
     this.climb = new Up.Climb(this.level, checkpoint);
     this.climb.since = half;
@@ -451,6 +467,7 @@ export class Colossus implements World {
     const h = this.hero;
     this.fresh('crown');
     this.fight = Crown.begin(this.level, phase);
+    this.tall = phase === 2 ? Stands.DONE : null;
     this.heard.push({ kind: 'crown', x: phase, y: 0 });
     {
       const f = this.fight;
@@ -495,7 +512,7 @@ export class Colossus implements World {
     h.rise(0, 0);
     h.grounded = true;
     this.kit.lay(34, 0);
-    this.camS = 0;
+    this.camS = this.thrown = 0;
     this.shot = Depths.SHOT;
     this.look();
   }
@@ -539,7 +556,7 @@ export class Colossus implements World {
               this.scene === 'blast' ||
               this.scene === 'cast'
             ? this.air
-              ? { ...this.air, p: add(this.air.p, this.air.t, s) }
+              ? { ...this.air, p: add(this.air.p, this.air.t, s - this.base) }
               : this.spot
             : HOLE;
   }
@@ -572,6 +589,7 @@ export class Colossus implements World {
     if (e === 'climb') this.spot = onArm(this.camS, this.climb.pose);
     else if (e === 'crown') {
       this.spot = onHalo(this.camS);
+      if (this.rising) return this.film();
     } else if (e === 'won') return;
     else if (e === 'fall') {
       this.spot = HOLE;
@@ -597,7 +615,12 @@ export class Colossus implements World {
     } else if (e === 'chest') {
       const f = this.heart!;
       if (f.change !== null) {
-        const q = f.change < 0 ? Depths.gulping(this.thrown, f, this.still) : Depths.across(this.thrown, f.change);
+        const q =
+          f.change < 0
+            ? Depths.gulping(this.thrown, f, this.still)
+            : f.phase
+              ? Tip.course(this.thrown, f.change, Depths.SHOT, this.still)
+              : Depths.across(this.thrown, f.change);
         this.air = this.spot = q.spot;
         this.shot = q.shot;
       } else {
@@ -651,11 +674,28 @@ export class Colossus implements World {
       e === 'crown'
         ? {
             ...this.shot,
-            half: this.shot.half * this.fit * (1 - 0.13 * Turns.held(this.omen.at('blind'), this.omen.at('bare'))),
+            half: this.shot.half * this.fit * (1 - 0.13 * Turns.held(this.omen.at('blind'))),
           }
         : this.shot,
       ASP,
     );
+  }
+  /** What is seen while it stands up: from the fight's camera into the scene, and back into the fight. */
+  private film() {
+    const t = this.tall!,
+      v = Stands.view(t, this.hero.x, this.still);
+    let w = v;
+    if (t < 2) w = Stands.blend(...this.left, v, ease((t - 0.15) / 1.9));
+    else if (t > Stands.END) {
+      const c = this.camera;
+      c.aim(this.spot, { ...RING_SHOT, half: RING_SHOT.half * this.fit }, ASP);
+      const eye: V3 = [...c.eye],
+        aim = add(c.eye, c.back, -c.far);
+      w = Stands.blend(eye, aim, v, 1 - ease((t - Stands.END) / (Stands.DONE - Stands.END)));
+    }
+    this.shot = { ...RING_SHOT, half: w.shot.half };
+    this.camera.aim(w.spot, w.shot, ASP);
+    if (t > Stands.END) this.shot = RING_SHOT;
   }
   /** How the head is held. */
   private head(): Giant.Head {
@@ -664,7 +704,7 @@ export class Colossus implements World {
       sway = Math.sin(t * 0.45) * 0.03;
     if (this.scene === 'crown' || this.scene === 'swallow') {
       const u = this.scene === 'swallow' ? ease(this.since / 1.6) : 0,
-        eye = (i: number) => (i === this.face.burst && f!.phase > 0 ? -1 : 0.5);
+        eye = (i: number) => ((this.tall !== null && i < 2) || (i === this.face.burst && f!.phase > 0) ? -1 : 0.5);
       return {
         yaw: 0,
         pitch: 0.1 + sway - 1.15 * u,
@@ -716,12 +756,14 @@ export class Colossus implements World {
     this.fit = fit(half);
     this.omen.step(dt);
     this.hero.whole = !!this.omen.kind;
-    if (this.omen.past('blind', Turns.BLIND) || this.omen.past('bare', Turns.BARE)) this.jolt = 12;
+    if (this.omen.past('blind', Turns.BLIND)) this.jolt = 12;
     const go = this.halt.pass(keys);
     if (!go) return;
     keys = go;
     if (this.cheats.breath) this.hero.stamina = 1;
     this.events.length = 0;
+    if (this.rising) keys = this.stand(dt, keys);
+    else if (this.tall !== null) this.tall += dt;
     this.time += dt;
     this.since += dt;
     if (this.scene !== 'won') this.seconds += dt;
@@ -871,6 +913,13 @@ export class Colossus implements World {
     const f = this.fight!,
       h = this.hero;
     if (this.dying) return;
+    if (this.rising) {
+      for (const [at, kind] of Stands.SOUNDS) if (this.tall! >= at && this.tall! - dt < at) this.say(kind, h.x);
+      if (h.y < -75) h.rise(Crown.firm(f, h.x), 34);
+      this.jolt = 0;
+      /* The rules go on just before its head is back beside him. */ if (this.tall! < Stands.END) return;
+      f.change = Stands.DONE - this.tall!;
+    }
     const phase = f.phase;
     f.eye = this.seen(this.face.eye(f));
     {
@@ -879,11 +928,13 @@ export class Colossus implements World {
     }
     Crown.step(f, this.target, dt);
     this.face.step(f, dt);
-    if (f.phase !== phase) this.omen.start(f.phase === 1 ? 'blind' : 'bare');
+    if (f.phase === 1 && phase === 0) this.omen.start('blind');
+    if (f.phase === 2 && phase === 1) this.raise();
     for (const e of f.events)
       this.events.push({
         ...e,
-        kind: e.kind === 'break' && f.phase !== phase ? (f.phase === 1 ? 'blind' : 'bare') : (NAMES[e.kind] ?? e.kind),
+        kind:
+          e.kind === 'break' && f.phase !== phase ? (f.phase === 1 ? 'blind' : 'stands') : (NAMES[e.kind] ?? e.kind),
       });
     if (f.phase !== phase) this.health = this.max;
     if (!f.won) this.pit((x: number) => Crown.firm(f, x));
@@ -898,6 +949,26 @@ export class Colossus implements World {
       this.say('haloBreak', h.x);
     }
   }
+  /** Its second form is beaten. */
+  private raise() {
+    const c = this.camera;
+    this.tall = 0;
+    this.left = [[...c.eye], add(c.eye, c.back, -c.far)];
+    this.held = true;
+    this.hero.shots = [];
+  }
+  /** It stands up. He can do nothing but watch, or press jump to have it over. Returns what he may still do. */
+  private stand(dt: number, keys: Keys): Keys {
+    this.tall! += dt;
+    if (keys.jump && !this.held && this.tall! > 0.5 && this.tall! < Stands.SKIPPED) {
+      this.tall = Stands.SKIPPED;
+      this.dark = 1;
+      this.say('standLook', this.hero.x);
+    }
+    this.held = !!keys.jump;
+    this.hero.shots = [];
+    return {};
+  }
   /** The last fight. Between its parts it seizes him and throws him across the wheel. */
   private beat(dt: number, keys: Keys) {
     const f = this.heart!,
@@ -911,7 +982,11 @@ export class Colossus implements World {
       this.held = !!keys.jump;
     }
     Heart.step(f, this.target, dt);
-    this.events.push(...f.events.map(e => (e.kind === 'heartBreak' ? { ...e, kind: f.phase ? 'throb' : 'drink' } : e)));
+    this.events.push(
+      ...f.events
+        .filter(e => e.kind !== 'heartBreak' || !f.phase)
+        .map(e => (e.kind === 'heartBreak' ? { ...e, kind: 'drink' } : e)),
+    );
     for (const e of f.events) {
       const wide =
           e.kind === 'spear'
@@ -924,7 +999,8 @@ export class Colossus implements World {
         by = wide ? missed([e.x], wide, x => Heart.way(x, h.x)) : null;
       if (by !== null) this.say('close', h.x + by);
     }
-    if (f.change !== null) {
+    if (f.change !== null && f.phase) this.tip(f, was, keys);
+    else if (f.change !== null) {
       if (was === null || was < 0) this.thrown = h.x;
       if (f.change >= 0 && (was === null || was < 0)) this.omen.start('drink');
       if (f.change < 0) this.jolt = Math.max(this.jolt, 0.6 + 2.2 * ease(1 + f.change / Heart.GULP));
@@ -954,10 +1030,66 @@ export class Colossus implements World {
         this.jolt = 7;
       }
     }
+    this.base = f.change === null || h.x === 0 ? 0 : this.thrown;
     if (f.won && (this.wait += dt) > 2.4) {
       this.wait = 0;
       this.burst();
     }
+  }
+  /** The giant falls with him inside, see Tip.ts. */
+  private tip(f: Heart.Fight, was: number | null, keys: Keys) {
+    let t0 = was ?? -1;
+    const h = this.hero,
+      now = (at: number) => t0 < at && f.change! >= at;
+    if (was === null) {
+      this.thrown = h.x;
+      this.held = true;
+    }
+    if (keys.jump && !this.held && f.change! > 0.6 && f.change! < Tip.AT.blow - 0.02)
+      t0 = f.change = Tip.AT.blow - 0.02;
+    this.held = !!keys.jump;
+    const t = f.change!;
+    h.shots = [];
+    f.x = this.thrown;
+    f.y = Tip.hang(t);
+    for (const at of Tip.AT.beats)
+      if (now(at)) {
+        f.thump = 1;
+        this.jolt = at < 1 ? 8 : 4;
+        this.say('pump', h.x);
+      }
+    if (now(Tip.AT.lean)) this.say('giantFall', h.x);
+    if (t > Tip.AT.lean && t < Tip.AT.loose) this.jolt = Math.max(this.jolt, 1.4 * ease((t - Tip.AT.lean) / 0.3));
+    if (t >= Tip.AT.loose && t < Tip.AT.blow) {
+      h.flung = true;
+      h.x = h.y = 0;
+    }
+    if (now(Tip.AT.blow)) {
+      h.flung = false;
+      h.rise(0, 0);
+      h.safe = 0; // Nothing can hurt him, so he doesn't flicker.
+      h.grounded = true;
+      this.jolt = 26;
+      this.say('giantCrash', 0);
+    }
+    if (t >= Tip.AT.blow) h.x = h.y = 0;
+    if (now(Tip.AT.wakes)) this.say('eyeOpen', 0);
+    if (now(Tip.AT.rights + 0.45)) this.say('heartRoar', 0);
+    if (t < Tip.AT.end) return;
+    const x = Heart.across(this.thrown),
+      high = 2 * Depths.HIGH - f.y;
+    Heart.land(f, x);
+    this.events.push(...f.events);
+    f.y = high;
+    f.wait = 0.6;
+    f.choke = 0;
+    this.thrown = x;
+    h.x = x;
+    h.y = 0;
+    this.camS = x;
+    this.shot = Depths.SHOT;
+    this.air = null;
+    this.health = this.max;
   }
   /** It cracks, bursts, and all of it falls into the black sun, he last, through its pupil: dark, one dot of light, white, silence. A new press of jump goes to the white at once. */
   private tear(dt: number, keys: Keys) {
@@ -1179,7 +1311,7 @@ export class Colossus implements World {
       const p = this.show(e.x, e.y);
       if (p.k > 0.3) for (let i = 0; i < 3; i++) this.onHit(p.x + i * 5 - 5, p.y, 1);
     }
-    if (k === 'heartRoar' || k === 'drink' || k === 'throb' || k === 'blind' || k === 'bare') this.jolt = 9;
+    if (k === 'heartRoar' || k === 'drink' || k === 'blind') this.jolt = 9;
     if (k === 'jaws') {
       this.jolt = 14;
       for (let i = -4; i <= 4; i++) puff(e.x + i * 14, 4);
@@ -1241,7 +1373,8 @@ export class Colossus implements World {
     this.clear.begin();
     const g = h.build(this.limbs, 0, 0);
     if (!fell && !end && !out && this.scene !== 'cast') drawKit(this.kit, this.limbs, m, h.shots, 0, 0, at);
-    const sprites = h.sprites(t, 0, 0),
+    const tipping = this.scene === 'chest' ? Tip.at(this.heart) : null,
+      sprites = h.sprites(t, 0, 0),
       meshes: Mesh[] = [];
     let win: [number, number];
     if (end) {
@@ -1259,15 +1392,13 @@ export class Colossus implements World {
         win = [0, 9999];
         this.wheel(l, meshes, flick);
       } else {
-        win = Giant.sunAt(cam);
-        const head = this.head(),
-          beat = Math.max(0, Math.sin(t * 2.2)) ** 6;
-        meshes.push(
-          Giant.body(0.7 + 0.5 * beat),
-          ...this.behind(Giant.head(head, 0.6 + 0.4 * beat)),
-          ...Giant.arm(this.climb.pose),
-          ...Giant.OTHERS,
-        );
+        win = Giant.sunAt(cam, this.sunUp?.at);
+        const beat = Math.max(0, Math.sin(t * 2.2)) ** 6;
+        if (this.tall === null)
+          meshes.push(Giant.body(0.7 + 0.5 * beat), ...Giant.arm(this.climb.pose), ...Giant.OTHERS);
+        else meshes.push(...Stands.giant(this.tall, this.scene === 'crown' && !this.rising));
+        meshes.push(...this.behind(Giant.head(this.head(), 0.6 + 0.4 * beat)));
+        if (this.tall !== null) for (const q of meshes) if (q.mesh === 'skull') q.mesh = 'skull-bare';
         const lit = this.scene === 'climb' ? 0.55 : 1;
         l.push(
           {
@@ -1304,7 +1435,7 @@ export class Colossus implements World {
         s.y = q.y;
         s.scale *= q.k;
         s.z *= Math.min(1.4, q.k);
-        s.angle = (s.angle ?? 0) + cam.lean(sp);
+        s.angle = (s.angle ?? 0) + cam.lean(sp) + (tipping === null ? 0 : Tip.tumble(tipping, this.still));
       }
       const eye = this.show(g.slit[0] + h.dir * 9, g.slit[1]),
         shot = h.shots[h.shots.length - 1];
@@ -1328,6 +1459,7 @@ export class Colossus implements World {
         return { at: [q.x, q.y, 60], range: range * Math.max(0.5, k0), color: c('#59e6ff'), k, air };
       }),
     );
+    if (this.rising) this.glow(l, win);
     if (l.length > 8) l.length = 8;
     const hot = lin(T.blood ?? T.fire);
     return {
@@ -1365,34 +1497,95 @@ export class Colossus implements World {
               ? Beyond.swell(this.since)
               : this.scene === 'cast'
                 ? Cast.swell(this.since)
-                : this.scene === 'crown'
-                  ? this.sun
-                  : 0.15,
+                : (this.sunUp?.size ?? 0.15),
           fell || deep,
         ),
+        ...(this.scene === 'chest' && this.heart && (this.heart.phase > 1 || (Tip.at(this.heart) ?? 0) >= Tip.AT.blow)
+          ? { sunSize: 0.066, sun: this.sky() }
+          : {}),
         ...(out ? { look: Beyond.look(this.since) } : {}),
+        ...(this.sunUp ? { sun: this.sunUp.at, fog: Stands.fog(this.tall!) } : {}),
       },
       fade:
         this.white() > 0
           ? -this.white()
           : clamp(
-              Math.max(ease(this.dark), this.dying ? ease((this.wait - (this.quick ? 0.88 : 1.45)) / 0.2) : 0),
+              Math.max(
+                ease(this.dark),
+                this.rising && this.still ? Stands.dip(this.tall!) : 0,
+                this.dying ? ease((this.wait - (this.quick ? 0.88 : 1.45)) / 0.2) : 0,
+              ),
               0,
               1,
             ),
       shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * 0.6],
     };
   }
-  /** How large the black sun stands: it flares up once, behind its naked head. */
-  private get sun() {
-    const t = this.omen.at('bare');
-    return 0.15 + (t === null ? 0 : 0.07 * Turns.bare(t, this.still).k[1]);
+  /** The light while it stands up: the sun behind everything, its heart, its eye, and he. At the end the fight's own comes back. */
+  private glow(l: Light[], win: [number, number]) {
+    const t = this.tall!,
+      T = THEMES.giant,
+      cam = this.camera,
+      back = ease((t - Stands.END) / (Stands.DONE - Stands.END)),
+      c = cam.see([0, 3180, 500]),
+      heat = Stands.heart(t),
+      own: Light[] = [];
+    if (c.k > 0 && heat > 0.12 && back < 1)
+      own.push({
+        at: [c.x, c.y, 30],
+        range: Math.max(20, 1500 * c.k),
+        color: lin(T.fire),
+        k: 2.6 * (heat - 0.1) * (1 - back),
+        air: 0.1 * heat,
+      });
+    if (back > 0) {
+      l.splice(0, l.length, ...l.filter(q => q.k > 0.01).slice(0, 8 - own.length), ...own);
+      return;
+    }
+    const quiet = 1 - 0.55 * ease(t / 0.4) * (1 - ease((t - Stands.BLOW) / 0.6)),
+      key = lin(T.key),
+      he = cam.see(add(onHalo(this.hero.x).p, [0, 1, 0], 26)),
+      size = Math.min(1, he.k),
+      e = cam.see(Stands.brow(t)),
+      near = clamp(e.k * 4, 0, 1),
+      eye = Stands.pose(t).eyes[2];
+    own.unshift(
+      {
+        at: [clamp(win[0], -190, 190), clamp(win[1], 40, 260), -200],
+        range: 640,
+        color: key,
+        k: 2.4 * quiet,
+        air: 0.0001,
+      },
+      { at: [-210, 215, 85], range: 430, color: key, k: 0.8 * quiet, air: 0.0001 },
+      { at: [240, 40, -10], range: 360, color: lin(T.fill), k: 1.9 * quiet, air: 0.03 },
+    );
+    if (he.k > 0)
+      own.push({
+        at: [he.x, he.y, 62],
+        range: Math.max(6, 62 * size),
+        color: lin('#59e6ff'),
+        k: 1.6 + 0.6 * (1 - size),
+        air: 0.2 + 0.35 * (1 - size),
+      });
+    if (eye > 0.1 && e.k > 0)
+      own.push({
+        at: [e.x, e.y, e.z + 40],
+        range: Math.max(9, 420 * e.k),
+        color: lin(T.fire),
+        k: (2.4 - 1.9 * near) * eye,
+        air: (0.5 - 0.46 * near) * eye,
+      });
+    l.splice(0, l.length, ...own);
+  }
+  /** Where the sun stands and how large, once it has begun to stand up. */
+  private get sunUp() {
+    return this.tall !== null && (this.scene === 'crown' || this.scene === 'swallow') ? Stands.sun(this.tall) : null;
   }
   /** What the head or the heart becomes between its phases, or his death. */
   private turned(hot: number[], he: [number, number], _l: Light[]): Pick<Frame, 'omen'> {
     const o = this.omen,
       B = o.at('blind'),
-      N = o.at('bare'),
       D = o.at('drink'),
       f = this.fight,
       q = this.heart,
@@ -1405,20 +1598,10 @@ export class Colossus implements World {
         foot = this.show(this.hero.x, 0);
       return { omen: { kind: 'blind', at, hot: MOLTEN, ...Turns.blind(B, at, [foot.x, foot.y], f.side, this.still) } };
     }
-    if (N !== null && f)
-      return {
-        omen: {
-          kind: 'bare',
-          at: Giant.sunAt(this.camera),
-          to: on(N > 1.6 ? this.face.eye(f) : this.face.scar(f)),
-          hot: MOLTEN,
-          ...Turns.bare(N, this.still, (this.sun / TAN) * 108),
-        },
-      };
     if (D !== null && q) {
       const p = this.camera.see([...Heart.plane(q.x, q.y), 0]);
       return {
-        omen: { kind: 'drink', at: [p.x, p.y], hot: [1.5, 0.2, 0.12], ...Turns.drink(D, q.phase > 0, p.k, this.still) },
+        omen: { kind: 'drink', at: [p.x, p.y], hot: [1.5, 0.2, 0.12], ...Turns.drink(D, p.k, this.still) },
       };
     }
     return o.dress(he, hot, this.still);
@@ -1745,14 +1928,7 @@ export class Colossus implements World {
   private turnFace() {
     const F = this.face;
     F.blind = this.omen.at('blind');
-    F.bare = this.omen.at('bare');
-    if (F.bare !== null) {
-      /* on the line from the camera to the sun */ const c = this.camera,
-        p = add(c.eye, Giant.SUN, c.far * 4.2),
-        x = p[0] - HEAD[0],
-        z = p[2] - HEAD[2];
-      F.sun = [Math.atan2(x, z) * RING, p[1] - HEAD[1] - HALO_Y - 40, Math.hypot(x, z) - RING];
-    }
+    F.beaten = this.rising ? this.tall : null;
   }
   private crown(l: Light[], _m: Marks, _F: Limbs, meshes: Mesh[], flick: number) {
     const f = this.fight!,
@@ -1763,7 +1939,8 @@ export class Colossus implements World {
       away = (i: number) => Crown.GAPS.includes(i) || f.gone.some((q, n) => q && Crown.piece(n) === i);
     this.turnFace();
     meshes.push(...Giant.halo(away));
-    const body = this.face.draw(f, this.clear, g, f.won ? this.wait : 0);
+    const was = new Set(l),
+      body = this.face.draw(f, this.clear, g, f.won ? this.wait : 0);
     meshes.push(...body);
     // Where it has bitten, blood drips from both broken ends.
     f.gone.forEach((q, i) => {
@@ -1854,6 +2031,8 @@ export class Colossus implements World {
         l.push({ at: [q.x, q.y, 62], range: 70, color: sick, k: 1.4 * k * flick, air: 0.1 });
       }
     }
+    if (this.rising)
+      for (const q of l) if (!was.has(q)) q.k *= ease((this.tall! - Stands.END) / (Stands.DONE - Stands.END));
   }
   private between(l: Light[], meshes: Mesh[], m: Marks, flick: number) {
     const fire = lin(THEMES.giant.fire),
@@ -1884,16 +2063,31 @@ export class Colossus implements World {
       );
     }
   }
+  /** Where the black sun stands, seen through the torn wall of the chest. */
+  private sky(): V3 {
+    const f = this.heart!;
+    return Tip.sun(f, f.phase > 1 ? this.thrown : Heart.across(this.thrown), this.camera.eye);
+  }
   private wheel(l: Light[], meshes: Mesh[], flick: number) {
     const f = this.scene === 'land' ? null : this.heart,
       h = this.hero,
       t = this.time,
       torn = f?.won ? ease(this.wait / 2.2) : 0;
-    l.push(...Depths.glowing(this.camera, f, torn));
-    meshes.push(...Depths.chest(f, t, h.x, torn, f ? -1 : this.air!.p[2], this.clear, this.omen.at('drink')));
+    l.push(...Depths.glowing(this.camera, f, torn, this.still));
+    meshes.push(
+      ...Depths.chest(f, t, h.x, torn, f ? -1 : this.air!.p[2], this.clear, this.omen.at('drink'), this.thrown),
+    );
     if (f?.attacks.some(a => a.t > a.warn * 0.4)) this.clear.quiet = Math.max(this.clear.quiet, 0.7);
     if (this.clear.casts) this.clear.casts.light *= 0.4;
     if (f && f.change === null) Depths.bleeding(f, h.x, this.gore, l, (x, y) => this.show(x, y), t, flick);
+    if (f && !torn)
+      Depths.sunlit(
+        f,
+        this.blaze,
+        this.camera.see(add(this.camera.eye, this.sky(), 1e5)),
+        Math.min(1, Depths.SHOT.half / this.shot.half),
+        this.still,
+      );
     if (f && f.change === null && !torn)
       Depths.burning(f, h.x, this.blaze, (x, y) => this.show(x, y), this.still ? 0.9 : flick);
   }

@@ -104,7 +104,7 @@ const score = () => {
   if (want !== song) {
     song = want;
     if (want) audio.music(want);
-    else audio.rest(run instanceof Run && run.last ? 0.15 : 1.5);
+    else audio.rest((run instanceof Run && run.last) || (run instanceof Colossus && run.rising) ? 0.15 : 1.5);
   }
 };
 /** Straight to the spider, for now, so that it can be tried. */

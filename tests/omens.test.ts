@@ -65,12 +65,8 @@ it('each begins and ends without a jump', () => {
   for (const [k, end] of [
     [Turns.blind(0, [0, 0], [9, 9], 1, false), false],
     [Turns.blind(LASTS.blind, [0, 0], [9, 9], 1, false), true],
-    [Turns.bare(0, false), false],
-    [Turns.bare(LASTS.bare, false), true],
-    [Turns.drink(0, false, 1, false), false],
-    [Turns.drink(LASTS.drink, false, 1, false), true],
-    [Turns.drink(0, true, 1, false), false],
-    [Turns.drink(LASTS.drink, true, 1, false), true],
+    [Turns.drink(0, 1, false), false],
+    [Turns.drink(LASTS.drink, 1, false), true],
   ] as const) {
     expect(k.k[0]).toBeCloseTo(0);
     if (end) expect(k.k[1]).toBeLessThan(0.03);
@@ -115,13 +111,14 @@ it('act 2: every change of the head and the heart is its own, and nothing can hu
   for (const level of LEVELS)
     for (const phase of [0, 1])
       for (const heart of [false, true]) {
+        /* The giant stands up, or falls: stands.test.ts and tip.test.ts. */ if (phase) continue;
         let struck = false;
-        const kind = heart ? 'drink' : phase ? 'bare' : 'blind',
+        const kind = heart ? 'drink' : 'blind',
           { w, f } = broken(level, heart, phase, () => {
             struck = true;
           });
         expect(w.omen.kind, `${level} ${heart} ${phase}`).toBe(kind);
-        expect(w.heard.map(e => e.kind)).toContain(heart && phase ? 'throb' : kind);
+        expect(w.heard.map(e => e.kind)).toContain(kind);
         expect(w.heard.map(e => e.kind)).not.toContain('eyeBurst');
         struck = false;
         let n = 0,
@@ -145,10 +142,7 @@ it("the heart's beat comes before the throw, and its light lasts until he has la
   expect(Turns.DRINK).toBeLessThan(HANG);
   expect(LASTS.drink).toBeGreaterThan(HANG + ACROSS);
 });
-it('the heart never flickers: at most three beats in any second', () => {
-  for (const a of Turns.BEATS) expect(Turns.BEATS.filter(b => b >= a && b < a + 1).length).toBeLessThanOrEqual(3);
-});
-it('the head has another face after each change, and the old one burns off the new one', () => {
+it('the head has another face once its eye has burst', () => {
   const faces = (phase: number) => {
     const { w } = broken('normal', false, phase),
       at = () =>
@@ -166,16 +160,11 @@ it('the head has another face after each change, and the old one burns off the n
   const a = faces(0);
   expect(a[0]).toEqual(['skull']);
   expect(a[a.length - 1]).toEqual(['skull-torn']);
-  const b = faces(1);
-  expect(b.some(m => m.includes('skull-bare') && m.includes('skull-torn'))).toBe(true);
-  expect(b[b.length - 1]).toEqual(['skull-bare']);
 });
 it('without flashes for whoever asked for less motion: nothing in act 2 comes up at once', () => {
   const light: [string, (t: number) => number][] = [
     ['blind', t => Turns.blind(t, [0, 0], [9, 9], 1, true).k[1]],
-    ['bare', t => Turns.bare(t, true).k[1]],
-    ['drink', t => Turns.drink(t, false, 1, true).m![3]],
-    ['throb', t => Turns.drink(t, true, 1, true).m![3]],
+    ['drink', t => Turns.drink(t, 1, true).m![3]],
   ];
   for (const [name, at] of light) {
     let jump = 0,

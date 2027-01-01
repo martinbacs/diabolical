@@ -9,8 +9,11 @@ import { TILE } from './shape';
 import { stand } from './Stalker';
 import type { Blood } from '../Blood';
 import * as Turns from './Turns';
+import * as Stands from './Stands';
 const { sin, cos, min, max, abs } = Math;
 
+/** Seconds after the last hit on its second form its face has sunk out of sight. */
+const GONE = 1.6;
 /** Where its face is: how far round the halo, how high, how near, and how it is turned. */
 interface Look {
   s: number;
@@ -51,28 +54,20 @@ export class Face {
     const S = f.side,
       t = this.t,
       B = this.blind,
-      N = this.bare,
-      up = N === null ? 0 : Turns.risen(N),
-      sunk = max(f.sunk, 1 - ease((f.t - 0.5) / 1.1), ease((end - 0.3) / 1.1)),
+      N = this.beaten,
+      sunk = max(
+        f.sunk,
+        N === null ? 0 : N < GONE ? 1.2 * max(0, N - 0.1) ** 2.1 : 1 - ease((N - Stands.END - 0.05) / 0.75),
+        1 - ease((f.t - 0.5) / 1.1),
+        ease((end - 0.3) / 1.1),
+      ),
       /** Hit, it sinks together; when its fire breaks out its head is thrown back, and comes down on him. */
       blow = B === null ? 0 : ease((B - Turns.BLIND) / 0.07) * (1 - ease((B - Turns.BLIND - 0.25) / 0.45)),
       slump = B === null ? 0 : ease(B / 0.5) * (1 - ease((B - Turns.BLIND) / 0.07)),
-      pain =
-        end > 0
-          ? 1
-          : max(
-              blow,
-              N === null
-                ? 0
-                : 0.7 * ease(N / 0.2) * (1 - ease((N - 0.8) / 0.3)) +
-                    0.8 * ease((N - Turns.BARE) / 0.08) * (1 - ease((N - Turns.BARE - 0.35) / 0.4)),
-            ),
+      pain = end > 0 ? 1 : max(blow, N === null || N > GONE ? 0 : ease(N / 0.2)),
       L = f.lunge,
       /** Hurt, it bows its head, so that the eye in its forehead comes down into the picture. */
-      bow =
-        f.phase && !(this.old && f.phase === 1)
-          ? (1 - L) * (f.phase === 1 ? ease(1 - f.change / 2.4) : 1) * (1 - up)
-          : 0,
+      bow = f.phase && !(this.old && f.phase === 1) ? (1 - L) * (f.phase === 1 ? ease(1 - f.change / 2.4) : 1) : 0,
       home = S * (322 - 10 * bow + 24 * f.rear + 7 * f.flinch),
       chew = L > 0.9 ? sin(t * 23) * 3 : 0;
     const mix = (a: number, b: number) => a + (b - a) * L;
@@ -104,17 +99,6 @@ export class Face {
       k: mix(0.45, 0.37),
       jaw: max(f.jaw, pain, 0.1 + 0.05 * sin(t * 0.8)),
     };
-    // Naked, it stands for a moment in front of the sun, and nods down to him once its eye is open.
-    if (up) {
-      const k = (a: number, b: number) => a + (b - a) * up;
-      q.s = k(q.s, this.sun[0]);
-      q.y = k(q.y, this.sun[1]) + 9 * ease((N! - Turns.BARE) / 0.1);
-      q.z = k(q.z, this.sun[2]);
-      q.yaw = k(q.yaw, 0);
-      q.pitch = k(q.pitch, 0.02 + 0.2 * ease((N! - 1.95) / 0.3));
-      q.roll = k(q.roll, 0.05 * S);
-      q.k = k(q.k, 0.62);
-    }
     return q;
   }
   private on(q: Look, [x, y, z]: V3, low = 0): V3 {
@@ -145,10 +129,6 @@ export class Face {
   /** The hole where its eye was, once it burns. */
   hole(f: Crown.Fight): V3 | null {
     return this.form(f) === 1 && this.burst >= 0 ? this.on(this.look(f, 0), [this.burst ? 184 : -184, 44, 250]) : null;
-  }
-  /** The same place, whatever face it wears: where its skin begins to burn off. */
-  scar(f: Crown.Fight): V3 {
-    return this.on(this.look(f, 0), [this.burst ? 184 : -184, 44, 250]);
   }
   /** A finger on its way to its burst eye, or lying over it: down from its brow, its nail below the hole. It trembles while it squeezes. */
   private get closing() {
@@ -194,13 +174,12 @@ export class Face {
   }
   /** Which of its three faces it wears: whole, broken open where its eye burst, or naked horn and teeth. The new one shows once the picture is covered. */
   form(f: Crown.Fight) {
-    return f.phase - +(this.old && f.phase > 0);
+    return f.phase - +(f.phase > 0 && (this.old || (this.beaten !== null && this.beaten < Stands.END)));
   }
-  /** Seconds into its change from the first to the second, and from the second to the third: Turns.ts. */
+  /** Seconds into its change from the first to the second: Turns.ts. */
   blind: number | null = null;
-  bare: number | null = null;
-  /** Where it stands before the black sun: on the halo, over it, in front of it. */
-  sun: V3 = [0, 150, 0];
+  /** Seconds since its second form was beaten, while it stands up: Stands.ts. */
+  beaten: number | null = null;
   private get old() {
     return this.blind !== null && this.blind < Turns.SWAP.blind;
   }
@@ -223,7 +202,8 @@ export class Face {
         }) as [V3, V3, V3];
       };
     if (q.y > -330) {
-      const hot = min(1, 0.55 + 0.45 * f.heat + 0.4 * f.flinch),
+      const lit = this.beaten === null || this.beaten > GONE ? 1 : 1 - ease(this.beaten / 0.25),
+        hot = lit * min(1, 0.55 + 0.45 * f.heat + 0.4 * f.flinch),
         heat: Mesh['heat'] = [0, 1, 2].map(i => (i === this.burst ? 0 : hot)) as V3 & [number, number, number, number];
       const form = this.form(f),
         bare = form === 2;
@@ -236,6 +216,7 @@ export class Face {
             0.25 * f.flinch +
             0.8 * max(0, f.jaw - 0.3)
           : 0.6;
+      heat![3] *= lit;
       const up = Giant.place(this.on(q, [0, 0, 0]), ...axis()),
         flip =
           form === 1 && this.burst === 0
@@ -261,13 +242,8 @@ export class Face {
           [X, Y, Z] = axis(),
           r = dead ? 0 : a,
           target = f.phase !== 1 && i === this.which(f) && f.change <= 0 && !f.won,
-          out =
-            this.blind !== null && !dead
-              ? ease(this.blind / 0.1) * (1 - ease((this.blind - 1.9) / 0.5))
-              : this.bare !== null
-                ? 1 - Turns.opened(this.bare)
-                : 0,
-          v = dead ? 0 : (target ? 0.85 + 0.15 * sin(t * 5) : this.bare !== null ? 1 : 0.3) * (1 - out);
+          out = this.blind !== null && !dead ? ease(this.blind / 0.1) * (1 - ease((this.blind - 1.9) / 0.5)) : 0,
+          v = dead ? 0 : (target ? 0.85 + 0.15 * sin(t * 5) : bare ? 1 : 0.3) * lit * (1 - out);
         head.push({
           mesh: dead ? 'wound' : 'ball',
           model: Giant.place(
@@ -282,7 +258,7 @@ export class Face {
           keen: target ? 0.5 : 0.1,
         });
         // Only one eye watches him. The others are all but shut, under lids like stone, until their turn comes.
-        const w = target || dead ? 1 : this.bare !== null ? Turns.opened(this.bare) : 0.2 + 0.8 * out;
+        const w = target || dead || bare ? 1 : 0.2 + 0.8 * out;
         if (w < 1) {
           const turned = (v: V3, c1: number, u: V3, s1: number): V3 => add([v[0] * c1, v[1] * c1, v[2] * c1], u, s1),
             ex = turned(X, cos(r), Y, sin(r)),
@@ -306,23 +282,6 @@ export class Face {
           }
         }
       });
-      // The old face over the new one, as far as it has not burnt away.
-      const gone = this.bare === null ? 0 : Turns.burnt(this.bare);
-      if (gone)
-        (head.push({
-          ...head[0],
-          mesh: SKULLS[1],
-          model:
-            this.burst === 0
-              ? Giant.place(
-                  this.on(q, [0, 0, 0]),
-                  ...(([X, Y, Z]) => [[-X[0], -X[1], -X[2]], Y, Z] as [V3, V3, V3])(axis()),
-                )
-              : up,
-          pale: -1,
-          cut: [184, 44, 250, gone],
-        }),
-          (head[0] = { ...head[0], cut: [this.burst === 0 ? -184 : 184, 44, 250, -gone] }));
       {
         // Skin like stone, and raw flesh where he can be hurt: the swollen lids round the eye that sees him, the torn socket, or its gums when it bites.
         const at: [number, number, number, number][] = [],
@@ -348,7 +307,10 @@ export class Face {
       }
       out.push(...head);
     }
+    /* While it stands up its fingers are gone, and they come back down from above. */ const N = this.beaten,
+      away = N === null ? 0 : N < GONE ? 900 * max(0, N - 0.1) ** 1.6 : 900 * (1 - ease((N - Stands.END) / 0.8));
     f.fingers.forEach((p, i) => {
+      if (away > 895) return;
       const dir = i < 3 ? -1 : 1;
       if (p.cut) {
         const u = p.cut;
@@ -399,7 +361,7 @@ export class Face {
           mesh: 'digit',
           model: stand(
             x + p.hurt * 2.4 * sin(t * 90),
-            y - end1,
+            y - end1 + away,
             0,
             (p.on ? 0.1 * max(0, y / 120) : 0) * dir,
             dir,

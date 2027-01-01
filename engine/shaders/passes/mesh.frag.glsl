@@ -12,7 +12,7 @@ uniform vec3 uEye, uEyes[3];
 uniform vec4 uHeat;
 uniform vec2 uFog;
 uniform float uT, uFar, uUnit, uTile, uDim, uPale, uOwn, uGlow, uBloody, uKeen, uCastLight, uBoss, uHalf, uNeat;
-uniform vec4 uCast[4], uCastUp, uCut, uQuick[3];
+uniform vec4 uCast[4], uCastUp, uQuick[3];
 uniform vec3 uCold;
 uniform vec4 uVein, uVeinB;
 layout(location = 0) out vec4 o0;
@@ -103,6 +103,12 @@ void surface() {
     c = mix(c, vec3(0.05, 0.03, 0.04), smoothstep(0.55, 0.8, r2) * 0.5);
     gl = max(gl, 0.45);
     if (m == 6) c *= 0.5;
+  } else if (uDim > 1.5 && m == 2) {
+    // Blood that floats: dark and wet, thin and redder at its edge, where the light comes through.
+    float thin = 1.0 - clamp(dot(n, normalize(-V)), 0.0, 1.0);
+    c = mix(vec3(0.007, 0.0004, 0.001), vec3(0.06, 0.0015, 0.004), thin * thin) + vec3(0.006, 0.0, 0.0) * r2;
+    al = vec3(1);
+    gl = 1.0;
   } else if (gate && m == 2) c = mix(vec3(0.17, 0.026, 0.065), vec3(0.42, 0.12, 0.17), r2), gl = 0.95;
   else if (m == 2) {
     c = mix(vec3(0.03, 0.016, 0.026), vec3(0.14, 0.045, 0.05), r2);
@@ -342,21 +348,6 @@ void surface() {
   float z = (uFar - w) * uUnit;
   z = z < 0.0 ? -170.0 * log(1.0 - z / 170.0) : min(z, 95.0);
   z -= 1100.0 * smoothstep(uFog.x, uFog.y, vW.y + 260.0 * (fbm(vW.xz * 0.0011 + uT * 0.02) - 0.5));
-  // It burns away from one point outwards: black first, then a thin edge of fire, then gone.
-  if (uCut.w > 0.0) {
-    float q = uCut.w - length(vO - uCut.xyz) - 46.0 * (vn3(vO * 0.021) - 0.5) - 20.0 * (vn3(vO * 0.07) - 0.5),
-      near = smoothstep(-70.0, -6.0, q),
-      line = smoothstep(-9.0, -1.0, q);
-    c *= 1.0 - 0.97 * near;
-    gl *= 1.0 - 0.8 * near;
-    em = mix(em * (1.0 - near), 1.25, line);
-    em = max(em, 0.5 * near * pow(1.0 - abs(2.0 * vn3(vO * 0.05) - 1.0), 7.0));
-    if (line > 0.3) fl = 1.0;
-  } else if (uCut.w < 0.0) {
-    /* What comes out from under it is still white-hot. */
-    float q = -uCut.w - length(vO - uCut.xyz);
-    em = max(em, 0.8 * smoothstep(90.0, -10.0, q) * (0.4 + 0.6 * vn3(vO * 0.04)));
-  }
   // The two halves of a skull that has split: raw and burning along the edge.
   if (uHalf != 0.0) {
     float q = vO.x * uHalf + 9.0 * (vn3(vO.yzz * 0.05) - 0.5);
@@ -390,10 +381,6 @@ void main() {
   else
   #endif
   {
-    if (uCut.w != 0.0) {
-      float far = length(vO - uCut.xyz) + 46.0 * (vn3(vO * 0.021) - 0.5) + 20.0 * (vn3(vO * 0.07) - 0.5);
-      if (uCut.w > 0.0 ? far < uCut.w : far > -uCut.w) discard;
-    }
     if (uHalf != 0.0 && vO.x * uHalf + 9.0 * (vn3(vO.yzz * 0.05) - 0.5) < 0.0) discard;
     surface();
   }

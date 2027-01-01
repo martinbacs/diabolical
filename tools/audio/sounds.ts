@@ -19,6 +19,7 @@ import {
   type Mono,
 } from './dsp.ts';
 import { RECORDED, finish } from './recorded.ts';
+import { STANDS } from './stands.ts';
 import { PATCH, anvil, bone, struck } from './kit.ts';
 const { PI, sin, exp, pow, min, max, abs, floor } = Math,
   TAU = PI * 2;
@@ -395,6 +396,8 @@ const laugh = (
 const GATES = [0.4, 2.3, 3.47, 4.2];
 
 export interface Sound {
+  /** Kilobits a second in the file, for long and dull sounds. 96 if not given. */
+  rate?: number;
   /** How its loudness moves once it is made: [seconds, decibels]. What `warm` has pressed flat gets its blows back. */
   moves?: [number, number][];
   /** One maker, called once for each variation. */
@@ -411,7 +414,21 @@ export interface Sound {
   /** Leave it exactly as it is made: ease() keeps its hands off. */
   keep?: boolean;
 }
+/** The same sound at another speed, and so at another pitch. */
+const slowed = (b: Mono, k: number): Mono => {
+  const o = new Float32Array(Math.floor(b.length / k) - 1);
+  for (let i = 0; i < o.length; i++) {
+    const at = i * k,
+      n = Math.floor(at);
+    o[i] = b[n] + ((b[n + 1] ?? 0) - b[n]) * (at - n);
+  }
+  return o;
+};
+/** Only its first seconds, the last `down` of them fading out. */
+const cutOff = (b: Mono, seconds: number, down: number): Mono =>
+  b.slice(0, seconds * SR).map((v, i) => v * clamp((seconds - i / SR) / down, 0, 1));
 export const SOUNDS: Record<string, Sound> = {
+  ...STANDS,
   // ---- The hero
   /** Through a silencer: a short, dull push of air with a knock under it. It comes twelve times a second, so there is nothing sharp in it, and no two takes are alike. */
   shot: {
@@ -1706,49 +1723,6 @@ export const SOUNDS: Record<string, Sound> = {
         1000,
       ),
   },
-  /** Its face burns off (bare, same places): fire eats its way through dry skin, louder and wider, and stops. Then the sun behind its horns, like a wall of horns far down; and at 1.95 its last eye opens. */
-  bare: {
-    takes: 1,
-    level: -12,
-    deep: true,
-    soft: 0.5,
-    make: () =>
-      room(
-        warm(
-          all(
-            3.3,
-            [thump(44, 0.08, 150), 1],
-            [crunch(1, 210, 900, 1871, 0.6), 1.5, 0.06],
-            [
-              air(
-                1.05,
-                path([0, 240], [0.9, 720], [1.05, 300]),
-                0.6,
-                t =>
-                  pow(min(1, t / 0.9), 1.5) *
-                  clamp((1.05 - t) / 0.12, 0, 1) *
-                  (0.65 + 0.35 * sin(t * 61 + 3 * sin(t * 23))),
-                1872,
-              ),
-              1.8,
-              0.03,
-            ],
-            [grind(0.9, 260, t => pow(min(1, t / 0.8), 2) * clamp((0.9 - t) / 0.08, 0, 1), 1873), 0.9, 0.1],
-            [thump(30, 0.5, 150), 3.6, 1.3],
-            [blast(0.9, 2200, 90, 0.08, 0.24, 1874), 2, 1.3],
-            [hum(1.7, [41, 61.5, 82.3, 97], t => min(1, t / 0.05) * exp(-t / 0.75), 0.01), 2.6, 1.3],
-            [demon(1.8, 36, 1875, 0.6), 1.3, 1.32],
-            [flesh(0.3, 210, 0.08, 1876), 1.5, 1.95],
-            [thump(38, 0.16, 60), 1.3, 1.97],
-          ),
-          5,
-        ),
-        0.38,
-        2.2,
-        0.8,
-        900,
-      ),
-  },
   /** The heart drinks (drink, same places): gulps, quicker and quicker, and all air goes to it. One beat at 0.95 throws him, and the room rings after it. */
   drink: {
     takes: 1,
@@ -1785,63 +1759,34 @@ export const SOUNDS: Record<string, Sound> = {
         900,
       ),
   },
-  /** Only its beat is left (throb in Turns.ts): three beats, and bone splits in each. The third throws him; two more follow him through the dark. */
-  throb: {
+  /** The giant goes limp and tips over with him inside (Tip.ts): its waking, far slower and through all its flesh, and then nothing. */
+  giantFall: {
     takes: 1,
-    level: -12,
+    level: -15,
     deep: true,
-    soft: 0.5,
-    make: () =>
-      room(
-        warm(
-          all(
-            3.1,
-            ...[
-              [0.1, 1.9, 0.18],
-              [0.52, 2.6, 0.24],
-              [0.95, 4, 0.44],
-              [1.75, 2, 0.24],
-              [2.5, 1.5, 0.2],
-            ].flatMap(([t, k, d], i): [Mono, number, number][] => [
-              [thump(33 - (i % 3) * 2, d, 90 + 30 * (i % 3)), k, t],
-              [flesh(0.25, 180, 0.07, 1901 + i), k * 0.5, t],
-              [thump(30, 0.1, 30), k * 0.3, t + 0.17],
-            ]),
-            [crunch(0.35, 26, 760, 1910, 2), 1.3, 0.1],
-            [
-              creak(
-                0.4,
-                t => 30 + 90 * t,
-                360,
-                t => 0.4 + t,
-                1911,
-              ),
-              0.6,
-              0.14,
-            ],
-            [crunch(0.4, 60, 820, 1912, 2), 2, 0.52],
-            [
-              creak(
-                0.38,
-                t => 40 + 160 * t,
-                330,
-                t => 0.5 + 1.5 * t,
-                1913,
-              ),
-              0.8,
-              0.55,
-            ],
-            [blast(0.8, 2800, 110, 0.05, 0.16, 1914), 2.3, 0.95],
-            [crunch(1, 170, 760, 1915, 2.4), 2, 0.95],
-            [demon(1.8, 40, 1916, 0.6), 1.3, 0.98],
-          ),
-          5,
-        ),
-        0.4,
-        2.3,
-        0.6,
-        900,
-      ),
+    keep: true,
+    make: () => cutOff(lowpass(slowed(makeSound('giantWake', 0), 0.59), 420), 2.3, 1.2),
+  },
+  /** It has fallen: one blow, the wall tears, and what broke rains down for two seconds. */
+  giantCrash: {
+    takes: 1,
+    level: -8,
+    deep: true,
+    keep: true,
+    make: (_, r) => {
+      const blow = makeSound('blast', 0);
+      return all(
+        3.4,
+        [cutOff(blow, 1.9, 1.6), 1.25],
+        [cutOff(lowpass(slowed(blow, 0.54), 180), 1.9, 1.7), 1.2],
+        [makeSound('caulTear', 0), 0.7, 0.05],
+        [makeSound('landHalo', 0), 0.9],
+        ...Array.from({ length: 11 }, (_, i): [Mono, number, number] => {
+          const at = 0.5 + 1.9 * r() ** 1.4;
+          return [slowed(makeSound('rubble', i % 3), 0.62 + 0.3 * r()), 0.6 * (1 - at / 3), at];
+        }),
+      );
+    },
   },
   break: {
     takes: 1,
