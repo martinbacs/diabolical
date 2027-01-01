@@ -35,6 +35,7 @@ export const EFFECTS = {
   spiderGather: { voices: 3, steady: true }, spiderLock: { voices: 1, duck: 0.85, hold: 1.3, steady: true }, spiderSnap: { voices: 2, duck: 0.9, hold: 0.6 }, spiderRage: { voices: 1, duck: 0.6, hold: 1.3 },
   holeTake: { voices: 4, gap: 0.05 }, holeFall: { voices: 1, duck: 0.97, hold: 1.5, stops: ['death', 'holeTake'] }, holeHum: { voices: 1, loop: [1.5, 4.5, 60] },
   wail: { voices: 1, duck: 0.75, hold: 2.8 }, jesters: { voices: 1, duck: 0.6, hold: 2.8 }, hurled: { voices: 1, duck: 0.85, hold: 0.6, stops: ['wail', 'jesters'] }, dimensions: { voices: 1, duck: 0.6, hold: 6 },
+  herd: { voices: 2, gap: 0.5 }, cowDraw: { voices: 3, gap: 0.09 }, cowChop: { voices: 3, gap: 0.05 }, cowDie: { voices: 4, gap: 0.06 }, kingCome: { voices: 1, duck: 0.5, hold: 0.8 }, kingDraw: { voices: 2, gap: 0.1 }, kingChop: { voices: 2, duck: 0.3 }, kingDie: { voices: 1, duck: 0.5, hold: 0.6 },
   select: { voices: 2, centre: true }, confirm: { voices: 1, centre: true }, won: { voices: 1, centre: true, bus: 'music' }, lost: { voices: 1, centre: true, bus: 'music' },
 } satisfies Record<string, Omit<Effect, 'urls'>>;
 export type SoundName = keyof typeof EFFECTS;
