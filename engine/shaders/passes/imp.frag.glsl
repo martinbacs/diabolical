@@ -26,6 +26,7 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
   if(part==2.&&k==12)lit=0.;if(part==2.&&k==10){pc=mix(vec3(.50,.42,.95),vec3(1.,.93,1.),l*fract(h*7.+uT*1.7))*1.15;}else if(part==2.&&k<12){pc=uRose*1.7;lit*=step(.02,hot)*step(h,hot*.9);R=.8;}if(part==3.){pc=mix(pc*1.3+.05,uRose*2.2,hot);R=.95;}if(part==4.){pc=vec3(.80,.95,1.)*(1.5+.9*sin(run*37.7))*(k==10?.16+1.25*C.w:1.);R=1.05;/* C.w: how open the light in its chest lies */}
   if(k==10&&part==1.){float w=fract(sin(dot(c+vec2(0.,-floor(uT*5.+h*.3)),vec2(39.34,11.13)))*24634.63);// The field's points go on drifting up inside it.
    pc+=vec3(.55,.62,.9)*smoothstep(.955,.99,w)*.9;R=max(R,.8*step(.96,w));}
+  if(k==9&&part!=3.)pc*=C.w*mix(.22,1.15,smoothstep(.05,.75,up));
   // What is still on its way climbs out of the ground towards its place.
   if(there<.5&&rise>.01&&C.z<.01){float w=fract(sin(dot(vec2(c.x,c.y-floor(uT*22.)),vec2(39.34,11.13)))*24634.63);lit=step(.80,w)*step(.5,t.a)*step(up,front+.5);pc=vec3(.55,.58,.72)*.35;R=.6;}
   pc+=vec3(.8,.9,1.)*B.w*.8*step(.5,t.a);float a=lit*clamp(R+.5-d,0.,1.)*(1.-.6*C.z);o=vec4(c0*solid*.93*(1.-a)+pc*a,max(solid*.93,a));if(o.a<.01)discard;return;}
