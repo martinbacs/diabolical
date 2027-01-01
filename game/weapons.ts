@@ -89,6 +89,8 @@ export const spread = ([, near, far]: [number, number, number], d = 110) => {
   return near + (far - near) * Math.sqrt(k);
 };
 export const GUNS = Object.keys(WEAPONS) as Gun[];
+/** How hard the picture jolts when a missile bursts: the first one, those that follow while it still rings, and for how many seconds that is. One after the other with the same force shook it without end. */
+export const THUD = { first: 1, next: 0.45, rings: 0.9 };
 /** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. weight: how long before that its sound begins, so that the heavy part falls with it. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
 export const NUKE = {
   start: 1,

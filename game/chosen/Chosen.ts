@@ -995,7 +995,7 @@ export class Chosen implements World {
       this.onHit(X, Y + 2, 4);
       this.jolt = Math.max(this.jolt, 1.5);
     }
-    if (e.kind === 'rocketBoom') this.jolt = Math.max(this.jolt, 1.6);
+    if (e.kind === 'rocketBoom') this.jolt = Math.max(this.jolt, this.kit.thud);
     if (e.kind === 'knock') this.jolt = Math.max(this.jolt, 1.2);
   }
   frame(look: Look, half: number): Frame {
