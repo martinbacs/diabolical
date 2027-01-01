@@ -158,3 +158,16 @@ The user: the turning platform should come back after the giant has stood up, as
 - `tests/crown-ways-*` find a way through every bar on all levels without the dash on Normal.
 
 The molten blood has crust and relief since the same day: `blood()` in `common/blood.glsl` takes the slope of the shape, and its pattern moves with the thing itself. `Blood.burst` is a clot that has landed.
+
+## The hold: first part of a new battle with the head (a trial)
+
+Why: the head is so huge that standing in front of it and shooting feels silly. So the giant itself becomes the level: he fights his way through it in three parts, and destroys what keeps it up. The hand, then the eye, then the jaw. Only the hand is built (`hold/`, place "The hand" under WIP). Today's fight in `CrownFight.ts` stays as it is until the new one has been judged.
+
+- The giant holds its halo up with one hand. Four fingers carry it, each with a cord over its knuckle. He climbs them (`Hero.claws`, as on the arm) and cuts the cords.
+- The one idea: a finger can't strike and hold at the same time. When one lifts, the weight goes to its neighbours: their cords swell out of the knuckle, and only then can they be cut.
+- A collar of bone keeps off shots from below. Its own nail, lured on to a knuckle, breaks the collar; the next one cuts half the cord.
+- Every cut is for good: the finger falls, the halo sags towards the side nobody holds, and the stump bleeds fire that runs downhill. So the order in which he cuts decides how the rest is fought.
+- Layers: one blow at a time; then every third time the finger he is on; then two blows in a row; with one finger left the other hand comes for him, three blows.
+- The end: silence. It draws breath and all light goes with it, the sun's too. The halo goes over in the dark with him on it. When it strikes, the roar lights the whole giant at once (the `drink` omen from its own mouth).
+- After dying, what is cut stays cut, and nothing is shown twice.
+- Tests: `tests/hold.test.ts`, with a simple player in `tests/cutter.ts`. By itself: `tests/pages/hold.html`.
