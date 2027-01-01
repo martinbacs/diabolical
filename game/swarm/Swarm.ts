@@ -965,8 +965,9 @@ export class Swarm implements World {
           high: g,
         } as Pulse);
       });
-      this.kick[0] -= cos(a) * 0.9;
-      this.kick[1] -= sin(a) * 0.7;
+      const kick = min(1, h.shots[0].gun!.gap * 12); // what fires faster pushes less each time
+      this.kick[0] -= cos(a) * 0.9 * kick;
+      this.kick[1] -= sin(a) * 0.7 * kick;
       h.shots = [];
     }
   }
@@ -1100,7 +1101,7 @@ export class Swarm implements World {
       burst = (n: number, v?: number) => {
         for (let i = 0; i < n && this.motes.length < 420; i++) this.motes.push(this.mote(e.x, e.y, v));
       };
-    if (k === 'hit') {
+    if (k === 'hit' && this.kit.sparks()) {
       at(1);
       if (this.spider) {
         this.stir(e.x, e.y, 13, 75);

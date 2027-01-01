@@ -3,7 +3,7 @@ import { DROPS, NUKE, type Gun, type Shot, type Weapon } from '../weapons';
 import type { Arsenal } from '../Arsenal';
 import type { Marks } from '../Marks';
 import type { Limbs, V } from './Limbs';
-const { sin, cos, atan2, PI, hypot, min, max } = Math;
+const { sin, cos, atan2, abs, floor, PI, hypot, min, max } = Math;
 const DARK = 1,
   BONE = 3,
   TEAL = 5,
@@ -47,16 +47,50 @@ function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number,
   }
   r.part(at(-8.5, 0, 51), 1.9 * k, at(-13 - 7 * f, 0, 50), 0.3, LIGHT, 0, 1);
 }
-/** His flames: a chain of single ones, small at the gun and tall where it ends. Each stands by itself, streams behind at first and then up. Call it first, so that enemy fire is drawn over it. */
+/** His flames: one blast of many, small at the gun and tall where it ends. Each shoots forward at first and then burns upward. When he swings the aim fast, a flame between two that flew apart keeps the blast whole. Call it first, so that enemy fire is drawn over it. */
 export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) {
+  let last: Shot | undefined;
+  const lick = (x: number, y: number, vx: number, vy: number, t: number, s: Shot, seed: number, k = 1) => {
+    const u = min(1, t / s.gun!.life!),
+      up = atan2(vx, vy), // from straight up
+      free = 1 - (1 - u) ** 1.7,
+      wild = sin(seed * 2 * PI), // no two alike, and none quite in line
+      r = (2.9 + 6.4 * u ** 0.75) * k * (1 + 0.26 * u * sin(seed * 31)),
+      L = hypot(vx, vy) || 1,
+      off = 2.6 * u * wild;
+    m.lick(
+      ox + x - (vy / L) * off,
+      G + y + (vx / L) * off - 2 * u,
+      r,
+      up * (1 - free) + 0.35 * sin(up) * free,
+      u,
+      seed % 1,
+    );
+  };
   for (const s of shots) {
     if (s.gun?.id !== 'flame' || s.t <= 0) continue;
-    const u = min(1, s.t / s.gun.life!),
-      L = hypot(s.vx, s.vy) || 1,
-      free = 1 - (1 - u) ** 2, // how much it has come to rest and burns straight up
-      a = atan2((s.vx / L) * (0.95 - 0.7 * free), 0.25 + 0.75 * free),
-      r = 3.2 + 5.6 * u ** 0.8;
-    m.lick(ox + s.x, G + s.y - 2 * u, r, a, u, ((s.n ?? 0) * 0.618) % 1);
+    const seed = (s.n ?? 0) * 0.618;
+    if (last && abs(last.t - s.t) < s.gun.gap * 1.6) {
+      const d = hypot(last.x - s.x, last.y - s.y),
+        n = min(3, floor(d / (6 + 8 * s.t)));
+      if (d < 75)
+        for (let i = 1; i <= n; i++) {
+          const k = i / (n + 1),
+            mix = (a: number, b: number) => a + (b - a) * k;
+          lick(
+            mix(last.x, s.x),
+            mix(last.y, s.y),
+            mix(last.vx, s.vx),
+            mix(last.vy, s.vy),
+            mix(last.t, s.t),
+            s,
+            seed + 0.27 * i,
+            0.9,
+          );
+        }
+    }
+    lick(s.x, s.y, s.vx, s.vy, s.t, s, seed);
+    last = s.dead ? undefined : s;
   }
 }
 /** The light of his flames. It follows the two halves of the chain slowly, so that it swings along with them and never blinks as one flame goes out and the next one comes. */
@@ -89,7 +123,7 @@ export function glow(halves: Blaze, shots: Shot[], x: number, y: number, dt: num
       h[0] += (X / n - h[0]) * go;
       h[1] += (Y / n - h[1]) * go;
     }
-    h[2] += (min(1, n / 2) - h[2]) * k;
+    h[2] += (min(1, n / 5) - h[2]) * k;
   });
 }
 /** x, y, reach, strength, haze of its lights. */
