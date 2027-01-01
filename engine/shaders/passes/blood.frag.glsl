@@ -47,7 +47,8 @@ void paint(){
  bool calm=k==1&&b.y>1.5; // a lump that is not danger: 2 can be shot apart, the same raw flesh as wherever a boss can be hurt (common/tender.glsl); 3 is only flesh, dark. Neither burns
  if(calm&&f.a>0.){float l=dot(f.rgb,vec3(.4));f.rgb=b.y<2.5?flesh(cord(vec3((p-a.yz)*.17+b.w*9.,0.),T),.35)*(.2+.75*l):l*vec3(.45,.09,.1)+vec3(.04,.004,.01);}
  if(f.a<=0.){
-  if(calm)discard;
+  if(calm){ // What can be shot has a dark line round it, like every target.
+   if(b.y>2.5||max(max(shape(p+vec2(px,0),px,T),shape(p-vec2(px,0),px,T)),max(shape(p+vec2(0,px),px,T),shape(p-vec2(0,px),px,T)))<=0.)discard;o=vec4(.004,.002,.004,.95);return;}
   vec2 up=k==0?-vec2(cos(b.x),sin(b.x))*b.y+vec2(0,.55):vec2(0,1);float len=k==0?a.w*2.2:k==2?a.w*1.1:k==4?17.:k==3?15.:a.w*.9+6.;len=clamp(len,5.,24.);
   vec2 n=(p-a.yz+vec2(k==4?b.y*a.w:0.,0))/len; // along the road for tiles, so that they fit together
   float t=T*2.4,tongue=vn(vec2(n.x*3.6+b.w*31.*float(k!=4),n.y*1.1-t)),tip=vn(vec2(n.x*5.+9.,n.y*2.2-t*1.7));
