@@ -20,6 +20,8 @@ function shot(still = false) {
     w.step(DT, { aim: [x - h.x, y - h.y - 24], strike: true }, 192);
   }
   expect(w.tall).not.toBeNull();
+  expect(w.heard.map(e => e.kind)).toContain('stands');
+  expect(w.heard.filter(e => e.kind === 'phase').length).toBe(0);
   w.heard.length = 0;
   return w;
 }
@@ -42,6 +44,7 @@ it('nothing can hurt him while it stands up, he is whole, and the fight waits un
   expect(f.phase).toBe(2);
   expect(w.heard.map(e => e.kind)).toEqual(expect.arrayContaining(Stands.SOUNDS.map(s => s[1])));
   expect(w.song).toBe('boss');
+  expect(w.heard.filter(e => e.kind === 'phase').length, 'named when it is over').toBe(1);
   for (let i = 0; i < 400 && !f.attacks.length; i++) w.step(DT, {}, 192);
   expect(f.attacks.length).toBeGreaterThan(0);
 });
