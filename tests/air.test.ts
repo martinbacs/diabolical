@@ -7,7 +7,7 @@ import { climber } from './climber';
 import { DEFAULTS } from '../engine/renderer/settings';
 import { bot } from './bot';
 it('is there from the start', () => {
-  expect([DEFAULTS.living, DEFAULTS.shreds]).toEqual([1, 1]);
+  expect(DEFAULTS.living).toBe(1);
 });
 it('is stirred by a dash and by shots in the hall, and not there on the road', () => {
   const run = new Run('normal', { saint: true });
@@ -84,20 +84,6 @@ it('lights the chest with the heart, and nothing else of act 2', () => {
   }
   expect(most).toBeGreaterThan(1);
   expect(new Colossus('normal', { checkpoint: 0 }).frame(DEFAULTS, 192).blaze).toBeUndefined();
-});
-it('breaks pieces off the Saint where he is hit, and all of him when he dies', () => {
-  const run = new Run('normal', { saint: true, phase: 2 }),
-    seen: number[] = [];
-  run.onShred = s => {
-    expect([s.x, s.y, s.r, s.n, s.power].every(Number.isFinite)).toBe(true);
-    seen.push(s.stone ?? 0);
-  };
-  for (let i = 0; i < 6000 && !seen.includes(-1); i++) {
-    run.step(1 / 60, bot(run, i), 192);
-    run.health = run.max;
-  }
-  expect(seen).toContain(0);
-  expect(seen).toContain(-1);
 });
 it('never changes the fight', () => {
   const a = new Run('normal', { saint: true, seed: 3 } as never),

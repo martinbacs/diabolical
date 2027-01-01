@@ -265,8 +265,10 @@ void main() {
       st = k == 3 ? 12.0 : large ? 11.0 : 9.0,
       f = (floor(l * st) + 0.5) / st;
     s *= pow(mix(l, f, giant ? 0.0 : large ? 0.35 : k == 3 ? 0.3 : 0.5) / l, 2.2);
-    if (top > 0.5 && d > -0.1) s = s * 1.7 + L * 0.25 + vec3(0.01, 0.011, 0.013);
-    if (fold > 0.5) s *= mix(0.6, giant ? 0.45 : 0.22, told);
+    // He brings his own light and shade, worked out for him alone; here he only gets the edges.
+    if (k == 3) s = mix(own, L, 0.15);
+    if (top > 0.5 && d > -0.1) s = k == 3 ? s * 1.35 + vec3(0.012) : s * 1.7 + L * 0.25 + vec3(0.01, 0.011, 0.013);
+    if (fold > 0.5) s *= k == 3 ? 0.45 : mix(0.6, giant ? 0.45 : 0.22, told);
     // What burns keeps its own light.
     float hot = smoothstep(0.22, 0.4, e.x);
     s = mix(s, own * (h == 6 && k == 2 && !inW(I) ? 0.45 + 1.1 * smoothstep(-0.1, 0.9, d) : 1.12), hot);

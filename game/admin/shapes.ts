@@ -290,8 +290,30 @@ function fall(f: Down.Fall): Shape[] {
     }
     return [{ ...area(edge), outside: true }];
   }
-  if (g.kind === 'rib') return [area(box(-Down.WIDE.rib, Down.WIDE.rib, -L, Down.WIDE.tip))];
-  if (g.kind === 'gush') return [area(box(-L, L, -Down.WIDE.gush, Down.WIDE.gush))];
+  // A rib: a bar that ends in a splinter.
+  const bone = (tip: number): Point[] => {
+    const w = Down.WIDE.rib,
+      d = (w - 9) / 0.28;
+    return [
+      [-w, -L],
+      [w, -L],
+      [w, tip - d],
+      [9, tip],
+      [-9, tip],
+      [-w, tip - d],
+    ];
+  };
+  if (g.kind === 'rib') return [area(bone(Down.WIDE.tip))];
+  if (g.kind === 'spokes')
+    return Array.from({ length: g.n! }, (_, i) => {
+      const a = (i / g.n!) * 2 * Math.PI;
+      return area(
+        bone(Down.WIDE.spoke).map(([x, y]): Point => [
+          x * Math.cos(a) - y * Math.sin(a),
+          x * Math.sin(a) + y * Math.cos(a),
+        ]),
+      );
+    });
   if (g.kind === 'clots')
     return g
       .parts!.filter(p => p.hp > 0)

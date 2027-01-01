@@ -12,6 +12,8 @@ export interface Hand {
   rim: number;
   /** 0..1: fine grain given up for a few big clear planes. */
   bold: number;
+  /** 0..1: each material keeps to a handful of colours of its own. */
+  ramps: number;
 }
 export class Ink {
   private raw: Target;
@@ -43,7 +45,12 @@ export class Ink {
     gl.disable(gl.BLEND);
     gl.bindVertexArray(quad);
     this.done.size(...this.raw.res).bind();
-    this.ink.use({ uC: this.raw.tex[0], uI: this.raw.tex[1], uInk: [h.tones, h.strict, h.part, h.rim] });
+    this.ink.use({
+      uC: this.raw.tex[0],
+      uI: this.raw.tex[1],
+      uInk: [h.tones, h.strict, h.part, h.rim],
+      uRamps: h.ramps,
+    });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /** Into the picture, behind what is nearer there already. near: only what is nearer than this, over the hero at `him` (x, y, height). */

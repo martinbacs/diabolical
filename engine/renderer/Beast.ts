@@ -118,5 +118,5 @@ export class BeastPass {
       this.ink.put(to, { pv: u.pv, eye: b.eye, back: u.back }, near ? b.near : 0, [u.hero[0], 16, u.hero[1]]);
   }
 }
-/** How she is drawn beside him: still richer than he is, but by the same hand. */
-const HAND: Hand = { tones: 12, strict: 0.7, part: 0.35, rim: 0, bold: 0.35 };
+/** How she is drawn beside him: still richer than he is, but by the same hand. The user chose these numbers from four pictures of the same moment, with the hero as he is now beside her. */
+const HAND: Hand = { tones: 8, strict: 1, part: 0.45, rim: 0.15, bold: 0.7, ramps: 0.5 };

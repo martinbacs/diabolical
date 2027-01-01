@@ -1,5 +1,6 @@
 // Every animation frame the hero has. Legs and torso are separate, so he can run, crouch or fall while aiming anywhere.
 import { REST, type Pose } from './poses';
+import { ROUND, round } from '../../game/swarm/slow';
 const D = Math.PI / 180,
   { sin, cos, abs, max, PI } = Math,
   P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
@@ -7,6 +8,8 @@ const D = Math.PI / 180,
 export type Part = 'legs' | 'torso' | 'all' | 'ball' | 'arm';
 export interface Clip {
   part: Part;
+  /** A file of its own, fetched only where it is needed, with texels of its own size. */
+  sheet?: 'round';
   poses: Pose[];
 }
 /** One foot through a stride. f runs 0..1; the foot is on the ground for the first 38%. */
@@ -34,8 +37,8 @@ function step(f: number, reach = 1, lift = 1): { foot: [number, number, number];
     bend: 12 * D,
   };
 }
-const run = Array.from({ length: 12 }, (_, i) => {
-  const f = i / 12,
+const run = Array.from({ length: 24 }, (_, i) => {
+  const f = i / 24,
     n = step(f),
     o = step((f + 0.5) % 1);
   return P({
@@ -49,8 +52,8 @@ const run = Array.from({ length: 12 }, (_, i) => {
   });
 });
 // Flat out: longer steps, higher heels, hips low and thrown forward.
-const sprint = Array.from({ length: 12 }, (_, i) => {
-  const f = i / 12,
+const sprint = Array.from({ length: 24 }, (_, i) => {
+  const f = i / 24,
     n = step(f, 1.26, 1.3),
     o = step((f + 0.5) % 1, 1.26, 1.3);
   return P({
@@ -149,21 +152,58 @@ const limp = (i: number): Pose => {
     view: look(90 * D + f, 0.5 * s, f),
   });
 };
+/** Part of the way from one pose to another. */
+const between = (a: Pose, b: Pose, k: number): Pose => {
+  const mix = (u: any, v: any): any =>
+    typeof u === 'number' && typeof v === 'number'
+      ? u + (v - u) * k
+      : Array.isArray(u) && Array.isArray(v)
+        ? u.map((n, i) => mix(n, v[i]))
+        : u;
+  return Object.fromEntries(Object.entries(a).map(([n, v]) => [n, mix(v, (b as any)[n])])) as unknown as Pose;
+};
+const AIR = [
+  P({ hip: [0, 20.6], pelLean: -6 * D, footN: [-6.4, 3.4, -52 * D], footF: [4.8, 9.6, -16 * D] }),
+  P({ hip: [0, 20.6], footN: [-5, 5.2, -30 * D], footF: [5.8, 6.6, -12 * D] }),
+  P({ hip: [0, 20.6], footN: [-6.4, 4.2, -34 * D], footF: [6.6, 5, -16 * D] }),
+];
+/** Torn off his feet in her storm while time stands still: one turn of the camera round him, see game/swarm/slow.ts. */
+const around = Array.from({ length: ROUND }, (_, i) => {
+  const { yaw, heading, held: k } = round(i / (ROUND - 1)),
+    a = yaw - heading,
+    m = (p: number, q: number) => p + (q - p) * k;
+  return P({
+    hip: [0, 20.6],
+    pelYaw: m(32, 24) * D,
+    pelLean: m(0, -12) * D,
+    lean: m(-4, -21) * D,
+    chestYaw: m(34, 26) * D,
+    headTilt: m(0, 10) * D,
+    footN: [m(-5.2, -8.5), m(2.75, 4.6), m(0, -66) * D],
+    footF: [m(5.4, 7.5), m(2.75, 11.5), m(0, -24) * D],
+    bendN: m(0, 14) * D,
+    bendF: m(0, 30) * D,
+    spread: m(2.8, 4.4),
+    aim: m(45, 16) * D,
+    kick: 1.5 * k,
+    open: k,
+    beat: k,
+    view: [
+      [cos(a), 0, sin(a)],
+      [0, 1, 0],
+      [-sin(a), 0, cos(a)],
+    ],
+  });
+});
 export const CLIPS: Record<string, Clip> = {
-  stand: { part: 'legs', poses: [0, 0.25, 0.55, 0.25].map(d => P({ hip: [0, 20.6 - d] })) },
+  stand: { part: 'legs', poses: [0, 0.08, 0.27, 0.47, 0.55, 0.47, 0.27, 0.08].map(d => P({ hip: [0, 20.6 - d] })) },
   run: { part: 'legs', poses: run },
   sprint: { part: 'legs', poses: sprint },
   crouch: { part: 'legs', poses: [P(kneel)] },
-  rise: {
+  // In the air, from the push off to the reach for the ground.
+  air: {
     part: 'legs',
-    poses: [P({ hip: [0, 20.6], pelLean: -6 * D, footN: [-6.4, 3.4, -52 * D], footF: [4.8, 9.6, -16 * D] })],
-  },
-  fall: {
-    part: 'legs',
-    poses: [
-      P({ hip: [0, 20.6], footN: [-5, 5.2, -30 * D], footF: [5.8, 6.6, -12 * D] }),
-      P({ hip: [0, 20.6], footN: [-6.4, 4.2, -34 * D], footF: [6.6, 5, -16 * D] }),
-    ],
+    poses: [0, 1 / 3, 2 / 3, 1, 1.5, 2].map(k => (k < 1 ? between(AIR[0], AIR[1], k) : between(AIR[1], AIR[2], k - 1))),
   },
   land: { part: 'legs', poses: [P({ hip: [0, 15.6], footN: [-7, 2.75, 0], footF: [7.4, 2.75, 0] })] },
   aim: torso({}, false),
@@ -181,12 +221,12 @@ export const CLIPS: Record<string, Clip> = {
     part: 'torso',
     poses: AIMS.map(aim => P({ aim, twin: 'far', kick: 1.9, open: 1, beat: 1, lean: -9 * D })),
   },
-  spin: { part: 'all', poses: Array.from({ length: 8 }, (_, i) => tuck(-i * 45 * D)) },
+  spin: { part: 'all', poses: Array.from({ length: 16 }, (_, i) => tuck(-i * 22.5 * D)) },
   // Holding on with the far arm, so the near one can aim. Climbing is seen from behind: his back and the cell of light in it.
   climb: {
     part: 'ball',
-    poses: Array.from({ length: 8 }, (_, i) => {
-      const f = (i / 8) * 2 * PI,
+    poses: Array.from({ length: 16 }, (_, i) => {
+      const f = (i / 16) * 2 * PI,
         u = sin(f),
         c = cos(f);
       return P({
@@ -207,8 +247,8 @@ export const CLIPS: Record<string, Clip> = {
   },
   hang: {
     part: 'ball',
-    poses: Array.from({ length: 8 }, (_, i) => {
-      const f = (i / 8) * 2 * PI,
+    poses: Array.from({ length: 16 }, (_, i) => {
+      const f = (i / 16) * 2 * PI,
         u = sin(f),
         c = cos(f);
       return P({
@@ -266,8 +306,8 @@ export const CLIPS: Record<string, Clip> = {
   // The same somersault while he shoots: the body turns, the arm with the rifle does not.
   ball: {
     part: 'ball',
-    poses: Array.from({ length: 8 }, (_, i) => ({
-      ...tuck(-i * 45 * D),
+    poses: Array.from({ length: 16 }, (_, i) => ({
+      ...tuck(-i * 22.5 * D),
       gun: false,
       handF: [7, -8, 4] as [number, number, number],
     })),
@@ -297,8 +337,8 @@ export const CLIPS: Record<string, Clip> = {
   // Flat on his elbows, one knee drawn up after the other.
   crawl: {
     part: 'all',
-    poses: Array.from({ length: 8 }, (_, i) => {
-      const f = (i / 8) * 2 * PI,
+    poses: Array.from({ length: 16 }, (_, i) => {
+      const f = (i / 16) * 2 * PI,
         a = (1 + sin(f)) / 2,
         b = 1 - a,
         s = cos(f);
@@ -490,4 +530,5 @@ export const CLIPS: Record<string, Clip> = {
       }),
     ],
   },
+  round: { part: 'all', poses: around, sheet: 'round' },
 };

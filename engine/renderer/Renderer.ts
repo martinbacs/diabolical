@@ -9,7 +9,6 @@ import { Timer } from './Timer';
 import { PickedPass, type Picked } from './Picked';
 import { Air, type Stir } from './Air';
 import { Blazes, type Blaze } from './Blazes';
-import { Bits, type Shred } from './Bits';
 import { WoundMaps, type Wave, type Wound } from './Wounds';
 import unpackF from '../shaders/passes/unpack.glsl';
 import boneV from '../shaders/passes/bone.vert.glsl';
@@ -176,6 +175,8 @@ export interface Frame {
   pieces: Piece[];
   limbs: { data: Float32Array; n: number };
   sprites: Sprite[];
+  /** A sheet of his that will be needed soon. */
+  soon?: Sheet;
   marks: { data: Float32Array; n: number; cap: number };
   /** The giant's blood, see game/Blood.ts. */
   blood?: { data: Float32Array; n: number };
@@ -641,22 +642,15 @@ export class Renderer {
   }
   /** Another world has a clock of its own: sparks of the old one must not wake up in it. */
   settle() {
-    this.bits?.settle();
     this.burst.fill(-99);
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.bB);
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.burst);
   }
-  private bits: Bits | null = null;
-  /** The look asks for pieces instead of sparks. */
-  private shreds = false;
+  /** In acts 1 and 2 only a few sparks fly where something is hit. */
+  private few = false;
   /** 0..1: a great moment plays, in which nothing can hurt him. */
   private grand = 0;
   private graded = 0;
-  private from = 0;
-  /** Something breaks: with that look, pieces of its own picture fly. */
-  shred(s: Shred, time: number) {
-    if (this.shreds && this.bits) this.bits.add(s, time);
-  }
   /** Something landed here. 1: one of his shots, a few weak sparks, since it happens twelve times a second. 2: on a weak spot. 3: the giant's blood. 4: dust. Nothing: fire. */
   land(x: number, y: number, time: number, cold?: number) {
     const [n, power] =
@@ -673,7 +667,7 @@ export class Renderer {
     cold: boolean | number = false,
   ) {
     if (cold === true) this.softs.hit(x, y);
-    if (this.shreds && this.bits && +cold < 2) n = cold ? 1 : Math.ceil(n * 0.22);
+    if (this.few && +cold < 2) n = cold ? 1 : Math.ceil(n * 0.22);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28,
         v = power * (0.2 + Math.random());
@@ -731,6 +725,7 @@ export class Renderer {
   }
   render(f: Frame, s: Look, q = 1) {
     if (this.lost || !this.place) return;
+    if (f.soon) this.sprites.soon(f.soon);
     const seen = this.view;
     this.aim(f, s);
     let view = this.view;
@@ -754,18 +749,10 @@ export class Renderer {
       box = (n: string) => this.sculptures[n].box;
     const D = Math.min(s.detailRes, 1080) * q;
     gl.disable(gl.BLEND);
-    this.shreds = s.shreds > 0 && !f.scene && !f.fabric;
+    this.few = !f.scene && !f.fabric;
     this.grand += ((f.omen || f.grand ? 1 : 0) - this.grand) * Math.min(1, Math.max(0, f.time - this.graded) * 5);
     this.graded = f.time;
     const grand = Math.max(this.grand, f.nuke ? Math.min(1, Math.max(f.nuke.draw, f.nuke.after)) : 0);
-    if (this.shreds) {
-      const b = (this.bits ??= new Bits(gl));
-      if (b.program.ready(this.parallel) && t.comp.w > 2) {
-        b.program.warm();
-        b.take(t.comp.tex[0], t.foe.tex[0], seen, this.from);
-      }
-    }
-    this.from = f.road?.x ?? 0;
     gl.bindVertexArray(this.quad);
     const skin = { uSurf: s.surf, uOrg: s.organic, uCx: s.complex, uTexRes: s.texRes, uLT: T };
     clock.begin('Surfaces');
@@ -1261,13 +1248,6 @@ export class Renderer {
       p.mark.use({ uH0: H.tex[0], uView: view, uRes: t.comp.res, uFire: C.fire, uT: T, uGrid: s.playerRes });
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.marks.n, 256));
       gl.disable(gl.BLEND);
-      gl.bindVertexArray(this.quad);
-    }
-    if (this.shreds && this.bits!.program.ready(this.parallel)) {
-      t.comp.bind();
-      gl.colorMask(true, true, true, false);
-      this.bits!.draw(view, Math.min(s.playerRes, D), t.comp.h, T, f.ground, this.from);
-      gl.colorMask(true, true, true, true);
       gl.bindVertexArray(this.quad);
     }
     if (f.strands?.length) {

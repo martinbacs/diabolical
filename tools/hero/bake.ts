@@ -1,5 +1,5 @@
 // Development only: carves every frame, trims it, packs all of them into one lossless picture and writes the frame list.
-import { carve, TEXEL, type Cut } from './carve';
+import { carve, TEXELS, type Cut } from './carve';
 import { CLIPS } from './clips';
 export const BOX: Record<string, [number, number, number, number]> = {
   legs: [-25, -4, 24, 30],
@@ -7,19 +7,23 @@ export const BOX: Record<string, [number, number, number, number]> = {
   all: [-34, -10, 34, 56],
   ball: [-24, -4, 24, 46],
   arm: [-24, 0, 34, 62],
+  round: [-34, -6, 34, 58],
 };
 const WIDTH = 1024,
   say = (t: string) => {
     document.getElementById('log')!.textContent += t + '\n';
   };
 const trim = (v: number, k: number) => Math.max(0, Math.min(255, Math.round((v * 255) / k) * k));
-async function run() {
-  const clips: Record<string, [number, number]> = {},
+/** One picture and its list. */
+async function bake(file: 'hero' | 'round') {
+  const TEXEL = TEXELS[file],
+    clips: Record<string, [number, number]> = {},
     cuts: Cut[] = [];
   for (const [name, c] of Object.entries(CLIPS)) {
+    if ((c.sheet ?? 'hero') !== file) continue;
     clips[name] = [cuts.length, c.poses.length];
     for (const p of c.poses) {
-      cuts.push(carve(p, c.part, BOX[c.part]));
+      cuts.push(carve(p, c.part, BOX[name] ?? BOX[c.part], TEXEL));
       await new Promise(r => setTimeout(r));
     }
     say(`${name}: ${c.poses.length}`);
@@ -83,13 +87,18 @@ async function run() {
   cv.getContext('2d')!.putImageData(img, 0, 0);
   const blob = await cv.convertToBlob({ type: 'image/webp', quality: 1 });
   for (const [n, body] of [
-    ['hero.webp', blob],
-    ['hero.json', JSON.stringify({ texel: TEXEL, size: [WIDTH, H], clips, frames }) + '\n'],
+    [`${file}.webp`, blob],
+    [`${file}.json`, JSON.stringify({ texel: TEXEL, size: [WIDTH, H], clips, frames }) + '\n'],
   ] as const) {
     const r = await fetch(`/__hero/${n}`, { method: 'POST', body });
     if (!r.ok) throw new Error(await r.text());
   }
   say(`${cuts.length} frames, ${WIDTH}×${H}, ${(blob.size / 1e6).toFixed(2)} MB`);
+}
+/** ?only=round leaves the other one as it is. */
+async function run() {
+  const only = new URLSearchParams(location.search).get('only');
+  for (const f of ['hero', 'round'] as const) if (!only || only === f) await bake(f);
   document.body.dataset.ok = '1';
 }
 document.getElementById('go')!.onclick = () => run().catch(e => say(String(e)));

@@ -1,6 +1,5 @@
 // Runs the world on a canvas: fixed 60 Hz simulation, free-running drawing, keys, pointer, and automatic quality.
 import { Renderer, type Frame, type Sky } from '../renderer/Renderer';
-import type { Shred } from '../renderer/Bits';
 import type { Look } from '../renderer/settings';
 import { HERO } from '../../game/player/sheet';
 import { CARVINGS, FILES } from '../../game/carvings';
@@ -48,8 +47,6 @@ export interface World {
     /** the hero's own shot: sparks in his colour, so that they never look like fire. 2 for one that goes deep, 3 the giant's blood, 4 dust */
     cold?: 1 | 2 | 3 | 4,
   ) => void;
-  /** Something breaks, and loses pieces of its own picture: see Bits.ts. */
-  onShred?: (s: Shred) => void;
   step(dt: number, keys: Keys, half: number): void;
   frame(look: Look, half: number): Frame;
   /** A scene plays and nothing can hurt him. */
@@ -197,7 +194,6 @@ export class Stage {
     this.keys = {};
     this.buttons = 0;
     this.taps = {};
-    world.onShred = s => this.renderer.shred(s, world.time);
     world.onHit = (x, y, cold) => this.renderer.land(x, y, world.time, cold);
   }
   start() {
