@@ -13,8 +13,8 @@ export const NAIL = { warn: 1.25, lock: 0.52, hurts: 0.1, stuck: 1.35, lift: 0.5
 export const JOINT = { hp: 60, r: 13, at: [30, 9] as [number, number], most: 2 };
 /** What one piece of bone stands from his weapons: eight shots of the rifle. */
 export const BONE = 18;
-/** The muscle that rolls down the arm. from: how far above him it begins. r: how near its crest his claws are shaken out. far: how far below him it runs out. */
-export const WAVE = { from: 235, speed: 165, r: 12, far: 190, apart: 0.72, high: 46 };
+/** The muscle that rolls down the arm. from: how far above him it begins. r: half of how wide the ridge is, in the picture too (mesh.frag.glsl). chest: it has to get this far in under him to shake him off, so it never counts before it is seen to touch him. far: how far below him it runs out. apart: seconds between two of them; the calm skin between is more than three times as high as he is. */
+export const WAVE = { from: 235, speed: 165, r: 7, chest: 5, far: 190, apart: 1.05, high: 24 };
 /** How far from its point a nail breaks bone. */
 const BREAKS = { x: 29, y: 36 };
 /** Fire that runs out of a wound in the flesh: when it begins, how fast it runs, how long it pours, how long a stream gets, half its width. */
@@ -235,10 +235,10 @@ export class Ascent {
         }
       if (v.spent) continue;
       const d = v.y - h.y - 22;
-      if (Math.abs(d) < WAVE.r && clings && alive) {
+      if (Math.abs(d) < WAVE.r + WAVE.chest && clings && alive) {
         v.spent = true;
         h.blow(h.x, 'The arm shook him off');
-      } else if (d < -WAVE.r) {
+      } else if (d < -WAVE.r - WAVE.chest) {
         v.spent = true;
         if (!clings) say('over', h.x, h.y);
       }

@@ -4,7 +4,7 @@
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO, vW, vN, vON;
 in float vAO, vTooth;
-in vec2 vTense;
+in vec3 vTense;
 flat in int vM;
 uniform sampler2D uHA, uHB, uHC;
 uniform mat3 uCamera;
@@ -314,14 +314,17 @@ void surface() {
     ao *= 1.0 - dark;
     gl *= 1.0 - dark;
   }
-  if (vTense.x + vTense.y > 0.01) {
-    /* Stretched over the muscle the skin turns pale, and the blood pressed along under it shines through its folds. */
-    float k = vTense.x * vTense.x;
-    al = mix(al, al * 1.9 + vec3(0.3, 0.15, 0.1), k);
-    al *= 1.0 - 0.75 * vTense.y * (1.0 - k);
-    ao = mix(ao, 1.0, 0.4 * k);
-    float seam = smoothstep(0.75, 0.25, vAO) * vTense.x;
-    if (seam * 0.9 > em) em = seam * 0.9, fl = 0.0;
+  if (vTense.z > 0.01) {
+    /* The ridge is exactly as wide as what hurts, WAVE.r in the ascent's rules, and its two edges are drawn per pixel so that they never blur: a burning line where it begins and one where it ends, pale stretched skin between them, and dark skin around it. */
+    float d = min(abs(vTense.x), abs(vTense.y)),
+      ridge = 1.0 - smoothstep(6.6, 7.4, d),
+      line = ridge * smoothstep(4.9, 5.6, d),
+      near = (1.0 - ridge) * (1.0 - smoothstep(8.0, 34.0, d));
+    al = mix(al, al * 1.5 + vec3(0.34, 0.15, 0.09), ridge * vTense.z);
+    al *= 1.0 - 0.8 * near * vTense.z;
+    ao = mix(ao, 1.0, 0.6 * ridge * vTense.z);
+    float hot = (line * (0.55 + 0.45 * smoothstep(0.2, 0.8, vAO)) + 0.3 * ridge * smoothstep(0.8, 0.3, vAO)) * vTense.z;
+    if (hot > em) em = hot, fl = 0.0;
   }
   n = normalize(n + on * 1.05);
   vec3 e = n * uCamera;

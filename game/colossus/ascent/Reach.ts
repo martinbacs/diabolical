@@ -4,7 +4,7 @@ import type { Mesh } from '../../../engine/renderer/Deep';
 import { clamp, ease } from '../../combat';
 import * as Giant from '../giant';
 import { add, type V3 } from '../space';
-import { LANCE, TAUNT, tip, type Flank } from './Flank';
+import { FEINT, LANCE, TAUNT, feint, slot, tip, type Flank } from './Flank';
 const { sin, cos, max } = Math;
 const SIZE = 0.8;
 /** One finger, its point at p and the rest of it off to the left: droop is how far the far end hangs or rises, in radians. */
@@ -36,7 +36,7 @@ export function reach(f: Flank, t: number, on: (x: number, y: number, z?: number
       calm = u < -n.lock ? 1 : 0,
       /* In the flesh it stops a little inside the skin. */
       x = 5 - back - 300 * torn * torn,
-      y = n.y + 2.4 * sin(t * 2.6 + n.i) * calm + tense * 0.9 * sin(t * 70) - 260 * torn * torn,
+      y = n.y + (n.y0 - n.y) * (1 - ease(n.t / 0.28)) + 2.4 * sin(t * 2.6 + n.i) * calm + tense * 0.9 * sin(t * 70) - 260 * torn * torn,
       j = f.joint(n);
     out.push({
       f: finger(
@@ -48,23 +48,31 @@ export function reach(f: Flank, t: number, on: (x: number, y: number, z?: number
     });
   }
   const going = f.fled >= 0,
-    a = f.lure;
+    a = f.waits ? 1e3 : f.lure;
   if (a < 0 && !going) return out;
-  /* It waits at the edge of the picture, above him. Four fingers wide apart; the lowest of them calls him. Once it has had enough they close, sink, and the whole hand goes. */
+  /* It waits at the edge of the picture, above him. Four fingers wide apart; the lowest of them calls him, and then the two lowest stab at him in turn without meaning it. Once one of them has, the rest close, sink, and the whole hand goes. */
   const come = going ? 1 : ease(a / 0.35),
     draw = going ? 1 : ease((a - 0.4) / (TAUNT.come - 0.4)),
     shut = going ? ease(f.fled / 0.4) : 0,
     away = going ? 330 * ease((f.fled - 0.25) / 0.6) ** 1.5 : 0,
-    bored = going ? 0 : ease((a - TAUNT.come - TAUNT.lure + 0.5) / 0.5);
+    k = Math.floor(f.feints / FEINT.every),
+    turn = f.feints >= 0 && k < f.run ? f.turn(k) : -1;
   for (const i of f.sound) {
-    const k = i - 1.5,
-      calls = i === f.beckons,
-      beat = calls && a > TAUNT.come ? max(0, sin(((a - TAUNT.come) / 0.8) * Math.PI * 2 - 0.6)) * (1 - bored) : 0,
-      apart = 46 - 22 * shut,
-      y = f.handY + 92 - k * apart - 46 * shut + 3 * sin(t * 2.1 + i) * (1 - shut),
-      x = -TAUNT.out + 62 * (1 - draw) - 240 * (1 - come) - away - 10 * Math.abs(k) + 20 * beat;
+    if (f.claws.some(n => n.i === i)) continue;
+    const q = i - 1.5,
+      calls = i === f.beckons && a > TAUNT.come && a < TAUNT.come + TAUNT.lure,
+      beat = calls ? max(0, sin(((a - TAUNT.come) / TAUNT.lure) * Math.PI * 2 - 0.6)) : 0,
+      u = turn === i ? f.feints - k * FEINT.every : -1,
+      /* While it stabs its point is at his height. */
+      go = u < 0 ? 0 : ease(u / FEINT.draw) * (1 - ease((u - FEINT.every + 0.12) / 0.12)),
+      rest = slot(i, f.handY) + 22 * q * shut - 46 * shut + 3 * sin(t * 2.1 + i) * (1 - shut) * (f.waits ? 0.2 : 1),
+      x = u < 0 ? -TAUNT.out + 62 * (1 - draw) - 240 * (1 - come) - away - 10 * Math.abs(q) + 20 * beat : -feint(u) - 10 * Math.abs(q) * (1 - go);
     out.push({
-      f: finger(on(x, y - 26 * beat, -10), 0.12 - 0.13 * k * (1 - shut) + 0.5 * shut + 0.5 * beat, SIZE),
+      f: finger(
+        on(x, rest + (f.handY - rest) * go - 26 * beat, -10 * (1 - go)),
+        (0.12 - 0.13 * q * (1 - shut)) * (1 - go) + 0.1 * go + 0.5 * shut + 0.5 * beat,
+        SIZE,
+      ),
       threat: going ? 0 : 0.3 * clamp(come, 0, 1),
       joint: null,
     });
