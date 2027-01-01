@@ -2,7 +2,7 @@
 #include "../common/blood.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO,vW,vN,vON;in float vAO,vTooth;flat in int vM;
-uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody,uKeen,uCastLight;uniform vec4 uCast[4],uCastUp;
+uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody,uKeen,uCastLight,uBoss,uHalf;uniform vec4 uCast[4],uCastUp,uCut;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 #ifdef GHOST
 #include "psi.glsl"
@@ -49,9 +49,14 @@ void surface(){
  n=normalize(n+on*1.05);vec3 e=n*uCamera;if(uOwn>0.&&m!=8){float q=1.-max(e.z,0.);float edge=uOwn*.42*q*q*smoothstep(-.3,.7,e.y);/* On the giant they stand in pale light from above, which nothing else there has. */if(uBloody>.5){edge=uOwn*.4*pow(q,1.6)*smoothstep(-.45,.6,e.y);fl=edge>em?1.:0.;if(m!=5)c=min(c*1.25,vec3(1.));}em=max(em,edge);if(uGlow>0.&&uBloody>.5){float rim=smoothstep(.3,.55,q),cr=cracks(vO.xy*.16+vO.z*.1,uT);em=mix(em,max(rim,max(.3,cr*.8)),min(uGlow*1.6,1.));fl=rim>.5?1.:0.;c*=1.-.9*min(uGlow*1.6,1.);gl*=1.-.8*min(uGlow,1.);}else if(uGlow>0.){em=max(em,uGlow*(.8+.2*q)*mix(.45,1.,smoothstep(.1,.6,ao)));c=mix(c,vec3(1.,.8,.55),.7*min(uGlow,1.));}}if(e.z<.03)e.z=.03;e=normalize(e);
  // Depth is squeezed the further away it is, so light still reaches the giant. Clouds swallow what is low.
  float z=(uFar-w)*uUnit;z=z<0.?-170.*log(1.-z/170.):min(z,95.);z-=1100.*smoothstep(uFog.x,uFog.y,vW.y+260.*(fbm(vW.xz*.0011+uT*.02)-.5));
- o0=vec4(e.xy,z,1.+clamp(uKeen,0.,1.));/* like a piece: over 1 it is keen */o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&((uOwn>0.&&m!=8||uKeen>0.)&&em>0.||gate&&m==8)?5:m)/8.,fl);}
+ // It burns away from one point outwards: black first, then a thin edge of fire, then gone.
+ if(uCut.w>0.){float q=uCut.w-length(vO-uCut.xyz)-46.*(vn3(vO*.021)-.5)-20.*(vn3(vO*.07)-.5),near=smoothstep(-70.,-6.,q),line=smoothstep(-9.,-1.,q);c*=1.-.97*near;gl*=1.-.8*near;em=mix(em*(1.-near),1.25,line);em=max(em,.5*near*pow(1.-abs(2.*vn3(vO*.05)-1.),7.));if(line>.3)fl=1.;}
+ /* What comes out from under it is still white-hot. */else if(uCut.w<0.){float q=-uCut.w-length(vO-uCut.xyz);em=max(em,.8*smoothstep(90.,-10.,q)*(.4+.6*vn3(vO*.04)));}
+ // The two halves of a skull that has split: raw and burning along the edge.
+ if(uHalf!=0.){float q=vO.x*uHalf+9.*(vn3(vO.yzz*.05)-.5);float line=smoothstep(7.,0.,q);em=max(em,1.1*line);c*=1.-line;if(line>.3)fl=1.;}
+ o0=vec4(e.xy,z,1.+max(clamp(uKeen,0.,1.),.01*uBoss));/* like a piece: over 1 it is keen; a trace over 1 only tells that it belongs to the boss */o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&((uOwn>0.&&m!=8||uKeen>0.)&&em>0.||gate&&m==8)?5:m)/8.,fl);}
 void main(){
 #ifdef GHOST
  float f=torn();if(f<=.1||uCopy.w>0.)ghost(f);else
 #endif
- surface();}
+ {if(uCut.w!=0.){float far=length(vO-uCut.xyz)+46.*(vn3(vO*.021)-.5)+20.*(vn3(vO*.07)-.5);if(uCut.w>0.?far<uCut.w:far>-uCut.w)discard;}if(uHalf!=0.&&vO.x*uHalf+9.*(vn3(vO.yzz*.05)-.5)<0.)discard;surface();}}
