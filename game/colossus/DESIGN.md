@@ -50,6 +50,7 @@ Everything that hurts is in his own plane and comes at him from its mouth, its f
 - What he shoots at all the time: the nearest eye in phase 1, the hole in phase 2, the eye in its forehead in phase 3, which its bowed head brings down into the picture. The zone sets `eye` and `wound` before each step, and `aim()` follows the round halo, so that what he aims at is what he hits (`crown-aim.test.ts`: from everywhere, also in a 4 to 3 window and beside the test panel).
 - Length: 20 to 26 seconds a part with the rifle if every shot hits, about 110 in all at 60 % (it was 185: the user felt it drag).
 - The goat demon that used to climb out of the eye made no sense there. It is saved, with rules, movements and sculptures, in `Stalker.ts` for another encounter.
+- Between its phases (`Turns.ts`, only looks): its eye bursts, and its fire stands out of the hole as a shaft it can't shut, until its hand closes over it, which is the next phase; then its face burns off from that hole, and it rises horned in front of the black sun and opens the one eye it has left. The fight waits 2.4 and 3 seconds (`change`).
 - Tests: `crown.test.ts` (rules), `crown.solve.ts` and `crown-ways-*` (a search that finds a way through every bar without shooting).
 
 ## Second pass: the hook and its own vermin

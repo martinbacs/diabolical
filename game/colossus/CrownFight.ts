@@ -152,5 +152,5 @@ export function step(f: Fight, h: Target, dt: number) {
 /** Hurts it. True when that ended a phase. */
 export function wound(f: Fight, by: number): boolean {
   if (f.won || f.change > 0 || (f.hp -= by) > 0) return false; f.hp = 0; f.attacks = []; f.spits = []; f.waves = []; f.clots = []; f.burns = []; f.squeeze = f.bare = 0; f.lunge = f.crossing = f.sunk = 0; f.heat = 0; f.jaw = 1; for (const q of f.fingers) { q.on = false; q.hold = 0; } say(f, 'break', f.side * EDGE, 150);
-  if (f.phase === PHASES.length - 1) { f.won = true; say(f, 'bossDie', 0, 100); return true; } f.phase++; f.full = f.hp = PHASES[f.phase].hp; f.bar = -1; f.rest = 0; f.over = false; f.round = 0; f.change = 2.4; f.wait = .4; say(f, 'phase', f.phase); return true;
+  if (f.phase === PHASES.length - 1) { f.won = true; say(f, 'bossDie', 0, 100); return true; } f.phase++; f.full = f.hp = PHASES[f.phase].hp; f.bar = -1; f.rest = 0; f.over = false; f.round = 0; f.change = f.phase === 2 ? 3 : 2.4; f.wait = .4; say(f, 'phase', f.phase); return true;
 }
