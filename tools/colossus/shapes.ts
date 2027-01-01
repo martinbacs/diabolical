@@ -1305,10 +1305,11 @@ const gullet: Shape = (x, y, z, r) => {
           [c * (q - len), s * (q - len), -RIB * 0.5 - 52 - 20 * h],
         ],
         19,
-        2,
+        4.5,
         1,
         0,
-      ),
+      ) +
+        1.6 * sin(atan2(v, u - q + len * 0.6) * 5),
       TOOTH,
       8,
     );
@@ -1320,105 +1321,132 @@ const gullet: Shape = (x, y, z, r) => {
       (hypot(x - cos(e) * (THROAT + 40 - 46 * mid), y - sin(e) * (THROAT + 40 - 46 * mid)) -
         (i % 2 ? 11 : 17) * (0.88 + 0.12 * abs(sin(k * PI * 14)))) *
         0.7,
-      i % 2 ? CABLE : SINEW,
+      SINEW,
       12,
     );
   }
   r.d = max(r.d, l - THROAT - 72);
   rough(r, x, y, z, 0.03 * mid, 9, 20);
 };
-/** A sphincter of teeth with a hole in the middle. */
-const iris: Shape = (x, y, z, r) => {
-  // a wall of muscle drawn together round a hole of radius 84, pleated like something that swallows
+/** Cords of muscle side by side: 0 in the crease between two, 1 on the back of one. n of them in half a turn. */
+const cord = (v: number) => sqrt(abs(sin(v)));
+/** The throat drawn together: its own wall comes in from all sides as a funnel of muscle and ends in a swollen lip round a hole. Towards him it runs out into the wall, so there is no edge where it begins. wall: how far from the middle of the throat this is. */
+const funnel = (r: Blend, x: number, y: number, z: number, hole: number, n: number, seed: number, wall: number) => {
   const l = hypot(x, y),
     a = atan2(y, x),
-    k = max(0, min(1, (l - 100) / 170)),
-    pull = 1 - k,
-    pleat = abs(sin(a * 13 + 0.6 * sin(a * 3))) ** 0.7,
-    bulge = 20 + 34 * sin(min(1, k * 1.25) * PI) + 10 * pull;
-  r.add(
-    max(abs(z - 26 * k) - bulge + 13 * (1 - pleat) * (0.35 + pull) + 4 * sin(l * 0.16 + 2 * sin(a * 5)), 110 - l) *
-      0.62,
-    SINEW,
-  );
-  r.add((hypot(l - 118, z - 6) - 25 - 6 * pleat) * 0.75, SINEW, 18);
-  // Three rows of teeth, the inner ones longest, none like its neighbour.
-  for (const [N, R, T, Z, w, o] of [
-    [17, 112, 90, 12, 11, 0],
-    [17, 128, 104, 30, 10, 0.5],
-    [23, 158, 146, 62, 9, 0.2],
-  ]) {
-    const n = round(a / ((2 * PI) / N) - o) + o,
-      g = (n * 2 * PI) / N,
-      h = h1(((round(n - o) + N) % N) + N),
-      t = T + 8 * h;
-    r.add(cone(x, y, z, [cos(g) * R, sin(g) * R, Z - 8], [cos(g) * t, sin(g) * t, Z + 16 + 10 * h], w, 1.2), TOOTH, 5);
-  }
-  // Cords that hold it to the wall.
-  for (let i = 0; i < 7; i++) {
-    const g = i * 0.8976 + 0.2;
-    r.add(
-      path(
+    out = max(0, l - hole),
+    k = out / (out + max(1, 272 - wall)),
+    warp = fbm(x * 0.013 + seed, y * 0.013, seed) - 0.45,
+    fat = cord(a * n + 6 * warp + l * 0.005),
+    thin = cord(a * n * 3 + 15 * warp + 1),
+    ring = cord(l * 0.085 + 7 * warp + 1.2 * sin(a * 4 + seed)),
+    deep = sin(min(1, 0.22 + k) * PI * 0.8);
+  const front = 10 + 120 * k ** 1.7 + (19 * fat + 6 * thin) * deep + 7 * ring * (1 - k) + 34 * warp * k;
+  r.add(smax(max(z - front, -26 - 20 * k - z), hole + 5 - l, 16) * 0.5, SINEW);
+  r.add((hypot(l - hole - 17, (z - 6) * 0.9) - 13 - 5 * fat - 2 * thin) * 0.6, SINEW, 14);
+  return front;
+};
+/** A hooked tooth that stands in the lip of a hole at angle g and leans over it. */
+const hook = (
+  r: Blend,
+  x: number,
+  y: number,
+  z: number,
+  g: number,
+  from: number,
+  to: number,
+  foot: number,
+  up: number,
+  w: number,
+) => {
+  const c = cos(g),
+    s = sin(g),
+    m = from + (to - from) * 0.55;
+  const a = cone(x, y, z, [c * from, s * from, foot], [c * m, s * m, foot + up], w, w * 0.62),
+    b = cone(x, y, z, [c * m, s * m, foot + up], [c * to, s * to, foot + up * 0.95], w * 0.62, 1.6);
+  r.add(smin(a, b, 5) + 0.5 * sin(atan2(z - foot, x * s - y * c) * 6), TOOTH, 3);
+};
+/** Rows of them, no two alike and here and there one missing. */
+const jaws = (r: Blend, x: number, y: number, z: number, hole: number, rows: number[][]) => {
+  const a = atan2(y, x);
+  rows.forEach(([n, from, to, foot, w], i) => {
+    const q = (2 * PI) / n,
+      near = round(a / q - i * 0.5);
+    for (const e of [near - 1, near, near + 1]) {
+      const id = ((e % n) + n) % n,
+        h = h1(id * 3 + i * 31 + hole);
+      if (h < 0.13) continue;
+      hook(
+        r,
         x,
         y,
         z,
-        [
-          [cos(g) * 268, sin(g) * 268, 78],
-          [cos(g + 0.16) * 205, sin(g + 0.16) * 205, 66],
-          [cos(g + 0.05) * 150, sin(g + 0.05) * 150, 34],
-        ],
-        13,
-        7,
-        8,
-        0.12,
-      ),
-      i % 3 ? SINEW : CABLE,
-      14,
-    );
-  }
-  r.d = max(r.d, 86 - l);
-  rough(r, x, y, z, 0.03, 5, 12);
+        (e + i * 0.5 + 0.4 * (h1(id + 77 + i * 9) - 0.5)) * q,
+        from,
+        to + (1 - h) * (from - to) * 0.4,
+        foot,
+        9 + 9 * h,
+        w * (0.75 + 0.45 * h),
+      );
+    }
+  });
 };
-/** The same, drawn together beside the middle: whoever stays in the middle hits it. */
+/** A gulp: shut but for one hole beside the middle. Whoever stays in the middle hits it. */
 const gulp: Shape = (x, y, z, r) => {
   const [X, Y] = gulpAt(x, y);
-  iris(X, Y, z, r);
-  r.d *= 0.62;
+  funnel(r, X, Y, z, 84, 9, 3, hypot(x, y));
+  jaws(r, X, Y, z, 84, [
+    [13, 144, 87, 46, 13],
+    [11, 184, 134, 62, 12],
+  ]);
+  r.d = max(r.d, 86 - hypot(X, Y)) * 0.66;
 };
-/** Half the way closed by a slab of tongue. It fills everything under y=-6. */
+/** The gums that the clenched teeth stand in, and that the turning ribs come out of. */
+const gums: Shape = (x, y, z, r) => {
+  funnel(r, x, y, z, 158, 13, 8, hypot(x, y));
+  r.d = max(r.d, 156 - hypot(x, y));
+};
+/** Half the way closed by a slab of tongue that swells up out of the wall. It fills everything under y=-6. */
 const flap: Shape = (x, y, z, r) => {
-  const lip = -20 - 9 * abs(sin(x * 0.03)) - 5 * sin(x * 0.083 + 1),
+  const l = hypot(x, y),
+    warp = fbm(x * 0.012 + 5, y * 0.012, 2) - 0.45,
+    lip = -24 - 9 * abs(sin(x * 0.026 + 0.4)) - 16 * warp,
     dep = max(0, lip - y),
-    strand = abs(sin(x * 0.075 + 0.9 * sin(y * 0.02))),
-    thick = 26 + 30 * sin(min(1, dep / 150) * PI * 0.5) - 11 * (1 - strand) * min(1, dep / 40) + 4 * sin(dep * 0.13);
-  r.add(smax(max(abs(z - 14 * cos(x * 0.012)) - thick, hypot(x, y) - THROAT - 45), y - lip, 26) * 0.7, SINEW);
-  // The edge is a swollen lip with a row of teeth standing on it.
-  r.add((hypot(y - lip + 12, z - 6 - 14 * cos(x * 0.012)) - 21 - 4 * strand) * 0.75, SINEW, 14);
-  const n = round(x / 27),
-    h = h1(n + 40);
-  if (abs(n) < 9) {
-    r.add(cone(x, y, z, [n * 27, lip - 8, 16], [n * 27 + 9 * (h - 0.5), -8 - 5 * h, 30 + 8 * h], 12.5, 1.6), TOOTH, 3);
+    wall = clamp((l - 130) / 142, 0, 1),
+    fat = cord(x * 0.055 + 7 * warp + 0.35 * sin(y * 0.02)),
+    thin = cord(x * 0.17 + 16 * warp),
+    ring = cord(dep * 0.1 + 6 * warp + 0.8 * sin(x * 0.03)),
+    split = exp(-(((x + 18 * sin(y * 0.02)) / 13) ** 2)) * min(1, dep / 50),
+    fore = min(1, dep / 46),
+    front =
+      24 +
+      20 * sin(min(1, dep / 170) * PI * 0.6) +
+      112 * wall ** 2 * step(0, 110, dep) +
+      (16 * fat + 5 * thin) * (0.3 + 0.7 * fore) +
+      8 * ring * (1 - fore * 0.7) -
+      24 * split +
+      30 * warp;
+  r.add(smax(max(z - front, -30 - z), y - lip, 24) * 0.5, SINEW);
+  // The edge is a swollen lip, and teeth stand on it in two rows.
+  r.add((hypot(y - lip + 13, (z - 8) * 0.85) - 17 - 6 * fat - 2 * thin) * 0.6, SINEW, 14);
+  for (const [gap, foot, lean, w, o] of [
+    [31, 28, 15, 13.5, 0],
+    [37, 52, 13, 12, 0.5],
+  ]) {
+    const near = round(x / gap - o);
+    for (const e of [near - 1, near, near + 1]) {
+      const h = h1(e + 40 + o * 50);
+      if (h < 0.12 || abs(e) * gap > 236) continue;
+      const X = (e + o + 0.3 * (h1(e + 90) - 0.5)) * gap,
+        tip = -5 - 13 * (1 - h) - 34 * o,
+        base = lip - 26 - 34 * o,
+        m: P = [X + 3 * (h - 0.5), base + (tip - base) * 0.5, foot + lean];
+      const u = cone(x, y, z, [X, base, foot - 4], m, w * (0.8 + 0.4 * h), w * 0.7),
+        v = cone(x, y, z, m, [X + 9 * (h - 0.5), tip, foot + lean * 0.9], w * 0.7, 0.9);
+      r.add(smin(u, v, 5), TOOTH, 3);
+    }
   }
-  for (let i = 0; i < 5; i++)
-    r.add(
-      path(
-        x,
-        y,
-        z,
-        [
-          [-210 + 105 * i, -250, 60],
-          [-150 + 74 * i, -150, 66],
-          [-170 + 84 * i, -56, 44],
-        ],
-        15,
-        7,
-        9,
-        0.12,
-      ),
-      i % 2 ? SINEW : CABLE,
-      14,
-    );
-  rough(r, x, y, z, 0.03, 6, 14);
+  r.d = max(r.d, l - 290);
 };
 
 // ---------- things in the throat that have to be shot open
@@ -1428,78 +1456,133 @@ const skin =
   (x, y, z, r) => {
     const l = hypot(x, y),
       a = atan2(y, x),
-      k = clamp(l / 260, 0, 1),
-      fold = abs(sin(a * 9 + 1.4 * sin(a * 2) + l * 0.012)),
+      k = clamp(l / 262, 0, 1),
+      warp = fbm(x * 0.013, y * 0.013, 4) - 0.45,
+      fold = cord(a * 8 + 7 * warp + l * 0.006),
+      fine = cord(a * 24 + 17 * warp),
+      /* two families of threads that cross, as in a stretched skin */
+      web = max(cord(a * 6 + l * 0.021 + 5 * warp) ** 7, cord(a * 5 - l * 0.017 - 6 * warp) ** 7),
       sag = -46 * (1 - k * k),
-      c = z - sag;
-    r.add((abs(c + 7 * fold * k) - 6 - 5 * (1 - fold)) * 0.6, SINEW);
-    for (let i = 0; i < 9; i++) {
-      const g = i * 0.698 + 0.2 * sin(i * 5),
-        w = g + 0.22 * sin(l * 0.02 + i),
-        px = cos(w) * l,
-        py = sin(w) * l;
-      r.add((hypot(x - px, y - py, c - 7) - 5 - 9 * k) * 0.6, i % 3 ? SINEW : CABLE, 10);
-    }
-    r.add((hypot(l - 262, z - 6) - 26 - 6 * abs(sin(a * 12))) * 0.7, SINEW, 24);
+      root = 104 * clamp((l - 168) / 104, 0, 1) ** 1.8,
+      c = z - sag,
+      front = 5 + root + k * (10 * fold + 4 * fine) + 7 * web * (0.35 + k) + 12 * warp * k;
+    r.add(max(c - front, -7 - 20 * k * k - c) * 0.5, SINEW);
     if (torn) {
-      const rag = 172 + 34 * sin(a * 5 + 1) + 22 * sin(a * 11 + 2) + 12 * sin(a * 23),
+      const rag = 176 + 130 * warp + 24 * sin(a * 5 + 1) + 15 * sin(a * 11 + 2) + 9 * sin(a * 23),
         d = rag - l;
-      r.d = max(r.d, d * 0.55);
-      r.add((hypot(d, c + 2) - 7) * 0.6, SINEW, 8);
-    } else {
-      r.add((hypot(l - 34, c - 6) - 6 - 4 * abs(sin(a * 7))) * 0.7, CABLE, 10);
+      r.d = max(r.d, d * 0.5);
+      r.add((hypot(d + 4, c - 3) - 6 - 3 * fold) * 0.5, SINEW, 8);
     }
-    rough(r, x, y, z, 0.04, 3, 10);
   };
 /** The knot that holds a skin shut: a blister full of the furnace, tied down with cords. */
 const knot: Shape = (x, y, z, r) => {
   const l = hypot(x, y),
-    a = atan2(y, x);
+    a = atan2(y, x),
+    warp = fbm(x * 0.06 + 3, y * 0.06, z * 0.06) - 0.45;
   r.add(ell(x, y, z - 6, 27, 27, 25) + 1.5 * sin(x * 0.3) * sin(y * 0.3), HEART);
+  // Thin cords that wander over it, fork and let it bulge out between them.
   for (let i = 0; i < 7; i++) {
-    const g = i * 0.8976,
-      p = (q: number, h: number): P => [cos(g + q * 0.3) * q * 44, sin(g + q * 0.3) * q * 44, h];
-    r.add(path(x, y, z, [p(0.25, 32), p(0.62, 24), p(1, -4)], 3.2, 6, 5, 0.15), SINEW, 5);
+    const g = i * 0.8976 + 0.5 * (h1(i + 4) - 0.5),
+      b = 0.7 * (h1(i + 20) - 0.5),
+      w = 1.3 + 1.5 * h1(i + 9),
+      on = (q: number, turn = 0): P => [
+        cos(g + q * b + turn) * 29 * sin(q * 1.5),
+        sin(g + q * b + turn) * 29 * sin(q * 1.5),
+        6 + 27 * cos(q * 1.5),
+      ],
+      s = 0.1 + 0.35 * h1(i + 50);
+    r.add(
+      min(
+        cone(x, y, z, on(s), on(0.62), w * 0.6, w),
+        cone(x, y, z, on(0.62), on(1, 0.16), w, w * 2.4),
+        cone(x, y, z, on(0.62), on(1, -0.3), w * 0.8, w * 1.6),
+      ),
+      SINEW,
+      3,
+    );
   }
-  r.add((hypot(l - 39, z + 4) - 9 - 3 * sin(a * 6)) * 0.8, SINEW, 8);
+  r.add((hypot(l - 38, (z + 4) * 0.8) - 9 - 5 * cord(a * 5 + 5 * warp) - 8 * warp) * 0.6, SINEW, 9);
+};
+/** What a clot hangs in, from y=0 at the clot to 200 at the wall: a few sinews wound round each other, that spread where they are fast. */
+const tether: Shape = (x, y, z, r) => {
+  const k = clamp(y / 200, 0, 1),
+    fan = 1.5 + 5 * k ** 3 * 4 + 5 * (1 - k) ** 6;
+  for (let i = 0; i < 4; i++) {
+    const g = i * 1.571 + y * 0.021 + 0.6 * sin(y * 0.03 + i * 4),
+      w = [3.6, 2.4, 1.7, 2.9][i] * (1 + 0.25 * sin(y * 0.05 + i * 2) + 1.1 * k ** 4);
+    r.add(max(hypot(x - 4 * sin(k * 7) - cos(g) * fan, z - sin(g) * fan) - w, -y - 4, y - 200) * 0.6, SINEW, 3);
+  }
+};
+/** Bone that has been in the wet for long: grooves along it, a few deep cracks, and chips. a: round it, y: along it. */
+const worn = (x: number, y: number, z: number, a: number) =>
+  1.5 * cord(a * 4 + 0.02 * y + 1.2 * sin(y * 0.013)) +
+  0.8 * cord(a * 11 + 0.05 * y) +
+  5 * (fbm(x * 0.05, y * 0.022, z * 0.05) - 0.45) -
+  2.6 * exp(-(((y - 118 - 22 * sin(a * 2)) / 2.6) ** 2)) -
+  2.2 * exp(-(((y - 192 - 15 * sin(a * 3 + 1)) / 2.2) ** 2));
+/** Flesh torn open round something that stands in it, root at y=0. */
+const socket = (r: Blend, x: number, y: number, z: number, R: number, high: number) => {
+  const a = atan2(z, x),
+    l = hypot(x, z),
+    warp = fbm(x * 0.04 + 2, y * 0.03, z * 0.04) - 0.45,
+    fat = cord(a * 3.5 + 7 * warp + 1),
+    h = high * (0.5 + 0.5 * fat + 0.9 * warp),
+    k = clamp((h - y) / (h + 30), 0, 1);
+  r.add((l - R - 20 * k * k - 7 * fat * k + 30 * clamp((y - h) / 12, 0, 1.5)) * 0.55, SINEW, 9);
 };
 /** One tooth as long as the throat is wide, root at y=0. Six of them, from above and below in turn, clench it shut. */
 const fang: Shape = (x, y, z, r) => {
   const k = clamp(y / 300, 0, 1),
     cx = 5 * sin(k * 5),
     cz = 26 * sin(k * PI),
-    w = 25.5 * (1 - 0.28 * k * k),
+    w = 23.5 * (1 - 0.26 * k * k),
     a = atan2(z - cz, x - cx),
     l = hypot(x - cx, (z - cz) * 0.9),
-    tip = max(0, y - 235) / 65;
-  r.add(
-    max(
-      l - w * (1 - tip * tip) - 1.3 * sin(a * 9 + y * 0.02) + 2 * exp(-(((y - 120 - 20 * sin(a * 2)) / 3) ** 2)),
-      y - 300,
-      -y - 30,
-    ) * 0.7,
-    TOOTH,
-  );
-  r.add(ell(x, y + 8, z, 34, 42 + 9 * sin(a * 4), 36) * 0.8, SINEW, 14);
-  for (const q of [-1, 1])
-    r.add(
-      path(
-        x,
-        y,
-        z,
-        [
-          [q * 24, -30, 14],
-          [q * 26, 20, 22],
-          [q * 20, 58 + 14 * q, 26],
-        ],
-        9,
-        3,
-        6,
-        0.15,
-      ),
-      SINEW,
-      9,
-    );
+    tip = max(0, y - 228) / 72;
+  r.add(max(l - w * (1 - tip * tip) - worn(x, y, z, a) * (1 - 0.7 * tip), y - 300, -y - 30) * 0.6, TOOTH);
+  socket(r, x, y, z, 21, 54);
+  r.d = max(r.d, -y - 30);
+};
+/** What is left of one that broke: a hollow stump with a jagged edge. */
+const stump: Shape = (x, y, z, r) => {
+  const a = atan2(z - 8, x),
+    l = hypot(x, (z - 8) * 0.9),
+    top = 50 + 9 * abs(sin(a * 2.5 + 1)) + 7 * sin(a * 3) + 6 * sin(a * 7);
+  r.add(max(l - 23 - worn(x, y, z, a), (y - top) * 0.5, -y - 30) * 0.6, TOOTH);
+  r.cut(ell(x, y - 62, z - 8, 13, 26, 13) * 0.6, 3);
+  socket(r, x, y, z, 21, 40);
+  r.d = max(r.d, -y - 30);
+};
+/** A rib that stabs out of the wall, root at y=0: flat, bent like a blade, snapped off at a slant and splintered. */
+const rib: Shape = (x, y, z, r) => {
+  const k = clamp(y / 300, 0, 1),
+    cx = 7 * sin(k * 3.4),
+    cz = 34 * sin(k * PI) - 6,
+    w = 21 - 5 * k + 4 * exp(-(((y - 30) / 40) ** 2)),
+    X = x - cx,
+    Z = z - cz,
+    a = atan2(Z, X),
+    l = hypot(X, Z * 1.35),
+    /* three splinters, the middle one longest */
+    end = max(300 - abs(X + 1) * 5.2, 268 - abs(X - 11) * 7, 250 - abs(X + 12) * 6),
+    tip = clamp((y - 200) / 100, 0, 1);
+  r.add(max(l - w * (1 - 0.55 * tip * tip) - worn(x, y, z, a), (y - end) * 0.3, -y - 40) * 0.6, TOOTH);
+  // Shreds of what it came through still cling to it.
+  const g = a + 0.018 * y,
+    rag = 92 + 46 * sin(g * 2 + 1) + 22 * sin(g * 5);
+  r.add((l - w - 2.5 - 3 * cord(g * 4) + 14 * clamp((y - rag) / 16, 0, 2)) * 0.5, SINEW, 3);
+  r.d = max(r.d, -y - 40);
+};
+/** The wound in the wall that it comes out of, the wall at y=0. */
+const gash: Shape = (x, y, z, r) => {
+  const a = atan2(z, x),
+    l = hypot(x, z),
+    warp = fbm(x * 0.025 + 9, y * 0.02, z * 0.025) - 0.45,
+    fat = cord(a * 4 + 8 * warp),
+    thin = cord(a * 13 + 15 * warp),
+    k = clamp((l - 24) / 92, 0, 1),
+    top = 62 * (1 - k) ** 1.5 * (0.72 + 0.45 * fat + 0.8 * warp) + 6 * fat + 3 * thin - 14;
+  r.add(max(y - top, 27 + 5 * warp - l, -y - 40, l - 118) * 0.5, SINEW);
 };
 
 // ---------- inside its chest. A wheel of ribs round the heart: he runs on the inside of the rim. Everything stands round 0,0; the rim is at CHEST.R, the picture looks along -z
@@ -1978,20 +2061,6 @@ const thorn: Shape = (x, y, z, r) => {
   ])
     r.add(cone(x, y, z, [cos(g) * 5, h, sin(g) * 5], [cos(g) * 15, h + 14, sin(g) * 15], 4, 0.5), BONE, 3);
 };
-const teat: Shape = (x, y, z, r) => {
-  // the open end of a vein that stands out of the wall: thick at the root, a neck, then a swollen lip round a hole; the wall's sinews climb up it
-  const a = atan2(z, y),
-    q = hypot(y, z),
-    root = 30 * exp(-max(0, x) / 34),
-    lip = 11 * exp(-(((x - 104) / 17) ** 2)),
-    R = 24 + root + lip + 2.2 * sin(a * 7 + x * 0.05) + 1.6 * sin(x * 0.32);
-  r.add(max(q - R, -x - 30, x - 118, (x > 40 ? 15 + lip * 0.5 : -1) - q) * 0.6, SINEW, 4);
-  for (let i = 0; i < 5; i++) {
-    const g = i * 1.2566 + 0.012 * x + 0.3 * sin(i * 9),
-      w = 25 + root + lip * 0.7;
-    r.add(max(hypot(y - cos(g) * w, z - sin(g) * w) - 5 + x * 0.03, -x - 30, x - 96) * 0.6, CABLE, 6);
-  }
-};
 /** A vessel, from x=0 to 1000, and about 150 long in the game: cords of unequal strength that have grown round each other, with swellings where they cross. */
 const vessel: Shape = (x, y, z, r) => {
   const k = x * 0.0115,
@@ -2059,42 +2128,120 @@ const sprout: Shape = (x, y, z, r) => {
 /** Clotted blood with something alight in it. */
 
 export const PARTS: Record<string, Part> = {
-  arm: { shape: arm, lo: [-20, -560, -420], hi: [SHOULDER_AT + 120, 320, 420], cell: 9 },
-  palm: { shape: palm, lo: [-1500, -420, -520], hi: [130, 1260, 720], cell: 12 },
+  arm: {
+    shape: arm,
+    lo: [-20, -560, -420],
+    hi: [SHOULDER_AT + 120, 320, 420],
+    cell: 9,
+  },
+  palm: {
+    shape: palm,
+    lo: [-1500, -420, -520],
+    hi: [130, 1260, 720],
+    cell: 12,
+  },
   grip: { shape: grip, lo: [-1500, -420, -520], hi: [130, 640, 720], cell: 12 },
   claw: { shape: claw, lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 },
   limb: { shape: limb, lo: [-260, -300, -270], hi: [1220, 380, 270], cell: 17 },
   drag: { shape: drag, lo: [-780, -520, -470], hi: [34, 170, 150], cell: 5.4 },
-  fangs: { shape: fangs, lo: [-160, -460, 150], hi: [160, -160, 400], cell: 4.6 },
-  tusks: { shape: tusks, lo: [-215, -390, 130], hi: [215, -60, 530], cell: 4.8 },
-  'skull-torn': { shape: face(1), lo: [-640, -690, -330], hi: [640, 1060, 560], cell: 11 },
-  'skull-bare': { shape: face(2), lo: [-640, -690, -330], hi: [640, 860, 640], cell: 11.4 },
-  skull: { shape: skull, lo: [-640, -690, -440], hi: [640, 1060, 480], cell: 12.6 },
+  fangs: {
+    shape: fangs,
+    lo: [-160, -460, 150],
+    hi: [160, -160, 400],
+    cell: 4.6,
+  },
+  tusks: {
+    shape: tusks,
+    lo: [-215, -390, 130],
+    hi: [215, -60, 530],
+    cell: 4.8,
+  },
+  'skull-torn': {
+    shape: face(1),
+    lo: [-640, -690, -330],
+    hi: [640, 1060, 560],
+    cell: 11,
+  },
+  'skull-bare': {
+    shape: face(2),
+    lo: [-640, -690, -330],
+    hi: [640, 860, 640],
+    cell: 11.4,
+  },
+  skull: {
+    shape: skull,
+    lo: [-640, -690, -440],
+    hi: [640, 1060, 480],
+    cell: 12.6,
+  },
   jaw: { shape: jaw, lo: [-330, -680, -90], hi: [330, 230, 530], cell: 10 },
   ball: { shape: ball, lo: [-56, -56, -20], hi: [56, 56, 56], cell: 4.6 },
   lid: { shape: lid, lo: [-84, -16, -34], hi: [84, 74, 84], cell: 3 },
   wound: { shape: wound, lo: [-84, -180, -30], hi: [84, 78, 76], cell: 3.4 },
-  body: { shape: body, lo: [-2650, 200, -1300], hi: [2650, 5650, 2450], cell: 34 },
-  idol: { shape: idol, lo: [-2650, 200, -1300], hi: [2650, 6700, 2450], cell: 88 },
+  body: {
+    shape: body,
+    lo: [-2650, 200, -1300],
+    hi: [2650, 5650, 2450],
+    cell: 34,
+  },
+  idol: {
+    shape: idol,
+    lo: [-2650, 200, -1300],
+    hi: [2650, 6700, 2450],
+    cell: 88,
+  },
   halo: { shape: halo, lo: [-4, -124, -90], hi: [TILE + 4, 54, 72], cell: 3.2 },
-  gullet: { shape: gullet, lo: [-330, -330, -RIB], hi: [330, 330, 0], cell: 11 },
-  iris: { shape: iris, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 },
-  gulp: { shape: gulp, lo: [-290, -290, -60], hi: [290, 290, 110], cell: 6.4 },
-  flap: { shape: flap, lo: [-300, -300, -80], hi: [300, 10, 90], cell: 6.4 },
-  caul: { shape: skin(false), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 },
-  torn: { shape: skin(true), lo: [-296, -296, -76], hi: [296, 296, 50], cell: 6.4 },
-  knot: { shape: knot, lo: [-56, -56, -28], hi: [56, 56, 44], cell: 3.2 },
-  fang: { shape: fang, lo: [-48, -56, -48], hi: [48, 304, 76], cell: 4.6 },
+  gullet: {
+    shape: gullet,
+    lo: [-330, -330, -RIB],
+    hi: [330, 330, 0],
+    cell: 11,
+  },
+  gulp: { shape: gulp, lo: [-290, -290, -60], hi: [290, 290, 172], cell: 4.7 },
+  gums: { shape: gums, lo: [-290, -290, -60], hi: [290, 290, 172], cell: 5.6 },
+  flap: { shape: flap, lo: [-294, -294, -44], hi: [294, 10, 200], cell: 5.2 },
+  caul: {
+    shape: skin(false),
+    lo: [-290, -290, -80],
+    hi: [290, 290, 140],
+    cell: 5.4,
+  },
+  torn: {
+    shape: skin(true),
+    lo: [-290, -290, -80],
+    hi: [290, 290, 140],
+    cell: 5.4,
+  },
+  knot: { shape: knot, lo: [-60, -60, -30], hi: [60, 60, 44], cell: 2.4 },
+  tether: { shape: tether, lo: [-36, -8, -36], hi: [36, 204, 36], cell: 2.2 },
+  fang: { shape: fang, lo: [-60, -36, -60], hi: [60, 304, 76], cell: 3.2 },
+  stump: { shape: stump, lo: [-60, -36, -60], hi: [60, 84, 70], cell: 3.2 },
+  rib: { shape: rib, lo: [-50, -44, -50], hi: [50, 304, 70], cell: 3 },
+  gash: { shape: gash, lo: [-122, -44, -122], hi: [122, 84, 122], cell: 4 },
   chest: { shape: chest, lo: [-190, -700, -740], hi: [190, 0, 64], cell: 9 },
-  fiend: { shape: fiend, lo: [-160, -130, -110], hi: [160, 216, 130], cell: 3.6 },
+  fiend: {
+    shape: fiend,
+    lo: [-160, -130, -110],
+    hi: [160, 216, 130],
+    cell: 3.6,
+  },
   maw: { shape: maw, lo: [-104, -132, -40], hi: [104, 60, 110], cell: 3 },
   shade: { shape: shade, lo: [-216, -250, -170], hi: [216, 250, 130], cell: 4 },
-  riven: { shape: riven, lo: [-280, -250, -110], hi: [280, 300, 130], cell: 3.8 },
+  riven: {
+    shape: riven,
+    lo: [-280, -250, -110],
+    hi: [280, 300, 130],
+    cell: 3.8,
+  },
   hooks: { shape: hooks, lo: [-110, -112, -40], hi: [110, 60, 128], cell: 3 },
-  flank: { shape: flank, lo: [-370, -1300, -100], hi: [370, -620, 190], cell: 19 },
+  flank: {
+    shape: flank,
+    lo: [-370, -1300, -100],
+    hi: [370, -620, 190],
+    cell: 19,
+  },
   cage: { shape: cage, lo: [-24, -18, -20], hi: [92, 158, 20], cell: 3 },
   thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 },
-  teat: { shape: teat, lo: [-34, -74, -74], hi: [124, 74, 74], cell: 3.6 },
   vessel: { shape: vessel, lo: [-8, -30, -30], hi: [1008, 30, 30], cell: 3.6 },
   tangle: { shape: tangle, lo: [-24, -36, -24], hi: [24, 36, 24], cell: 1.5 },
   sprout: { shape: sprout, lo: [-66, -10, -66], hi: [66, 14, 66], cell: 1.7 },

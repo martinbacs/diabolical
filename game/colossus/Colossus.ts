@@ -105,8 +105,6 @@ export interface From {
   /** Thrown out of the first zone. skip: he is nearly down already. */
   cast?: 'whole' | 'skip';
 }
-/** Half a burning vein's jet, drawn: as wide as what it hurts. */
-const WIDE_JET = Down.WIDE.gush;
 const ASP = 16 / 9,
   THROW = 4.2,
   SWALLOW = 5,
@@ -1947,6 +1945,20 @@ export class Colossus implements World {
       { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: 0.0001 },
       { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: 0.05 },
     );
+    // The furnace far down throws its light back up over whatever he comes to next: that is how the next thing stands out from the walls.
+    const g = f.gates.find(g => g.at > far + 30);
+    if (g && g.at - far < 2400) {
+      const z = g.at - far,
+        [u, v] = Down.middle(g),
+        o = at(u, v, z);
+      l.push({
+        at: [o.x, o.y, -170 * Math.log(1 + z / 170) + 30 + 50 * o.k],
+        range: 50 + 380 * o.k,
+        color: lin('#ffa070'),
+        k: 3.6 * ease((2400 - z) / 900),
+        air: 0.0001,
+      });
+    }
     // The nearest thing that must be shot open burns: the light shows where.
     const q = Down.shut(f);
     if (q?.kind === 'caul' || q?.kind === 'clots') {
@@ -1959,36 +1971,6 @@ export class Colossus implements World {
         k: 3 * flick,
         air: 0.3,
       });
-    }
-    // What burns: jets across the way. Not where a bend of the throat hides it.
-    const E = DEEP.half / TAN,
-      seen = (x: number, y: number, z: number) => {
-        const [a, b] = winding(far, z);
-        for (let d = 160; d < z - 60; d += 160) {
-          const k = (E + d) / (E + z),
-            [p, q] = winding(far, d);
-          if (Math.hypot((x + a) * k - p, (y + b) * k - q) > THROAT + 20) return false;
-        }
-        return true;
-      };
-    for (const [i, g] of f.gates.entries()) {
-      const z = g.at - far;
-      if (z < 0 || z > 3000) continue;
-      const c = Math.cos(g.angle),
-        s = Math.sin(g.angle);
-      if (g.kind === 'gush' && seen(0, 0, z)) {
-        const o = at(0, 0, z),
-          p = at(c * 172, s * 172, z),
-          q = at(-c * 172, -s * 172, z);
-        this.gore.stream(p.x, p.y, q.x, q.y, (WIDE_JET + 1.5 * Math.sin(this.time * 17)) * o.k, 0.5, i);
-        l.push({
-          at: [o.x, o.y, Math.max(-150, 50 - z * 0.1)],
-          range: 60 + 150 * o.k,
-          color: fire,
-          k: 2.4 * flick,
-          air: 0.12,
-        });
-      }
     }
     for (const d of f.darts) {
       const [x, y] = Down.where(f, d),
