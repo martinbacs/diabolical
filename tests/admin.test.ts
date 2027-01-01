@@ -22,7 +22,7 @@ it('names every hit of the third zone, and shows where it was', () => {
 }, 150000);
 it('names every hit seen from above, of the horde and of the spider, and shows where it was', () => {
   const all = new Set<string>(); for (let from = 0; from <= LAIR; from++) for (const way of ['poor', 'still', 'runs'] as const) { const w = new Swarm('normal', 3, from); w.blind = true; watch(w, from === LAIR ? 70 : 45, i => way === 'runs' ? { right: i % 200 < 100, left: i % 200 >= 100, strike: false } : fighter(w, way)).forEach((_, k) => all.add(k)); }
-  expect([...all]).toEqual(expect.arrayContaining(['A gnaw', 'A ram', "A stilt's spit", 'The crest', 'Its two blades', 'Its leg', 'Its rising', 'What its leg left behind']));
+  expect([...all]).toEqual(expect.arrayContaining(['A crawler', 'A gnaw', 'A ram', 'What the crawlers grow into', 'A butcher', 'The crest', 'Its two blades', 'Its leg', 'Its rising', 'What its leg left behind']));
 }, 60000);
 it('counts as many hits as a player would have taken', () => { const count = (immune: boolean) => { let n = 0; const r = new Run('normal', { saint: true }); r.cheats = { immune, power: 1, breath: false, struck: () => { n++; } }; for (let i = 0; i < 60 * 12; i++) { if (!immune) r.health = 3; r.step(DT, {}, 192); } return n; }, a = count(true), b = count(false); expect(a).toBeGreaterThan(1); expect(Math.abs(a - b)).toBeLessThanOrEqual(1); });
 it('more damage takes more, in every fight', () => {
