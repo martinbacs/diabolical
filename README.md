@@ -108,8 +108,8 @@ The One Who Kneels: the church of the first zone stands in the palm of a giant. 
 
 Choose "The shaft (early test)" on the start screen. It is a trial of a way to play for zone 4; its theme, sounds and music are borrowed or provisional.
 
-- **One button.** Hold Space and the star in the bike's wheel crushes him: he is tiny, falls like a stone and can't shoot, and what is fired at him is caught in a ring round him. Let go and he bursts back, thrown upwards, and all he caught flies where he aims. W, A, S and D steer when he is whole.
-- **Three stretches,** and between them the shaft itself tips over: up, across, down. Down is always down on the screen, so the same button becomes another tool in each. Nothing can hurt him while it tips, the light outside and the chains stay level, and with reduced motion the picture goes dark instead of turning.
+- **One button.** Hold Space and the star in the bike's wheel crushes him: he is tiny and can't shoot, and what is fired at him is caught in a ring round him. It drains the breath bar. Let go, or run out, and he is whole again, and all he caught flies where he aims. W, A, S and D steer just as freely either way.
+- **Three stretches,** and between them the shaft itself tips over: up, across, down. Up is always up on the screen, and the controls never change. Nothing can hurt him while it tips, the light outside and the chains stay level, and with reduced motion the picture goes dark instead of turning.
 - The rules are in `game/flight/Flight.ts` and know nothing of pictures; `draw.ts` shows them and `Ride.ts` is the zone. `tools/flight` carves the shapes: `npm run flight`, or `npm run flight -- bike`.
 - `tests/flyer.ts` is a test player. `tests/flight.test.ts` holds it to this: every stretch can be flown, and none without the button. `/tests/pages/flight.html?leg=1` plays by hand with `go(3, 'bot')` and `draw()`.
 
