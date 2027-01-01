@@ -39,10 +39,7 @@ W.go = (s: number, keys = {}) => {
   for (let i = Math.round(s * 60); i > 0; i--) step(keys);
 };
 W.draw = () => {
-  const f = w.frame(look, 192);
-  if (q.has('old')) f.breach = undefined;
-  else f.shards = undefined;
-  r.render(f, look);
+  r.render(w.frame(look, 192), look);
   const u = new Uint8Array(4);
   r.gl.readPixels(0, 0, 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, u);
   return `${r.gl.getError()} ${w.scene} ${w instanceof Run ? w.grasp?.t.toFixed(2) : w.since.toFixed(2)} x=${Math.round(w.hero.x)}`;

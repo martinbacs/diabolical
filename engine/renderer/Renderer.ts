@@ -8,7 +8,6 @@ import { type Look } from './settings';
 import { Timer } from './Timer';
 import { PickedPass, type Picked } from './Picked';
 import { Air, type Stir } from './Air';
-import { Day } from './Day';
 import { Blazes, type Blaze } from './Blazes';
 import { Bits, type Shred } from './Bits';
 import { WoundMaps, type Wave, type Wound } from './Wounds';
@@ -39,9 +38,6 @@ import orbitF from '../shaders/passes/orbit.glsl';
 import shadeF from '../shaders/passes/shade.glsl';
 import shardV from '../shaders/passes/shard.vert.glsl';
 import shardF from '../shaders/passes/shard.frag.glsl';
-import stoneV from '../shaders/passes/breach.vert.glsl';
-import stoneF from '../shaders/passes/breach.frag.glsl';
-import breachF from '../shaders/passes/breach.glsl';
 import { STRIDE, shatter } from './shards';
 import { Softs } from './Softs';
 import dustV from '../shaders/passes/dust.vert.glsl';
@@ -241,8 +237,6 @@ export interface Frame {
   };
   /** The picture breaks. */
   shards?: Shards;
-  /** The far wall comes apart round a hole. */
-  breach?: Breach;
 }
 /** A great moment: it lights the real surfaces for a while, see game/omens.ts. at, to: on the stage; hot: what burns here; k, m: what they mean is told in each shader. */
 export interface Omen {
@@ -263,17 +257,6 @@ export interface Shards {
   power: number;
   cam: [number, number, number, number];
   kept: boolean;
-}
-/** The far wall comes loose stone by stone, from a hole outwards, and flies off into what is behind it. t: now; when: ten pairs, how far from the hole at which second; hole: on the stage; in: how far the viewer has gone in; rays: how strong the light falls in past the stones; glow: its colour. sky: what is behind it, painted. Without it the stones carry the last picture that had one, in front of what is drawn now, as far as kept says, 0..1. */
-export interface Breach {
-  t: number;
-  when: number[];
-  hole: [number, number];
-  in: number;
-  rays: number;
-  glow: number[];
-  kept: number;
-  sky?: { turn: number[]; lens: number; sun: number[]; size: number; east: number; time: number; colours: Colours };
 }
 /** x, y: how far the camera has moved, in stage units; far: how far away it stands; roll in radians; pivot: what stays where it is; zoom: 2 is twice as near; at: the middle of the picture; relief: deepens the creature. */
 export interface Orbit {
@@ -377,13 +360,11 @@ export class Renderer {
   private burstAt = 0;
   private slabs!: WebGLVertexArrayObject;
   private corners = 0;
-  private stones: { v: WebGLVertexArrayObject; n: number } | null = null;
   private carvings!: Carvings;
   private sprites!: Sprites;
   private parallel: any = null;
   private fence: WebGLSync | null = null;
   private deep: Deep | null = null;
-  private day: Day | null = null;
   private place = '';
   private loaded = '';
   private flip = false;
@@ -435,8 +416,6 @@ export class Renderer {
       orbit: P('orbit', orbitF),
       shade: P('shade', shadeF),
       shard: P('shard', shardF, shardV),
-      stone: P('breach stones', stoneF, stoneV),
-      breach: P('breach', '#define STORM\n' + breachF),
       dust: P('dust', dustF, dustV),
       down: P('down', downF),
       up: P('up', upF),
@@ -716,22 +695,6 @@ export class Renderer {
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.burst);
   }
   /** Copies one picture into another of any size. */
-  private wall() {
-    if (!this.stones) {
-      const { gl } = this,
-        d = shatter(300, 330, 190, 4, 2),
-        v = gl.createVertexArray()!;
-      gl.bindVertexArray(v);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
-      for (let i = 0; i < 3; i++) {
-        gl.enableVertexAttribArray(i);
-        gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16);
-      }
-      this.stones = { v, n: d.length / STRIDE };
-    }
-    return this.stones;
-  }
   private copy(from: Target, to: Target) {
     const { gl } = this;
     to.bind();
@@ -1179,27 +1142,6 @@ export class Renderer {
       );
       [t.comp, t.calm] = [t.calm, t.comp];
     }
-    if (f.scene?.day) {
-      const d = (this.day ??= new Day(gl));
-      t.calm.size(...L(D));
-      d.draw(
-        f.scene,
-        f.scene.day,
-        this.deep!,
-        this.quad,
-        {
-          time: T,
-          view,
-          lines: Math.round(Math.min(s.worldRes, D)),
-          grid: s.worldRes,
-          world: W.tex,
-          hero: H.tex,
-          picture: t.comp.tex[0],
-        },
-        t.calm,
-      );
-      [t.comp, t.calm] = [t.calm, t.comp];
-    } else this.day?.rest();
     if (f.sea && f.scene) {
       const q = f.sea,
         c = f.scene,
@@ -1483,59 +1425,7 @@ export class Renderer {
       tri();
       img = t.nuke;
     }
-    if (f.breach) {
-      const q = f.breach,
-        [, , hw, hh] = this.base;
-      if (q.sky) {
-        t.whole.size(...L(Math.min(D, 720)));
-        this.copy(img, t.whole);
-      }
-      const on = { uHole: q.hole, uHalf: [hw, hh], uGlow: q.glow };
-      t.shards.size(...L(D)).clear();
-      gl.enable(gl.DEPTH_TEST);
-      const g = this.wall();
-      gl.bindVertexArray(g.v);
-      p.stone.use({
-        ...on,
-        uPic: t.whole.tex[0],
-        uH0: H.tex[0],
-        uHim: q.sky ? 1 : 0,
-        uWhen: q.when,
-        uT: q.t,
-        uIn: q.in,
-      });
-      gl.drawArrays(gl.TRIANGLES, 0, g.n);
-      gl.disable(gl.DEPTH_TEST);
-      gl.bindVertexArray(this.quad);
-      t.bend.size(...L(D)).bind();
-      const k = q.sky,
-        K = k?.colours ?? C,
-        c = f.scene;
-      p.breach.use({
-        ...on,
-        uC: img.tex[0],
-        uPic: t.whole.tex[0],
-        uStones: t.shards.tex[0],
-        uH0: H.tex[0],
-        uView: this.base,
-        uSkyCam: k?.turn ?? c?.turn ?? FLAT,
-        uSkyLens: k
-          ? [k.lens * asp, k.lens, k.east, k.size]
-          : c
-            ? [c.lens * asp, c.lens, c.eye[0], c.sunSize]
-            : [1, 1, 0, 0.1],
-        uSun: k?.sun ?? c?.sun ?? [0, 0, -1],
-        uLook: [0, 0],
-        uHazeIn: K.hazeIn,
-        uHazeOut: K.hazeOut,
-        uVeinB: K.veinB,
-        uT: k?.time ?? T,
-        uKept: k ? 0 : Math.max(0.001, q.kept),
-        uRays: q.rays,
-      });
-      tri();
-      img = t.bend;
-    } else if (f.shards) {
+    if (f.shards) {
       const q = f.shards,
         wide = this.base;
       if (!q.kept) {

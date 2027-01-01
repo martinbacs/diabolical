@@ -1,13 +1,21 @@
 // The way out of the hall. Something outside has felt him: it lays itself over the window, finger by finger, and closes. The hall breaks, and the
 // air takes him with it. Only looks and sounds until it takes hold of him; game/colossus/Cast.ts goes on from the very same picture.
-import { swing, type Frame, type Light, type Shards } from '../../engine/renderer/Renderer';
+import { swing, type Frame, type Light, type Orbit, type Shards } from '../../engine/renderer/Renderer';
 import { clamp, ease, type Event } from '../combat';
+import { THEMES, lin } from '../levels/themes';
 import type { Keys } from '../player/Hero';
-import { SUN } from '../colossus/giant';
-import { Camera, T } from '../colossus/space';
-import { swell, view } from '../colossus/Cast';
-import { BREACH, COVER, CRACKS, DARK, END, GLOW, HOLE, IN, LEAN, breach, eye, seen, shards } from './Hole';
-export { BREACH, CRACKS, DARK, END, GAP } from './Hole';
+/** Seconds: it begins to cover the window, has covered it, the walls give, the window breaks and draws him in, everything bursts. */
+export const COVER = 0.5,
+  DARK = 2.5,
+  CRACKS = [3.3, 3.95, 4.45],
+  BREACH = 4.9,
+  END = 5.95;
+/** The light behind the walls: the black sun's. The same in the hall and outside. */
+export const GLOW = lin(THEMES.giant.key).map((c, i) => c * 0.3 + [0.85, 0.22, 0.05][i]);
+/** Where the hole is, and how far in the viewer has gone when it bursts. */
+export const HOLE: [number, number] = [0, 126];
+export const LEAN = 0.16,
+  IN = 34;
 const { exp, sin, max, min } = Math;
 export const SOUNDS: [number, string, number][] = [
   [0, 'giantGroan', 0.28],
@@ -123,8 +131,8 @@ export class Fist {
         at: [...swing(o, HOLE[0], HOLE[1], 0), 30],
         range: 90 + crack * 0.8,
         color: GLOW,
-        k: 0.4 + crack / 260 + 0.5 * burst,
-        air: 0.05 + 0.06 * burst,
+        k: 0.5 + crack / 130 + 1.5 * burst,
+        air: 0.08 + 0.3 * burst,
       });
     }
     const jolt = this.still(t);
@@ -142,8 +150,7 @@ export class Fist {
       outside: { k: shut, tilt: 0.12 - lean * 0.4, squeeze: ease((t - CRACKS[0]) / 1.4) },
       focus: swing(o, ...f.focus, 60),
       shake: [f.shake![0] + jolt * sin(t * 91), f.shake![1] + jolt * 0.6 * sin(t * 73 + 1)],
-      fade: max(f.fade ?? 0, 0),
-      ...(t > CRACKS[0] - 0.5 ? { breach: breach(t, hole, behind()) } : {}),
+      fade: max(f.fade ?? 0, 0) || -0.85 * ease((t - END + 0.12) / 0.12),
       ...(crack > 0
         ? {
             shards: {
@@ -168,16 +175,33 @@ export class Fist {
     return j + (t > CRACKS[0] ? 0.7 : 0) + 2.2 * ease((t - BREACH) / 0.8);
   }
 }
-/** What the camera outside sees first. */
-const behind = () => {
-  const c = new Camera(),
-    v = view(0);
-  c.aim(v.spot, v.shot, 16 / 9);
-  return {
-    turn: [...c.right, ...c.up, ...c.back],
-    lens: T,
-    sun: SUN as unknown as number[],
-    size: swell(0),
-    east: c.eye[0],
-  };
+/** The viewer, with the hall leaning. */
+const eye = (lean: number, t: number): Orbit => ({
+  x: 0,
+  y: 0,
+  far: 520,
+  roll: lean,
+  pivot: [0, 100, 0],
+  zoom: 1 + 0.07 * ease(t / DARK) + 0.13 * ease(lean / LEAN),
+  at: [0, 108],
+  relief: 1,
+});
+/** Where the hole is in the picture. */
+const seen = (o: Orbit): [number, number] => {
+  const [x, y] = swing(o, HOLE[0], HOLE[1], 0);
+  return [(x - o.at[0]) * o.zoom, 108 + (y - o.at[1]) * o.zoom];
 };
+/** The last picture's hole, and how large he is in it. */
+export const GAP = seen(eye(LEAN, END)),
+  SMALL = eye(LEAN, END).zoom / 2.45;
+/** The slabs t seconds after the burst. */
+export const shards = (t: number): Shards => ({
+  reach: 999,
+  heave: 1.1,
+  t,
+  hole: GAP,
+  glow: GLOW,
+  power: 1.4,
+  cam: [0, 0, IN, 0],
+  kept: t > 0,
+});

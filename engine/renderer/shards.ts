@@ -25,7 +25,7 @@ const rnd = (i: number) => {
   return v - Math.floor(v);
 };
 /** Stone doesn't break straight: the same crooked line from either side. */
-function crooked(p: P, q: P, deep: number): P[] {
+function crooked(p: P, q: P, deep = 3): P[] {
   const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
   if (!deep || l < 5) return [p];
   const key = Math.round((p[0] + q[0]) * 20) * 7 + Math.round((p[1] + q[1]) * 20) * 13,
@@ -38,10 +38,10 @@ function crooked(p: P, q: P, deep: number): P[] {
 /** Every number of floats a corner has: see shard.vert.glsl. */
 export const STRIDE = 12;
 /** half: how far it reaches to the sides and up and down from its middle. */
-export function shatter(count = 150, wide = 330, high = 190, first = 9, deep = 3): Float32Array {
+export function shatter(count = 150, wide = 330, high = 190): Float32Array {
   const seeds: P[] = Array.from({ length: count }, (_, i) => {
       const a = i * 2.39996 + rnd(i) * 0.7,
-        r = first + 340 * ((i + 0.4) / count) ** 1.15;
+        r = 9 + 340 * ((i + 0.4) / count) ** 1.15;
       return [Math.cos(a) * r, Math.sin(a) * r * 0.72];
     }),
     out: number[] = [];
@@ -61,7 +61,7 @@ export function shatter(count = 150, wide = 330, high = 190, first = 9, deep = 3
       (Math.abs(p[1]) > high - 0.01 && Math.abs(q[1] - p[1]) < 0.01);
     cell = cell.flatMap((p, k) => {
       const q = cell[(k + 1) % cell.length];
-      return border(p, q) ? [p] : crooked(p, q, deep);
+      return border(p, q) ? [p] : crooked(p, q);
     });
     const c = cell.reduce((m, p) => [m[0] + p[0] / cell.length, m[1] + p[1] / cell.length], [0, 0]),
       R = Math.max(...cell.map(p => Math.hypot(p[0] - c[0], p[1] - c[1]))),

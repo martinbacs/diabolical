@@ -128,12 +128,10 @@ export class Target {
   tex: WebGLTexture[] = [];
   private fb: WebGLFramebuffer;
   private rb: WebGLRenderbuffer | null = null;
-  /** How far away everything is, for a target whose depth is kept to be read. */
-  depth: WebGLTexture | null = null;
   constructor(
     private gl: GL,
     private formats: number[],
-    private deep: boolean | 'kept' = false,
+    private depth = false,
   ) {
     this.fb = gl.createFramebuffer()!;
   }
@@ -155,14 +153,7 @@ export class Target {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
       return t;
     });
-    if (this.deep === 'kept') {
-      this.depth = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, this.depth);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
-      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
-      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depth, 0);
-    } else if (this.deep) {
+    if (this.depth) {
       this.rb = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, this.rb);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
@@ -186,7 +177,7 @@ export class Target {
     const { gl } = this;
     this.bind();
     this.formats.forEach((_, i) => gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]));
-    if (this.deep) gl.clearBufferfv(gl.DEPTH, 0, [1]);
+    if (this.depth) gl.clearBufferfv(gl.DEPTH, 0, [1]);
     return this;
   }
   dispose(all = true) {
@@ -194,8 +185,6 @@ export class Target {
     this.tex = [];
     if (this.rb) this.gl.deleteRenderbuffer(this.rb);
     this.rb = null;
-    if (this.depth) this.gl.deleteTexture(this.depth);
-    this.depth = null;
     if (all) this.gl.deleteFramebuffer(this.fb);
   }
   get res(): [number, number] {
