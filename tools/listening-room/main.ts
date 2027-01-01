@@ -4,9 +4,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text: string, run: () => void, cls = '') => { const b = make('button', text, cls); b.type = 'button'; b.onclick = run; return b; };
 
-const ABOUT: Record<TrackName, string> = { zone: 'The road', boss: 'The bosses', gates: 'Third zone' };
-const PLACES: [number, string][] = [[0, 'Intro'], [4, 'In step'], [8, 'Apart'], [12, 'Fuller']];
-let current: TrackName | null = null; const rows = {} as Record<TrackName, { go: HTMLButtonElement; canvas: HTMLCanvasElement; shape: number[]; bars: number }>;
+const ABOUT: Record<TrackName, string> = { zone: 'The road', boss: 'The bosses', gates: 'Act 3' };
+const PLACES: [number, string][] = [[0, 'Intro'], [4, 'Drums'], [20, 'Second verse'], [44, 'Bare'], [52, 'Full']];
+let current: TrackName | null = null, near = false; const rows = {} as Record<TrackName, { go: HTMLButtonElement; canvas: HTMLCanvasElement; shape: number[]; bars: number }>;
 
 async function play(name: TrackName, bar = 0) {
   void audio.unlock(); const row = rows[name], other = current !== name;
@@ -24,10 +24,11 @@ for (const name of Object.keys(TRACKS) as TrackName[]) {
   canvas.onclick = e => { const r = canvas.getBoundingClientRect(); void play(name, Math.floor((e.clientX - r.left) / r.width * bars)); };
   top.append(go, make('h2', t.name), make('p', `${ABOUT[name]}, ${t.bpm} beats a minute`), jumps); box.append(top, canvas, marks); $('tracks').append(box); rows[name] = { go, canvas, shape: t.shape.match(/../g)!.map(v => Number(v) / 99), bars };
   for (const [bar, label] of PLACES) { const m = make('span', label); m.style.left = `${bar / bars * 100}%`; if (bar) marks.append(m); }
+  if (name === 'zone') { const mobs = button('Mobs', () => { const on = mobs.getAttribute('aria-pressed') !== 'true'; mobs.setAttribute('aria-pressed', String(on)); near = on; }); mobs.setAttribute('aria-pressed', 'false'); jumps.append(mobs); }
   if (name === 'gates') { const look = button('Look', () => { const on = look.getAttribute('aria-pressed') !== 'true'; look.setAttribute('aria-pressed', String(on)); audio.gaze(on ? 1 : 0); }); look.setAttribute('aria-pressed', 'false'); jumps.append(look); }
 }
 function draw() {
-  requestAnimationFrame(draw); const w = audio.engine?.where();
+  requestAnimationFrame(draw); audio.heat(near); const w = audio.engine?.where();
   for (const k in rows) {
     const { canvas, shape, bars } = rows[k as TrackName], d = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth * d | 0, H = canvas.clientHeight * d | 0, on = current === k && w?.id === k, at = on ? w!.bar / bars : -1, key = `${W},${H},${at < 0 ? -1 : at * W | 0}`; if (canvas.dataset.key === key || !W) continue; canvas.dataset.key = key;
     canvas.width = W; canvas.height = H; const g = canvas.getContext('2d')!, n = Math.min(240, W / (3 * d) | 0), s = W / n;

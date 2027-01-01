@@ -168,9 +168,9 @@ It covers the host element, frees its graphics memory when it ends, and never bl
 | `assets/carvings` | Finished sculptures, made by `tools/bake` |
 | `tools/visual-laboratory` | The laboratory: `state.ts` (values, undo, mutate, text), `presets.ts`, `main.ts` (page) |
 | `engine/audio` | The sound system: buses, voices, places, music that changes on a bar line |
-| `game/audio` | Which sounds and tracks exist, and their rules. `tracks.json` is written by the render |
+| `game/audio` | Which sounds and tracks exist, and their rules. `tracks.json` is the music's timing, written by `combat.py` |
 | `assets/audio` | Finished music and sounds, made by `tools/audio` |
-| `tools/audio` | The synthesiser, the scores and the sound recipes. Development only, never shipped |
+| `tools/audio` | The synthesiser, the sound recipes and the tool that prepares the music. Development only, never shipped |
 | `tools/listening-room` | The page `/sound.html`: every track and sound on a button |
 | `tests` | Automatic tests, and test pages for the browser |
 
@@ -186,11 +186,16 @@ Creatures and architecture are 3D shapes carved once, in development, into norma
 
 ## Sound
 
-All music and nearly all effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. For now one tune, "Two Gates" in `gates.ts`, plays through the whole game: at 100 beats a minute in the third zone, 108 on the road (`zone.ts`) and 114 for the bosses (`boss.ts`). Those speeds are also the clock of the lungs and of every boss attack, so a new track either keeps its speed or changes the fights. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`). Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A boss track may have the sections `intro` and `phase1` to `phase3`, which follow the fight.
+Nearly all effects are original and made by code in `tools/audio`: oscillators, ladder filters and effects written from scratch, in plain TypeScript.
+
+The music is one song, "Combat Ready", which the user made with Suno. It was made on Suno's free plan, so it may only be used while the game earns nothing: replace it before any sale or advertising. `tools/audio/combat.py` turns its ten parts (not in the repository, 250 MB) into three layers, `bass`, `drums` and `tune`, which the game plays on top of each other. On the empty road there is only bass and a little tune, the drums come in on the beat when there is something to fight, and bosses and act 3 get everything (`MIX` in `GameAudio.ts`).
+
+The same files play at three speeds: 108 beats a minute on the road, 114 for the bosses, where they have their own pitch, and 100 in act 3, a little deeper. Those speeds (`bpm` in `tracks.json`) are also the clock of the lungs and of every boss attack, so a new song either keeps them or changes the fights. Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A track may have a section for each boss phase after its intro; `phase` goes there.
 
 ```
-npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
-npm run audio -- zone      # only what you name: zone, boss, gates, ambience, sounds, or one sound such as shot
+npm run audio              # makes every effect again, needs Node 22.18 and ffmpeg
+npm run audio -- shot      # only what you name: ambience, sounds, or one sound such as shot
+python3 tools/audio/combat.py <folder>   # the music, from its parts
 ```
 
 `/sound.html` is the listening room. Its fight button plays shots, hits and attacks over the music, to judge the balance.
@@ -205,12 +210,13 @@ audio.play('shot', x);           // the names are in game/audio/GameAudio.ts
 audio.music('zone');             // or 'boss', or null for silence
 audio.rest();                    // a silence; the music runs on underneath until the next audio.music
 audio.phase(1);                  // boss phase 0, 1 or 2, for a track that has a section for each
-audio.gaze(1);                   // third zone, every drawn frame: 1 while he looks at something, 0 when not
+audio.heat(true);                // every drawn frame: is there something to fight? Brings in the drums on the road
+audio.gaze(1);                   // act 3, every drawn frame: 1 for sharp music, 0 for blurred
 ```
 
-- The third zone's track, `gates.ts`, exists twice, bar for bar the same: sharp, and blurred as if nobody were looking. The engine plays both and fades between them with `gaze`.
+- In act 3 the song sounds as if through a wall until the fight begins: a filter that `gaze` opens.
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
-- Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
+- Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts`, measured in LUFS, and the music is set to -13.4 LUFS.
 - Monsters are made `smooth` (`sounds.ts`): the same recipes with their noise left in, but the bass can't tear the noise, and `calm` takes out the fastest flutter. His own steps and guns, the nuke, the places and the menus are listed in `AS_THEY_WERE` and keep their grit. Never swap the noise in a crack for short clean tones: it turns into water.
 - The small monster's death and act 3's cattle are real CC0 recordings, slowed down (`recorded.ts`; origins in `recordings/SOURCES.md`).
 - What lands harder than -16 is eased when it is made (`ease` in `sounds.ts`): a third of the excess comes off, half its edge above 1500 Hz, and most of what lies under 50 Hz. What repeats fast is `lean`: nothing under about 60 Hz. The nuke is marked `keep` and stays as made.
