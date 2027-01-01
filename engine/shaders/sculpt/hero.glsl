@@ -56,14 +56,14 @@ vec2 head(vec3 p){vec3 q=loc(p,2,6);if(length(q)>9.)return vec2(length(q)-7.,1);
  // hooked eye-slits that run down into the cheeks
  float e=max(abs(q.y-.55-.42*az+.1*(q.x-2.))-.42,-(q.x-.2)),k=max(max(abs(az-1.15+.28*(q.y+.6))-.27,abs(q.y+.7)-1.15),-(q.x-.8));e=min(e,k);h=max(h,-max(e,-(h+.85)));r=V(r,h*.85,q,0.);
  return U(r,vec2(min(ell(q-vec3(.75,.5,0),vec3(2.3,1.25,2.05)),ell(q-vec3(1.45,-.9,0),vec3(1.7,1.5,1.35))),GLOW));}
-vec2 gun(vec3 p,int o){vec3 q=loc(p,o,9);float bd=rbox(q-vec3(6,1,0),vec3(18,4.5,3),1.);if(bd>2.5)return vec2(bd,5);float open=J[25].y;
- // grown, not built: a long husk that narrows to a throat of light
- float b=smin(ell(q-vec3(1.2,1.4,0),vec3(7.2,1.95,1.35)),cone(q,vec3(3.,1.8,0),vec3(14.6,1.9,0),1.4,.95),.8);b=min(b,rbox(q-vec3(-.4,-.9,0),vec3(.65,1.5,.6),.3));b=smin(b,cone(q,vec3(-3.,1.2,0),vec3(-9.2,.5,0),1.15,.75),.6);b=smin(b,cone(q,vec3(5.,.4,0),vec3(11.4,.2,0),.8,.55),.5);b=min(b,cone(q,vec3(-1.5,3.1,0),vec3(5.,3.3,0),.35,.2));
+vec2 gun(vec3 p,int o){vec3 q=loc(p,o,9);float bd=rbox(q-vec3(3.5,1,0),vec3(13.5,4.5,3),1.);if(bd>2.5)return vec2(bd,5);float open=J[25].y;
+ // grown, not built, and short, so that he can turn it on what stands right before him: a husk that narrows to a throat of light
+ float b=smin(ell(q-vec3(.8,1.4,0),vec3(5.8,1.95,1.35)),cone(q,vec3(2.,1.8,0),vec3(8.8,1.9,0),1.4,.95),.8);b=min(b,rbox(q-vec3(-.4,-.9,0),vec3(.65,1.5,.6),.3));b=smin(b,cone(q,vec3(-3.,1.2,0),vec3(-7.2,.6,0),1.15,.75),.6);b=smin(b,cone(q,vec3(3.4,.4,0),vec3(7.4,.2,0),.8,.55),.5);b=min(b,cone(q,vec3(-1.5,3.1,0),vec3(3.4,3.3,0),.35,.2));
  vec2 r=vec2(b*.9,GUN);
  // three slats of light down the barrel
- for(int k=0;k<3;k++){float x=5.2+float(k)*3.;r=U(r,vec2(rbox(q-vec3(x,1.85,-1.05+float(k)*.12),vec3(1.05,.32,.35),.12),GLOW));}
- for(int k=0;k<2;k++){float s=k==0?1.:-1.;vec3 m=vec3(14.2,1.9,0);r=U(r,vec2(min(cone(q,m+vec3(-.6,s*.6,0),m+vec3(2.6,s*(1.45+open*.8),0),.8,.6),cone(q,m+vec3(2.6,s*(1.45+open*.8),0),m+vec3(5.6,s*(.5+open*1.5),0),.6,.08)),GUN));}
- return U(r,vec2(length(q-vec3(16.6,1.9,0))-.95-open*.7,GLOW));}
+ for(int k=0;k<3;k++){float x=3.2+float(k)*2.1;r=U(r,vec2(rbox(q-vec3(x,1.85,-1.05+float(k)*.12),vec3(.75,.32,.35),.12),GLOW));}
+ for(int k=0;k<2;k++){float s=k==0?1.:-1.;vec3 m=vec3(8.4,1.9,0);r=U(r,vec2(min(cone(q,m+vec3(-.6,s*.6,0),m+vec3(2.6,s*(1.45+open*.8),0),.8,.6),cone(q,m+vec3(2.6,s*(1.45+open*.8),0),m+vec3(5.6,s*(.5+open*1.5),0),.6,.08)),GUN));}
+ return U(r,vec2(length(q-vec3(10.8,1.9,0))-.95-open*.7,GLOW));}
 vec2 body(vec3 p){vec2 r=vec2(1e3,0);PD=1e3;
  if(uLegs>0.){r=U(r,leg(p,4,-1.));r=U(r,leg(p,8,1.));r=U(r,pelvis(p));}
  // uTorso: 1 everything above the hips, 2 without the near arm, 3 only the near arm and the rifle
