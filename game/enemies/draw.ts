@@ -1,9 +1,9 @@
 // How the Saint's children move. Reads their rules, never changes them. x is already shifted to the stage.
 import type { Piece } from '../../engine/renderer/Renderer';
-import type { Limbs, V } from '../player/Limbs'; import type { Foe } from './Brood'; import { ease } from '../combat'; import { LEVELS, type Level } from '../combat'; import { BEARER, SMALL } from './Brood';
+import type { Limbs, V } from '../player/Limbs'; import type { Foe } from './Brood'; import { ease } from '../combat'; import { LEVELS, type Level } from '../combat'; import { BEARER, MATRON, SMALL, reared } from './Brood';
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math;
-type Put = (piece: string, x: number, y: number, angle: number, z: number, mirror?: number, scale?: number, flail?: number) => void;
-/** keen: see Piece. */ export const putter = (out: Piece[], keen = 0): Put => (piece, x, y, angle, z, mirror = 1, scale = 15, flail = 0) => { out.push({ piece, x, y, angle, z, mirror, scale, flail, keen }); };
+type Put = (piece: string, x: number, y: number, angle: number, z: number, mirror?: number, scale?: number, flail?: number, quick?: Piece['quick']) => void;
+/** keen: see Piece. */ export const putter = (out: Piece[], keen = 0): Put => (piece, x, y, angle, z, mirror = 1, scale = 15, flail = 0, quick) => { out.push({ piece, x, y, angle, z, mirror, scale, flail, keen: quick ? .4 * keen : keen, quick }); };
 /** Two bones from a joint to a palm. bend picks which way the elbow goes. */
 export function arm(put: Put, x: number, y: number, tx: number, ty: number, S: number, bend: number, z: number, names = ['thigh', 'claw']) {
   const L1 = 1.6 * S, L2 = 1.5 * S, D = min(hypot(tx - x, ty - y), L1 + L2 - .2), a = Math.acos(max(-1, min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D || 1)))), u = atan2(ty - y, tx - x) + a * bend, ex = x + cos(u) * L1, ey = y + sin(u) * L1;
@@ -11,7 +11,7 @@ export function arm(put: Put, x: number, y: number, tx: number, ty: number, S: n
 }
 /** How large the Saint's children are, against how they were first carved. The rules in Brood.ts know the same number. */
 export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, place: Put, limb: Limbs) {
-  const X0 = f.x + ox, Y0 = G + f.y, K = SMALL, put: Put = (piece, x, y, a, z, m, s = 15, fl) => place(piece, X0 + (x - X0) * K, Y0 + (y - Y0) * K, a, z, m, s * K, fl), at = (v: V): V => [X0 + (v[0] - X0) * K, Y0 + (v[1] - Y0) * K, v[2]], limbs = { part: (a: V, ra: number, b: V, rb: number, mat: number, rings = 0, glow = 0) => limb.part(at(a), ra * K, at(b), rb * K, mat, rings, glow) };
+  const X0 = f.x + ox, Y0 = G + f.y, K = SMALL, put: Put = (piece, x, y, a, z, m, s = 15, fl, q) => place(piece, X0 + (x - X0) * K, Y0 + (y - Y0) * K, a, z, m, s * K, fl, q), at = (v: V): V => [X0 + (v[0] - X0) * K, Y0 + (v[1] - Y0) * K, v[2]], limbs = { part: (a: V, ra: number, b: V, rb: number, mat: number, rings = 0, glow = 0) => limb.part(at(a), ra * K, at(b), rb * K, mat, rings, glow) };
   const x = f.x + ox, y = G + f.y, d = f.dir, W = LEVELS[level].warn, hurt = f.pain * sin(t * 70) * 1.6;
   if (f.kind === 'husk') {
     const air = !f.ground, coil = f.mode === 'coil' ? ease(f.t / (.34 * W)) : 0, ph = f.x * d / (9.5 * K), bob = air ? 0 : abs(sin(ph)) * 2.2, bx = x + hurt - d * coil * 5, by = y + 20 + bob - coil * 7, tilt = air ? max(-.5, min(.6, f.vy / 420)) : coil * .22 + sin(ph) * .07;
@@ -32,6 +32,12 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
     // Its arms hang, and grab its own knees when it leans back.
     for (const s of [-1, 1]) arm(put, X + d * 3 * s, by + 8, X + d * (7 + 3 * s + whip * 9 - back * 3), y + 11 + 2 * sin(t * 3 + s) + whip * 12, 4.6, -d, s > 0 ? 48 : 28);
     put('husk', X, by, lean * d, 38, d, 17);
+  } else if (f.kind === 'matron') {
+    // All hands and ribs, and the womb they guard hangs between them: wet, brown and knotted, the one soft thing on her.
+    const up = reared(f, level), fell = f.mode === 'spent' ? 1 - ease((f.t - .35) / .5) : 0, squat = f.mode === 'bear' ? ease(f.t / (MATRON.bear * W)) : 0, ph = f.x * d / 15, go = f.vx ? 1 : 0, rock = sin(t * 1.7 + f.id) * .03 + go * sin(ph) * .05, X = x + hurt - d * up * 9 + d * fell * 5, by = y + 45 + sin(t * 1.7 + f.id) * 1.2 + go * abs(cos(ph)) * 1.5 + up * 15 - fell * 10 - squat * 8;
+    for (const [k, off, z] of [[0, 15, 26], [1, -19, 27], [2, 21, 48], [3, -13, 49]]) { const q = ph + [0, PI * .9, PI, PI * 1.9][k], front = off > 0, lift = front ? up : 0, hx = X + d * off * .62, hy = by - 4 + (front ? up * 10 : -up * 4), fx = x + d * (off * 1.35 + go * sin(q) * 8 + lift * 16 + (front ? fell * (MATRON.reach / K - off * 1.35 + (k ? 5 : -5)) : 0)), fy = y + 4 + go * max(0, cos(q)) * 6 + lift * (66 + (k ? 6 : 0)); arm(put, hx, hy, fx, fy, 12.6, (front ? 1 : -1) * d, z); }
+    const womb = 18 * (1 + sin(t * 2.3 + f.id) * .025 + squat * .1 * (1 + .5 * sin(t * 30))), wy = y + (MATRON.womb + MATRON.up * up) / K; put('cocoon', x - d * 3.6 + hurt, wy + womb * .95, sin(t * 1.3) * .05 + d * up * .16, 40, 1, womb, 0, [0, -1, 4.2, .72 + .1 * up]);
+    put('husk', X, by, (up * .62 - fell * .2 + rock - .06) * d, 38, d, 23);
   } else {
     const tear = f.mode === 'tear' ? f.t / (.6 * W) : 0, a = sin(t * 1.1 + f.id) * .07 + sin(t * 47) * .09 * tear, S = 20 * (1 + tear * .16 + sin(t * 2.6 + f.id) * .02), top = y + (226 - y) / K;
     const X = x + hurt; limbs.part([X - sin(a) * (top - y), top, 24], 1.5, [X, y + 5, 26], 1.2, 1, 9); put('cocoon', X, y, a, 34, 1, S);
