@@ -4,11 +4,11 @@ in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uFlow;uniform float uT;u
 #include "../common/noise.glsl"
 #include "./hers.glsl"
 uniform vec3 uEye;uniform vec4 uLane;/* where her harp has its middle, how its first strands run, how much of it is there */uniform vec2 uKey[6];/* three notes one way and three across: how tight, how hard it strikes */
-// Her harp. A strand lies still, then trembles as wide as it will strike, and when it snaps it stands up as a curtain of light as high as he could jump. It is looked at from three heights, along the way to the eye.
-vec3 harp(vec2 P){vec3 c=vec3(0.),hit=c;float far=exp(-dot(P-uHero.xy,P-uHero.xy)/52000.);for(int d=0;d<2;d++)for(int j=0;j<3;j++){float h=float(j)*17.,a=uLane.z+float(d)*1.5707963;vec2 q=mix(P,uEye.xz,h/uEye.y)-uLane.xy;float s=(q.x*cos(a)-q.y*sin(a))/42.,i=floor(s+.5),off=(s-i)*42.,u=q.x*sin(a)+q.y*cos(a),n=mod(i,3.);vec2 K=uKey[d*3+int(n+.5)];float px=max(fwidth(q.x),fwidth(q.y)),w=max(.55,px*.8);
-  if(j==0){float A=19.*pow(K.x,1.25),b=A*sin(u*.045+i*1.7)*sin(uT*47.+i*2.1),l=abs(off-b),in1=smoothstep(A+1.2,A-1.2,abs(off)),lip=exp(-pow((abs(off)-A)/1.7,2.))*step(.02,K.x);c+=vec3(.88,.80,.76)*(w*w/(l*l+w*w)*(.030+.60*K.x)+in1*K.x*K.x*.050+lip*.20*K.x*K.x);}
-  if(K.y>0.){float e=abs(off),in1=smoothstep(20.,18.5,e);vec3 v=K.y*(j==0?uRose*(in1*.16+.95*exp(-pow((e-18.6)/1.5,2.)))+vec3(1.,.82,.86)*1.1*exp(-pow(off/1.3,2.)):uRose*in1*(.10-.04*float(j)));hit=max(hit,v);}}
- return (c+hit)*far*uLane.w;}
+// Her harp. All the ground a strand will hit fills with light, brightest just before it snaps; what it spares stays black and still. Across ground between two strips nothing is drawn, so that what is dark is safe. When it snaps it also whips up, higher than he could jump.
+vec3 harp(vec2 P){vec3 c=vec3(0.);float far=exp(-dot(P-uHero.xy,P-uHero.xy)/90000.),tight=0.,hit=0.;for(int d=0;d<2;d++)for(int j=0;j<3;j++){float h=float(j)*15.,a=uLane.z+float(d)*1.5707963;vec2 q=mix(P,uEye.xz,h/uEye.y)-uLane.xy;float s=(q.x*cos(a)-q.y*sin(a))/56.,i=floor(s+.5),off=(s-i)*56.,u=q.x*sin(a)+q.y*cos(a),n=mod(i,3.),m=mod(i+sign(off),3.),px=max(fwidth(q.x),fwidth(q.y)),w=max(.6,px*.9);vec2 K=uKey[d*3+int(n+.5)];
+  if(j==0){vec2 G=mix(K,uKey[d*3+int(m+.5)],.5*smoothstep(28.-px*1.5,28.,abs(off)));float g=.72+.55*exp(-off*off/170.);tight=max(tight,g*(.16*smoothstep(0.,.10,G.x)+.84*G.x*G.x*G.x));hit=max(hit,g*G.y);float b=25.*K.x*sin(u*.040+i*1.7)*sin(uT*47.+i*2.1),l=abs(off-b);c+=vec3(.95,.84,.80)*w*w/(l*l+w*w)*(.10*smoothstep(0.,.08,K.x)+.45*K.x);}
+  c+=vec3(1.,.80,.86)*K.y*exp(-pow(off/(1.6-.4*float(j)),2.))*(1.-.3*float(j));}
+ return (c+uRose*(.42*tight+.72*hit)+vec3(1.,.5,.6)*.035*hit)*far*uLane.w;}
 // Her web in black space: one huge web near enough to be read, two more far below, all of silk that is nearly out. It is brighter where it runs square to the light, and a slow pulse goes out along it from the middle.
 vec3 blood(vec2 P,float e,vec2 bend){vec3 c=vec3(0.);for(int i=0;i<3;i++){float D=float[3](6.,170.,520.)[i],z=(uEye.y+D)/uEye.y,S=float[3](1.,2.3,4.6)[i],fi=float(i);vec2 p=uEye.xz+(P+bend-uEye.xz)*z;float T0=since(p)-D/300.,k=uWeb.z>0.?smoothstep(.7,3.,T0):0.;if(k<=0.)continue;
   float px=max(fwidth(p.x),fwidth(p.y)),far=float[3](1.,.30,.12)[i];vec2 hub=uWeb.xy+float[3](0.,150.,-330.)[i]*vec2(1.,-.7),to,way;float d=strand((p-hub)/S,fi+1.,to,way)*S,r=length(p-hub);
@@ -40,5 +40,5 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  // The strands of its web. They tremble before they tear.
  for(int i=0;i<4;i++){vec4 A=uStrand[i],Q=uTaut[i];if(Q.x<=0.)continue;vec2 D=A.zw-A.xy;float L=max(length(D),1.);D/=L;vec2 q=vP-A.xy;float u=dot(q,D),s=q.x*D.y-q.y*D.x,in1=smoothstep(0.,12.,u)*smoothstep(L,L-12.,u),b=Q.z*sin(u*.11-uT*46.)*sin(3.14159*clamp(u/L,0.,1.)),d=abs(s-b*(1.-Q.y)),w=max(.7,fwidth(s)*.8);
   c+=in1*Q.x*(mix(vec3(.88,.80,.76)*.75,vec3(1.,.86,.88),Q.y)*w/(d*d/w+w)+uRose*(.05*exp(-d/7.)*(1.-Q.y)+Q.y*(1.1*smoothstep(10.,4.,d)+.5*exp(-d/10.)))+vec3(1.,.8,.84)*Q.y*smoothstep(5.,1.,d));}
- if(uLane.w>0.)c=c*(1.-.62*uLane.w)+harp(vP);
+ if(uLane.w>0.)c=c*(1.-.90*uLane.w)+harp(vP);
  o=vec4(c*edge,1.);}
