@@ -245,6 +245,30 @@ export const CLIPS: Record<string, Clip> = {
       });
     }),
   },
+  // The same seen from the side: the wall is in front of him, his far arm and both feet are on it, and his near arm is free to aim behind him.
+  scale: {
+    part: 'ball',
+    poses: Array.from({ length: 8 }, (_, i) => {
+      const f = (i / 8) * 2 * PI,
+        u = sin(f),
+        c = cos(f);
+      return P({
+        hip: [-4.6 + 0.5 * c * c, 18.4 + 0.5 * u * u],
+        pelYaw: (16 + 7 * u) * D,
+        pelLean: -6 * D,
+        chestYaw: (12 - 9 * u) * D,
+        lean: (-9 + 3 * u) * D,
+        headYaw: 10 * D,
+        headTilt: 17 * D,
+        gun: false,
+        handF: [9.2, 10.5 + 5.4 * u, 3.4],
+        footN: [4.6 - 0.9 * max(0, c), 7.4 - 5.2 * u, 62 * D],
+        footF: [4.6 - 0.9 * max(0, -c), 7.4 + 5.2 * u, 62 * D],
+        bendN: 34 * D,
+        bendF: 34 * D,
+      });
+    }),
+  },
   hang: {
     part: 'ball',
     poses: Array.from({ length: 16 }, (_, i) => {
