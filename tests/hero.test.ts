@@ -197,7 +197,7 @@ it('keeps turning over while he shoots where he aims', () => {
       expect(s[1].mirror).toBe(-1);
     }
   }
-  expect(bodies.size).toBe(8);
+  expect(bodies.size).toBe(HERO.clips.ball[1]);
   expect(h.box[3]).toBe(7);
   for (const s of h.shots) {
     expect(s.vx).toBeLessThan(0);

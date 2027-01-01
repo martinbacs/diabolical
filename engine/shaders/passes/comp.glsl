@@ -159,18 +159,69 @@ vec3 shade(vec4 g0, vec4 g1, vec4 g2, vec2 p, float live, float k0) {
   c += uHurt * 0.35 * live * 0.5 * uFire * (1.0 - n.z);
   return c;
 }
-// A cold key that follows the player everywhere, so armour stays steel and bone stays bone in any place.
-vec3 heroLight(vec4 g0, vec4 g1, vec4 g2) {
-  vec3 n = vec3(g0.xy, sqrt(max(0.03, 1.0 - dot(g0.xy, g0.xy)))),
-    al = g1.rgb * g1.rgb,
-    L = normalize(vec3(-0.38, 0.74, 0.56));
-  float d = max(0.0, dot(n, L)),
-    s = pow(max(0.0, dot(n, normalize(L + vec3(0, 0, 1)))), 34.0) * g1.a;
-  d = mix(d, floor(d * 4.0 + 0.5) / 4.0, uCel);
-  return (1.0 - step(0.25, g2.x)) *
-  (al * (vec3(0.92, 1.0, 1.08) * d * 1.02 + vec3(0.07, 0.08, 0.14)) + vec3(0.8, 0.92, 1.0) * s * 0.42) *
-  (0.3 + 0.7 * g2.y) *
-  uHeroLight;
+// He, lit as the giants are: one clear light from the upper left that his own limbs block, a dark side, the light of the place from behind and mirrored in his black shell, and every fire near him.
+vec3 himself(vec4 g0, vec4 g1, vec4 g2, vec2 p) {
+  vec3 n = vec3(g0.xy, sqrt(max(0.02, 1.0 - dot(g0.xy, g0.xy))));
+  vec3 al = g1.rgb * g1.rgb,
+    V = vec3(0, 0, 1);
+  float gl = g1.a,
+    ao = g2.y,
+    em = g2.x;
+  float rough = mix(10.0, 60.0, gl * gl);
+  // the key, and what of him stands in its way
+  vec3 L = normalize(vec3(-0.5, 0.72, 0.48));
+  float open = 1.0;
+  vec2 cell = vec2(uRes.y / uGrid);
+  float unit = 2.0 * uView.w / uGrid;
+  for (int i = 1; i <= 9; i++) {
+    float far = float(i) * 1.15;
+    ivec2 q = ivec2(gl_FragCoord.xy + L.xy / length(L.xy) * far * cell);
+    vec4 t = texelFetch(uH0, q, 0);
+    float ray = g0.z + far * unit * L.z / length(L.xy) + 0.9;
+    if (t.a > 0.5) open = min(open, 1.0 - smoothstep(0.0, 1.6, t.z - ray) * (1.0 - smoothstep(9.0, 15.0, t.z - ray)));
+  }
+  float nl = dot(n, L),
+    d = smoothstep(0.08, 0.95, nl) * mix(0.1, 1.0, open);
+  d = mix(d, (floor(d * 6.0) + smoothstep(0.35, 0.65, fract(d * 6.0))) / 6.0, uCel);
+  float h = pow(max(0.0, dot(n, normalize(L + V))), rough) * open;
+  vec3 c = al * vec3(0.9, 1.0, 1.1) * d * 6.4 + vec3(0.86, 0.96, 1.06) * (h * 1.5 + 0.13 * pow(max(0.0, nl), 4.0) * open) * gl * gl;
+  // the place, as far as his shell can mirror it
+  vec3 near = uHazeIn / (0.06 + lum(uHazeIn)),
+    off = uHazeOut / (0.06 + lum(uHazeOut));
+  near = mix(vec3(lum(near)), near, 0.8);
+  float up = 2.0 * n.z * n.y,
+    fres = 0.05 + 0.95 * pow(1.0 - n.z, 3.0);
+  vec3 sky = mix(vec3(0.02), mix(near, off, smoothstep(0.1, 0.9, up)), smoothstep(-0.35, 0.15, up));
+  c += sky * (0.008 + 0.36 * fres) * gl * gl * (0.15 + 0.85 * ao) * 0.3;
+  c += al * (mix(off, near, 0.5) * 0.09 + 0.04) * (0.3 + 0.7 * ao);
+  // the light behind him draws his far side
+  vec2 w = uWin - p;
+  float back = max(0.0, dot(n.xy, normalize(w + vec2(0.01)))) * pow(1.0 - n.z, 1.5);
+  c += near * pow(back, 1.4) * (0.1 + 0.5 * gl) * 0.6;
+  for (int i = 0; i < 8; i++) {
+    if (uLC[i].w <= 0.0) continue;
+    vec3 l = uLP[i].xyz - vec3(p, g0.z);
+    float r = length(l),
+      a = max(0.0, 1.0 - r / uLP[i].w);
+    if (a <= 0.0) continue;
+    l /= r;
+    vec3 k = uLC[i].rgb * a * a;
+    // His own cold light falls on what is right beside it, and doesn't wash the black out of him.
+    k *= mix(1.0, 0.22, smoothstep(1.5, 4.0, k.b / (k.r + 1e-4)));
+    float f = max(0.0, (dot(n, l) + 0.1) / 1.1);
+    c += al * k * f * (0.35 + 0.65 * ao) * 1.5;
+    c += k * pow(max(0.0, dot(n, normalize(l + V))), rough) * gl * gl * ao * 0.5;
+  }
+  c *= 0.2 + 0.8 * ao;
+  if (em > 0.2) c = mix(c, vec3(0.07, 0.72, 0.9) * (0.3 + 2.1 * smoothstep(0.36, 0.9, em)), smoothstep(0.2, 0.34, em));
+  #ifdef UNSEEN
+  // Black on black he would be lost: more of the same light, and a cold seam all the way round.
+  if (em <= 0.34) c = c * 1.35 + al * 0.3 + vec3(0.06, 0.13, 0.17) * pow(1.0 - n.z, 2.0) * (0.5 + 0.5 * ao);
+  #else
+  // A thin cold seam on the side towards the light, so that he is found at once even where the place is as dark as he is.
+  if (em <= 0.34) c += vec3(0.1, 0.17, 0.2) * pow(1.0 - n.z, 1.5) * smoothstep(-0.1, 0.7, nl);
+  #endif
+  return c * uHeroLight;
 }
 void main() {
   vec2 p = uView.xy + (uv * 2.0 - 1.0) * uView.zw;
@@ -283,8 +334,7 @@ void main() {
   #endif
   vec4 h0 = texelFetch(uH0, I, 0);
   if (h0.a > 0.5) {
-    c = shade(h0, texelFetch(uH1, I, 0), texelFetch(uH2, I, 0), p, 0.0, 0.0);
-    c = c * 0.8 + heroLight(h0, texelFetch(uH1, I, 0), texelFetch(uH2, I, 0));
+    c = himself(h0, texelFetch(uH1, I, 0), texelFetch(uH2, I, 0), p);
     // a hard rim keeps the player readable against anything
     float e = 1.0;
     for (int i = 0; i < 4; i++) {
@@ -294,15 +344,19 @@ void main() {
     c +=
       (1.0 - e) *
       uRim *
-      vec3(0.3, 0.46, 0.56) *
+      vec3(0.24, 0.27, 0.3) *
       (1.0 - min(1.0, lum(c) * 2.0)) *
-      (0.25 + 0.75 * smoothstep(-0.2, 0.5, h0.y));
+      #ifdef UNSEEN
+      (0.16 + 0.84 * smoothstep(0.0, 0.7, dot(h0.xy, normalize(vec2(-0.5, 0.72)))));
+      #else
+      (0.14 + 1.1 * smoothstep(0.0, 0.7, dot(h0.xy, normalize(vec2(-0.5, 0.72)))));
+      #endif
     cov = 1.0;
   }
   #ifdef LIVING
   c += (l2.rgb * 0.35 + held(around(inAir(p))) * 0.2) * uScat * 0.32 * (1.0 - 0.72 * cov);
   #else
-  c += l2.rgb * uScat * 0.32 * (1.0 - 0.72 * cov);
+  c += l2.rgb * uScat * 0.32 * (1.0 - (h0.a > 0.5 ? 0.95 : 0.72) * cov);
   #endif
   #ifdef STORM
   {
