@@ -12,6 +12,8 @@ void main(){float S=STEP*(1.-.5*uFine);int wide=int(ceil(uSize.x*uAt.z/S));vec2 
  Form F=none();if(max(uOld.x,uNew.x)>.5&&k<1.){F=become(home,uHero.xy);F.on*=1.-k;F.blade*=1.-k;F.lift*=1.-k;p=mix(p,home+F.to,min(1.,F.on*1.6)*(1.-.6*e));}
  float drawn=0.;for(int i=0;i<12;i++){vec4 g=uGhosts[i];if(g.w<=0.)continue;vec2 z=p-g.xy;float r=length(z)+.01,a=g.w*smoothstep(g.z,g.z*.15,r);a*=.75+.25*sin(r*.35+float(i)+uT*5.);p-=z*a*.72;p+=vec2(-z.y,z.x)*a*.22;drawn=max(drawn,a);}
  vec4 q=ride(p,gone);q.y+=(h*.55*(1.-.7*min(1.,F.on))+2.)*(1.-.85*k)+F.lift+kick*7.*(1.-.6*k);
+
+ /* It trembles, and then it is among what flies, see cross.vert.glsl. */float left=1.;if(uLeave>0.){float t=min(uLeave,1.)*1.9-length(home-uWeb.xy)/620.-.32*h21(home);q.y+=9.*smoothstep(-.12,0.,t)*sin(uT*70.+h21(home+3.)*6.);left=uLeave>1.5?smoothstep(.0,.5,T0)*on:1.-smoothstep(0.,.06,t);}
  float low;vec2 way1=part(q.xz,low);q.xz+=way1;q.y-=3.5*low;float foot=min(1.,length(way1)/8.);float up=smoothstep(-.35,.95,crest),l=mix(.009+.058*up*up+.055*smoothstep(.95,2.1,crest),mix(.0,.012,held),k)+.13*e*(1.-.78*k)+.20*pressed+.135*foot*(1.-.5*k)+.10*drawn;l=mix(l,l*.55,min(1.,F.on*2.))*(1.-uFine)+F.on*uTrace*(.085+.16*min(1.,pressed)+.05*min(1.,abs(F.lift)*.08));
  l*=1.-min(1.,uGaze.w)*smoothstep(1.12,.84,length((home-uGaze.xy)/(vec2(285.,128.)*max(uGaze.z,.01))));
  // A point has no side: it is turned to the eye, and never smaller than a few of the picture's own.
@@ -19,4 +21,4 @@ void main(){float S=STEP*(1.-.5*uFine);int wide=int(ceil(uSize.x*uAt.z/S));vec2 
  // A blade stands on its point and leans; he and the herd bend it.
  if(F.blade>.1&&s.y>0.){float H=F.blade*(1.-.75*foot);o=uPV*vec4(q.x+F.lean.x*H*.6+way1.x*.5,q.y+H,q.z+F.lean.y*H*.6+way1.y*.5,1.);px*=.35;}
  gl_Position=o;gl_Position.xy+=s*px*vec2(1.,uRes.x/uRes.y)*o.w;
- vS=F.blade>.1?vec2(s.x,s.y*.62+.1):s;vC=tone(l,e+pressed*.3,on*smoothstep(.15,1.3,T0))*mix(vec3(1.),F.tint*1.25,min(1.,F.on*2.))*dim(q.xz)*(1.-gone)*uCalm;}
+ vS=F.blade>.1?vec2(s.x,s.y*.62+.1):s;vC=tone(l,e+pressed*.3,on*smoothstep(.15,1.3,T0))*mix(vec3(1.),F.tint*1.25,min(1.,F.on*2.))*dim(q.xz)*(1.-gone)*uCalm*left;}
