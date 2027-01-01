@@ -1,2 +1,2 @@
 import { ways } from './saint.ways';
-ways('normal');
+ways('normal', 1, 2);
