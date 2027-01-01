@@ -2,7 +2,7 @@
 
 A 2D action game for the browser by MARBAC GAMES. 16-bit soul, 32-bit detail, modern GPU rendering. It runs on its own WebGL 2 renderer, written in TypeScript and GLSL, with no runtime libraries.
 
-**Now:** one playable run on three difficulties: the Procession, a road that first teaches running, jumping, shooting and dodging one at a time, then three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and five checkpoints, and at its end the fight with the Pelvic Saint. Behind it stands the second zone, The One Who Kneels, and after that the first rooms of the third, The Unseen, an early test: nothing there is settled until it is looked at, and the mouse is the look (`game/gaze/DESIGN.md`). Two more places on the start screen are early tests of a new third zone, seen from above and not yet reached by playing: Under the Cloth, where a horde moves as waves under a clear field (`game/swarm`), and the spider that ends it (`game/swarm/boss`). All of them can be chosen on the start screen. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects.
+**Now:** one playable run through three acts: the Procession, a road that first teaches running, jumping, shooting and dodging one at a time, then three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and five checkpoints, and at its end the fight with the Pelvic Saint. Behind it stands the second zone, The One Who Kneels, and its ending leads into the third, Under the Cloth, seen from above, where a horde moves as waves under a living field (`game/swarm`), and the spider that ends it (`game/swarm/boss`). All three can be chosen on the start screen. What is still being worked on stands under its WIP tab: The Unseen, the first rooms of a zone where nothing is settled until it is looked at, and the mouse is the look (`game/gaze/DESIGN.md`), a shortcut to the spider, and a flying test. The order of the zones is `NEXT_ZONE` in `game/admin/spots.ts`. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects. How everything in it should look is in `STYLE.md`.
 
 ## Run it
 
@@ -71,6 +71,7 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 | Pause, volumes | P | P |
 | Sound on or off | M | M |
 | Full screen | F, Esc leaves | F, Esc leaves |
+| The controls, as a panel (`game/ui/controls.ts`) | H | H |
 
 ## The run
 
@@ -89,7 +90,7 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 - Heavy blows send a ring through the whole picture (`Run.shock`, drawn by `bend.glsl`). It costs nothing while no ring is running, is weak around the hero, and is off for players who ask for reduced motion.
 - `game/omens.ts` holds the few moments that change the whole picture, built the way the nuke's is: the light is drawn in, one clean thing runs through everything, and what it has passed is another place for a moment. `kindle` lights the Saint's hall as he appears, `split` ends a phase of the Saint: nothing is laid over the picture, but his heart's own light falls on the real hall, from the depth, the surfaces and the shadows of what stands there (`split.glsl`), while the camera leans round him (`Frame.orbit`). At `BLOW` his bones give way, all of it is out, and he stands black against it in his new form. The second time the light climbs into his skull first. `last` is the hero's death: the place goes dark at once, and the light running out of his own armour shows what stood over him, until it fails and only the eyes of what killed him are left. It is as short as the wait before the next try. Act 2's four are in `game/colossus/Turns.ts`, and each grows out of what it happens to: `blind` (the giant's eye bursts, and its fire breaks out through the hole as one shaft of light until three of its own fingers close over it), `bare` (its face burns off, and it rises horned in front of the black sun), and `drink` for both changes of the heart (it drinks all light out of its chest through its vessels and throws him across with one beat; the second time it is only seen while it beats, its skull further apart each time). They light the real surfaces from the depth and shape of what is there (`engine/shaders/common/lit.glsl`); `Mesh.cut` burns a mesh away from one point, `Mesh.half` splits one down the middle, and `Mesh.boss` tells the shaders what belongs to the boss. Never more than three beats of light in a second, and with reduced motion none of them flashes. Each is a small shader of its own over the lit picture (`Frame.omen`), so it costs one full-screen step while it plays and nothing otherwise. They may only play while nothing can hurt him, which `tests/omens.test.ts` checks. The hero is left out of all of them, so he can always be seen.
 - A boss takes a new form between its phases, so that a still picture tells which phase it is in. The Saint's three are `FORMS` in `game/bosses/PelvicSaint.ts`: whole, his ribs torn open, and burnt to coal with a bare white skull and a crown of thorns. They break out of him at the blow of `split`, and are only looks: where he can be hit and what he does is the same. His hands never change, because their colour says what they do.
-- `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare.
+- `game/combat.ts` holds the difficulties: three hits on Normal, two on Hard, one on Nightmare. The page only offers Normal for now; the tests still hold all three.
 
 `npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
 
@@ -104,11 +105,20 @@ The One Who Kneels: the church of the first zone stands in the palm of a giant. 
 - The giant is made of carved meshes. `tools/colossus` holds the shapes as code, and `npm run giant` (or `npm run giant -- skull`) carves them into `assets/colossus`. `engine/renderer/Deep.ts` draws them into the same surfaces as every other place, so light, air and pixels are the same.
 - Look at it without playing: `/tests/pages/giant.html?shot=reveal` for a still camera, `/tests/pages/kneels.html?from=climb&checkpoint=2` (or `from=crown&phase=1`, `from=fall`) for the real zone. There `go(3, 'bot')` and `draw()` on the console play on.
 
+## The shaft, a flying test
+
+Choose "The shaft" under WIP on the start screen. It is a trial of a way to play for zone 4; its theme, sounds and music are borrowed or provisional.
+
+- **One button.** Hold Space and the star in the bike's wheel crushes him: he is tiny and can't shoot, and what is fired at him is caught in a ring round him. It drains the breath bar. Let go, or run out, and he is whole again, and all he caught flies where he aims. W, A, S and D steer just as freely either way.
+- **Three stretches,** and between them the shaft itself tips over: up, across, down. Up is always up on the screen, and the controls never change. Nothing can hurt him while it tips, the light outside and the chains stay level, and with reduced motion the picture goes dark instead of turning.
+- The rules are in `game/flight/Flight.ts` and know nothing of pictures; `draw.ts` shows them and `Ride.ts` is the zone. `tools/flight` carves the shapes: `npm run flight`, or `npm run flight -- bike`.
+- `tests/flyer.ts` is a test player. `tests/flight.test.ts` holds it to this: every stretch can be flown, and none without the button. `/tests/pages/flight.html?leg=1` plays by hand with `go(3, 'bot')` and `draw()`.
+
 ## Weapons
 
 He carries two at most and starts with the rifle alone. Enemies on the road sometimes leave another, and one waits before each boss. An empty hand takes a weapon by itself; with both hands full nothing changes until R is pressed. Dying takes everything but the rifle.
 
-- The rifle is a machine gun: many small shots, all of them where he aims, good everywhere. The scattergun fires a wide cone that reaches across the picture: for swarms, weak against bosses. The flamethrower is the strongest and reaches the least. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
+- The rifle is a machine gun: many small shots, all of them where he aims, good everywhere. The scattergun fires a cone that reaches across the picture, wide when he aims close by and narrow when he aims far away: for swarms, weak against bosses. The flamethrower is the strongest and reaches the least. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
 - A nuke clears the small enemies on the screen and takes 15 % of a boss phase, but never ends one. He has one at the start and carries three at most.
 - **Every number is in `game/weapons.ts`.** `game/Arsenal.ts` is what he carries, what lies around and the bomb; each zone owns one and tells it what a blast or a nuke hits there. `game/player/shots.ts` draws it all, `engine/shaders/passes/nuke.glsl` is the ring, `game/ui/arms.ts` the corner of the picture.
 - Bosses are timed for one rifle, which does 9 a second. If its rate changes, its `power` has to change with it. Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.

@@ -4,11 +4,11 @@ import { findTick, nextBar, place, position, type Section } from './timing';
 
 export type Bus = 'music' | 'effects' | 'ambience';
 export interface Song { url: string; bpm: number; sections: Section[]; /** Songs with the same tune have the same bars at another speed. One takes over from the other where it is, at a bar line. */ tune?: string; /** The same track out of focus, bar for bar. Heard while focus is 0. */ blurred?: string }
-export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** Sounds that start over with their first take, so that two lists can be heard in the same order. */ again?: string[]; /** How far the music steps back, 0 to 1. */ duck?: number; /** Seconds it stays back. Left out, it follows the length of the sound. */ hold?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
+export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** Keeps its exact pitch, because the pitch tells something. */ steady?: boolean; /** Sounds that start over with their first take, so that two lists can be heard in the same order. */ again?: string[]; /** How far the music steps back, 0 to 1. */ duck?: number; /** Seconds it stays back. Left out, it follows the length of the sound. */ hold?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
 interface Playing { id: string; song: Song; buffer: AudioBuffer; source: AudioBufferSourceNode; gain: GainNode; began: number; offset: number; section: number; /** The blurred twin, and the gains of sharp and blurred. */ twin?: { buffer: AudioBuffer; source: AudioBufferSourceNode; sharp: GainNode; soft: GainNode } }
 
 export class AudioEngine {
-  readonly ctx: AudioContext; private buses: Record<Bus, GainNode>; private master: GainNode; private ducker: GainNode; private veil: BiquadFilterNode; readonly meter: AnalyserNode;
+  readonly ctx: AudioContext; private buses: Record<Bus, GainNode>; private master: GainNode; private ducker: GainNode; private calm: GainNode; private hushed = false; private veil: BiquadFilterNode; readonly meter: AnalyserNode;
   private buffers = new Map<string, Promise<AudioBuffer | null>>(); private effects = new Map<string, { spec: Effect; takes: { buffer: AudioBuffer; skip: number }[]; last: number; turn: number; live: Map<AudioBufferSourceNode, GainNode> }>();
   private now: Playing | null = null; private wanted = 0; private bed: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   /** Before the music's volume: 0 while it rests. */ private still: GainNode;
@@ -19,7 +19,7 @@ export class AudioEngine {
     // A last safety net. Files are mastered with room to spare, so it only works when many loud things land together.
     const net = c.createDynamicsCompressor(); net.threshold.value = -7; net.knee.value = 5; net.ratio.value = 12; net.attack.value = 0.002; net.release.value = 0.14;
     this.meter = c.createAnalyser(); this.meter.fftSize = 2048; net.connect(this.meter); this.meter.connect(c.destination);
-    this.master = gain(net); this.ducker = gain(this.master); this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.connect(this.ducker);
+    this.master = gain(net); this.calm = gain(this.master); this.ducker = gain(this.calm); this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.connect(this.ducker);
     this.buses = { music: gain(this.veil), effects: gain(this.master), ambience: gain(this.veil) }; this.still = gain(this.buses.music);
   }
   /** Browsers may start silent. Call from a click or key press. */
@@ -45,13 +45,24 @@ export class AudioEngine {
     // Past the limit the oldest one gives way, so the newest event is always heard.
     if (e.live.size >= (spec.voices ?? 4)) { const old = e.live.keys().next().value!; old.stop(); e.live.delete(old); }
     const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), at = spec.centre ? { pan: 0, gain: 1 } : place(x, this.view.x, this.view.half), take = e.takes[e.turn++ % e.takes.length];
-    s.buffer = take.buffer; s.playbackRate.value = spec.centre ? 1 : 0.97 + Math.random() * 0.06; g.gain.value = at.gain * level; p.pan.value = at.pan; s.connect(g); g.connect(p); p.connect(this.buses[spec.bus ?? 'effects']);
+    s.buffer = take.buffer; s.playbackRate.value = spec.centre || spec.steady ? 1 : 0.97 + Math.random() * 0.06; g.gain.value = at.gain * level; p.pan.value = at.pan; s.connect(g); g.connect(p); p.connect(this.buses[spec.bus ?? 'effects']);
     e.live.set(s, g); s.onended = () => { e.live.delete(s); p.disconnect(); }; s.start(t, take.skip); if (spec.loop) { s.loop = true; s.loopStart = spec.loop[0]; s.loopEnd = spec.loop[1]; s.stop(t + spec.loop[2]); }
     for (const n of spec.stops ?? []) this.stop(n);
     if (spec.duck) { const d = this.ducker.gain, hold = spec.hold ?? Math.min(1.2, take.buffer.duration * 0.4); d.cancelScheduledValues(t); d.setTargetAtTime(1 - spec.duck, t, 0.012); d.setTargetAtTime(1, t + hold, 0.28); }
     return true;
   }
 
+  /** Takes everything but the effects down to almost nothing, slowly, and back quickly. */
+  hush(on: boolean) { if (on === this.hushed) return; this.hushed = on; this.calm.gain.setTargetAtTime(on ? 0.05 : 1, this.ctx.currentTime, on ? 0.15 : 0.06); }
+  private held = new Map<string, { source: AudioBufferSourceNode; gain: GainNode; level: number }>();
+  /** Keeps a repeating sound at a level, for as long as the level is above 0. Call it as often as the level changes. */
+  hold(name: string, level: number) {
+    const e = this.effects.get(name), c = this.ctx, t = c.currentTime, v = Math.min(1, Math.max(0, level)); let h = this.held.get(name); if (!h && (v < 0.01 || !e?.spec.loop || c.state !== 'running')) return;
+    if (v < 0.01) { h!.gain.gain.setTargetAtTime(0, t, 0.1); h!.source.stop(t + 0.6); this.held.delete(name); return; }
+    if (!h) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = e!.takes[0].buffer; s.loop = true; s.loopStart = e!.spec.loop![0]; s.loopEnd = e!.spec.loop![1]; g.gain.value = 0; s.connect(g); g.connect(this.buses[e!.spec.bus ?? 'effects']); s.onended = () => g.disconnect(); s.start(t, s.loopStart); this.held.set(name, h = { source: s, gain: g, level: 0 }); }
+    if (Math.abs(v - h.level) > 0.01) { h.level = v; h.gain.gain.setTargetAtTime(v, t, 0.08); }
+  }
+  letGo() { for (const n of [...this.held.keys()]) this.hold(n, 0); }
   /** Fades out every voice of a sound. */
   stop(name: string, fade = 0.12) { const e = this.effects.get(name), t = this.ctx.currentTime; if (!e) return; for (const [s, g] of e.live) { g.gain.setTargetAtTime(0, t, fade / 3); s.stop(t + fade * 1.5); } e.live.clear(); }
 

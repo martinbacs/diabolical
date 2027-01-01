@@ -4,6 +4,8 @@
 //   casts the sky lights the ground, and what comes down darkens it (Scene.casts).
 //   near  a blow that missed him by a hair is answered: his armour glints and the dust goes past him.
 // A drawing must never be wider than what it hurts, and it stops being keen as soon as it can't hurt any more.
+//   raw   where a boss can be hurt he is brown, knotted, wet flesh that stands out of him, and all the rest of him is hard, cold and darker. It follows what the rules
+//         say can be hit, so it goes away when nothing can. It never glows: fire is danger, flesh is a way in. Only a hint, no mark. common/tender.glsl, Mesh.quick, Piece.quick.
 // Nothing harmless looks like a shot: no burning embers in the air where fire is the danger.
 // The standard, measured in the finished picture at 1280x720 with tests/pages/clear.ts (window.clarity and window.creatures on tests/pages/run.html):
 //   clear   2 or more against what is around it. Under 1.5 the eye has to search for it.
