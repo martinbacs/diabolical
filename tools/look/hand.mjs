@@ -3,7 +3,7 @@
 // node tools/look/hand.mjs [address of `npx vite`]. Needs playwright-core, and Chrome or CHROME=<path>.
 import { chromium } from 'playwright-core';
 const url = process.argv[2] ?? 'http://localhost:5199/', win = process.platform === 'win32', browser = await chromium.launch({ ...process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }, args: win ? ['--use-angle=d3d11-warp', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-/** The horde is brought over after the spider. Take this line away then, so that it counts too. */ const SMALL_LATER = true; let bad = 0, seen = 0;
+/** The horde is brought over after the spider. Take this line away then, so that it counts too. */ const SMALL_LATER = false; let bad = 0, seen = 0;
 for (const [name, checkpoint] of [['small ones', 2], ['spider, closed', 5], ['spider, torn open', 6]]) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.on('pageerror', e => { console.log('FAIL', name, e.message); bad++; }); await page.goto(`${url}tests/pages/swarm.html?checkpoint=${checkpoint}`); await page.waitForSelector('body[data-ok]', { timeout: 240000 });
   const all = await page.evaluate(() => { go(9, 'bot', true); return hand(); }), him = all.hero;
