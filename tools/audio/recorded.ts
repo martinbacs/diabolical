@@ -2,7 +2,7 @@
 // Where the recordings come from: recordings/SOURCES.md.
 import { execFileSync } from 'node:child_process';
 import { bone, struck } from './kit.ts';
-import { SR, db, layer, mono, peak, punch, reverb, scale, svf, type Mono } from './dsp.ts';
+import { SR, db, layer, mono, peak, punch, random, reverb, scale, svf, type Mono } from './dsp.ts';
 const { abs, floor, max, min } = Math;
 const all = (sec: number, ...parts: [Mono, number, number?][]) => {
   const b = mono(sec);
@@ -54,16 +54,39 @@ export const tape = (name: string, rate: number, from = 0, len = 99, up = 0.004,
   }
   return b;
 };
-/** Small bodies: a heavy punch and a dying voice. */
+/** What breaks in it: a handful of dry grains of noise in the first moment of a blow, no tone in any of them. Without it the recordings, which are dull, drown in the music. */
+/** How loud that is. */
+const DRY = 1.5;
+const crack = (seed: number, body = 2400): Mono => {
+  const b = mono(0.14),
+    r = random(seed);
+  for (const [t, g] of [
+    [0, 1],
+    [0.007 + r() * 0.006, 0.7],
+    [0.024 + r() * 0.01, 0.5],
+    [0.05 + r() * 0.02, 0.3],
+  ])
+    for (let i = floor(t * SR), k = 0; k < 0.03 * SR && i < b.length; i++, k++)
+      b[i] += (r() * 2 - 1) * g * min(1, k / 20) * Math.exp(-k / SR / 0.006);
+  return lp(hp(b, body * 0.42), body * 1.5);
+};
+/** Small bodies: a heavy punch and a dying voice, and over them the crack of what breaks. */
 const die = (v: number) =>
   room(
-    lp(
-      all(
+    all(
+      1,
+      [
+        lp(
+          all(
+            1,
+            [tape(`impactPunch_heavy_${v}`, 0.8, 0, 0.6, 0.002, 0.3), 1],
+            [tape(['zombie5', 'zombie3', 'zombie5'][v], [0.62, 0.58, 0.52][v], 0, 0.85, 0.03, 0.45), 0.5, 0.03],
+          ),
+          2800,
+        ),
         1,
-        [tape(`impactPunch_heavy_${v}`, 0.8, 0, 0.6, 0.002, 0.3), 1],
-        [tape(['zombie5', 'zombie3', 'zombie5'][v], [0.62, 0.58, 0.52][v], 0, 0.85, 0.03, 0.45), 0.42, 0.03],
-      ),
-      1900,
+      ],
+      [crack(v + 3401, 1900 + v * 150), DRY],
     ),
     0.25,
     1,
@@ -130,13 +153,20 @@ Object.assign(RECORDED, {
   cowChop: (v: number) => lp(all(0.45, [fallen(v), 1], [bone(0.3 + v * 0.03, v + 3201), 0.5]), 2400),
   cowDie: (v: number) =>
     room(
-      lp(
-        all(
-          0.95,
-          [fallen(v + 1), 1],
-          [low(0.85, t => [0.84, 0.74, 0.92, 0.68][v] * (1 - 0.42 * t), 0.4, 0.03, 0.5), 0.95, 0.03],
-        ),
-        1700,
+      all(
+        0.95,
+        [
+          lp(
+            all(
+              0.95,
+              [fallen(v + 1), 1],
+              [low(0.85, t => [0.84, 0.74, 0.92, 0.68][v] * (1 - 0.42 * t), 0.4, 0.03, 0.5), 0.95, 0.03],
+            ),
+            1700,
+          ),
+          1,
+        ],
+        [crack(v + 3411, 1700 + v * 100), DRY * 0.7],
       ),
       0.18,
       0.9,
