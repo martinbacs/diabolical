@@ -33,8 +33,9 @@ export interface Lance {
 export type Act = 'lance' | 'saw' | 'taunt';
 export const PLAN: { from: number; acts: Act[] }[] = [
   { from: FLANK + 120, acts: ['lance'] },
-  { from: SIDE_RESTS[1], acts: ['saw', 'taunt', 'lance'] },
-  { from: SIDE_RESTS[2], acts: ['taunt', 'lance', 'taunt', 'saw', 'lance', 'taunt'] },
+  { from: FLANK + 330, acts: ['taunt', 'lance'] },
+  { from: SIDE_RESTS[1] + 90, acts: ['saw', 'taunt', 'lance'] },
+  { from: SIDE_RESTS[2] + 60, acts: ['taunt', 'saw', 'lance'] },
 ];
 export const pieces = (): Piece[] =>
   SIDE_ROWS.map((y, row) => ({ row, x: 0, y, off: -1, look: row % 3, hp: BONE, hit: 0 }));
