@@ -54,7 +54,7 @@ const hush = () => { $('sound').textContent = audio.volumes.mute ? 'Sound is off
 $('sound').onclick = () => { audio.set({ mute: !audio.volumes.mute }); hush(); }; hush();
 addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) $('sound').click(); });
 for (const k of ['music', 'effects'] as const) { const i = $<HTMLInputElement>(`vol-${k}`); i.value = String(audio.volumes[k]); i.oninput = () => audio.set({ [k]: +i.value }); if (k === 'effects') i.onchange = () => audio.play('hit'); }
-gate(view, look, s => { stage = s; s.beforeDraw = () => { if (hud.hidden) { hud.hidden = false; $('pause').hidden = false; } each(); admin.draw(); }; }, {
+gate(view, look, s => { stage = s; looks.recall(); s.beforeDraw = () => { if (hud.hidden) { hud.hidden = false; $('pause').hidden = false; } each(); admin.draw(); }; }, {
   world: () => fresh(), extra: choices, intro: 'A road of bone, and what waits at the end of it.',
   // While the studio intro plays, files download. The graphics card gets the game afterwards.
   before: async () => { void audio.unlock(); for (const n of ['ledge', 'frame', 'body', 'skull', 'jaw', 'upper', 'fore', 'choir', 'columns', 'slab', 'gate', 'ossuary']) fetch(FILES[n], { priority: 'low' }).catch(() => {}); if (introduced) return; introduced = true; for (const u of Object.values(SHAPES[zone])) fetch(u, { priority: 'low' }).catch(() => {}); const ctx = audio.engine?.ctx; if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]); await playIdent(view, audio.volumes.mute ? {} : { audio: ctx }).done; },
