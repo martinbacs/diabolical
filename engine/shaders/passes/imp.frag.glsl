@@ -51,5 +51,5 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
   vec2 m=q-vec2(0.,14.);float d=length(m*vec2(1.,.8)),ring=.5+.5*cos(d*2.1+run*37.7);lay(d-6.4-act*1.5,vec3(.004));vec3 light=vec3(.72,.86,1.)*(ring*1.25*exp(-d*.16)+1.5*exp(-d*d*.16));lay(d-5.4-act*1.5,light);lay(ell(m,vec2(1.05+.35*sin(run*12.566),6.4)),vec3(.004,.0,.002));
  }
  float hs=fract(sin(dot(floor(q*1.4),vec2(12.9898,78.233)))*43758.5453);if(k!=8&&max(col.r-col.g,0.)<.12&&(k!=7||length(q-vec2(0.,14.))>7.5))col*=(.80+.28*hs)*mix(.5,1.,smoothstep(0.,tall*.6,q.y));
- col=mix(col,vec3(.95,.97,1.),B.w*.5*step(.02,cov));if(cov<.01)discard;
+ if(k==8)col*=1.+1.5*B.w;else col=mix(col,vec3(.95,.97,1.),B.w*.5*step(.02,cov));if(cov<.01)discard;
  if(loose>.01){float l=dot(col,vec3(.3,.6,.1)),w=smoothstep(.05,.45,loose);col=mix(col,vec3(.62,.65,.72)*(.16+.75*l),w);cov*=dots;o=vec4(col*cov,cov*mix(1.,.55,w));}else o=vec4(col*cov,cov);}
