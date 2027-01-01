@@ -104,7 +104,7 @@ export class Spider {
   /** Time takes it back the way it came. Then it stands there as something else. */
   private change(dt: number) {
     this.vx = this.vz = 0; const t = this.t, c = this.shift, past = (at: number) => t >= at && t - dt < at; if (t < c.back) { const q = this.path[this.drawn]; if (q) [this.x, this.z, this.yaw] = q; for (const i of GATHER) if (!this.phase && this.drawn >= i) { if (i > this.gathered) { this.gathered = i; this.say('spiderGather'); } } }
-    if (c.snaps.length && past(c.back)) this.say('spiderLock'); for (const at of c.snaps) if (past(at)) this.say('spiderSnap'); if (t > c.blow && !this.done) { this.done = 1; this.phase++; this.line = this.next = 0; this.round = 1; this.path = []; this.gathered = 0; this.say('spiderForm'); }
+    if (c.snaps.length && past(c.back)) this.say('spiderLock'); for (const at of c.snaps) if (past(at)) this.say('spiderSnap'); if (t > c.blow && !this.done) { this.done = 1; this.phase++; this.line = this.next = 0; this.round = 1; this.path = []; this.gathered = 0; this.say('spiderForm'); if (c.snaps.length) this.say('spiderRage'); }
     if (this.done) this.hp = this.full * min(1, max(.02, (t - c.blow) / 1.1)); if (t > c.lasts) { this.hp = this.full; this.go('watch'); this.rest = .5; }
   }
   /** It falls into the waves. A ripple runs to him, stands still, and it comes up out of it. */
