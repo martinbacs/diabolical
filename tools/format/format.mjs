@@ -101,7 +101,8 @@ async function main([mode, ...rest]) {
     return;
   }
   let off = 0;
-  for (const f of git('ls-files', '-z').split('\0').filter(ours)) {
+  for (const f of git('ls-files', '-z', '--cached', '--others', '--exclude-standard').split('\0').filter(ours)) {
+    if (!existsSync(f)) continue;
     const was = readFileSync(f, 'utf8');
     let now = was;
     try {

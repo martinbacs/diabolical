@@ -153,7 +153,6 @@ export class Colossus implements World {
   private hurt = 0;
   private jolt = 0;
   private born = 0;
-  private safe = 0;
   private flat = 0;
   readonly camera = new Camera();
   private shot: Shot = CLOSE;
@@ -162,7 +161,6 @@ export class Colossus implements World {
   private air: Spot | null = null;
   private from: Spot = HOLE;
   private dropped = 0;
-  private burning = false;
   private halt = new Halt();
   /** What changes the whole picture for a moment. */
   readonly omen = new Omen();
@@ -471,7 +469,6 @@ export class Colossus implements World {
       this.shot = RING_SHOT;
       this.dark = 1;
     }
-    this.safe = 0;
     this.kit.lay(34, 0);
     this.look();
   }

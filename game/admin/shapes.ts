@@ -28,7 +28,7 @@ import { OVER } from '../colossus/throat';
 import * as Heart from '../colossus/Heart';
 import { isPest } from '../colossus/vermin/Vermin';
 import { pests } from '../colossus/vermin/shapes';
-import { CLAW, CLAWS, RINGS } from '../colossus/shape';
+import { RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string;

@@ -13,7 +13,6 @@ import {
   place,
   pupil,
   step,
-  targets,
   type Fight,
 } from '../game/gaze/Watcher';
 import { WATCH } from '../game/gaze/shape';

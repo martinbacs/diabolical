@@ -10,7 +10,6 @@ import {
   ell,
   fbm,
   hose,
-  max,
   muscle,
   min,
   mix,

@@ -3,7 +3,7 @@
 //   npm run audio -- shot      only what is named: ambience, sounds, or one sound such as shot
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { SR, loudness, peak, wav, type Mono, type Stereo } from './dsp.ts';
+import { SR, loudness, wav, type Mono, type Stereo } from './dsp.ts';
 import sheet from '../../game/audio/tracks.json' with { type: 'json' };
 import { SOUNDS, ambience, makeSound } from './sounds.ts';
 

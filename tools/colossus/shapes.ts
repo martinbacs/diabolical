@@ -45,7 +45,6 @@ import type { Part } from './mesh.ts';
 import {
   CHEST,
   ELBOW,
-  EYES,
   FINGERS,
   FINGER,
   BROKEN,

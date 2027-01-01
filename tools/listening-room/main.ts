@@ -59,20 +59,6 @@ const stop = () => {
   current = null;
   audio.music(null, 0.4);
 };
-function outline(b: AudioBuffer) {
-  const d = b.getChannelData(0),
-    from = 0.26 * b.sampleRate,
-    n = Math.floor(((b.duration - 1.75) * b.sampleRate) / 480),
-    o: number[] = [];
-  for (let i = 0; i < 480; i++) {
-    let m = 0;
-    for (let j = 0; j < n; j += 7) m += d[(from + i * n + j) | 0] ** 2;
-    o.push(Math.sqrt((m / n) * 7));
-  }
-  const top = Math.max(...o);
-  return o.map(v => (v / top) ** 1.5);
-}
-
 for (const name of Object.keys(TRACKS) as TrackName[]) {
   const t = TRACKS[name],
     bars = t.sections.at(-1)!.to,

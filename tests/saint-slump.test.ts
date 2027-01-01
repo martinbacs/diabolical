@@ -8,7 +8,6 @@ import {
   targets,
   twisted,
   BEAT,
-  HEART,
   PHASES,
   SLUMP,
   type Fight,

@@ -6,7 +6,7 @@ import type { Limbs } from '../player/Limbs';
 import { clamp, ease } from '../combat';
 import { THEMES, lin } from '../levels/themes';
 import { OTHERS, SUN, at as onRoad, body, head, place, type Head } from './giant';
-import { T as TAN, add, mixShot, onArm, unit, Camera, type Pose, type Shot, type Spot, type V3 } from './space';
+import { add, mixShot, onArm, unit, Camera, type Pose, type Shot, type Spot, type V3 } from './space';
 import { TILE } from './shape';
 const { sin, cos, PI, max, min, exp } = Math;
 const fire = lin(THEMES.giant.fire),

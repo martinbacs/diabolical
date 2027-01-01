@@ -4,7 +4,7 @@ import type { Mesh } from '../../../engine/renderer/Deep';
 import type { Foe } from '../../enemies/Brood';
 import type { Spot, V3 } from '../space';
 import { LEVELS, clamp, ease, type Level } from '../../combat';
-import { CANTOR, GLUTTON, TWIN, rope } from './Stars';
+import { CANTOR, GLUTTON, TWIN } from './Stars';
 import type { Blood } from '../../Blood';
 import { BLISTER, BONES, LASH, MOLAR, STY, TICK, spikes, whip, isPest, type Pest } from './Vermin';
 const { sin, cos, PI, max, min, abs, atan2, hypot, sign } = Math,
