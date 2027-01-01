@@ -1,4 +1,5 @@
 // The spider at the end of the level seen from above: it can be beaten by watching it, not by standing still or running round, and what hurts is only what the picture shows.
+import { SLOW } from '../game/swarm/slow';
 import { expect, it } from 'vitest';
 import { FINALE, LAIR, Swarm } from '../game/swarm/Swarm';
 import { DANCE, HOLE, HUNTS, RIP, SCORE, STALK, STOMP, Spider, spike } from '../game/swarm/boss/Spider';
@@ -509,7 +510,7 @@ it('it tears its way out of the eye legs first, wider with every pair, and nothi
       hits.push(q);
     },
   };
-  for (let t = 0; w.spider!.act === 'come' && t < 9; t += DT) {
+  for (let t = 0; w.spider!.act === 'come' && t < 9 + SLOW.lasts; t += DT) {
     w.spider!.birth = t - 2.7;
     w.heard.length = 0;
     w.step(DT, {}, 192);
