@@ -18,6 +18,7 @@ vec4 ride(vec2 p,out float gone){vec2 u=(p/uAt.z-uAt.xy)/uSize,c=min(u,1.-u),v=c
  // Near a hole the points of the lattice give way to those that are falling.
  float held=0.;for(int i=0;i<8;i++){vec4 h=uHole[i];if(h.z>0.){float r=length(h.xy-p),k=clamp((h.z-r)/(h.z-h.w),0.,1.);held=max(held,k);vec2 w=(h.xy-p)/max(r,.1);push+=(w*.5-vec2(-w.y,w.x)*.55)*k*h.z*.30;}}gone=max(gone,smoothstep(.06,.24,held));
  float free=1.-smoothstep(0.,.35,held);vec2 q=p+push-g*9./(1.+.5*length(g))*free;float y=textureLod(uStill,clamp((q/uAt.z-uAt.xy)/uSize,.004,.996),0.).x;return vec4(q.x,y+1.,q.y,min(1.6,f.z*mix(.28,1.25,free)+free*(.30*smoothstep(.15,1.3,length(g)))));}
+uniform float uLeave;/* how far the field has torn loose and made room for hers: 0..1, and 2 for good */
 // Where he goes: x, z, seconds since, how hard. The points give way before him and to both sides, lie a little lower, and close again behind him without a tremor.
 uniform vec4 uStep[18];
 vec2 part(vec2 p,out float low){vec2 a=vec2(0.);low=0.;for(int i=0;i<18;i++){vec4 s=uStep[i];if(s.w<=0.)continue;vec2 d=p-s.xy;float r2=dot(d,d),k=s.w*smoothstep(0.,.16,s.z)*exp(-s.z*1.7);a+=d/(sqrt(r2)+5.)*exp(-r2/680.)*k;low+=exp(-r2/420.)*k;}
