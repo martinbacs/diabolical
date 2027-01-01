@@ -1,40 +1,421 @@
 // Test players for the level seen from above. They see only what a player sees, a few steps late.
-import type { Swarm } from '../game/swarm/Swarm'; import type { Keys } from '../game/player/Hero'; import { CREST, KINDS, cleaves, cuts, REAP, PACK, PULL, ahead } from '../game/swarm/Horde'; import { DIVE, HOLE, STAB, RIP, STOMP, Spider } from '../game/swarm/boss/Spider'; import { DANCE, SCORE, edge } from '../game/swarm/boss/harp';
-export type Skill = 'still' | 'circle' | 'poor' | 'fair' | 'good' | 'human' | 'masher'; const { hypot, cos, sin, PI, abs, atan2 } = Math;
-/** No hole where a dash that way would end. */ const clear = (w: Swarm, [X, Z]: [number, number]) => !w.horde.spires(w.x + X * 72, w.z + Z * 72, 40).some(s => hypot(s.x - w.x - X * 72, s.z - w.z - Z * 72) < s.r * 2.6);
-const max0 = (v: number) => Math.max(0, v); const memory = new WeakMap<Swarm, { n: number; keys: Keys; dash: number; jump: number; way: [number, number]; goal?: [number, number]; cut?: number }>();
-/** What a person knows: how it stood .3 s ago. And he makes up his mind five times a second. */ export const HUMAN = { late: 18, thinks: 12 }; const pasts = new WeakMap<Swarm, Spider[]>();
-const before = (w: Swarm): Spider => { let P = pasts.get(w); if (!P) pasts.set(w, P = []); const s = w.spider!, o = Object.assign(Object.create(Spider.prototype), s) as Spider; for (const k of ['young', 'stabs', 'holes', 'strands'] as const) (o[k] as object[]) = s[k].map(q => ({ ...q })); o.harp = s.harp?.copy() ?? null; P.push(o); if (P.length > HUMAN.late) P.shift(); return P[0]; };
+import type { Swarm } from '../game/swarm/Swarm';
+import type { Keys } from '../game/player/Hero';
+import { CREST, KINDS, cleaves, cuts, REAP, PACK, PULL, ahead } from '../game/swarm/Horde';
+import { DIVE, HOLE, STAB, RIP, STOMP, Spider } from '../game/swarm/boss/Spider';
+import { DANCE, SCORE, edge } from '../game/swarm/boss/harp';
+export type Skill = 'still' | 'circle' | 'poor' | 'fair' | 'good' | 'human' | 'masher';
+const { hypot, cos, sin, PI, abs, atan2 } = Math;
+/** No hole where a dash that way would end. */
+const clear = (w: Swarm, [X, Z]: [number, number]) =>
+  !w.horde.spires(w.x + X * 72, w.z + Z * 72, 40).some(s => hypot(s.x - w.x - X * 72, s.z - w.z - Z * 72) < s.r * 2.6);
+const max0 = (v: number) => Math.max(0, v);
+const memory = new WeakMap<
+  Swarm,
+  { n: number; keys: Keys; dash: number; jump: number; way: [number, number]; goal?: [number, number]; cut?: number }
+>();
+/** What a person knows: how it stood .3 s ago. And he makes up his mind five times a second. */
+export const HUMAN = {
+  late: 18,
+  thinks: 12,
+};
+const pasts = new WeakMap<Swarm, Spider[]>();
+const before = (w: Swarm): Spider => {
+  let P = pasts.get(w);
+  if (!P) pasts.set(w, (P = []));
+  const s = w.spider!,
+    o = Object.assign(Object.create(Spider.prototype), s) as Spider;
+  for (const k of ['young', 'stabs', 'holes', 'strands'] as const) (o[k] as object[]) = s[k].map(q => ({ ...q }));
+  o.harp = s.harp?.copy() ?? null;
+  P.push(o);
+  if (P.length > HUMAN.late) P.shift();
+  return P[0];
+};
 /** Against the spider. It knows what a player has learned after a few tries: where the dart goes, that the ripple stands still before it comes up, and that a ridge that stands is about to come back. */
-function duel(w: Swarm, skill: Skill, m: { n: number; keys: Keys; dash: number; jump: number; way: [number, number]; goal?: [number, number]; cut?: number }): Keys {
-  const s = skill === 'human' || skill === 'masher' ? before(w) : w.spider!, k: Keys = {}, y = s.young.filter(y => hypot(y.x - w.x, y.z - w.z) < (s.shut ? 200 : 75)).sort((a, b) => hypot(a.x - w.x, a.z - w.z) - hypot(b.x - w.x, b.z - w.z))[0], at = y ?? s, p = w.see(at.x + at.vx * .1, at.z + at.vz * .1, 9), wob = skill === 'poor' ? 16 * sin(m.n * .09) : skill === 'fair' || skill === 'human' || skill === 'masher' ? 9 * sin(m.n * .11) : 0; k.aim = w.aim([p.x + wob, p.y - wob * .6]); k.strike = !!y || s.solid && !s.shut; if (skill === 'still') return k;
-  const steer = (x: number, z: number) => { if (x > .38) k.right = true; if (x < -.38) k.left = true; if (z > .38) k.down = true; if (z < -.38) k.up = true; }; if (skill === 'circle') { const a = m.n / 60 * 1.1; steer(cos(a), sin(a)); return k; }
-  const late = skill === 'human' || skill === 'masher' ? HUMAN.thinks : skill === 'poor' ? 26 : skill === 'fair' ? 13 : 6; if (m.n % late === 0) { let best = -1e9; for (let i = 0; i <= 16; i++) { const a = i / 16 * 2 * PI, X = i < 16 ? cos(a) : 0, Z = i < 16 ? sin(a) : 0; let v = (X * m.way[0] + Z * m.way[1]) * .8; for (const T of [.12, .28, .45]) { const x = w.x + X * 116 * T, z = w.z + Z * 116 * T, d = hypot(x - s.x, z - s.z);
-      if (s.act === 'dart' && (s.set || s.t >= 0)) { const A = sin(s.yaw), B = cos(s.yaw), along = (x - s.x) * A + (z - s.z) * B, off = abs((x - s.x) * B - (z - s.z) * A); if (along > -10 && off < 26) v -= 30 - off; } if (s.act === 'rise' && s.t < DIVE.hurts && d < DIVE.r + 9) v -= s.set || s.t > -.5 ? 40 - d * .5 : 8;
-      { const o = abs(s.arm(x, z, T + (w.spider!.t - s.t))); if (o < STOMP.half + 9) v -= 30 - o; if (s.act === 'stomp' && d > 75) v -= (d - 75) * .12; } for (const y of s.young) { if (y.act === 'coil' || y.act === 'leap') { const along = (x - y.x) * y.dx + (z - y.z) * y.dz, off = abs((x - y.x) * y.dz - (z - y.z) * y.dx); if (along > -5 && along < 85 && off < 16) v -= 18; } else v -= 14 / (hypot(x - y.x, z - y.z) + 8); } for (const q of s.strands) if (q.kind === 'rip' && q.t < RIP.shows + RIP.hurts) { const A = sin(q.yaw), B = cos(q.yaw), along = (x - q.x) * A + (z - q.z) * B, off = abs((x - q.x) * B - (z - q.z) * A); if (along > -10 && off < RIP.r + 10) v -= 45 - off; }
-      for (const q of s.stabs) if (q.t > -.34 && q.t < .1 && hypot(x - q.x, z - q.z) < STAB.r + 7) v -= 24; for (const h of s.holes) if (h.t !== null && h.t < HOLE.comes + HOLE.hurts && hypot(x - h.x, z - h.z) < HOLE.r + 7) v -= 24; v -= abs(d - (s.act === 'turn' ? 62 : 82)) * .025; for (const r of w.horde.spires(x, z, 75)) { const D = hypot(r.x - x, r.z - z), R = r.r * PULL.reach * .75; if (D < R) v -= 90 * (1 - D / R); } } if (v > best) { best = v; m.way = [X, Z]; } } }
+function duel(
+  w: Swarm,
+  skill: Skill,
+  m: {
+    n: number;
+    keys: Keys;
+    dash: number;
+    jump: number;
+    way: [number, number];
+    goal?: [number, number];
+    cut?: number;
+  },
+): Keys {
+  const s = skill === 'human' || skill === 'masher' ? before(w) : w.spider!,
+    k: Keys = {},
+    y = s.young
+      .filter(y => hypot(y.x - w.x, y.z - w.z) < (s.shut ? 200 : 75))
+      .sort((a, b) => hypot(a.x - w.x, a.z - w.z) - hypot(b.x - w.x, b.z - w.z))[0],
+    at = y ?? s,
+    p = w.see(at.x + at.vx * 0.1, at.z + at.vz * 0.1, 9),
+    wob =
+      skill === 'poor'
+        ? 16 * sin(m.n * 0.09)
+        : skill === 'fair' || skill === 'human' || skill === 'masher'
+          ? 9 * sin(m.n * 0.11)
+          : 0;
+  k.aim = w.aim([p.x + wob, p.y - wob * 0.6]);
+  k.strike = !!y || (s.solid && !s.shut);
+  if (skill === 'still') return k;
+  const steer = (x: number, z: number) => {
+    if (x > 0.38) k.right = true;
+    if (x < -0.38) k.left = true;
+    if (z > 0.38) k.down = true;
+    if (z < -0.38) k.up = true;
+  };
+  if (skill === 'circle') {
+    const a = (m.n / 60) * 1.1;
+    steer(cos(a), sin(a));
+    return k;
+  }
+  const late =
+    skill === 'human' || skill === 'masher' ? HUMAN.thinks : skill === 'poor' ? 26 : skill === 'fair' ? 13 : 6;
+  if (m.n % late === 0) {
+    let best = -1e9;
+    for (let i = 0; i <= 16; i++) {
+      const a = (i / 16) * 2 * PI,
+        X = i < 16 ? cos(a) : 0,
+        Z = i < 16 ? sin(a) : 0;
+      let v = (X * m.way[0] + Z * m.way[1]) * 0.8;
+      for (const T of [0.12, 0.28, 0.45]) {
+        const x = w.x + X * 116 * T,
+          z = w.z + Z * 116 * T,
+          d = hypot(x - s.x, z - s.z);
+        if (s.act === 'dart' && (s.set || s.t >= 0)) {
+          const A = sin(s.yaw),
+            B = cos(s.yaw),
+            along = (x - s.x) * A + (z - s.z) * B,
+            off = abs((x - s.x) * B - (z - s.z) * A);
+          if (along > -10 && off < 26) v -= 30 - off;
+        }
+        if (s.act === 'rise' && s.t < DIVE.hurts && d < DIVE.r + 9) v -= s.set || s.t > -0.5 ? 40 - d * 0.5 : 8;
+        {
+          const o = abs(s.arm(x, z, T + (w.spider!.t - s.t)));
+          if (o < STOMP.half + 9) v -= 30 - o;
+          if (s.act === 'stomp' && d > 75) v -= (d - 75) * 0.12;
+        }
+        for (const y of s.young) {
+          if (y.act === 'coil' || y.act === 'leap') {
+            const along = (x - y.x) * y.dx + (z - y.z) * y.dz,
+              off = abs((x - y.x) * y.dz - (z - y.z) * y.dx);
+            if (along > -5 && along < 85 && off < 16) v -= 18;
+          } else v -= 14 / (hypot(x - y.x, z - y.z) + 8);
+        }
+        for (const q of s.strands)
+          if (q.kind === 'rip' && q.t < RIP.shows + RIP.hurts) {
+            const A = sin(q.yaw),
+              B = cos(q.yaw),
+              along = (x - q.x) * A + (z - q.z) * B,
+              off = abs((x - q.x) * B - (z - q.z) * A);
+            if (along > -10 && off < RIP.r + 10) v -= 45 - off;
+          }
+        for (const q of s.stabs) if (q.t > -0.34 && q.t < 0.1 && hypot(x - q.x, z - q.z) < STAB.r + 7) v -= 24;
+        for (const h of s.holes)
+          if (h.t !== null && h.t < HOLE.comes + HOLE.hurts && hypot(x - h.x, z - h.z) < HOLE.r + 7) v -= 24;
+        v -= abs(d - (s.act === 'turn' ? 62 : 82)) * 0.025;
+        for (const r of w.horde.spires(x, z, 75)) {
+          const D = hypot(r.x - x, r.z - z),
+            R = r.r * PULL.reach * 0.75;
+          if (D < R) v -= 90 * (1 - D / R);
+        }
+      }
+      if (v > best) {
+        best = v;
+        m.way = [X, Z];
+      }
+    }
+  }
   // It plays: he goes where no light will fall. Where a whole fan burns he cuts the strand that frees the nearest place, and between two patterns he shoots what comes to tie it again. Who mashes only dashes about, and shoots at what is near.
-  if (s.act === 'play') { const h = s.harp; k.strike = false; if (!h) return k; const aim = (x: number, z: number) => { const q = w.see(x, z, 9); k.aim = w.aim([q.x + wob * .5, q.y - wob * .3]); k.strike = true; }, late1 = s === w.spider ? 0 : HUMAN.late / 60 / DANCE.beat, now = s.beats + late1, next = SCORE.filter(n => n.at > now - .35 && n.at - n.lead < s.beats), net = next.find(n => n.net), ties = s.young.filter(y => y.act !== 'rise').sort((a, b) => hypot(a.x - w.x, a.z - w.z) - hypot(b.x - w.x, b.z - w.z))[0];
-    const spot = (gone: number) => { let best = -1e9, to: [number, number] = [w.x, w.z]; for (let X = -130; X <= 130; X += 13) for (let Z = -130; Z <= 130; Z += 13) { const x = h.x + X, z = h.z + Z, d = hypot(x - w.x, z - w.z); if (edge(X, Z) > -14) continue; let v = -d * .010; for (const n of next) { const u = max0(n.at - now) * DANCE.beat, q = d > 1 ? Math.min(1, u * 105 / d) : 1, L = h.light(n.rays.filter(i => i !== gone), w.x + (x - w.x) * q, w.z + (z - w.z) * q); v -= L > .12 ? 3 + L : L * 4; } if (v > best) { best = v; to = [x, z]; } } return { best, to }; };
-    if (m.n % late === 0) { const a = spot(-1); m.goal = a.to; m.cut = undefined; if (net && a.best < -3) { let top = a.best; for (const i of net.rays) if (h.open(i)) { const q = spot(i), [x, z] = h.knot(i), v = q.best - hypot(x - w.x, z - w.z) * .004 - h.rays[i].hp * .1; if (v > top) { top = v; m.cut = i; m.goal = q.to; } } if (m.cut === undefined) m.cut = net.rays.filter(i => h.open(i)).sort((a, b) => hypot(h.knot(a)[0] - w.x, h.knot(a)[1] - w.z) - hypot(h.knot(b)[0] - w.x, h.knot(b)[1] - w.z))[0]; } }
-    if (skill === 'masher') { const t = h.targets[0]; if (t) aim(t[0], t[1]); steer(...m.way); if (m.n % 8 === 0) k.dash = true; return k; } if (m.cut !== undefined && h.open(m.cut)) aim(...h.knot(m.cut)); else if (ties) aim(ties.x, ties.z); const g = m.goal; if (g) { const X = g[0] - w.x, Z = g[1] - w.z, L = hypot(X, Z); if (L > 5) steer(X / L, Z / L); } return k; }
+  if (s.act === 'play') {
+    const h = s.harp;
+    k.strike = false;
+    if (!h) return k;
+    const aim = (x: number, z: number) => {
+        const q = w.see(x, z, 9);
+        k.aim = w.aim([q.x + wob * 0.5, q.y - wob * 0.3]);
+        k.strike = true;
+      },
+      late1 = s === w.spider ? 0 : HUMAN.late / 60 / DANCE.beat,
+      now = s.beats + late1,
+      next = SCORE.filter(n => n.at > now - 0.35 && n.at - n.lead < s.beats),
+      net = next.find(n => n.net),
+      ties = s.young
+        .filter(y => y.act !== 'rise')
+        .sort((a, b) => hypot(a.x - w.x, a.z - w.z) - hypot(b.x - w.x, b.z - w.z))[0];
+    const spot = (gone: number) => {
+      let best = -1e9,
+        to: [number, number] = [w.x, w.z];
+      for (let X = -130; X <= 130; X += 13)
+        for (let Z = -130; Z <= 130; Z += 13) {
+          const x = h.x + X,
+            z = h.z + Z,
+            d = hypot(x - w.x, z - w.z);
+          if (edge(X, Z) > -14) continue;
+          let v = -d * 0.01;
+          for (const n of next) {
+            const u = max0(n.at - now) * DANCE.beat,
+              q = d > 1 ? Math.min(1, (u * 105) / d) : 1,
+              L = h.light(
+                n.rays.filter(i => i !== gone),
+                w.x + (x - w.x) * q,
+                w.z + (z - w.z) * q,
+              );
+            v -= L > 0.12 ? 3 + L : L * 4;
+          }
+          if (v > best) {
+            best = v;
+            to = [x, z];
+          }
+        }
+      return { best, to };
+    };
+    if (m.n % late === 0) {
+      const a = spot(-1);
+      m.goal = a.to;
+      m.cut = undefined;
+      if (net && a.best < -3) {
+        let top = a.best;
+        for (const i of net.rays)
+          if (h.open(i)) {
+            const q = spot(i),
+              [x, z] = h.knot(i),
+              v = q.best - hypot(x - w.x, z - w.z) * 0.004 - h.rays[i].hp * 0.1;
+            if (v > top) {
+              top = v;
+              m.cut = i;
+              m.goal = q.to;
+            }
+          }
+        if (m.cut === undefined)
+          m.cut = net.rays
+            .filter(i => h.open(i))
+            .sort(
+              (a, b) => hypot(h.knot(a)[0] - w.x, h.knot(a)[1] - w.z) - hypot(h.knot(b)[0] - w.x, h.knot(b)[1] - w.z),
+            )[0];
+      }
+    }
+    if (skill === 'masher') {
+      const t = h.targets[0];
+      if (t) aim(t[0], t[1]);
+      steer(...m.way);
+      if (m.n % 8 === 0) k.dash = true;
+      return k;
+    }
+    if (m.cut !== undefined && h.open(m.cut)) aim(...h.knot(m.cut));
+    else if (ties) aim(ties.x, ties.z);
+    const g = m.goal;
+    if (g) {
+      const X = g[0] - w.x,
+        Z = g[1] - w.z,
+        L = hypot(X, Z);
+      if (L > 5) steer(X / L, Z / L);
+    }
+    return k;
+  }
   // It lunges: one dash across its way. Who mashes dashes whenever he can, and never learns.
-  if (s.act === 'lunge' && skill !== 'masher') { const A = sin(s.yaw), B = cos(s.yaw), e = (w.x - s.x) * B - (w.z - s.z) * A < 0 ? -1 : 1; if (m.dash < 0) { m.dash = 40; k.dash = true; } steer(B * e, -A * e); return k; } if (skill === 'masher' && m.n % 8 === 0) k.dash = true;
-  steer(...m.way); const [bx, bz] = s.point, near = s.young.some(y => y.act === 'leap' && hypot(y.x + y.vx * .1 - w.x, y.z + y.vz * .1 - w.z) < 16), soon = near || s.darting && (w.x - s.x) * sin(s.yaw) + (w.z - s.z) * cos(s.yaw) > 0 && hypot(w.x - bx, w.z - bz) < 55 && abs((w.x - s.x) * cos(s.yaw) - (w.z - s.z) * sin(s.yaw)) < 22; if (soon && s.act !== 'hide' && m.dash < 0 && skill !== 'poor' && clear(w, m.way)) { k.dash = true; m.dash = 30; }
-  if (abs(w.spider!.arm(w.x, w.z, skill === 'good' ? .16 : .2)) < STOMP.half + 2) k.jump = true; if (w.horde.crests.some(c => { const o = ahead(c, w.x, w.z) * (c.back ? -1 : 1); return !c.still && o > 0 && o < CREST.half + CREST.speed * (skill === 'good' ? .2 : skill === 'fair' ? .27 : .32); })) k.jump = true; return k;
+  if (s.act === 'lunge' && skill !== 'masher') {
+    const A = sin(s.yaw),
+      B = cos(s.yaw),
+      e = (w.x - s.x) * B - (w.z - s.z) * A < 0 ? -1 : 1;
+    if (m.dash < 0) {
+      m.dash = 40;
+      k.dash = true;
+    }
+    steer(B * e, -A * e);
+    return k;
+  }
+  if (skill === 'masher' && m.n % 8 === 0) k.dash = true;
+  steer(...m.way);
+  const [bx, bz] = s.point,
+    near = s.young.some(y => y.act === 'leap' && hypot(y.x + y.vx * 0.1 - w.x, y.z + y.vz * 0.1 - w.z) < 16),
+    soon =
+      near ||
+      (s.darting &&
+        (w.x - s.x) * sin(s.yaw) + (w.z - s.z) * cos(s.yaw) > 0 &&
+        hypot(w.x - bx, w.z - bz) < 55 &&
+        abs((w.x - s.x) * cos(s.yaw) - (w.z - s.z) * sin(s.yaw)) < 22);
+  if (soon && s.act !== 'hide' && m.dash < 0 && skill !== 'poor' && clear(w, m.way)) {
+    k.dash = true;
+    m.dash = 30;
+  }
+  if (abs(w.spider!.arm(w.x, w.z, skill === 'good' ? 0.16 : 0.2)) < STOMP.half + 2) k.jump = true;
+  if (
+    w.horde.crests.some(c => {
+      const o = ahead(c, w.x, w.z) * (c.back ? -1 : 1);
+      return (
+        !c.still && o > 0 && o < CREST.half + CREST.speed * (skill === 'good' ? 0.2 : skill === 'fair' ? 0.27 : 0.32)
+      );
+    })
+  )
+    k.jump = true;
+  return k;
 }
 /** still: stands and fires. circle: runs round and round and fires at the nearest. poor, fair, good: weigh sixteen ways to go, look at danger, and are slow, less slow or quick about it. */
 export function fighter(w: Swarm, skill: Skill): Keys {
-  let m = memory.get(w); if (!m) memory.set(w, m = { n: 0, keys: {}, dash: 0, jump: 0, way: [0, 0] }); m.n++; m.dash--; m.jump--; if (skill !== 'still' && skill !== 'circle' && m.n % (skill === 'poor' ? 9 : 4) === 0 && m.dash < 10) { const [a, b] = w.horde.pull(w.x, w.z), q = hypot(a, b); if (q > 78) { m.dash = 30; return { dash: true, jump: true, left: a / q > .38, right: a / q < -.38, up: b / q > .38, down: b / q < -.38 }; } } if (w.spider) return duel(w, skill, m); const H = w.horde, late = skill === 'poor' ? 34 : skill === 'fair' ? 16 : 7, k: Keys = { strike: true };
-  const seen = H.foes.map(f => ({ f, d: hypot(f.x - w.x, f.z - w.z) })).filter(q => q.d < 195 && !(skill === 'good' && q.f.state === 'under' && q.d > 150)).sort((a, b) => a.d - b.d), up = seen.filter(q => q.f.state !== 'under'); let t = skill === 'good' ? up.find(q => q.f.act === 'coil' && q.d < 90) ?? up[0] ?? seen[0] : seen[0]; const knot = H.knots.map(f => ({ f, d: hypot(f.x - w.x, f.z - w.z) })).sort((a, b) => a.d - b.d)[0]; if (knot && knot.d < 175 && !up.some(q => q.d < (skill === 'poor' ? 30 : 48) && q.f.kind !== 'knot')) t = knot;
-  if (t) { const p = w.see(t.f.x + t.f.vx * .12, t.f.z + t.f.vz * .12, 9), wob = skill === 'poor' ? 14 * sin(m.n * .09) : skill === 'fair' ? 5 * sin(m.n * .11) : 0; k.aim = w.aim([p.x + wob, p.y - wob * .6]); } else k.strike = false;
-  // Everyone who has played it once knows what the flood asks for.
-  if (H.flood > (skill === 'poor' ? 5 : skill === 'fair' ? 3.5 : 2.4) && skill !== 'still' && skill !== 'circle' && w.kit.nukes > 0) k.nuke = true; const gift = w.kit.drops.filter(d => d.what === 'nuke' ? w.kit.nukes < (H.flood > 0 || H.storm ? 1 : 2) : !w.hero.weapons[1]).map(d => ({ d, far: hypot(d.x - w.x, d.y - w.z) })).sort((a, b) => a.far - b.far)[0];
-  if (skill === 'still') return k; const steer = (x: number, z: number) => { if (x > .38) k.right = true; if (x < -.38) k.left = true; if (z > .38) k.down = true; if (z < -.38) k.up = true; };
-  if (skill === 'circle') { const a = m.n / 60 * 1.1; steer(cos(a), sin(a)); return k; }
-  if (m.n % late === 0) {
-    let best = -1e9; for (let i = 0; i <= 16; i++) { const a = i / 16 * 2 * PI, X = i < 16 ? cos(a) : 0, Z = i < 16 ? sin(a) : 0; let v = 0; for (const T of [.18, .42]) { const x = w.x + X * 116 * T, z = w.z + Z * 116 * T; for (const { f, d } of seen) { if (d > (skill === 'poor' ? 75 : 130)) continue; const D = hypot(f.x + f.vx * T - x, f.z + f.vz * T - z), r = KINDS[f.kind].r + 8; v -= (f.state === 'under' ? .35 : 1) * 40 / (D + 6); if ((f.kind === 'cow' || f.kind === 'king') && f.state === 'up') { const c = cleaves(f); if (skill !== 'poor' && f.act !== 'walk' && f.act !== 'rest' && hypot(c.x - x, c.z - z) < c.r + 6) v -= 40; } else if (f.kind === 'reaper') { if (skill === 'poor' || f.way === 'call' || f.act !== 'coil' && f.act !== 'strike') continue; const c = cuts(f), along = (x - f.x) * f.dx + (z - f.z) * f.dz, off = abs((x - f.x) * f.dz - (z - f.z) * f.dx); if (f.way === 'pounce' ? along > -5 && along < 175 && off < c.r + 7 : hypot(c.x - x, c.z - z) < c.r + 7) v -= 45; } else if (skill !== 'poor' && (f.act === 'strike' || f.act === 'coil')) { const along = (x - f.x) * f.dx + (z - f.z) * f.dz, off = abs((x - f.x) * f.dz - (z - f.z) * f.dx), far = f.kind === 'ram' ? 300 : f.kind === 'hunter' ? 150 : 75; if (f.kind !== 'stilt' && along > -5 && along < far && off < (f.kind === 'hunter' ? PACK.broad + 9 : r + 7)) v -= 30; } } for (const b of H.bolts) { const D = hypot(b.x + b.vx * T - x, b.z + b.vz * T - z); if (D < 17) v -= 26; } for (const s of H.spires(x, z, 75)) { const D = hypot(s.x - x, s.z - z), R = s.r * PULL.reach * .75; if (D < R) v -= 110 * (1 - D / R); } } v += (X * m.way[0] + Z * m.way[1]) * .7; if (knot && knot.d > 85) v += (X * (knot.f.x - w.x) + Z * (knot.f.z - w.z)) / knot.d * 1.6; if (gift && gift.far < 200) v += (X * (gift.d.x - w.x) + Z * (gift.d.y - w.z)) / (gift.far + 1) * 2.2; if (v > best) { best = v; m.keys = {}; m.way = [X, Z]; } }
+  let m = memory.get(w);
+  if (!m) memory.set(w, (m = { n: 0, keys: {}, dash: 0, jump: 0, way: [0, 0] }));
+  m.n++;
+  m.dash--;
+  m.jump--;
+  if (skill !== 'still' && skill !== 'circle' && m.n % (skill === 'poor' ? 9 : 4) === 0 && m.dash < 10) {
+    const [a, b] = w.horde.pull(w.x, w.z),
+      q = hypot(a, b);
+    if (q > 78) {
+      m.dash = 30;
+      return {
+        dash: true,
+        jump: true,
+        left: a / q > 0.38,
+        right: a / q < -0.38,
+        up: b / q > 0.38,
+        down: b / q < -0.38,
+      };
+    }
   }
-  steer(...m.way); if (skill !== 'poor' || m.n % 3 === 0) { const soon = up.some(({ f, d }) => f.kind === 'reaper' && f.way !== 'call' && (f.act === 'strike' || f.act === 'coil' && f.at < .1) && (hypot(cuts(f).x - w.x, cuts(f).z - w.z) < cuts(f).r + 3 || f.way === 'pounce' && d < 75 && (w.x - f.x) * f.dx + (w.z - f.z) * f.dz > 0 && abs((w.x - f.x) * f.dz - (w.z - f.z) * f.dx) < REAP.pounce.wide + 4)) || up.some(({ f }) => (f.kind === 'cow' || f.kind === 'king') && (f.act === 'strike' || f.act === 'coil' && f.at < .1) && hypot(cleaves(f).x - w.x, cleaves(f).z - w.z) < cleaves(f).r + 2) || up.some(({ f, d }) => f.kind !== 'cow' && f.kind !== 'king' && f.kind !== 'reaper' && f.act === 'strike' && d < (f.kind === 'ram' ? 70 : f.kind === 'hunter' ? 48 : 34) && (w.x - f.x) * f.dx + (w.z - f.z) * f.dz > 0 && abs((w.x - f.x) * f.dz - (w.z - f.z) * f.dx) < KINDS[f.kind].r + 7) || H.bolts.some(b => hypot(b.x + b.vx * .12 - w.x, b.z + b.vz * .12 - w.z) < 14); if (soon && m.dash < 0 && clear(w, m.way)) { k.dash = true; m.dash = skill === 'good' ? 20 : 45; } const crest = H.crests.some(c => { const o = ahead(c, w.x, w.z), X = c.from ? w.x - c.from[0] : c.nx, Z = c.from ? w.z - c.from[1] : c.nz, closing = CREST.speed - 116 * (m!.way[0] * X + m!.way[1] * Z) / (hypot(X, Z) || 1); return o > 0 && o < CREST.half + closing * (skill === 'good' ? .2 : .24); }); if (crest) { k.jump = true; } }
-  void atan2; return k;
+  if (w.spider) return duel(w, skill, m);
+  const H = w.horde,
+    late = skill === 'poor' ? 34 : skill === 'fair' ? 16 : 7,
+    k: Keys = { strike: true };
+  const seen = H.foes
+      .map(f => ({ f, d: hypot(f.x - w.x, f.z - w.z) }))
+      .filter(q => q.d < 195 && !(skill === 'good' && q.f.state === 'under' && q.d > 150))
+      .sort((a, b) => a.d - b.d),
+    up = seen.filter(q => q.f.state !== 'under');
+  let t = skill === 'good' ? (up.find(q => q.f.act === 'coil' && q.d < 90) ?? up[0] ?? seen[0]) : seen[0];
+  const knot = H.knots.map(f => ({ f, d: hypot(f.x - w.x, f.z - w.z) })).sort((a, b) => a.d - b.d)[0];
+  if (knot && knot.d < 175 && !up.some(q => q.d < (skill === 'poor' ? 30 : 48) && q.f.kind !== 'knot')) t = knot;
+  if (t) {
+    const p = w.see(t.f.x + t.f.vx * 0.12, t.f.z + t.f.vz * 0.12, 9),
+      wob = skill === 'poor' ? 14 * sin(m.n * 0.09) : skill === 'fair' ? 5 * sin(m.n * 0.11) : 0;
+    k.aim = w.aim([p.x + wob, p.y - wob * 0.6]);
+  } else k.strike = false;
+  // Everyone who has played it once knows what the flood asks for.
+  if (
+    H.flood > (skill === 'poor' ? 5 : skill === 'fair' ? 3.5 : 2.4) &&
+    skill !== 'still' &&
+    skill !== 'circle' &&
+    w.kit.nukes > 0
+  )
+    k.nuke = true;
+  const gift = w.kit.drops
+    .filter(d => (d.what === 'nuke' ? w.kit.nukes < (H.flood > 0 || H.storm ? 1 : 2) : !w.hero.weapons[1]))
+    .map(d => ({ d, far: hypot(d.x - w.x, d.y - w.z) }))
+    .sort((a, b) => a.far - b.far)[0];
+  if (skill === 'still') return k;
+  const steer = (x: number, z: number) => {
+    if (x > 0.38) k.right = true;
+    if (x < -0.38) k.left = true;
+    if (z > 0.38) k.down = true;
+    if (z < -0.38) k.up = true;
+  };
+  if (skill === 'circle') {
+    const a = (m.n / 60) * 1.1;
+    steer(cos(a), sin(a));
+    return k;
+  }
+  if (m.n % late === 0) {
+    let best = -1e9;
+    for (let i = 0; i <= 16; i++) {
+      const a = (i / 16) * 2 * PI,
+        X = i < 16 ? cos(a) : 0,
+        Z = i < 16 ? sin(a) : 0;
+      let v = 0;
+      for (const T of [0.18, 0.42]) {
+        const x = w.x + X * 116 * T,
+          z = w.z + Z * 116 * T;
+        for (const { f, d } of seen) {
+          if (d > (skill === 'poor' ? 75 : 130)) continue;
+          const D = hypot(f.x + f.vx * T - x, f.z + f.vz * T - z),
+            r = KINDS[f.kind].r + 8;
+          v -= ((f.state === 'under' ? 0.35 : 1) * 40) / (D + 6);
+          if ((f.kind === 'cow' || f.kind === 'king') && f.state === 'up') {
+            const c = cleaves(f);
+            if (skill !== 'poor' && f.act !== 'walk' && f.act !== 'rest' && hypot(c.x - x, c.z - z) < c.r + 6) v -= 40;
+          } else if (f.kind === 'reaper') {
+            if (skill === 'poor' || f.way === 'call' || (f.act !== 'coil' && f.act !== 'strike')) continue;
+            const c = cuts(f),
+              along = (x - f.x) * f.dx + (z - f.z) * f.dz,
+              off = abs((x - f.x) * f.dz - (z - f.z) * f.dx);
+            if (f.way === 'pounce' ? along > -5 && along < 175 && off < c.r + 7 : hypot(c.x - x, c.z - z) < c.r + 7)
+              v -= 45;
+          } else if (skill !== 'poor' && (f.act === 'strike' || f.act === 'coil')) {
+            const along = (x - f.x) * f.dx + (z - f.z) * f.dz,
+              off = abs((x - f.x) * f.dz - (z - f.z) * f.dx),
+              far = f.kind === 'ram' ? 300 : f.kind === 'hunter' ? 150 : 75;
+            if (f.kind !== 'stilt' && along > -5 && along < far && off < (f.kind === 'hunter' ? PACK.broad + 9 : r + 7))
+              v -= 30;
+          }
+        }
+        for (const b of H.bolts) {
+          const D = hypot(b.x + b.vx * T - x, b.z + b.vz * T - z);
+          if (D < 17) v -= 26;
+        }
+        for (const s of H.spires(x, z, 75)) {
+          const D = hypot(s.x - x, s.z - z),
+            R = s.r * PULL.reach * 0.75;
+          if (D < R) v -= 110 * (1 - D / R);
+        }
+      }
+      v += (X * m.way[0] + Z * m.way[1]) * 0.7;
+      if (knot && knot.d > 85) v += ((X * (knot.f.x - w.x) + Z * (knot.f.z - w.z)) / knot.d) * 1.6;
+      if (gift && gift.far < 200) v += ((X * (gift.d.x - w.x) + Z * (gift.d.y - w.z)) / (gift.far + 1)) * 2.2;
+      if (v > best) {
+        best = v;
+        m.keys = {};
+        m.way = [X, Z];
+      }
+    }
+  }
+  steer(...m.way);
+  if (skill !== 'poor' || m.n % 3 === 0) {
+    const soon =
+      up.some(
+        ({ f, d }) =>
+          f.kind === 'reaper' &&
+          f.way !== 'call' &&
+          (f.act === 'strike' || (f.act === 'coil' && f.at < 0.1)) &&
+          (hypot(cuts(f).x - w.x, cuts(f).z - w.z) < cuts(f).r + 3 ||
+            (f.way === 'pounce' &&
+              d < 75 &&
+              (w.x - f.x) * f.dx + (w.z - f.z) * f.dz > 0 &&
+              abs((w.x - f.x) * f.dz - (w.z - f.z) * f.dx) < REAP.pounce.wide + 4)),
+      ) ||
+      up.some(
+        ({ f }) =>
+          (f.kind === 'cow' || f.kind === 'king') &&
+          (f.act === 'strike' || (f.act === 'coil' && f.at < 0.1)) &&
+          hypot(cleaves(f).x - w.x, cleaves(f).z - w.z) < cleaves(f).r + 2,
+      ) ||
+      up.some(
+        ({ f, d }) =>
+          f.kind !== 'cow' &&
+          f.kind !== 'king' &&
+          f.kind !== 'reaper' &&
+          f.act === 'strike' &&
+          d < (f.kind === 'ram' ? 70 : f.kind === 'hunter' ? 48 : 34) &&
+          (w.x - f.x) * f.dx + (w.z - f.z) * f.dz > 0 &&
+          abs((w.x - f.x) * f.dz - (w.z - f.z) * f.dx) < KINDS[f.kind].r + 7,
+      ) ||
+      H.bolts.some(b => hypot(b.x + b.vx * 0.12 - w.x, b.z + b.vz * 0.12 - w.z) < 14);
+    if (soon && m.dash < 0 && clear(w, m.way)) {
+      k.dash = true;
+      m.dash = skill === 'good' ? 20 : 45;
+    }
+    const crest = H.crests.some(c => {
+      const o = ahead(c, w.x, w.z),
+        X = c.from ? w.x - c.from[0] : c.nx,
+        Z = c.from ? w.z - c.from[1] : c.nz,
+        closing = CREST.speed - (116 * (m!.way[0] * X + m!.way[1] * Z)) / (hypot(X, Z) || 1);
+      return o > 0 && o < CREST.half + closing * (skill === 'good' ? 0.2 : 0.24);
+    });
+    if (crest) {
+      k.jump = true;
+    }
+  }
+  void atan2;
+  return k;
 }

@@ -1,1 +1,2 @@
-import { ways } from './saint.ways'; ways('nightmare');
+import { ways } from './saint.ways';
+ways('nightmare');
