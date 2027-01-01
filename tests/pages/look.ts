@@ -36,7 +36,6 @@ const r = new Renderer(
   ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame'],
   HERO,
 );
-w.onShred = (s: any) => r.shred(s, w.time);
 w.onHit = (x: number, y: number, cold?: number) =>
   r.splash(
     x,

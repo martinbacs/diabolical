@@ -1,5 +1,4 @@
 // One playable run: the Procession, its enemies, the gate, and the Pelvic Saint. Fixed steps; drawing only reads it.
-import type { Shred } from '../engine/renderer/Bits';
 import type { Stir } from '../engine/renderer/Air';
 import type { Blaze } from '../engine/renderer/Blazes';
 import type { Frame, Light, Piece } from '../engine/renderer/Renderer';
@@ -28,7 +27,8 @@ import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
 import * as Saint from './bosses/SaintFight';
 import { SAINT as BONES, drawForm, formAt, poseSaint, type Doing } from './bosses/PelvicSaint';
-import { Flesh, partsAt } from './bosses/Flesh';
+import { Flesh, keyOf, partsAt } from './bosses/Flesh';
+import { Ruin } from './bosses/Ruin';
 import { LastShot } from './bosses/LastShot';
 import { Fist } from './bosses/Fist';
 /** Great blows make everything stand still for a few steps, so that they are felt. */
@@ -57,7 +57,6 @@ export class Run implements World {
   time = 0;
   pointer: [number, number] | null = null;
   onHit: (x: number, y: number, cold?: 1 | 2 | 3 | 4) => void = () => {};
-  onShred: (s: Shred) => void = () => {};
   readonly ground = 42;
   static readonly PLACES = [
     'choir',
@@ -112,6 +111,8 @@ export class Run implements World {
   readonly omen = new Omen();
   /** The killing hit, while the picture is about nothing else. */
   last: LastShot | null = null;
+  /** What is left of the Saint. */
+  ruin: Ruin | null = null;
   /** What comes for him when the Saint is gone. */
   grasp: Fist | null = null;
   /** The next place is loaded; set by the page. */
@@ -340,7 +341,7 @@ export class Run implements World {
   private enter(phase: number, again = false) {
     const h = this.hero;
     this.kit.clear();
-    this.last = null;
+    this.last = this.ruin = null;
     this.grasp = null;
     this.ended = false;
     this.flesh.back();
@@ -415,6 +416,12 @@ export class Run implements World {
       this.stand(dt, T);
       this.flesh.step(dt, this.ground);
       this.scars.step(dt, this.ground);
+      this.fallen.blood.step(dt, () => 0);
+      for (const [x, k] of this.ruin?.step(dt) ?? []) {
+        this.jolt = Math.max(this.jolt, 8 * k);
+        this.gusts.push([x, this.time, 1.5 * k]);
+        this.events.push({ kind: 'boneLand', x, y: 0, level: 0.4 + 0.6 * k });
+      }
     }
     if (h.clawed)
       this.say({ throw: 'clawThrow', bite: 'clawBite', miss: 'clawMiss', leave: 'clawLeave' }[h.clawed], h.x, h.y + 24);
@@ -510,10 +517,25 @@ export class Run implements World {
         this.shock(0, 90, 1.3);
         this.shock(0, 70, 1, 0.22);
         this.shock(0, 50, 0.8, 0.5);
-        this.flesh.part(this.fight.phase, this.body());
+        this.ruin = new Ruin(
+          this.body().map(p => ({ ...p, char: this.charOf(p), wound: this.flesh.wounds[keyOf(p)] })),
+          formAt(this.fight.phase),
+          this.ground,
+          this.pose(this.time).core,
+        );
       }
     } else if (k === 'slam') this.shock(e.x - this.cam, 0, 0.5);
-    this.shred(e);
+    /* What lives bleeds where it is hit, and nothing else flies. */
+    if (k === 'hit')
+      this.fallen.blood.add(
+        e.x,
+        e.y,
+        Math.PI / 2 + (Math.sign(this.hero.x - e.x) || 1) * 0.7,
+        1,
+        90,
+        0.8,
+        e.x + this.time * 7,
+      );
     {
       const g =
         k === 'slam' ? 1 : k === 'bite' || k === 'slump' ? 1.4 : k === 'weight' ? 1.6 : k === 'coalLand' ? 0.5 : 0;
@@ -537,47 +559,9 @@ export class Run implements World {
     if (k === 'slump') this.jolt = 8;
     if (k === 'bossDie') {
       this.jolt = 9;
-      for (let i = 0; i < 8; i++) this.onHit(Math.sin(i * 2.4) * 40, G + 60 + Math.cos(i * 3.1) * 40);
     }
     if (k === 'vent') for (const d of [-7, 7]) this.onHit(e.x + d, G + 4);
     if (k === 'enemyDie') this.jolt = Math.max(this.jolt, 1.2);
-  }
-  /** What breaks loses pieces of its own picture, for the look that asks for it: a few where a shot lands on the Saint, chips of the floor under a blow. The creatures of the road bleed instead, and come apart in large pieces: see enemies/carcass.ts. */
-  private shred({ kind: k, x, y }: { kind: string; x: number; y: number }) {
-    const f = this.onShred,
-      Y = this.ground + y,
-      h = this.hero,
-      off = Math.sign(h.x - x) || 1;
-    if (k === 'hit') {
-      if (this.fight) f({ x, y: Y + 2, r: 8, n: 22, dx: off * 45, dy: 50, power: 55 });
-      else this.fallen.blood.add(x, y, Math.PI / 2 + off * 0.7, 1, 90, 0.8, x + this.time * 7);
-    } else if (k === 'rocketBoom') f({ x, y: Y, r: 15, n: 60, dx: off * 50, dy: 70, power: 130 });
-    else if (k === 'bossDie')
-      for (let i = 0; i < 5; i++)
-        f({
-          x: Math.sin(i * 2.4) * 45,
-          y: this.ground + 70 + Math.cos(i * 3.1) * 45,
-          r: 34,
-          n: 190,
-          dy: 60,
-          power: 150,
-          size: 2,
-          stone: -1,
-        });
-    else if (k === 'slam' || k === 'bite' || k === 'coalLand') {
-      const w = k === 'bite' ? 46 : k === 'slam' ? 22 : 9;
-      for (const d of [-1, 1])
-        f({
-          x: x + d * w * 0.7,
-          y: this.ground - 2,
-          r: w * 0.4,
-          n: k === 'coalLand' ? 7 : 20,
-          dx: d * 55,
-          dy: 85,
-          power: 30,
-          stone: 1,
-        });
-    }
   }
   /** A blow came down here. When it missed him by a hair his armour glints, and the dust goes past him. */
   private close(x: number, half: number) {
@@ -975,6 +959,10 @@ export class Run implements World {
   /** Blows that drive the smoke along the floor: where, when, how hard. */
   private gusts: [number, number, number][] = [];
   private airWas: Record<string, [number, number]> = {};
+  /** How far a part of him has burnt: see Form. */
+  private charOf(q: { piece: string }, form = formAt(this.fight!.phase)) {
+    return q.piece === 'skull' || q.piece === 'jaw' ? -form.pale : q.piece === 'fore' ? undefined : form.char;
+  }
   private body() {
     return this.pose(Math.floor(this.time * this.fps) / this.fps).pose;
   }
@@ -1314,20 +1302,22 @@ export class Run implements World {
       {
         const w = this.cheats.torn || this.ended ? this.flesh : this.scars,
           form = formAt(f.phase, f.change > 0 ? 2 - f.change : 9);
-        for (const q of p.pose)
-          if (q.piece === 'skull' || q.piece === 'jaw') q.char = -form.pale;
-          else if (q.piece !== 'fore') q.char = form.char;
-        /* his hands stay as they are: what they do has to be read */ if (f.phase || w === this.flesh) {
-          w.dress(p.pose);
-          w.draw(F);
+        for (const q of p.pose) q.char = this.charOf(q, form);
+        if (!this.ruin) {
+          /* his hands stay as they are: what they do has to be read */ if (f.phase || w === this.flesh) {
+            w.dress(p.pose);
+            w.draw(F);
+          }
+          drawForm(F, form, p.pose[0].x, p.pose[0].y, 31, t);
         }
-        drawForm(F, form, p.pose[0].x, p.pose[0].y, 31, t);
+        this.fallen.blood.draw(F, 0, G);
       }
       /* his heart is what his bones are built round, and the only soft thing on him */ if (!f.won)
         p.pose[0].quick = [0, -0.42, 4.6, 0.74 + 0.03 * p.beat + 0.1 * Saint.slumped(f)];
       beat = p.beat;
-      pieces.push(...p.pose);
-      for (const [a, b, x, y] of p.sinew)
+      if (this.ruin) this.ruin.draw(pieces, F);
+      else pieces.push(...p.pose);
+      for (const [a, b, x, y] of this.ruin ? [] : p.sinew)
         for (const q of [-1, 0, 1]) F.part([a + q * 5, b + q * 4, 10], 3, [x + q * 3, y, 14], 2, q ? 4 : 1, 8);
       // Whatever is beside him and can hurt has a hot edge; the rest of him and his hall step back. What comes down leaves its shadow on the floor, and what burns its glow.
       const keen = (n: string, k: number, lip: [number, number]) => {
@@ -1483,12 +1473,16 @@ export class Run implements World {
           at: [p.mouth[0], p.mouth[1] + 4, 40],
           range: 85,
           color: c(T.fire),
-          k: (0.5 + p.jawOpen * 1.1 + swell(spit) * 2.6) * (1 - bare),
+          k: this.ruin ? 0 : (0.5 + p.jawOpen * 1.1 + swell(spit) * 2.6) * (1 - bare),
           air: 0.4,
         };
       // His parts can strike together, so each one that does has its own light. When both hands do, the light of the hero's shot gives way.
+      const out = this.ruin?.light ?? 0,
+        from = this.ruin?.heart ?? p.core;
       l.push(
-        core,
+        this.ruin
+          ? { at: [from[0], from[1], -70], range: 300, color: c('#a0f9ff'), k: 9 * out, air: 0.7 * Math.min(1, out) }
+          : core,
         bite
           ? {
               at: [bite.gap, G + (bite.t < bite.warn ? 96 : 40), 62],
@@ -1515,23 +1509,36 @@ export class Run implements World {
         H[0] += (full - H[0]) * (1 - Math.exp(-5 * Math.max(0, Math.min(0.1, t - H[1]))));
         H[1] = t;
 
-        B.push({
-          x: p.core[0] + jitter(1),
-          y: p.core[1] + jitter(2),
-          z: 12,
-          thin: true,
-          reach: 300,
-          wide: 15,
-          color: c(bare > 0.02 ? '#ffc98a' : '#ff8a4c'),
-          k:
-            bare > 0.02
-              ? (0.8 + 1.3 * bare) * (1 - 0.8 * H[0])
-              : (1.7 + 1.5 * beat + 0.5 * hot + 0.25 * this.hurt) *
-                flick *
-                (1 - 0.6 * strike) *
-                (1 - 0.7 * swell(bite)) *
-                (1 - 0.8 * H[0]),
-        });
+        /* The light of the last shot leaves him, and his bones stand black against it. */
+        if (this.ruin)
+          B.push({
+            x: from[0],
+            y: from[1],
+            z: -46,
+            thin: true,
+            reach: 420,
+            wide: 20,
+            color: c('#a0f9ff'),
+            k: 4.5 * out,
+          });
+        else
+          B.push({
+            x: p.core[0] + jitter(1),
+            y: p.core[1] + jitter(2),
+            z: 12,
+            thin: true,
+            reach: 300,
+            wide: 15,
+            color: c(bare > 0.02 ? '#ffc98a' : '#ff8a4c'),
+            k:
+              bare > 0.02
+                ? (0.8 + 1.3 * bare) * (1 - 0.8 * H[0])
+                : (1.7 + 1.5 * beat + 0.5 * hot + 0.25 * this.hurt) *
+                  flick *
+                  (1 - 0.6 * strike) *
+                  (1 - 0.7 * swell(bite)) *
+                  (1 - 0.8 * H[0]),
+          });
         for (const d of [-1, 1])
           if (burns[d])
             B.push({
