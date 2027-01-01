@@ -14,16 +14,16 @@ vec3 gloom(vec2 p){return unseenAir(p);}
 vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){return unseenLight(g0,al,g2,gloss,p);}
 #elif defined(THROAT)
 // Inside him there is no sun: only what glows at the bottom, a sick green nothing else in the game has.
-const vec3 BILE=vec3(.42,.72,.05);
+const vec3 BILE=vec3(1.05,.27,.03);
 float pit(vec2 p){return acos(clamp(-ahead(p).z,-1.,1.));}
-vec3 below(vec2 p){float a=pit(p),t=uT;vec3 d=ahead(p);float g=atan(d.y,d.x),f=fbm(vec2(g*1.6+a*5.-t*.1,a*7.-t*.7)),beat=.8+.2*sin(t*1.9);return (BILE*(exp(-a*15.)*5.+exp(-a*6.)*.22*(.1+1.4*f))+vec3(.9,1.,.5)*exp(-a*30.)*5.)*beat+vec3(.028,.003,.014)*(.4+f);}
+vec3 below(vec2 p){float a=pit(p),t=uT;vec3 d=ahead(p);float g=atan(d.y,d.x),f=fbm(vec2(g*1.6+a*5.-t*.1,a*7.-t*.7)),beat=.8+.2*sin(t*1.9);return (BILE*(exp(-a*15.)*5.+exp(-a*5.)*.5*(.1+1.4*f))+vec3(1.,.72,.34)*exp(-a*30.)*5.)*beat+vec3(.028,.003,.014)*(.4+f);}
 vec3 abyss(vec2 p){return below(p);}
 vec3 gloom(vec2 p){return below(p)*.55;}
 vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){// lit from far below, in slow swallows that travel up past him
   vec3 n=vec3(g0.xy,sqrt(max(0.,1.-dot(g0.xy,g0.xy)))),l=vec3(0,0,-1)*uSkyCam;vec2 c=uView.xy+l.xy/max(.1,-l.z)/uSkyLens.xy*uView.zw;vec2 to=normalize(c-p+1e-3);float f=max(0.,dot(n.xy,to)),dep=max(0.,-g0.z),wave=pow(.5+.5*sin(dep*.022-uT*2.4),6.),ed=pow(1.-n.z,1.6),near=.35+.65*smoothstep(1.1,.15,pit(p));
   vec3 H=normalize(vec3(to,.35)+vec3(0,0,1));float wet=pow(max(0.,dot(n,H)),mix(14.,60.,gloss));vec3 fl=normalize(vec3(-.3,.6,.7));
   float pale=abs(g2.z*8.-4.)<.5?1.:smoothstep(.55,.8,al.g/max(al.r,.002))*smoothstep(.02,.1,al.r);vec3 meat=mix(vec3(3.1,.14,.4),vec3(.55,.46,.38),pale),skin=al/(al+.22)*.5;
-  return (BILE*(skin*f*.1+wet*gloss*gloss*(.04+.22*wave)+f*ed*(.16+.12*wave))*near+meat*(skin*(max(0.,dot(n,fl))*1.1+f*(.9+2.6*wave))+pow(max(0.,dot(n,normalize(fl+vec3(0,0,1)))),40.)*gloss*.22)*exp(-dep*.0035)*mix(1.,.1,smoothstep(-6.,45.,g0.z)))*g2.y*(.4+.6*g2.y)*(1.-step(.25,g2.x));}
+  return (BILE*mix(1.,.3,pale)*(skin*f*.1+wet*gloss*gloss*(.04+.22*wave)+f*ed*(.16+.12*wave))*near+meat*(skin*(max(0.,dot(n,fl))*1.1+f*(.9+2.6*wave))+pow(max(0.,dot(n,normalize(fl+vec3(0,0,1)))),40.)*gloss*.22)*exp(-dep*.0035)*mix(1.,.1,smoothstep(-6.,45.,g0.z)))*g2.y*(.4+.6*g2.y)*(1.-step(.25,g2.x));}
 #else
 #include "gaze.glsl"
 float sunAngle(vec2 p){return acos(clamp(dot(ahead(p),uSun),-1.,1.));}

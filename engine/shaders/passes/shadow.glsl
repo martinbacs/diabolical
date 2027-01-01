@@ -2,7 +2,7 @@
 // Shadows for eight lights, and light hanging in the air, at the lighting resolution.
 in vec2 uv;uniform sampler2D uW,uS;uniform vec4 uView,uLP[8],uLC[8];uniform vec2 uWin;uniform float uDisc;uniform float uT,uShadow,uGround,uFogAmt;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
-float hz(vec2 p){vec2 u=(p-uView.xy)/uView.zw*.5+.5;vec4 s=textureLod(uS,u,0.);if(s.a>.5)return s.z/s.a;vec4 w=textureLod(uW,u,0.);return w.a>.5?w.z/w.a:-900.;}
+float hz(vec2 p){vec2 u=(p-uView.xy)/uView.zw*.5+.5;vec4 s=textureLod(uS,u,0.);if(s.a>.5)return s.z/min(s.a,1.);vec4 w=textureLod(uW,u,0.);return w.a>.5?w.z/min(w.a,1.):-900.;}
 void main(){
  vec2 p=uView.xy+(uv*2.-1.)*uView.zw;vec3 P=vec3(p,hz(p));float j=h21(gl_FragCoord.xy+fract(uT)*17.),sh[8];vec3 sc=vec3(0);
  for(int i=0;i<8;i++){sh[i]=1.;if(uLC[i].w<=0.)continue;vec3 l=uLP[i].xyz;float d2=length(p-l.xy);if(uLP[i].w>900.||d2>uLP[i].w*1.1)continue;

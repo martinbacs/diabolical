@@ -1,6 +1,6 @@
 // Plays one attack of the Saint with the real hero, from standing still, to prove it can be dodged and that it is not harmless.
 import { expect, it } from 'vitest';
-import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, LUNGS, WARN, type Attack, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
+import { Hero, type Keys } from '../game/player/Hero'; import { begin, step, LUNGS, SPREAD, WARN, type Attack, type Fight } from '../game/bosses/SaintFight'; import { copy, target } from './bot'; import type { Level } from '../game/combat';
 const DT = 1 / 60, REACT = .3; export const STARTS = Array.from({ length: 21 }, (_, i) => -170 + i * 17);
 type Plan = (u: number, s: Fight, h: Hero) => Keys;
 const hero = (x: number) => { const h = new Hero(); h.x = x; h.bounds = [-176, 176]; return h; };
@@ -12,7 +12,7 @@ export function survives(level: Level, kind: Attack, x: number, plan: Plan, lung
 const go = (d: number): Keys => d < 0 ? { left: true } : d > 0 ? { right: true } : {}, jumps: (number | null)[] = [null]; for (let t = 0; t < 3; t += .1) jumps.push(t);
 // Stand in the opening of the next ring that has not passed yet. The attack ends as its last ring leaves, so its openings are remembered.
 let rings: { x: number; at: number }[] = [], from = 0;
-const follow: Plan = (_, s, h) => { const a = s.attacks[0]; if (a?.rings) { rings = a.rings; from = s.t - a.t; } const r = rings.find(r => s.t - from < r.at + Math.hypot(r.x, 56) / 115 + .12); return r ? go(Math.abs(r.x - h.x) < 4 ? 0 : r.x - h.x) : {}; };
+const follow: Plan = (_, s, h) => { const a = s.attacks[0]; if (a?.rings) { rings = a.rings; from = s.t - a.t; } const r = rings.find(r => s.t - from < r.at + Math.hypot(r.x, 56) / SPREAD + .12); return r ? go(Math.abs(r.x - h.x) < 4 ? 0 : r.x - h.x) : {}; };
 // Looks 1.2 seconds ahead, for attacks no fixed plan answers.
 function ahead(): Plan {
   let n = 0, pick: Keys = {}; const moves = [-1, 0, 1].flatMap(d => [{ ...go(d) }, { ...go(d), jump: true }]);

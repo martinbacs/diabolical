@@ -1,27 +1,28 @@
 // What can hurt him, and what he can hurt, as shapes on the flat road. Read from the state of a run; it changes nothing.
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
-import { LEVELS, touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import { Unseen } from '../gaze/Unseen'; import { SONG, fire, song } from '../gaze/Room'; import { CHOIR } from '../gaze/shape'; import * as Vigil from '../gaze/Vigil'; import * as Vow from '../gaze/Vow'; import type { Colossus } from '../colossus/Colossus';
-import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import * as Heart from '../colossus/Heart'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { FINGER, FINGERS, RINGS } from '../colossus/shape';
+import { LEVELS, touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import { Unseen } from '../gaze/Unseen'; import { Swarm } from '../swarm/Swarm'; import * as Field from '../swarm/shapes'; import { SONG, fire, song } from '../gaze/Room'; import { CHOIR } from '../gaze/shape'; import * as Vigil from '../gaze/Vigil'; import * as Vow from '../gaze/Vow'; import { hurts as watched, looks } from '../gaze/eye'; import { bites } from '../gaze/Many'; import type { Colossus } from '../colossus/Colossus';
+import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import * as Heart from '../colossus/Heart'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { CLAW, CLAWS, RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string; /** 'body': must touch his box. 'feet': the point he stands on must be inside. */ by: 'body' | 'feet';
-  /** A circle, or the corners of an area. */ circle?: [number, number, number]; area?: Point[]; /** Everything outside the circle. */ outside?: boolean;
+  /** A circle, or the corners of an area. */ circle?: [number, number, number]; area?: Point[]; /** Everything outside the circle. */ outside?: boolean; /** A ring: inside this it is safe. */ hole?: number;
   /** Not dangerous yet, but about to be here. */ coming?: boolean;
 }
 const TALL = 220, box = (x0: number, x1: number, y0: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const ball = (name: string, x: number, y: number, r: number, more: Partial<Shape> = {}): Shape => ({ name, by: 'body', circle: [x, y, r], ...more });
 const spot = (name: string, x: number, wide: number, y0: number, y1: number, coming = false): Shape => ({ name, by: 'feet', area: box(x - wide, x + wide, y0, y1), coming });
-const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'normal'): Shape[] => [...foes.flatMap(f => isPest(f.kind) ? pests(f, level) : f.kind === 'husk' ? [ball('Husk', f.x, f.y + 13, 9)] : f.kind === 'throat' ? [ball('Throat', f.x, f.y + 13, 10)] : f.kind === 'cocoon' ? [ball('Cocoon', f.x, f.y - 26, 12)] : f.mode === 'swoop' ? [ball('Flock', f.x, f.y, 7)] : f.mode !== 'far' ? [ball('Moth', f.x, f.y, 8)] : f.depth < .45 ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)] : []), ...bolts.map(b => ball(b.what ?? 'Throat spit', b.x, b.y, b.r))];
+const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'normal'): Shape[] => [...foes.flatMap(f => isPest(f.kind) ? pests(f, level, foes) : f.kind === 'husk' ? [ball('Husk', f.x, f.y + 11, 7)] : f.kind === 'bearer' ? [ball('Bearer', f.x, f.y + 14, 7)] : f.kind === 'throat' ? [ball('Throat', f.x, f.y + 11, 8)] : f.kind === 'cocoon' ? [ball('Cocoon', f.x, f.y - 21, 9.5)] : f.mode === 'swoop' ? [ball('Flock', f.x, f.y, 5.5)] : f.mode !== 'far' ? [ball('Moth', f.x, f.y, 6.5)] : f.depth < .45 ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)] : []), ...bolts.map(b => ball(b.what ?? 'Throat spit', b.x, b.y, b.r))];
 
 function road(r: Run): Shape[] {
-  const out = brood(r.foes, r.bolts); for (const c of r.coals) out.push(spot('Falling coal', c.x, 18, -80, 24, true)); for (const f of r.fires) out.push(spot('Fire on the floor', f.x, 13, -80, 7, f.t <= .1));
+  const out = brood(r.foes, r.bolts); for (const c of r.coals) out.push(spot('Falling coal', c.x, 14, -80, 20, true)); for (const f of r.fires) out.push(spot('Fire on the floor', f.x, 11, -80, 7, f.t <= .1));
   for (const x of Zone.VENTS) { const c = r.vent(x); if (c > 1.2 && c < 2.35) out.push(spot('Fire vent', x, 13, -80, 46, c <= 1.65)); }
   Zone.LUNGS.forEach((l, i) => { const s = r.lungs[i], y = Lungs.top(l, r.time, s); if (s.ash >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high * Lungs.ashes(s))); else if (s.cough >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high, true)); });
+  { const F = Zone.FURNACE, k = Zone.furnace(r.time); if (k > -.7) out.push({ name: 'The furnace', by: 'feet', area: box(F.a + 6, F.b - 6, -80, F.high * Math.max(k, .02)), coming: k <= 0 }); }
   const s = r.slam; if (s) { const u = s.t - s.at; if (u > -.27 && u < .2) out.push(spot(s.nth === undefined ? 'Hand from above' : 'Hand on the bridge', u < 0 ? s.x : s.hx, 25, -80, (u < 0 ? 0 : s.hy) + 14, u < 0)); } return out;
 }
 function saint(f: Saint.Fight): Shape[] {
-  const out: Shape[] = f.bolts.map(b => ball(b.ring ? 'Ring of fire' : 'Spit', b.x, b.y, b.r)); for (const c of f.coals) out.push(spot('Falling coal', c.x, 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the floor', q.x, 13, -80, 7, q.t <= .1)); for (const w of f.waves) out.push(spot(w.fire ? 'Skull fire' : 'Floor wave', w.x, w.fire ? 13 : 10, -80, w.fire ? 14 : 10));
+  const out: Shape[] = f.bolts.map(b => ball(b.ring ? 'Ring of fire' : 'Spit', b.x, b.y, b.r)); for (const c of f.coals) out.push(spot('Falling coal', c.x, 15, -80, 20, true)); for (const q of f.fires) out.push(spot('Fire on the floor', q.x, 12, -80, 7, q.t <= .1)); for (const w of f.waves) out.push(spot(w.fire ? 'Skull fire' : 'Floor wave', w.x, w.fire ? 13 : 10, -80, w.fire ? 14 : 10));
   for (const a of f.attacks) {
     const u = a.t - a.warn; if (a.kind === 'hand' && u > -.27 && u < .2) out.push(spot('Hand slam', a.x, 25, -80, (u < 0 ? 0 : f.hands[a.side].y) + 14, u < 0));
     if (a.kind === 'toll') { const every = (a.every ?? 4) * Saint.BEAT, v = u - Math.min(a.n, a.times! - 1) * every, x = f.hands[a.side].x; if (v > -.27 && v < .2) out.push(spot('Bell hand', x, 25, -80, (v < 0 ? 0 : f.hands[a.side].y) + 14, v < 0)); }
@@ -32,46 +33,49 @@ function saint(f: Saint.Fight): Shape[] {
   } return out;
 }
 function climb(w: Colossus): Shape[] {
-  const c = w.climb, out = brood(w.foes, w.bolts, w.level), s = c.slap; if (s) { const u = s.t - s.warn; if (u > -Up.SWAT.lock && u < .12) for (const f of FINGERS) out.push(spot('Slapping hand', s.x + f, FINGER + 4, -80, TALL, u < 0)); }
+  const c = w.climb, out = brood(w.foes, w.bolts, w.level), s = c.slap; if (s) { const u = s.t - s.warn; if (u > -Up.SWAT.lock && u < .12) for (const f of Up.FINGERTIPS) out.push(spot('Slapping hand', s.x + f, Up.WIDE + 4, -80, TALL, u < 0)); }
   const p = c.wipe; if (p && p.t > p.warn * .4 && p.x > RINGS[1][0] - 420) out.push({ name: 'Wiping hand', by: 'feet', area: box(p.x, p.x + Up.WIPE.wide, -80, Up.WIPE.low), coming: !p.landed });
   if (c.rake !== null) out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) }); return out;
 }
 function crown(w: Colossus): Shape[] {
-  const f = w.fight!, at = w.hero.x, home = (x: number) => at + Crown.way(x, at), out: Shape[] = []; for (const c of f.coals) out.push(spot('Burning tear', home(c.x), 18, -80, 24, true)); for (const q of f.fires) out.push(spot('Fire on the halo', home(q.x), 13, -8, 7, q.t <= .1));
-  for (const a of f.attacks) {
-    const u = a.t - a.warn, x = home(a.x); if (a.kind === 'gaze' && u > -.25) out.push(spot('Eye beam', x, Crown.GAZE.r + 5, -8, Crown.GAZE.high, u < 0)); if (a.kind === 'slap' && u > -.6 && u < .14) for (const q of FINGERS) out.push(spot('Slapping hand', x + q, FINGER + 5, -80, TALL, u < 0));
-    if (a.kind === 'wipe' && a.t > a.warn * .4 && (!a.hit || a.t - a.warn < Crown.WIPE.go)) { const q = x - a.dir * Crown.WIPE.wide; out.push({ name: 'Dragging hand', by: 'feet', area: box(Math.min(x, q), Math.max(x, q), -80, Crown.WIPE.back - 2), coming: !a.hit }); }
-    if (a.kind === 'breath' && u < a.long) { const e = u < 0 ? x + a.dir * Crown.BREATH.mouth : home(a.edge), [p, q] = [e + a.dir * 5, e - a.dir * Crown.BREATH.tail]; if (u >= 0 || u > -1) out.push({ name: 'The Breath', by: 'feet', area: box(Math.min(p, q), Math.max(p, q), -80, Crown.BREATH.high), coming: u < 0 }); }
-  } return out;
+  const f = w.fight!, out: Shape[] = []; for (const q of f.fingers) { const u = q.t - q.warn; if (q.on && u > -.6 && u < Crown.STAB.hurts) out.push(spot('Finger', q.x, Crown.STAB.r + 5, -80, TALL, u < 0)); }
+  for (const s of f.spits) out.push(ball('Spat blood', s.x, s.y, Crown.SPIT.r - 1)); for (const s of f.waves) out.push({ name: 'What it brings up', by: 'feet', area: box(Math.min(s.x + s.dir * 5, s.x - s.dir * (Crown.WAVE.long + 5)), Math.max(s.x + s.dir * 5, s.x - s.dir * (Crown.WAVE.long + 5)), -8, Crown.WAVE.high) });
+  for (const s of f.clots) out.push(ball('Blood from its eye', s.x, s.y, Crown.CLUTCH.r - 2), spot('Blood from its eye', s.to, Crown.CLUTCH.land + 5, -8, Crown.CLUTCH.low, true)); for (const b of f.burns) out.push(spot('Burning blood', b.x, Crown.CLUTCH.land * (1 - .5 * b.t / Crown.CLUTCH.burn) + 5, -8, Crown.CLUTCH.low));
+  for (const a of f.attacks) { const u = a.t - a.warn, x = a.x - f.side * -5; if (a.kind === 'bite' && u > -Crown.BITE.lock && u < Crown.BITE.hurts) out.push({ name: 'Its teeth', by: 'feet', area: box(f.side < 0 ? -240 : x, f.side < 0 ? x : 240, -80, TALL), coming: u < 0 }); } return out;
 }
 // The next thing across the throat, drawn where he is.
 function fall(f: Down.Fall): Shape[] {
   const now = Down.travel(f.t), g = f.gates.find(q => q.at > now); if (!g || g.at - now > 1500) return []; const coming = g.at - now > 60, name = Down.WHAT[g.kind], c = Math.cos(g.angle), s = Math.sin(g.angle), L = 260, turn = ([x, y]: Point): Point => [x * c - y * s, x * s + y * c], area = (a: Point[]): Shape => ({ name, by: 'feet', area: a.map(turn), coming });
   if (g.kind === 'iris') return [{ name, by: 'feet', circle: [0, 0, 84], outside: true, coming }]; if (g.kind === 'flap') return [area([[-L, -7], [L, -7], [L, -L], [-L, -L]])];
+  if (g.kind === 'clots') return g.parts!.filter(p => p.hp > 0).map(p => { const [x, y] = turn([p.x, p.y]); return { name, by: 'feet', circle: [x, y, Down.CLOT], coming } as Shape; });
   if (g.kind === 'caul') return Down.solid(g, 0, 0) ? [area(box(-L, L, -L, L))] : []; return g.parts!.filter(p => p.hp > 0).map(p => area(box(p.x - Down.FANG / 2 + 3, p.x + Down.FANG / 2 - 3, -L, L)));
 }
 /** The last fight: everything on the ground he stands on. */
 function chest(f: Heart.Fight, at: number): Shape[] {
   if (f.won || f.change !== null) return []; const out: Shape[] = [], home = (x: number) => at + Heart.way(x, at);
   for (const q of f.waves) out.push(spot('Wave of blood', home(q.x), Heart.WAVE.r + 5, -8, Heart.WAVE.high)); for (const s of f.spears) { const u = s.t - s.warn; if (u > -Heart.SPEAR.lock && u < .14) out.push(spot('Its claws', home(s.x), Heart.SPEAR.r + 5, -8, TALL, u < 0)); } for (const s of f.souls) { const [x, y] = Heart.ground(s.X, s.Y); out.push(ball('Screaming dead', home(x), y, Heart.SOULS.r - 2)); }
+  for (const s of f.flames) { const [x, y] = Heart.ground(s.X, s.Y); out.push(ball('Flaming blood', home(x), y, Heart.FOUNT.r - 1)); }
+  for (const q of f.drops) out.push(ball('Spat blood', home(q.x), q.y, Heart.SPIT.r - 1));
+  for (const v of f.vessels) if (v.plant !== null && v.plant < .9) out.push({ name: 'Its vein', by: 'feet', area: box(home(v.x) - Heart.ROUSE.r - 5, home(v.x) + Heart.ROUSE.r + 5, -8, Heart.ROUSE.high), coming: v.plant > .05 });
   for (const a of f.attacks) {
-    const u = a.t - a.warn; if (a.kind === 'jet' && u < a.long) out.push(spot('Its fire', home(a.x), Heart.JET.r + 5, -8, TALL, u < 0)); if (a.kind === 'wave' && u < .14) out.push(spot('Its fist', home(a.x), Heart.WAVE.hand + 5, -8, TALL, u < 0)); if (a.kind === 'bite' && u > -Heart.BITE.lock && u < Heart.BITE.stuck) out.push(spot('Its jaws', home(a.x), Heart.BITE.r + 5, -8, Heart.BITE.high, u < -.05));
+    const u = a.t - a.warn; if (a.kind === 'jet' && u < a.long) out.push(spot('Its artery', home(a.x), Heart.JET.r + 5, -8, TALL, u < 0)); if (a.kind === 'wave' && u < .14) out.push(spot('Its fist', home(a.x), Heart.WAVE.hand + 5, -8, TALL, u < 0)); if (a.kind === 'bite' && u > -Heart.BITE.lock && u < Heart.BITE.stuck) out.push(spot('Its jaws', home(a.x), Heart.BITE.r + 5, -8, Heart.BITE.high, u < -.05));
     if (a.kind === 'clench') { const c = Heart.clench(a); if (c) for (let i = -5; i <= 5; i++) { const p = Math.floor(at / Heart.PLATE) + i; if (((p % 2) + 2) % 2 === c.odd) out.push({ name: 'Stabbing ribs', by: 'feet', area: box(p * Heart.PLATE, (p + 1) * Heart.PLATE, -8, Heart.CLENCH.high), coming: !c.hurts }); } }
   } return out;
 }
 function unseen(w: Unseen): Shape[] {
-  const r = w.room, out: Shape[] = []; if (r.choir.over) return out;
+  const r = w.room, out: Shape[] = []; if (r.watcher && !r.watcher.won) for (const [x, y, d] of looks(r.watcher)) out.push(ball('Its burning look', x, y, d)); if (r.watcher && !r.watcher.won) for (const q of watched(r.watcher)) out.push({ name: q.name, by: 'feet', area: box(q.x0, q.x1, -80, q.y1), coming: q.coming }); if (r.choir.over) return out;
   for (const v of r.vigils) if (!v.dead) { const [x, y] = Vigil.weight(Vigil.pose(v)); out.push(ball('The Vigil', x, y, Vigil.SIZE, { coming: v.run <= .3 || v.come < 1 })); }
   if (r.vow) for (const [x, y, d] of Vow.hurts(Vow.pose(r.vow, w.level))) out.push(ball('The Vow', x, y, d));
+  for (const [x, y, d] of bites(r.many, w.level)) out.push(ball('The Many', x, y, d));
   for (const [x, y, d, coming] of r.edges()) out.push(ball('The Undecided', x, y, d, { coming }));
   if (r.choir.on) { const c = r.choir, burn = song(c, LEVELS[w.level].warn).burn; if (burn > 0) { let from: number | null = null; for (let x = CHOIR.x - 260; x <= CHOIR.x + 260; x += 2) { const on = fire(c, x) > SONG.deep; if (on && from === null) from = x; if (!on && from !== null) { out.push({ name: 'The Choir', by: 'feet', area: box(from, x, -80, 46), coming: burn <= .9 }); from = null; } } } } return out;
 }
-export type World = Run | Colossus | Unseen;
-export function dangers(w: World): Shape[] { if (w instanceof Unseen) return unseen(w); if (w instanceof Run) return w.fight ? w.fight.won ? [] : saint(w.fight) : w.scene === 'road' ? road(w) : []; return w.scene === 'climb' ? climb(w) : w.scene === 'crown' && !w.fight!.won ? crown(w) : w.scene === 'fall' ? fall(w.fall!) : w.scene === 'chest' ? chest(w.heart!, w.hero.x) : []; }
+export type World = Run | Colossus | Unseen | Swarm;
+export function dangers(w: World): Shape[] { if (w instanceof Swarm) return Field.dangers(w); if (w instanceof Unseen) return unseen(w); if (w instanceof Run) return w.fight ? w.fight.won ? [] : saint(w.fight) : w.scene === 'road' ? road(w) : []; return w.scene === 'climb' ? climb(w) : w.scene === 'crown' && !w.fight!.won ? crown(w) : w.scene === 'fall' ? fall(w.fall!) : w.scene === 'chest' ? chest(w.heart!, w.hero.x) : []; }
 /** Circles his shots hurt right now. */
-export function weak(w: World): [number, number, number][] { if (w instanceof Unseen) return w.room.soft(); const foes = w.foes.map(heart).filter(o => o?.[3]).map(o => [o![0], o![1], o![2]] as [number, number, number]); return w instanceof Run ? w.fight ? Saint.targets(w.fight).map(([x, y, r]) => [x, y, r]) : foes : w.scene === 'crown' ? Crown.targets(w.fight!, w.eye).map(([x, y, r]) => [x, y, r]) : w.scene === 'climb' ? foes : w.scene === 'chest' ? Heart.targets(w.heart!).map(([X, Y, r]) => { const [x, y] = Heart.ground(X, Y); return [w.hero.x + Heart.way(x, w.hero.x), y, r]; }) : []; }
+export function weak(w: World): [number, number, number][] { if (w instanceof Swarm) return Field.weak(w); if (w instanceof Unseen) return w.room.soft(); const foes = w.foes.map(heart).filter(o => o?.[3]).map(o => [o![0], o![1], o![2]] as [number, number, number]); return w instanceof Run ? w.fight ? Saint.targets(w.fight).map(([x, y, r]) => [x, y, r]) : foes : w.scene === 'crown' ? Crown.targets(w.fight!).map(([x, y, r]) => [x, y, r]) : w.scene === 'climb' ? foes : w.scene === 'chest' ? Heart.targets(w.heart!).map(([X, Y, r]) => { const [x, y] = Heart.ground(X, Y); return [w.hero.x + Heart.way(x, w.hero.x), y, r]; }) : []; }
 /** Would this shape hit him? slack widens it, for things that moved since. */
 export function hits(s: Shape, h: Pick<Target, 'x' | 'y' | 'box'>, slack = 0): boolean {
-  if (s.circle) { const [x, y, r] = s.circle, d = s.by === 'body' ? 0 : Math.hypot(h.x - x, h.y - y); return s.outside ? d > r - slack : s.by === 'body' ? touches(h as Target, x, y, r + slack) : d < r + slack; }
+  if (s.circle) { const [x, y, r] = s.circle, d = s.by === 'body' ? 0 : Math.hypot(h.x - x, h.y - y); if (s.hole && d < s.hole - slack) return false; return s.outside ? d > r - slack : s.by === 'body' ? touches(h as Target, x, y, r + slack) : d < r + slack; }
   const a = s.area!; return a.every(([x, y], i) => { const [X, Y] = a[(i + 1) % a.length], l = Math.hypot(X - x, Y - y), side = ((X - x) * (h.y - y) - (Y - y) * (h.x - x)) / l, m = a[(i + 2) % a.length], in_ = Math.sign((X - x) * (m[1] - y) - (Y - y) * (m[0] - x)); return side * in_ > -slack; });
 }

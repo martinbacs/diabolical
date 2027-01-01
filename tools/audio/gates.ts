@@ -1,5 +1,6 @@
 // "Two Gates", the third zone, where nothing is settled until it is looked at. One muted note goes through two gates, 64
 // times on the left while 63 on the right. They drift apart and back, loud where they agree and faint where they don't.
+// For now it plays through the whole game: zone.ts and boss.ts are the same tune at the speed of the road and of the bosses.
 // It is rendered twice, bar for bar the same. Seen: every hit is one hard hit in one place. Unseen: it is in several
 // places at once, soft and smeared. The game fades between the two with the player's gaze.
 import { SR, bell as eq, chorus, each, layer, mono, random, svf, warm, type Mono, type Patch } from './dsp.ts';
@@ -46,6 +47,6 @@ const score = (seen: boolean) => (s: Song) => {
     r.hit('boom', BOOM, b, 0); r.hit('boom', BOOM, b, i % 2 ? 11 : 10, 0.85); if (i === 3) r.hit('boom', BOOM, b, 14, 0.7); r.hit('slab', SLAB, b, 8); if (n > 7) { r.hit('knock', KNOCK[n % 3], b, 3, 0.8, -0.4); r.hit('knock', KNOCK[(n + 1) % 3], b, 13, 0.7, 0.4); }
     r.low(b, 0, root(n * 16), i === 3 ? 6 : 7.5); r.low(b, i % 2 ? 11 : 10, root(n * 16), 4); }
 };
-const make = (seen: boolean): Track => ({ name: 'Two Gates', bpm: 100, bars: IN + LOOP, swing: 0, dark: true, target: seen ? -13 : -17.5, sections: [{ name: 'intro', from: 0, to: IN }, { name: 'gates', from: IN, to: IN + LOOP }], score: score(seen), desk: desk(seen) });
+/** The tune at any speed. Every version has the same bars, so the game can go from one to another in the middle. */ export const make = (seen: boolean, bpm = 100): Track => ({ name: 'Two Gates', bpm, bars: IN + LOOP, swing: 0, dark: true, target: seen ? -13 : -17.5, sections: [{ name: 'intro', from: 0, to: IN }, { name: 'gates', from: IN, to: IN + LOOP }], score: score(seen), desk: desk(seen) });
 export const unseen = make(false);
 export default make(true);

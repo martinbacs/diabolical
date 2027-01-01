@@ -9,7 +9,7 @@ export function onHead(h: Head, [x, y, z]: V3): V3 { const cr = Math.cos(h.roll)
 export const HINGE: V3 = [0, -130, -20];
 export function head(h: Head, heart = 1): Mesh[] {
   const o = onHead(h, [0, 0, 0]), axes = (q: Head, from: V3) => ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map(a => sub(onHead(q, a), from)) as [V3, V3, V3], heat: [number, number, number, number] = [...h.eyes, heart], low = { ...h, pitch: h.pitch + h.jaw * .62 };
-  return [{ mesh: 'skull', model: place(o, ...axes(h, o)), heat }, { mesh: 'jaw', model: place(onHead(h, HINGE), ...axes(low, onHead(low, [0, 0, 0]))), heat }, ...h.eyes.flatMap((v, i) => eye(h, i, v, heart))];
+  return [...['skull', 'fangs'].map(mesh => ({ mesh, model: place(o, ...axes(h, o)), heat })), ...['jaw', 'tusks'].map(mesh => ({ mesh, model: place(onHead(h, HINGE), ...axes(low, onHead(low, [0, 0, 0]))), heat })), ...h.eyes.flatMap((v, i) => eye(h, i, v, heart))];
 }
 /** Where each eye lies, how far its slit is turned, and its size. */ const PITS: [V3, number, number][] = [[[-168, 45, 296], -.5, 1], [[168, 45, 296], .5, 1], [[0, 215, 312], Math.PI / 2, 1.16]];
 /** A ball and two lids that roll over it. The hotter an eye burns, the wider it is torn open; a burst one hangs. */
@@ -22,12 +22,12 @@ function eye(h: Head, i: number, heat: number, heart: number): Mesh[] {
 /** The furnace shining out of its open mouth, for the lights of the frame. */
 export function breath(cam: Camera, h: Head, heart = 1, time = 0): Light { const p = onHead(h, [0, -290 - 90 * h.jaw, 330]), q = cam.see(p), u = q.z; return { at: [q.x, q.y, u < 0 ? -170 * Math.log(1 - u / 170) : Math.min(u, 95)], range: Math.max(1, 520 * q.k), color: [1, .22, .03], k: q.k > 0 ? 5 * heart * h.jaw * (.85 + .15 * Math.sin(time * 9 + Math.sin(time * 23))) : 0, air: .25 * h.jaw }; }
 export const body = (heart: number): Mesh => ({ mesh: 'body', model: place([0, 0, 0]), heat: [0, 0, 0, heart], tile: 330 });
-export const arm = (o: Pose): Mesh[] => { const c = Math.cos(o.fore), s = Math.sin(o.fore), m = place(wrist(o), [c, s, 0], [-s, c, 0]); return [{ mesh: 'arm', model: m, bend: [1, 1800, 260, o.elbow] }, { mesh: 'palm', model: m }]; };
+export const arm = (o: Pose, /** the hand that holds the church, as it always is */ fingers = true): Mesh[] => { const c = Math.cos(o.fore), s = Math.sin(o.fore), m = place(wrist(o), [c, s, 0], [-s, c, 0]); return [{ mesh: 'arm', model: m, bend: [1, 1800, 260, o.elbow] }, { mesh: 'palm', model: m }, ...fingers ? [{ mesh: 'grip', model: m }] : []]; };
 /** A muscle between two points. */ export function limb(a: V3, b: V3, thick = 1): Mesh { const x = sub(b, a), l = Math.hypot(...x), u = unit(x), z = unit(cross(u, Math.abs(u[1]) > .95 ? [0, 0, 1] : [0, 1, 0])), y = cross(z, u); return { mesh: 'limb', model: place(a, u, y, z, [l / 1000, thick, thick]) }; }
 /** The free hand and the arm it hangs from. The hand stands on the road at this spot, raised by up; back moves it behind the road. */
-export function slap(q: Spot, up: number, back: number, tilt = 0, /** the other way round, thumb to the right */ turned = false, /** without its arm, where the head hides it */ bare = false): Mesh[] {
-  const c = Math.cos(tilt), s = Math.sin(tilt), y = add([q.u[0] * c, q.u[1] * c, q.u[2] * c], q.n, s), z = add([q.n[0] * c, q.n[1] * c, q.n[2] * c], q.u, -s), o = add(add(q.p, q.u, up), q.n, -back), hand = add(add(o, y, 250), z, -1000), sh: V3 = [1700, 4080, 0], mid = add(add([(hand[0] + sh[0]) / 2, (hand[1] + sh[1]) / 2, (hand[2] + sh[2]) / 2], [.25, .4, -1], 900), q.u, 300);
-  const claw: Mesh = { mesh: 'claw', model: place(o, turned ? [-q.t[0], -q.t[1], -q.t[2]] : q.t, y, z) }; return bare ? [claw] : [claw, limb(mid, hand, .95), limb(sh, mid, 1.35)];
+export function slap(q: Spot, up: number, back: number, tilt = 0, /** the other way round, thumb to the right */ turned = false, /** without its arm, where the head hides it */ bare = false, /** its size */ k = 1): Mesh[] {
+  const c = Math.cos(tilt), s = Math.sin(tilt), y = add([q.u[0] * c, q.u[1] * c, q.u[2] * c], q.n, s), z = add([q.n[0] * c, q.n[1] * c, q.n[2] * c], q.u, -s), o = add(add(q.p, q.u, up), q.n, -back), hand = add(add(o, y, 250 * k), z, -1000 * k), sh: V3 = [1700, 4080, 0], mid = add(add([(hand[0] + sh[0]) / 2, (hand[1] + sh[1]) / 2, (hand[2] + sh[2]) / 2], [.25, .4, -1], 900), q.u, 300);
+  const claw: Mesh = { mesh: 'claw', model: place(o, turned ? [-q.t[0], -q.t[1], -q.t[2]] : q.t, y, z, [k, k, k]) }; return bare ? [claw] : [claw, limb(mid, hand, .95 * k), limb(sh, mid, 1.35 * k)];
 }
 /** The flat hand on the halo, nails at s and the rest behind them, bent with the halo; its arm comes up from below, inside the ring. dir: which way it is dragged. out: pulled away inwards. */
 export function drag(s: number, up: number, dir: number, out = 0): Mesh[] {
