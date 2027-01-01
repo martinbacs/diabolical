@@ -130,7 +130,6 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
 };
 /** It can be shot through. */ const whole1 = (v: Vessel) => v.live && v.grown >= 1;
 function cut(f: Fight, v: Vessel) { v.grown = 0; v.hurt = 0; v.cuts++; v.at = f.t; say(f, 'vesselCut', v.x, VESSELS.knot); const i = f.vessels.indexOf(v), on = f.pumps.find(p => { const k = p.t / (VESSELS.run * BEAT); return k > BACK.from && k < BACK.to; }); if (on) f.backs.push({ v: i, k: on.t / (VESSELS.run * BEAT), t: 0 }); }
-
 /** A nuke: it tears through the vessel nearest to him. */ export function shock(f: Fight, x: number) { f.souls = []; f.drops = []; f.flames = []; const v = f.vessels.filter(whole1).sort((a, b) => abs(way(a.x, x)) - abs(way(b.x, x)))[0]; if (v && f.bar >= 0 && shut(f)) cut(f, v); }
 /** Nothing feeds it any more: all it was about to do falls apart, and it hangs there. */
 function fall(f: Fight, x: number) { const first = f.vessels.filter(v => v.live).sort((a, b) => a.at - b.at)[0]; first.dry = true; hush(f, x, []); f.waves = []; f.spears = []; f.souls = []; f.drops = []; f.flames = []; f.pumps = []; f.open = PHASES[f.phase].open * BEAT; f.opened++; f.thump = 1; say(f, 'spent', f.x, f.y); }
