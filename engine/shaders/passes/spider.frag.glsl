@@ -1,8 +1,10 @@
 #include "../common/noise.glsl"
 #include "../common/tender.glsl"
 // Black flesh with something burning under it, bone, iron, one eye. Rose with a white core is only what can hurt right now. uForm: 0 it is only a pattern in the waves, 1 a body. uGhost: where it was a moment ago.
-in vec3 vO,vN,vW;in float vA,vD;flat in int vM;layout(location=0) out vec4 o;layout(location=1) out vec4 o1;uniform vec3 uBack,uRose,uAt,uLook;uniform vec2 uHero;uniform float uT,uForm,uHot,uGhost,uFlash,uGape,uWild,uShut,uBlack,uPale,uRaw,uBold;/* 0..1: how far it gives up fine grain for a few big clear planes */
-void main(){
+in vec3 vO,vN,vW;in float vA,vD;flat in int vM;layout(location=0) out vec4 o;layout(location=1) out vec4 o1;uniform vec3 uBack,uRose,uAt,uLook;uniform vec2 uHero;uniform vec4 uHole;uniform vec3 uFrom;uniform float uT,uForm,uHot,uGhost,uFlash,uGape,uWild,uShut,uBlack,uPale,uRaw,uBold;/* 0..1: how far it gives up fine grain for a few big clear planes */
+/* What lies under the floor is only seen through the slit it comes out of: where the look goes through the floor. 0 hidden, and darker the deeper. */
+float below(){if(uHole.w<=0.||vW.y>=0.)return 1.;vec3 f=mix(vW,uFrom,-vW.y/(uFrom.y-vW.y));vec2 q=(f.xz-uHole.xy)/uHole.zw;return abs(q.y)<1.&&abs(q.x)<1.-q.y*q.y?exp(vW.y*.022):0.;}
+void main(){float deep=below();if(deep<=0.)discard;
 vec3 n=normalize(vN),v=uBack,crim=vec3(.60,.012,.022);float m=float(vM),ao=vA;o1=vec4(m/8.,uHot>.5&&m==2.||m==6.?1.:0.,uHot>.5&&m==2.?1.:0.,0.);
  vec3 K=normalize(vec3(-.5,.8,-.1)),R=normalize(vec3(.35,.35,-.9));float key=max(0.,dot(n,K)),rim=pow(1.-max(0.,dot(n,v)),2.2),bk=max(0.,dot(n,R)),sp=pow(max(0.,dot(reflect(-K,n),v)),14.);
  if(uGhost>0.){/* only its edges, and never the far side of it */rim*=step(0.,dot(n,v));o=vec4(mix(crim*(.02+.5*rim*rim),vec3(.50,.46,.55)*(.05+.9*rim*rim+.25*key*step(0.,dot(n,v))*step(1.5,m)*step(m,2.5)),uPale)*uGhost,0.);return;}
@@ -25,4 +27,4 @@ vec3 n=normalize(vN),v=uBack,crim=vec3(.60,.012,.022);float m=float(vM),ao=vA;o1
  // Closed: the fire goes out of it and it is cold iron all over.
  if(uHot<.5){float g=dot(c,vec3(.3,.5,.2));c=mix(c,vec3(.30,.33,.40)*(.03+.20*floor(key*key*5.+gr*.6)/5.+.45*sp+.35*rim*bk)*(.15+.85*ao)+g*.06,uShut);c=mix(c,vec3(.0012)+crim*pow(rim,2.5)*.5+(m==6.||m==4.?c:vec3(0)),uBlack);}
  if(m<3.&&uHot<.5&&uBlack<.5){vec3 him=vec3(uHero.x,24.,uHero.y)-vW;c+=vec3(.04,.5,.6)*max(0.,dot(n,normalize(him)))*exp(-dot(him,him)/3000.)*(m==2.?.3:.1);}
- if(m!=6.)c+=vec3(.55,.42,.46)*uFlash*(.006+.13*rim);o=vec4(max(c,vec3(0)),vD);}
+ if(m!=6.)c+=vec3(.55,.42,.46)*uFlash*(.006+.13*rim);if(uHole.w>0.)c+=uRose*.55*exp(-abs(vW.y)*.030)*exp(-max(0.,length((vW.xz-uHole.xy)*vec2(1.,.5))-uHole.z)*.05)*(.25+.75*clamp(.3-normalize(vN).y,0.,1.))*(.35+.65*smoothstep(0.,20.,uHole.z));/* the light far inside it comes up at it */o=vec4(max(c,vec3(0))*deep,vD);}

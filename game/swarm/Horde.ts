@@ -56,6 +56,7 @@ export class Horde {
   /** The run it plays. */ parts = PARTS; get now() { return this.parts[this.part]; }
   foes: Foe[] = []; bolts: Bolt[] = []; rings: Ring[] = []; crests: Crest[] = []; events: Event[] = []; /** Bodies that came apart in this step. */ fallen: Foe[] = []; part = 0; clock = 0; /** all parts are over */ done = false; /** Seconds into the flood that only a nuke ends; below 0 it has not begun. */ flood = -1; private stilled = -1; private rings3 = 0; kills = 0; /** deaths in the chain that runs now, and the longest */ chain = 0; best = 0; private fade = 0; private id = 1; private s: number; private grid = new Map<number, Foe[]>(); private hard; private met = { at: 0, crest: 0 }; private rocks = new Map<number, Spire | null>(); private warn; private pack = 0; private packs = 0;
   constructor(readonly level: Level = 'normal', private seed = 1) { this.s = seed >>> 0 || 1; this.hard = HARD[level]; this.warn = LEVELS[level].warn; }
+  /** Seconds since his nuke, while nothing moves any more. */ get still() { return this.stilled; }
   private chance() { let t = this.s = this.s + 0x6D2B79F5 | 0; t = imul(t ^ t >>> 15, t | 1); t ^= t + imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   /** Whether so many seconds of a part have passed since the last step. */
   begin(part: number) { this.part = part; this.clock = 0; this.met = { at: 0, crest: 0 }; this.foes = []; this.bolts = []; this.rings = []; this.crests = []; this.done = false; this.chain = 0; this.flood = this.stilled = -1; this.rings3 = 0; }
