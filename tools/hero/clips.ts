@@ -2,7 +2,7 @@
 import { REST, type Pose } from './poses';
 import { ROUND, round } from '../../game/swarm/slow';
 const D = Math.PI / 180,
-  { sin, cos, abs, min, max, PI } = Math,
+  { sin, cos, abs, max, PI } = Math,
   P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
 /** ball: everything but the near arm and the rifle, which are the part called arm. */
 export type Part = 'legs' | 'torso' | 'all' | 'ball' | 'arm';
@@ -111,12 +111,6 @@ const look = (tilt: number, side: number, bank: number): M3 => {
   [r, u] = [mix(r, u, bank), mix(u, neg(r), bank)];
   return [r, u, d] as M3;
 };
-/** Seen from somewhere round him, and from above by so much. */
-const circling = (a: number, high: number): M3 => {
-  const r = [cos(a), 0, sin(a)],
-    h = [-sin(a), 0, cos(a)];
-  return [r, [h[0] * sin(high), cos(high), h[2] * sin(high)], [h[0] * cos(high), -sin(high), h[2] * cos(high)]] as M3;
-};
 const LEANS: [number, number][] = [-1, 0, 1].flatMap(y => [-1, 0, 1].map(x => [x, y] as [number, number]));
 const dive = ([x, y]: [number, number], f: number, o: Partial<Pose>): Pose =>
   P({
@@ -157,14 +151,6 @@ const limp = (i: number): Pose => {
     handF: [-3 + 3 * c, 8 + 3 * s, 13],
     view: look(90 * D + f, 0.5 * s, f),
   });
-};
-const OPEN: Partial<Pose> = {
-  chestYaw: 74 * D,
-  headYaw: 24 * D,
-  lean: -3 * D,
-  kick: 1.9,
-  open: 1,
-  beat: 1,
 };
 /** Part of the way from one pose to another. */
 const between = (a: Pose, b: Pose, k: number): Pose => {
@@ -226,70 +212,14 @@ export const CLIPS: Record<string, Clip> = {
   leanFire: torso({ lean: -15 * D, headTilt: 6 * D }, true),
   dive: torso({ lean: -30 * D, headTilt: 16 * D }, false),
   diveFire: torso({ lean: -30 * D, headTilt: 16 * D }, true),
-  // A rifle in each hand, one to either side of him, chest open and turned to us. They fire in turns, so every frame has one of them kicking.
-  twinNear: { part: 'torso', poses: AIMS.map(aim => P({ ...OPEN, aim, twin: 'near' })) },
-  twinFar: { part: 'torso', poses: AIMS.map(aim => P({ ...OPEN, aim, twin: 'far' })) },
-  // His legs for that: from standing to planted wide, and last how deep he sinks when he lands like this.
-  plant: {
-    part: 'legs',
-    poses: [0.35, 0.75, 1, 1.25].map(k =>
-      P({
-        hip: [0, 20.6 - 4 * k],
-        pelYaw: (32 + 36 * min(1, k)) * D,
-        footN: [-5.2 - 5.6 * min(1, k), 2.75, 0],
-        footF: [5.4 + 5.6 * min(1, k), 2.75, 0],
-        bendN: (20 + 150 * min(1, k)) * D,
-        bendF: 10 * D,
-        spread: 3.4,
-      }),
-    ),
+  // A rifle in each hand. They fire in turns, so every frame has one of them kicking.
+  twinNear: {
+    part: 'torso',
+    poses: AIMS.map(aim => P({ aim, twin: 'near', kick: 1.9, open: 1, beat: 1, lean: -9 * D })),
   },
-  // Both at once in a jump: he rolls, and the rifles point away from each other.
-  wheel: {
-    part: 'all',
-    poses: Array.from({ length: 16 }, (_, i) =>
-      P({
-        hip: [0, 16],
-        pelYaw: 62 * D,
-        chestYaw: 84 * D,
-        lean: -6 * D,
-        headYaw: 50 * D,
-        headTilt: -6 * D,
-        footN: [-4.6, 6.6, -50 * D],
-        footF: [5, 8.4, -34 * D],
-        bendN: 150 * D,
-        bendF: 30 * D,
-        spread: 4,
-        twin: 'wheel',
-        kick: 0.8,
-        open: 1,
-        beat: 1,
-        spin: -i * 22.5 * D,
-      }),
-    ),
-  },
-  // The same where the field is seen from above: he turns upright about himself, one knee drawn up, and the rifles sweep the ground all the way round.
-  whirl: {
-    part: 'all',
-    poses: Array.from({ length: 16 }, (_, i) =>
-      P({
-        hip: [0, 20.6],
-        pelYaw: 78 * D,
-        chestYaw: 88 * D,
-        lean: -4 * D,
-        headYaw: 70 * D,
-        footN: [-3.4, 3.4, -62 * D],
-        footF: [3.6, 12, -46 * D],
-        bendN: 140 * D,
-        bendF: 20 * D,
-        spread: 3,
-        twin: 'wheel',
-        kick: 0.8,
-        open: 1,
-        beat: 1,
-        view: circling(i * 22.5 * D, 30 * D),
-      }),
-    ),
+  twinFar: {
+    part: 'torso',
+    poses: AIMS.map(aim => P({ aim, twin: 'far', kick: 1.9, open: 1, beat: 1, lean: -9 * D })),
   },
   spin: { part: 'all', poses: Array.from({ length: 16 }, (_, i) => tuck(-i * 22.5 * D)) },
   // Holding on with the far arm, so the near one can aim. Climbing is seen from behind: his back and the cell of light in it.

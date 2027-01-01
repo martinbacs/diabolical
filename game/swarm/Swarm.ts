@@ -972,7 +972,6 @@ export class Swarm implements World {
       aim = k.aim ?? ([this.way[0] * 60, -this.way[1] * 42 - 8] as [number, number]),
       side = go ? X || h.dir : 0;
     h.x = 0;
-    h.above = true;
     h.hooks = null;
     h.prey = [
       ...this.horde.foes.filter(q => q.state !== 'under').map(q => [q.x, q.z]),
@@ -1030,7 +1029,7 @@ export class Swarm implements World {
       h.shots.forEach(loosen); // small things come from everywhere here: each shot of a cone must fell one, however near
       h.shots.forEach((s, i) => {
         const v = hypot(s.vx, s.vy) * 1.15,
-          b = s.stray ? turn[i] : a + atan2(sin(turn[i] - mid), cos(turn[i] - mid)),
+          b = a + atan2(sin(turn[i] - mid), cos(turn[i] - mid)),
           g = clamp(s.y - h.y, 8, 40);
         this.shots.push({
           ...s,
@@ -1042,10 +1041,8 @@ export class Swarm implements World {
           high: g,
         } as Pulse);
       });
-      if (!h.shots[0].stray) {
-        this.kick[0] -= cos(a) * 0.9;
-        this.kick[1] -= sin(a) * 0.7;
-      }
+      this.kick[0] -= cos(a) * 0.9;
+      this.kick[1] -= sin(a) * 0.7;
       h.shots = [];
     }
   }

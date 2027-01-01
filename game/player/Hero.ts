@@ -2,7 +2,7 @@
 // His heart is a cell of cold light set in his spine, and the rifle fires his own pulse.
 import type { Sprite } from '../../engine/renderer/Sprites';
 import { HERO } from './sheet';
-import { MIGHT, ROLL, WEAPONS, ripen, seek, spread, type Shot, type Weapon } from '../weapons';
+import { MIGHT, WEAPONS, ripen, seek, spread, type Shot, type Weapon } from '../weapons';
 import { blaze, drawLoaded, drawShot, glow } from './shots';
 import type { Limbs, V } from './Limbs';
 import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
@@ -53,15 +53,9 @@ const /** An aim nearer to his shoulder than this is right at the gun. */ CLOSE 
 export const COST = 0.4;
 /** What a sprinting bounce takes. Most of it comes back before he lands. */
 export const PUSH = 0.28;
-/** Where the far rifle lies when he holds two and hangs or is thrown, seen from the near one: along the barrel, and above it. */
-const TWIN_AIR = [8, 3.6],
-  /** turns a second, in a somersault, and with both weapons: slower, so that two shots in a row never leave far apart */
-  TURNS = 2.75,
-  ROLLS = 1.9,
-  /** how long he takes to plant himself */
-  PLANT = 0.1,
-  /** In the field from above nothing reaches him in the middle of a jump, so after a spray he stands for so long before the next one. A jump without it is free at once. */
-  STAND = 0.25;
+/** Where the far rifle lies when he holds two, seen from the near one: along the barrel, and above it. As TWIN in tools/hero/poses.ts. */
+const TWIN = [2.5, 6.4],
+  TWIN_AIR = [8, 3.6];
 /** Height of his gripping hand above his feet when he hangs. */
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
@@ -175,13 +169,8 @@ export class Hero {
   refused = 0;
   /** Left and right hand. With nothing in the second he can't fire two. */
   weapons: [Weapon, Weapon | null] = [WEAPONS.rifle, null];
-  /** Firing both: on the ground he plants himself and aims, in a jump he rolls and they fire away from each other. */
+  /** Firing both: he stands, or goes straight up and down. */
   twin = false;
-  /** The field is seen from above: he turns upright, and his shots go round over the ground. Their y is then how far towards us. */
-  above = false;
-  private planted = 0;
-  /** His last jump was a spray. */
-  private sprayed = false;
   /** the hand that fired last */
   hand = 0;
   private cool = [0, 0];
@@ -217,7 +206,7 @@ export class Hero {
     const low = this.prone || this.state === 'slide';
     return low
       ? [this.x, this.y + 6, 5, 6]
-      : !this.grounded && (!this.open || this.rolling)
+      : !this.grounded && !this.open
         ? [this.x, this.y + 19, 5, 7]
         : [this.x, this.y + 14, 5, 11];
   }
@@ -304,7 +293,7 @@ export class Hero {
     const was = this.held,
       way = (k.right ? 1 : 0) - (k.left ? 1 : 0),
       both = this.both(k),
-      w = both && (this.grounded || this.on) ? 0 : way,
+      w = both ? 0 : way,
       v = (k.up ? 1 : 0) - (k.down ? 1 : 0),
       ground = this.grounded,
       free = this.state === 'free',
@@ -320,8 +309,7 @@ export class Hero {
     this.trail = this.dodging ? 1 : max(0, this.trail - dt * 7);
     this.armed = (k.strike || (k.strike2 && this.weapons[1])) && free ? 0.3 : max(0, this.armed - dt);
     // A press is remembered for a moment, so one that comes just before landing still counts.
-    const stands = this.above && both && ground && this.sprayed && this.landed < STAND;
-    this.want = tap('jump') ? 0.12 : stands ? this.want : max(0, this.want - dt);
+    this.want = tap('jump') ? 0.12 : max(0, this.want - dt);
     this.wantDash = tap('dash') ? 0.12 : max(0, this.wantDash - dt);
     if (this.state === 'hurt' && this.since > 0.38) this.go('free');
     if (this.state === 'slide' && this.since > 0.34) this.go('free');
@@ -695,7 +683,6 @@ export class Hero {
     // Just after walking off an edge he can still jump.
     if (
       this.want > 0 &&
-      !(this.above && this.sprayed && ground && this.landed < STAND && k.strike && k.strike2) &&
       (free || this.state === 'slide') &&
       (ground || (!this.leap && !this.dashed && this.state === 'free' && this.air < 0.09 && this.edge))
     ) {
@@ -704,7 +691,7 @@ export class Hero {
       this.grounded = false;
       this.want = 0;
       this.air = 0;
-      this.open = this.sprayed = false;
+      this.open = false;
       this.leap = true;
       this.edge = false;
       this.prone = false;
@@ -913,15 +900,8 @@ export class Hero {
     c[0] = max(0, c[0] - dt);
     c[1] = max(0, c[1] - dt);
     this.twin = this.both(k);
-    const rolls = this.rolling,
-      rolled = this.rolled;
-    this.rolled = rolls;
-    if (rolls) this.sprayed = true;
-    this.planted = this.twin && this.grounded ? (rolled ? PLANT : min(PLANT, this.planted + dt)) : 0;
     if (!free) return;
-    // In the roll two of the same kind fire at once, so that they draw one figure.
-    if (rolls && !rolled && one.gap === two?.gap) c[0] = c[1] = min(c[0], c[1]);
-    if (this.twin && !rolls && (!was || rolled)) {
+    if (this.twin && !was) {
       const late = c[0] <= c[1] ? 1 : 0;
       c[late] = max(c[late], c[1 - late] + this.weapons[late]!.gap / 2);
     }
@@ -1000,7 +980,7 @@ export class Hero {
   private barrel(fire: boolean): [string, number, number] {
     if (this.prone) return ['prone', 0, this.crawling ? 1.4 : 0];
     if (this.split) return [fire ? 'armFire' : 'arm', ...this.arm];
-    if (this.twin && !this.falling) return [this.hand ? 'twinFar' : 'twinNear', ...this.waist()];
+    if (this.twin) return [this.hand ? 'twinFar' : 'twinNear', ...this.waist()];
     return [this.torso(fire), ...this.waist()];
   }
   /** Which of the nine leans of the long fall. */
@@ -1008,38 +988,19 @@ export class Hero {
     const n = (v: number) => (v < -45 ? 0 : v > 45 ? 2 : 1);
     return n(this.vy) * 3 + n(this.vx);
   }
-  /** Both weapons, in the air, with nothing to hold on to. */
-  private get rolling() {
-    return this.twin && !this.grounded && !this.on && this.state === 'free' && this.air > 0.07;
-  }
-  /** The picture of the roll, and which way the far weapon points in it. */
-  private get turned() {
-    return turning(this.above ? 'whirl' : 'wheel', this.air * ROLLS);
-  }
-  private get bearing(): [number, number] {
-    const a = this.air * ROLLS * 2 * PI;
-    return this.above ? [cos(a), sin(a)] : [cos(a) * this.roll, -sin(a)];
-  }
-  private muzzle(aim = this.aim, hand = this.hand): [number, number] {
+  private muzzle(aim = this.aim): [number, number] {
     if (this.on === 'fall') {
       const f = HERO.frames[clip('plunge', this.lean)];
-      return [f[8] * SIZE - (this.twin && hand ? 22 : 0), (f[9] - 24) * SIZE];
-    }
-    if (this.rolling) {
-      const f = HERO.frames[this.turned],
-        at = hand ? 10 : 8;
-      return [f[at] * SIZE * (this.above ? 1 : this.roll), (f[at + 1] + (this.above ? 0 : 4)) * SIZE];
+      return [f[8] * SIZE - (this.twin && this.hand ? 22 : 0), (f[9] - 24) * SIZE];
     }
     let [n, x, y] = this.barrel(false);
-    // The one that hasn't kicked lies still.
-    if (this.twin && !this.split) n = hand ? 'twinNear' : 'twinFar';
+    if (this.twin && !this.split) n = 'twinFar';
     const i = this.prone ? 0 : round(aim) + 4,
       f = HERO.frames[clip(n, i)];
-    if (this.twin && hand && !this.split) return [(x + f[10]) * SIZE * this.dir, (y + f[11]) * SIZE];
-    // Of the two that are drawn on their own, the far one always lies the same way from the near one.
-    if (this.twin && hand) {
+    // The far rifle is not in the frame list: it always lies the same way from the near one.
+    if (this.twin && this.hand) {
       const a = ((i - 4) * PI) / 8,
-        [u, v] = TWIN_AIR;
+        [u, v] = this.split ? TWIN_AIR : TWIN;
       x += u * cos(a) - v * sin(a);
       y += u * sin(a) + v * cos(a);
     }
@@ -1048,7 +1009,6 @@ export class Hero {
   private count = 0;
   /** The light his flames throw. */
   blaze = blaze();
-  private rolled = false;
   /** He faces a boss: his Arsenal says so. */
   duel = false;
   /** How much stronger everything he fires is, here. */
@@ -1060,16 +1020,12 @@ export class Hero {
     this.pressed = gun.gap + 0.1;
     this.hand = hand;
     const a = (this.aim * PI) / 8,
-      rolls = this.rolling,
       far = this.mark ? hypot(...this.mark) : undefined;
     let [mx, my] = this.muzzle(),
       ux = cos(a) * this.dir,
       uy = sin(a);
     // From the muzzle through the very point aimed at. What is so close that the gun nearly reaches it is shot along the line from his shoulder, and from in front of it.
-    if (rolls) {
-      const e = hand ? 1 : -1;
-      [ux, uy] = this.bearing.map(v => v * e);
-    } else if (far && !this.prone) {
+    if (far && !this.prone) {
       if (far > CLOSE) {
         const X = this.mark![0] - mx,
           Y = this.mark![1] + SHOULDER - my,
@@ -1090,7 +1046,7 @@ export class Hero {
     // Everything leaves straight for the point he aims at, seekers too; they bend afterwards.
     const n = this.count++;
     const many = gun.fan?.[0] ?? 1,
-      side = gun.fan ? spread(gun.fan, this.prone || rolls ? undefined : far) : 0;
+      side = gun.fan ? spread(gun.fan, this.prone ? undefined : far) : 0;
     for (let i = 0; i < many; i++) {
       const w = many > 1 ? side * ((2 * i) / (many - 1) - 1) : 0,
         c = cos(w),
@@ -1104,15 +1060,9 @@ export class Hero {
           n,
           gun,
           tight: gun.tight?.[1],
-          power:
-            gun.power *
-            (rolls && gun.turn ? ROLL : 1) *
-            this.might *
-            (this.duel ? (gun.boss ?? 1) : 1) *
-            (gun.tight?.[1] ?? 1),
+          power: gun.power * this.might * (this.duel ? (gun.boss ?? 1) : 1) * (gun.tight?.[1] ?? 1),
           wide: gun.wide?.[0],
         };
-      if (rolls) s.stray = true;
       if (gun.turn) s.tail = [];
       this.shots.push(s);
     }
@@ -1155,7 +1105,6 @@ export class Hero {
   private legs(t: number) {
     if (!this.grounded) return clip('air', this.vy > 30 ? 2 - this.vy / 60 : 3 - (this.vy + 20) / 70);
     if (this.running) return turning(this.fast ? 'sprint' : 'run', this.stride);
-    if (this.twin && !this.on) return clip('plant', this.landed < 0.08 ? 3 : min(2, (this.planted / PLANT) * 2.99));
     return this.landed < 0.09 ? clip('land', 0) : turning('stand', t * 0.8);
   }
   private last = 0;
@@ -1202,10 +1151,9 @@ export class Hero {
     }
     if (this.on === 'flung' && this.armed <= 0) return [one(clip('flung', this.crept % 8))];
     if (this.state === 'dash') return [one(clip('dash', 0), 0, 0, this.roll)];
-    if (this.rolling) return [this.above ? one(this.turned, 0, 0, 1) : one(this.turned, 0, 4, this.roll)];
     // The somersault never stops for a shot: the body turns with his flight, the rifle stays on the target.
     if (this.split) {
-      const i = this.on ? this.crept / 8 : this.air * TURNS,
+      const i = (this.on ? this.crept : this.air * 22) / 8,
         flank = this.on === 'wall' && this.side !== 0,
         body = flank
           ? 'scale'
@@ -1278,57 +1226,41 @@ export class Hero {
     const d = this.dir;
     /* as the gun is drawn, which turns a little later than he aims */ const a =
         ((this.prone ? 0 : this.shown) * PI) / 8,
-      rolls = this.rolling,
-      pair = this.twin && !this.falling,
-      /* Both burn all the time, or the light would jump from hand to hand with every shot. */ ends = (
-        pair ? [0, 1] : [this.hand]
-      ).map(hand => {
-        const [mx, my] = this.muzzle(this.shown, hand),
-          e = hand ? 1 : -1,
-          [bx, by] = this.bearing;
-        return {
-          m: [ox + this.x + mx, G + this.y + my, 60] as V,
-          // Seen from above, what points towards us is drawn lower.
-          u: rolls ? [bx * e, by * e * (this.above ? -0.5 : 1)] : [cos(a) * d, sin(a)],
-          gun: this.weapons[hand] ?? this.weapons[0],
-          fire: hand === this.hand ? this.fire : 0,
-        };
-      }),
-      m: V = rolls ? [ox + this.x, G + this.y + SHOULDER, 60] : ends[0].m;
+      [mx, my] = this.muzzle(this.shown),
+      m: V = [ox + this.x + mx, G + this.y + my, 60],
+      ux = cos(a) * d,
+      uy = sin(a);
     // What fires fast keeps one small flame at its mouth that only shivers. A flash with every shot would make the whole picture blink.
-    for (const {
-      m,
-      u: [ux, uy],
-      gun,
-      fire,
-    } of ends) {
-      const big = gun.id === 'missile',
-        k = big ? fire : 0.45 + 0.2 * fire;
-      if ((big ? fire > 0.35 : this.pressed > 0.04) && this.state === 'free' && !this.falling) {
-        r.part(
-          [m[0] - ux * 3, m[1] - uy * 3, 62],
-          2.6 * k,
-          [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62],
-          0.3,
-          6,
-          0,
-          big ? 1 : 0.78,
-        );
-        if (big)
-          for (const s of [1, -1])
-            r.part(
-              [m[0] - ux * 2, m[1] - uy * 2, 61],
-              1.3 * k,
-              [m[0] + (ux * 3 - uy * 6 * s) * k, m[1] + (uy * 3 + ux * 6 * s) * k, 61],
-              0.2,
-              6,
-              0,
-              1,
-            );
-      }
-      if (this.state === 'free' && !this.falling && !this.blink)
-        drawLoaded(r, gun, m, ux, uy, (this.breathing += 0.016 / ends.length));
+    if (
+      (this.weapons[this.hand]?.id === 'missile' ? this.fire > 0.35 : this.pressed > 0.04) &&
+      this.state === 'free' &&
+      !this.falling
+    ) {
+      const big = this.weapons[this.hand]?.id === 'missile',
+        k = big ? this.fire : 0.45 + 0.2 * this.fire;
+      r.part(
+        [m[0] - ux * 3, m[1] - uy * 3, 62],
+        2.6 * k,
+        [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62],
+        0.3,
+        6,
+        0,
+        big ? 1 : 0.78,
+      );
+      if (big)
+        for (const s of [1, -1])
+          r.part(
+            [m[0] - ux * 2, m[1] - uy * 2, 61],
+            1.3 * k,
+            [m[0] + (ux * 3 - uy * 6 * s) * k, m[1] + (uy * 3 + ux * 6 * s) * k, 61],
+            0.2,
+            6,
+            0,
+            1,
+          );
     }
+    if (this.state === 'free' && !this.falling && !this.blink)
+      drawLoaded(r, this.weapons[this.hand] ?? this.weapons[0], m, ux, uy, (this.breathing += 0.016));
     if (this.claw) {
       const [x, y] = this.fist;
       drawClaw(r, this.claw, [ox + x, G + y, 40], ox, G);

@@ -1,5 +1,5 @@
 // The hero's skeleton: turns a short pose description into the joints and frames that hero.glsl reads.
-const { sin, cos, PI, hypot, min, max, sqrt, abs } = Math;
+const { sin, cos, PI, hypot, min, max, sqrt } = Math;
 export type V = [number, number, number];
 export interface Pose {
   /** pelvis height and shift */
@@ -31,11 +31,13 @@ export interface Pose {
   spread?: number;
   /** the viewer's right, up and away, in his own space; without it he is seen from the side */
   view?: [V, V, V];
-  /** A rifle in each hand, held wide to either side of him; which one has just kicked. wheel: they point opposite ways. */
-  twin?: 'near' | 'far' | 'wheel';
+  /** a rifle in each hand; which one has just kicked */
+  twin?: 'near' | 'far';
   /** 0 alight, 1 burnt out */
   out?: number;
 }
+/** Where the far rifle lies, seen from the near one: along the barrel, and above it. The game uses the same numbers. */
+export const TWIN = [2.5, 6.4] as const;
 const D = PI / 180;
 const frame = (yaw: number, lean: number, spin = 0): V[] => {
   // rows: forward, up, far
@@ -135,23 +137,9 @@ export function solve(q: Pose) {
     up = max(0, ay),
     dn = max(0, -ay);
   const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * 0.4, -5.8],
-    wheel = q.twin === 'wheel',
-    /* Level, one lies above the other; steep, one on either side of him. Never in one line, or they would look like one long gun. */ k =
-      min(1, max(0, (abs(ay) - 0.4) / 0.28)),
-    apart = k * k * (3 - 2 * k),
-    still: V = !q.twin
-      ? put(piv, gm, [(q.reach ?? 3.4) - up * 1.2 - dn * 2.2, -1.4, 0])
-      : wheel
-        ? [chest[0] - 9.5, chest[1] + 1, -4.5]
-        : [chest[0] - 4.5 - 4.5 * apart, chest[1] - 6 + (ay > 0 ? 9.5 : 2) * apart, -7.5],
-    g = put(still, gm, [q.twin === 'far' ? 0 : wheel ? q.kick : -q.kick, 0, 0]);
-  const far = put(
-    wheel
-      ? [chest[0] + 9.5, chest[1] + 1, -4.5]
-      : [chest[0] + 7.5 + 2 * apart, chest[1] + 3.5 - (ay > 0 ? 2.5 : 7) * apart, -5],
-    gm,
-    [q.twin === 'near' ? 0 : -q.kick, 0, 0],
-  );
+    still = put(piv, gm, [(q.reach ?? 3.4) - up * 1.2 - dn * 2.2, q.twin ? -3 : -1.4, 0]),
+    g = put(still, gm, [q.twin === 'far' ? 0 : -q.kick, 0, 0]);
+  const far = put(still, gm, [TWIN[0] - (q.twin === 'far' ? q.kick : 0), TWIN[1], 11]);
   const sN = put(chest, cm, [-0.4, 3.1, -6]),
     sF = put(chest, cm, [-0.4, 3.1, 6]);
   const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-0.4, -1.3, -0.2]),
@@ -176,7 +164,7 @@ export function solve(q: Pose) {
   mat(3, tm(cm));
   mat(6, tm(hm));
   mat(9, tm(gm));
-  set(25, [q.beat, q.open, q.gun ? (wheel ? 3 : q.twin ? 2 : 1) : 0, q.out ?? 0]);
+  set(25, [q.beat, q.open, q.gun ? (q.twin ? 2 : 1) : 0, q.out ?? 0]);
   const at = (o: V, l: V) => {
     const v = turn(put(o, gm, l));
     if (q.view) {
@@ -186,5 +174,5 @@ export function solve(q: Pose) {
     }
     return [v[0], v[1]] as [number, number];
   };
-  return { J, M, muzzle: at(g, [wheel ? -15.2 : 15.2, 1.9, 0]), other: q.twin ? at(far, [15.2, 1.9, 0]) : null };
+  return { J, M, muzzle: at(g, [15.2, 1.9, 0]) };
 }
