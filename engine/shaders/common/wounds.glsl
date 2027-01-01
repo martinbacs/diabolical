@@ -1,6 +1,6 @@
 // Torn flesh, on top of a finished surface. Under the bone he is meat, and under the meat something is awake.
 uniform sampler2D uWound;uniform float uTorn;uniform vec2 uGaze,uDown;
-float torn0(vec2 l){return texture(uWound,(l-uBox.xy)/uBox.zw*.5+.5).r;}
+float torn0(vec2 l){return textureLod(uWound,(l-uBox.xy)/uBox.zw*.5+.5,0.).r;}
 float torn1(vec2 l){float w=torn0(l);return w<.004?0.:clamp(w+(vn(l*12.)*.6+vn(l*27.)*.4-.5)*.34*smoothstep(0.,.22,w)*(1.-smoothstep(.8,.96,w)),0.,1.);}
 // to: turns a direction on the sculpture into one on the stage
 void wounds(vec2 l,mat2 to,inout vec4 n,inout vec4 mat,inout vec4 misc){

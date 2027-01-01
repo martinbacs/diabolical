@@ -25,8 +25,8 @@ export class Program {
   }
   /** False while the browser is still compiling in the background. Asking never makes the page wait. */
   ready(ext: { COMPLETION_STATUS_KHR: number } | null) { return !!this.info || !ext || !!this.gl.getProgramParameter(this.p, ext.COMPLETION_STATUS_KHR); }
-  /** Finishes the link now, so the cost lands in loading and not in the first frame. */
-  warm() { if (!this.info) this.finish(); }
+  /** Finishes the link now and draws with it once, out of sight. Many drivers only build the real thing at the first drawing call, which would otherwise be a stutter in the middle of a fight. */
+  warm() { if (this.info) return; this.finish(); rehearse(this.gl, this.p, this.f); }
   // Checked on first use, so the browser can compile every program in parallel.
   private finish() {
     const { gl, p } = this;
@@ -47,6 +47,12 @@ export class Program {
       else if (type === gl.FLOAT_VEC2) gl.uniform2fv(loc, x); else if (type === gl.FLOAT_VEC3) gl.uniform3fv(loc, x); else if (type === gl.FLOAT_VEC4) gl.uniform4fv(loc, x); else if (type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(loc, false, x); else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(loc, false, x);
     }
   }
+}
+
+/** Two tiny pictures to rehearse on: with one layer, and with three. */ const stages = new WeakMap<GL, [Target, Target]>();
+function rehearse(gl: GL, p: WebGLProgram, f: WebGLShader) {
+  let s = stages.get(gl); if (!s) stages.set(gl, s = [new Target(gl, [gl.RGBA16F]), new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8])]); const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null, many = /layout\s*\(\s*location\s*=\s*1\s*\)\s*out/.test(gl.getShaderSource(f) ?? '');
+  s[many ? 1 : 0].size(2, 2).bind(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null); gl.useProgram(p); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
 // A render target that reallocates only when its size changes.

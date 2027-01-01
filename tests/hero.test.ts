@@ -13,6 +13,16 @@ it('cannot be hurt twice in a row, and stays down when dead', () => { const h = 
 it('walks off a ledge into the air, lands lower, and falls into a pit', () => { const h = new Hero(); h.x = 0; h.y = 40; h.bounds = [0, 2000]; h.floor = x => x < 30 ? 40 : x < 400 ? 0 : -Infinity; let flew = false; for (let i = 0; i < 90; i++) { h.update(1 / 60, { right: true }, 192, i / 60); flew ||= !h.grounded; } expect(flew).toBe(true); expect(h.y).toBe(0); play(240, () => ({ right: true }), h); expect(h.y).toBeLessThan(-100); expect(h.grounded).toBe(false); });
 it('jumps up through a platform and lands on it', () => { const h = new Hero(); h.floor = (_, y) => y >= 40 ? 40 : 0; play(80, i => ({ jump: i < 30 }), h); expect(h.y).toBe(40); });
 
+const shelf = (x = 0) => { const h = new Hero(); h.x = x; h.y = 40; h.bounds = [-1e4, 1e4]; h.floor = (_, y) => y >= 40 ? 40 : 0; play(2, () => ({}), h); return h; };
+it('drops straight down through a platform on down and dash, also when he is out of breath', () => {
+  for (const keys of [(i: number) => ({ down: true, dash: i > 5 }), (i: number) => ({ down: i > 2, dash: true }), () => ({ down: true, dash: true })] as ((i: number) => Keys)[]) { const h = shelf(); h.stamina = keys(0).dash && !keys(0).down ? 1 : .1; let dashed = false; for (let i = 0; i < 40; i++) { play(1, () => keys(i), h); dashed ||= h.state === 'dash'; } expect(dashed).toBe(false); expect(h.y).toBe(0); expect(h.grounded).toBe(true); expect(Math.abs(h.x)).toBeLessThan(16); }
+  const free = shelf(); play(1, () => ({ down: true, dash: true }), free); play(12, () => ({ right: true }), free); expect(free.x).toBeGreaterThan(8); const twice = shelf(); twice.floor = (_, y) => y >= 40 ? 40 : y >= 0 ? 0 : -60; play(60, i => ({ down: true, dash: i === 0 }), twice); expect(twice.y).toBe(0);
+});
+it('never falls through a platform by crawling, sliding or lying down, nor through solid ground', () => {
+  for (const keys of [() => ({ down: true }), () => ({ down: true, right: true, aim: [50, 0] }), (i: number) => ({ down: true, right: true, dash: i > 5, aim: [50, 0] }), (i: number) => ({ right: true, sprint: true, dash: i > 5 }), (i: number) => ({ dash: i < 9, down: i > 8 })] as ((i: number) => Keys)[]) { const h = shelf(); for (let i = 0; i < 90; i++) { play(1, () => keys(i), h); expect(h.y).toBe(40); } }
+  for (const floor of [() => 0, (_: number, y: number) => y >= -12 ? 0 : -Infinity]) { const h = new Hero(); h.floor = floor; play(3, () => ({ down: true }), h); play(4, () => ({ down: true, dash: true }), h); expect(h.y).toBe(0); expect(h.state).toBe('slide'); }
+});
+
 const peak = (keys: (i: number) => Keys, n = 90) => { const h = new Hero(); h.bounds = [-1e4, 1e4]; let top = 0, x = 0, left = 0; for (let i = 0; i < n; i++) { h.update(1 / 60, keys(i), 192, i / 60); if (h.y > 0 && !top) left = h.x; if (h.y > 0) x = h.x; top = Math.max(top, h.y); } return { top, far: x - left }; };
 it('jumps lower on a tap, and a little higher and further from a sprint', () => {
   const full = peak(i => ({ right: true, jump: i > 25 })), tap = peak(i => ({ right: true, jump: i > 25 && i < 29 })), fast = peak(i => ({ right: true, sprint: true, jump: i > 25 }));
