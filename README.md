@@ -16,6 +16,7 @@ npm run dev        # http://localhost:8200/ is the game, /scene.html the older s
 npm test           # controls, looks, undo, simulation, sound, publishing rules, fairness of the fight, a full run
 npm run typecheck
 npm run build      # writes dist/
+npm run format     # writes all code the same way, one statement to a line; run it before every commit
 npm run preview    # serves dist/
 ```
 
@@ -236,6 +237,12 @@ audio.gaze(1);                   // act 3, every drawn frame: 1 for sharp music,
 - Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
 - Decoders add different slivers of silence to an mp3, which would break loops. Each track hides one tick before the music, and the player finds it.
+
+## How code is written
+
+`npm run format` decides how code looks, so nobody has to: one statement to a line, 120 characters wide. It writes `.ts`, `.mjs` and `.glsl` files and never changes what they do. `node tools/format/same.mjs <commit> <commit>` proves that for two versions.
+
+Once for every clone, run `npm run format -- --merge`. From then on git formats both sides of a file before it merges them, so a branch that was begun before 1 January 2027, 19:00 UTC, when everything was formatted, merges like any other. Files that are new on such a branch come as they are: run `npm run format` after the merge.
 
 ## Decisions worth knowing
 
