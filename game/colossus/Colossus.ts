@@ -54,6 +54,7 @@ import {
   type Spot,
   type V3,
 } from './space';
+import { mate, rope } from './vermin/Stars';
 import { gullet, winding } from './throat';
 /** What burns in the giant, where it is open to the air. */
 const MOLTEN = [1.6, 0.34, 0.05];
@@ -449,9 +450,10 @@ export class Colossus implements World {
     this.fresh('climb');
     this.fight = null;
     this.tall = null;
-    const half = checkpoint === 2 && this.climb.wave >= Up.HALF ? Up.HALF : 0;
+    // Whoever has seen the arm rise finds it risen, and the hand does not wipe over him a second time.
+    const past = checkpoint === 2 ? this.climb : null;
     this.climb = new Up.Climb(this.level, checkpoint);
-    this.climb.since = half;
+    if (past) this.climb.again(past);
     h.floor = a => Up.floorAt(a);
     h.rise(x, 0);
     h.grounded = true;
@@ -1262,6 +1264,7 @@ export class Colossus implements World {
     }
     if (k === 'hit' || k === 'bone' || k === 'spark' || k === 'weepLand' || k === 'clotHit') puff(e.x, e.y + 2);
     if (k === 'vesselSpit') puff(e.x, 6);
+    if (k === 'ropeSlap') puff(e.x, e.y);
     if (k === 'vesselCut') for (let i = 0; i < 4; i++) puff(e.x, e.y - i * 14);
     if (k === 'clotPop' || k === 'clotBurst') {
       puff(e.x, e.y);
@@ -1773,6 +1776,17 @@ export class Colossus implements World {
       meshes.push(...this.keeper.draw(x => this.at(x), [h.x, h.y], t, this.level));
       bleed(this.yard.foes, G, t, this.level);
       this.keeper.burst(G);
+      // The rope's light runs over the ground before the rope is there.
+      for (const f of this.yard.foes) {
+        const m = f.kind === 'twin' && mate(f, this.yard.foes);
+        if (!m || f.x > m.x || f.mode !== 'walk') continue;
+        const { falls } = rope(f, m);
+        for (const x of [-0.5, 0, 0.5]) {
+          const q = this.show((f.x + m.x) / 2 + (x * (m.x - f.x)) / 2, 3);
+          if (falls > 0.05 && Math.abs(q.x) < 240)
+            l.push({ at: [q.x, q.y, 22], range: (30 + 40 * falls) * q.k, color: fire, k: 6 * falls * falls, air: 0 });
+        }
+      }
       for (const f of [...this.yard.foes].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))) {
         const o = heart(f);
         if (!o || l.length > 6) continue;
