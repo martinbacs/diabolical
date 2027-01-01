@@ -1,5 +1,5 @@
 // Under the cloth: the one rule holds, only what shows its rose hurts, and it is won by playing well, not by standing still or running round.
-import { expect, it } from 'vitest'; import { Swarm } from '../game/swarm/Swarm'; import { Horde, PARTS, type Prey } from '../game/swarm/Horde'; import { CELL, Cloth, NX, NZ } from '../game/swarm/Cloth'; import { fighter, type Skill } from './fighter';
+import { expect, it } from 'vitest'; import { LAIR, Swarm } from '../game/swarm/Swarm'; import { Horde, PARTS, type Prey } from '../game/swarm/Horde'; import { CELL, Cloth, NX, NZ } from '../game/swarm/Cloth'; import { fighter, type Skill } from './fighter';
 const DT = 1 / 60, him = (more: Partial<Prey> = {}): Prey => ({ x: 0, z: 0, vx: 0, vz: 0, up: 0, dead: false, blow: () => false, shots: [], ...more });
 const play = (skill: Skill, seed: number, seconds: number, lives = 9) => { const w = new Swarm('normal', seed), hits: string[] = []; w.blind = true; w.cheats = { ...w.cheats, struck: what => { hits.push(what); } }; for (let i = 0; i < seconds * 60 && !w.finished && w.deaths < lives; i++) { w.step(DT, fighter(w, skill), 192); w.heard.length = 0; } return { w, hits }; };
 it('is over for someone who stands still, or who only runs in circles', () => { for (const seed of [1, 2]) for (const s of ['still', 'circle'] as const) expect(play(s, seed, 240, 4).w.deaths, `${s} ${seed}`).toBe(4); }, 30000);
@@ -40,3 +40,10 @@ it('comes out of the white of act 2 with what he carried, and nothing can reach 
 it('the flood says what it wants, and ends even for someone who never does it, whatever he has used up', () => {
   for (const nukes of [0, 1, 3]) { const w = new Swarm('normal', 2, 3); w.blind = true; w.cheats = { ...w.cheats, immune: true }; w.kit.nukes = nukes; w.kit.drops = []; w.horde.flood = 0; let told = 0; for (let i = 0; i < 60 * 30 && !w.spider; i++) { w.step(DT, {}, 192); if (w.call) told++; } expect(told).toBeGreaterThan(60 * 8); expect(w.spider).toBeTruthy(); expect(w.call).toBe(null); }
 });
+it('if he and the spider die together, he lost: it starts its last form again, and nothing ends', () => {
+  const w = new Swarm('normal', 1, LAIR + 2); w.blind = true; for (let i = 0; i < 60 * 20 && !w.spider?.solid; i++) w.step(DT, {}, 192); const s = w.spider!; expect(s.solid).toBe(true); s.hp = .01; s.hurt(9); w.hero.state = 'dead'; expect(w.dying).toBe(true);
+  for (let i = 0; i < 60 * 1.5; i++) { w.step(DT, {}, 192); expect(w.ending).toBe(0); }
+  for (let i = 0; i < 60; i++) w.step(DT, {}, 192); expect(w.dying).toBe(false); expect(w.spider).not.toBe(s); expect(w.spider?.won ?? false).toBe(false); expect(w.checkpoint).toBe(LAIR + 2); for (let i = 0; i < 60 * 9; i++) { w.health = w.max; w.step(DT, {}, 192); } expect(w.finished).toBe(false);
+  // Alone, its death still ends the act.
+  for (let i = 0; i < 60 * 20 && !w.spider?.solid; i++) { w.health = w.max; w.step(DT, {}, 192); } w.spider!.hp = .01; w.spider!.hurt(9); for (let i = 0; i < 60 * 12 && !w.finished; i++) w.step(DT, {}, 192); expect(w.finished).toBe(true);
+}, 30000);
