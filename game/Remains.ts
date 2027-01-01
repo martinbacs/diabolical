@@ -18,6 +18,9 @@ export interface Chunk {
   light: number;
   /** Seconds it stays once it is still. */
   lie: number;
+  /** Seconds after which it lies however it lies, and how fast the floor takes it. */
+  rest: number;
+  sink: number;
   t: number;
   /** Seconds it has lain still; under 0 it has not landed yet. */
   still: number;
@@ -37,6 +40,8 @@ export const chunk = (c: Partial<Chunk> & Pick<Chunk, 'x' | 'y'>): Chunk => ({
   late: 0,
   light: 0,
   lie: REMAINS.lie,
+  rest: REMAINS.longest,
+  sink: REMAINS.sink,
   t: 0,
   still: -1,
   sunk: 0,
@@ -53,7 +58,7 @@ export function drop(c: Chunk, dt: number, floor: (x: number, y: number) => numb
   }
   if (c.still >= 0) {
     c.still += dt;
-    if (c.still > c.lie) c.sunk += REMAINS.sink * dt * Math.min(1.4, 0.3 + (c.still - c.lie) * 3);
+    if (c.still > c.lie) c.sunk += c.sink * dt * Math.min(1.4, 0.3 + (c.still - c.lie) * 3);
     return c.sunk < high(c) * 2 + 3;
   }
   const heavy = 1 - 0.72 * c.light;
@@ -82,7 +87,7 @@ export function drop(c: Chunk, dt: number, floor: (x: number, y: number) => numb
   c.vx *= Math.max(0, 1 - 8 * dt);
   const way = c.a + c.tilt;
   c.spin += (-Math.sin(way * 2) * 95 - c.spin * 9) * dt;
-  if ((Math.abs(Math.sin(way)) < 0.1 && Math.abs(c.spin) < 1.2) || c.t > REMAINS.longest) {
+  if ((Math.abs(Math.sin(way)) < 0.1 && Math.abs(c.spin) < 1.2) || c.t > c.rest) {
     c.still = 0;
     c.base = base;
     c.vx = 0;
