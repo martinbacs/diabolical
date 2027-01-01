@@ -1,12 +1,19 @@
-#include "../common/noise.glsl"
-in vec4 vM;in vec3 vN;in vec2 vP;in float vEdge,vS;out vec4 o;uniform vec4 uHero;uniform vec3 uRose,uBack;uniform float uDots,uT,uStorm,uHell;uniform vec2 uRest;
-void main(){float far=length(vP-uHero.xy),near=exp(-far*far/3000.),side=max(0.,dot(vN,normalize(vec3(-.62,.42,-.45)))),front=max(0.,dot(vN,normalize(vec3(.1,.3,.95)))),steep=1.-vN.y,graze=pow(1.-max(0.,dot(vN,uBack)),2.);
- float form=smoothstep(.02,.4,steep),light=vM.y,hole=max(smoothstep(.25,.7,vM.w),smoothstep(-9.,-30.,vM.x));
- if(uDots<.5){float a=fbm(vP*.012+vec2(uT*.014,0.)),b=fbm(vP*.03-vec2(uT*.02,3.)+a*2.);vec3 c=vec3(.0028,.003,.004)+vec3(.010,.0105,.013)*smoothstep(.4,.9,a*.6+b*.6)*(1.+uStorm)*(1.-.6*uHell);
-  // Far below the net the black hole turns: a deeper hell than fire. Black in the middle, a thin burning ring, and long arms that wind into it. It follows him slowly, and is nearer in every part. It stays far below the rose of danger.
-  vec2 z=(vP-uHero.xy)+uHero.xy/(1.+length(uHero.xy)/260.)*.45+vec2(0.,22.);float R=mix(38.,128.,uHell*uHell),q=length(z*vec2(1.,1.12))/R;vec2 way=z/max(length(z),.01);float w=2.6*log(q+.05)-uT*.10,cs=cos(w),sn=sin(w);vec2 arm=vec2(way.x*cs-way.y*sn,way.x*sn+way.y*cs);
-  float thread=fbm(arm*5.+q*.35),dust=fbm(arm*17.+vec2(q*.6,uT*.03)),out1=max(q-1.,0.),disc=step(1.,q)*exp(-out1*.85);float hell=disc*(.10+1.5*smoothstep(.45,.8,thread)*(.35+dust))+.95*exp(-pow((q-1.02)*13.,2.));
-  c*=mix(1.,smoothstep(.55,1.05,q),.85*uHell);c+=vec3(.034,.0018,.0055)*hell*(1.-.3*uRest.x-.3*uRest.y)*(.35+.75*uHell)*(1.-.35*near);c+=vec3(.6,.62,.68)*(form*(.045*side+.018*front)+light*light*.06)+uRose*vM.z*vM.z*.32;c+=vec3(.004,.035,.042)*near;o=vec4(c*(1.-hole*.9)*vEdge,1.);return;}
- vec2 d=gl_PointCoord-.5;float r=length(d)*(vS+1.),k=clamp(vS*.5+.5-r,0.,1.);// At rest the net is all but invisible. It shows itself where something moves, gathers or wakes, and faintly around him.
- float b=.011+.065*near+form*(.1+.85*side+.25*front)+.95*light+.1*uStorm;b*=1.-uRest.x*.62*(1.-near)*(1.-smoothstep(.1,.5,b));b/=1.+uRest.y*.9*b;
- vec3 c=mix(mix(vec3(.86,.88,.95),mix(vec3(.90,.60,.62),vec3(1.,.92,.87),smoothstep(.12,.5,b)),min(1.,uHell*1.4)),vec3(.35,.8,.9),near*.55)*b;c=mix(c,uRose*1.7,clamp(vM.z*1.4,0.,1.));o=vec4(c*(1.-hole)*vEdge,0.)*k;}
+// The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
+in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow;uniform vec4 uHero,uAt;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
+void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend=length(g),far=length(vP-uHero.xy),near=exp(-far*far/3400.);
+ float hole=smoothstep(-3.,-15.,m.x),torn=smoothstep(.3,.8,m.w);vec2 e=min(vQ,1.-vQ);float edge=smoothstep(0.,.13,min(e.x,e.y));
+ vec2 off=-g*13./(1.+.30*bend)/(uSize*uAt.z);vec3 c=vec3(texture(uBelow,vQ+off*1.10).r,texture(uBelow,vQ+off).g,texture(uBelow,vQ+off*.90).b);
+ vec3 n=normalize(vec3(-g.x,1.6,-g.y));float key=max(0.,dot(n,normalize(vec3(-.55,.5,-.55)))),sheen=smoothstep(.05,1.1,bend);
+ // Threads of light, cold where they are faint and white where they meet.
+ float w0=.10+.65*l.w,tw=max(w0,fwidth(l.z)*.9),th=tw/(abs(l.z)+tw);th*=th*smoothstep(.02,.16,l.w)*min(1.,w0/tw+.35);float back=exp(-far*far/90000.);vec3 pearl=mix(vec3(.30,.48,1.),vec3(1.,.95,.92),smoothstep(.25,1.,th));
+ float lit=th*(.13+.42*th*th)*smoothstep(.02,.5,bend+.25*abs(m.y))*(.35+.65*back)*smoothstep(3.,1.2,bend)+sheen*pow(key,10.)*.05;
+ // Long waves that only breathe: where two of them cancel it stays dark.
+ float y=m.y*m.y;c+=vec3(.010,.021,.050)*y*back*1.3;
+ c+=pearl*lit*(1.-torn)+vec3(.0015,.013,.017)*near;
+ // The softer pictures: what nothing stands on steps back, and bright threads give up some of their light.
+ c*=1.-uRest.x*.35*(1.-near)-uRest.y*.15;
+ // The ridge: a wall of clear glass. Its flanks throw the light aside, and the one colour that hurts burns in its edge.
+ float up=smoothstep(.5,20.,m.x),r=clamp(m.z,0.,1.),face=max(0.,dot(n,normalize(vec3(-uBack.x,.55,-uBack.z)))),turn=1.-n.y;
+ float flank=up*smoothstep(.02,.22,turn);c*=1.+1.6*flank;c+=(vec3(.030,.040,.090)*(.25+face*face)+vec3(.20,.24,.38)*pow(key,5.))*flank+uRose*.16*up*up*up;
+ c=mix(c,c*.5+uRose*(.10+.45*r),smoothstep(.04,.5,r)*.9);c+=uRose*.95*smoothstep(.34,.80,r)+vec3(1.,.80,.84)*smoothstep(.52,1.,r)*.7;
+ c*=1.-.97*hole;o=vec4(c*edge,1.);}
