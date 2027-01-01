@@ -16,9 +16,9 @@ vec3 harp(vec2 P){vec2 q=P-uLane.xy;vec3 c=vec3(0.);float px=max(fwidth(q.x),fwi
   if(R.w>0.)for(int j=1;j<3;j++){vec2 o=mix(P,uEye.xz,float(j)*9./uEye.y)-uLane.xy;float d=o.x*a-o.y*b-R.y;c+=mix(uRose,HOT,.4)*R.w*exp(-d*d/max(1.2,px*px))*(.55-.18*float(j));}}
  c*=in1;/* Its edge burns all the time, and beyond it everything does. */float y=max(e,0.);c+=uRose*(.16*exp(-y/20.)+.005)*smoothstep(-1.5,1.5,e)+uRose*.26*exp(-e*e/20.)+HOT*.50*exp(-e*e/max(.45,px*px));
  // Its knots: brown, wet, tied flesh. Shut they are small and dark; open they swell and beat, and a shot goes in.
- vec2 g=(floor(P/.8)+.5)*.8;if(e<20.)for(int n=0;n<16;n++){vec4 K=uKnot[n];if(K.z<0.)continue;vec2 m=(g-K.xy)/vec2(1.,1.25);float id=float(n),d=length(m);if(d>14.)continue;float an=atan(m.y,m.x),r=mix(4.,10.4+.7*sin(uT*9.+id),K.z)*(1.+.13*sin(an*3.+id*1.9)+.09*sin(an*5.-id*3.1));if(d>r)continue;
+ vec2 g=(floor(P/.8)+.5)*.8;if(e<20.)for(int n=0;n<16;n++){vec4 K=uKnot[n];if(K.z<0.)continue;vec2 m=(g-K.xy)/vec2(1.,1.12);float id=float(n),d=length(m);if(d>14.)continue;float an=atan(m.y,m.x),r=mix(4.,10.4+.7*sin(uT*9.+id),K.z)*(1.+.05*sin(an*4.+id*1.9)+.06*sin(an*7.-id*3.1));if(d>r)continue;
   vec3 N=vec3(m/r,sqrt(max(0.,1.-d*d/(r*r))));vec4 w=cords(N*1.9+id*3.7,uT);float L=clamp(dot(normalize(N+w.xyz*vec3(5.,5.,0.)),normalize(vec3(-.45,-.65,.6))),0.,1.);L=floor(L*5.+.5)/5.;
-  vec3 t=flesh(w.w,hash1(vec2(id,3.)))*mix(vec3(.17,.12,.12),vec3(.80,.40,.40)*(.18+1.1*L),K.z)*(.25+.75*N.z);t+=vec3(.75,.55,.45)*.30*K.z*step(.95,L)*step(.6,w.w);c=mix(t,vec3(1.3),K.w*.8);}
+  vec3 t=flesh(w.w,hash1(vec2(id,3.)))*mix(vec3(.17,.12,.12),vec3(.95,.30,.34)*(.18+1.15*L),K.z)*(.25+.75*N.z);t+=vec3(.75,.55,.45)*.30*K.z*step(.95,L)*step(.6,w.w);c=mix(t,vec3(1.3),K.w*.8);}
  return c*uLane.z;}
 // Her web in black space: one huge web near enough to be read, two more far below, all of silk that is nearly out. It is brighter where it runs square to the light, and a slow pulse goes out along it from the middle.
 vec3 blood(vec2 P,float e,vec2 bend){vec3 c=vec3(0.);for(int i=0;i<3;i++){float D=float[3](6.,170.,520.)[i],z=(uEye.y+D)/uEye.y,S=float[3](1.,2.3,4.6)[i],fi=float(i);vec2 p=uEye.xz+(P+bend-uEye.xz)*z;float T0=since(p)-D/300.,k=uWeb.z>0.?smoothstep(.7,3.,T0):0.;if(k<=0.)continue;
