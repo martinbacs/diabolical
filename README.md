@@ -94,6 +94,8 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 
 `npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
 
+**T in the Saint's hall** switches between the old picture and a test, the living air (`engine/renderer/Air.ts`): smoke that flows, and light from everything that shines, which travels through the smoke, round corners and back off the walls. It is off by default, changes nothing in the fight, and switches itself off on a machine that can't keep up. The grids have the same size on every screen.
+
 ## The second zone
 
 The way there: when the Saint is dead, something outside closes round his hall. The hall breaks into slabs (`engine/renderer/shards.ts`: any picture can be broken like this, with `Frame.shards`) and the hero is thrown out into the second zone without a cut: `game/bosses/Fist.ts`, then `game/colossus/Cast.ts`. `tests/pages/way-out.html` plays it by hand. Every zone ends with a scene of its own after its boss.
