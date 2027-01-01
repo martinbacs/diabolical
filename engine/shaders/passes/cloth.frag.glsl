@@ -1,5 +1,5 @@
 // The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
-in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow;uniform vec4 uHero,uAt;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
+in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow;uniform vec4 uHero,uAt,uBurst;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
 void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend=length(g),far=length(vP-uHero.xy),near=exp(-far*far/3400.);
  float hole=smoothstep(-3.,-15.,m.x),torn=smoothstep(.3,.8,m.w);vec2 e=min(vQ,1.-vQ);float edge=smoothstep(0.,.13,min(e.x,e.y));
  vec2 off=-g*13./(1.+.30*bend)/(uSize*uAt.z);vec3 c=vec3(texture(uBelow,vQ+off*1.10).r,texture(uBelow,vQ+off).g,texture(uBelow,vQ+off*.90).b);
@@ -16,4 +16,6 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  float up=smoothstep(.5,20.,m.x),r=clamp(m.z,0.,1.),face=max(0.,dot(n,normalize(vec3(-uBack.x,.55,-uBack.z)))),turn=1.-n.y;
  float flank=up*smoothstep(.02,.22,turn);c*=1.+1.6*flank;c+=(vec3(.030,.040,.090)*(.25+face*face)+vec3(.20,.24,.38)*pow(key,5.))*flank+uRose*.16*up*up*up;
  c=mix(c,c*.5+uRose*(.10+.45*r),smoothstep(.04,.5,r)*.9);c+=uRose*.95*smoothstep(.34,.80,r)+vec3(1.,.80,.84)*smoothstep(.52,1.,r)*.7;
- c*=1.-.97*hole;o=vec4(c*edge,1.);}
+ // One great light under the skin, when a form breaks out of another. Everything between it and the eye is black against it.
+ if(uBurst.w>0.){float d=length(vP-uBurst.xy),in1=smoothstep(uBurst.z,uBurst.z*.72,d),lip=exp(-pow((d-uBurst.z*.9)/16.,2.)),web=smoothstep(.0,.05,dot(c,vec3(.33)));c+=vec3(1.,.90,.88)*uBurst.w*(in1*(.50+.35*web+.5*exp(-d*d/9000.))+.8*lip)+uRose*.25*uBurst.w*exp(-max(0.,d-uBurst.z)/40.)*(1.-in1);}
+ c*=1.-.97*hole*(1.-.75*min(1.,uBurst.w));o=vec4(c*edge,1.);}

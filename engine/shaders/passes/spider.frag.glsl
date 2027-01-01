@@ -1,22 +1,24 @@
 #include "../common/noise.glsl"
 // Black flesh with something burning under it, bone, iron, one eye. Rose with a white core is only what can hurt right now. uForm: 0 it is only a pattern in the waves, 1 a body. uGhost: where it was a moment ago.
-in vec3 vO,vN,vW;in vec2 vOff;in float vA,vD;flat in int vM;out vec4 o;uniform vec3 uBack,uRose,uAt,uLook;uniform vec2 uHero;uniform float uT,uForm,uHot,uGhost,uNear,uFlash,uGape,uCell;
+in vec3 vO,vN,vW;in vec2 vOff;in float vA,vD;flat in int vM;out vec4 o;uniform vec3 uBack,uRose,uAt,uLook;uniform vec2 uHero;uniform float uT,uForm,uHot,uGhost,uNear,uFlash,uGape,uCell,uWild,uShut,uBlack,uPale;
 void main(){
  if(uNear>0.){/* never hides him: over him it is only every other point */vec2 q=mod(floor(gl_FragCoord.xy/uCell),2.);if(vD>uNear||(length(vOff*vec2(1.25,.8))<17.&&(uHot<.5||vM!=2)&&q.x!=q.y))discard;}vec3 n=normalize(vN),v=uBack,crim=vec3(.95,.022,.045);float m=float(vM),ao=vA;
  vec3 K=normalize(vec3(-.5,.8,-.1)),R=normalize(vec3(.35,.35,-.9));float key=max(0.,dot(n,K)),rim=pow(1.-max(0.,dot(n,v)),2.2),bk=max(0.,dot(n,R)),sp=pow(max(0.,dot(reflect(-K,n),v)),14.);
- if(uGhost>0.){o=vec4(crim*(.02+.5*rim*rim)*uGhost,0.);return;}
- // Where the waves don't add up to enough it is only points of light.
+ if(uGhost>0.){/* only its edges, and never the far side of it */rim*=step(0.,dot(n,v));o=vec4(mix(crim*(.02+.5*rim*rim),vec3(.50,.46,.55)*(.05+.9*rim*rim+.25*key*step(0.,dot(n,v))*step(1.5,m)*step(m,2.5)),uPale)*uGhost,0.);return;}
+ // Where the waves don't add up to enough there is no body, only their lines, as on the skin it stands on.
  vec3 z=vW-uAt;float wv=.5+.25*sin(length(z.xz-vec2(35.,-20.))*.38-uT*7.)+.25*sin(length(z.xz+vec2(35.,20.))*.34+uT*5.5)+.12*sin(vW.y*.6+uT*3.),have=uForm*1.35-.2;
- if(wv>have){vec2 px=mod(floor(gl_FragCoord.xy/uCell),3.);float k=smoothstep(have+.75,have,wv);if(px.x>.5||px.y>.5||k<.05||uForm<.03)discard;o=vec4((vec3(.80,.74,.82)*(.18+.6*key)+crim*(.5*rim+.7*step(wv,have+.1)))*k,1.);return;}
+ if(wv>have){float q=(wv-have)*7.,l=abs(fract(q)-.5)*2.,w=max(.16,fwidth(q)*1.3),line=smoothstep(1.-w,1.,l)*smoothstep(4.5,.5,q);if(line<.12||uForm<.03)discard;o=vec4((vec3(.62,.66,.90)*(.25+.5*key)+crim*(.5*rim+.9*step(q,.5)))*line,1.);return;}
  float gr=vn3(vO*.35)*.6+vn3(vO*.9)*.4,edge=smoothstep(.80,1.,ao);vec3 c;
  if(uHot>.5&&m==2.){c=mix(uRose*1.5,vec3(1.7,1.45,1.5),pow(max(0.,dot(n,v)),3.));}
  else if(m==1.){
   c=vec3(.004,.002,.004)+vec3(.034,.026,.038)*floor(pow(key,2.2)*5.+gr*1.2-.5)/5.+vec3(.8,.55,.65)*sp*.2*gr;c=max(c,vec3(.003))+crim*rim*(.10+bk)*.6+vec3(.55,.45,.55)*edge*key*key*.05;c*=.12+.88*ao;
   // Veins of fire: thin lines where a slow noise crosses its middle.
-  float w=abs(vn3(vO*.085+.6*vn3(vO*.03))-.5),cr=1.-smoothstep(.0,.035,w),lit=cr*smoothstep(.50,.68,vn3(vO*.045+3.)),pu=.55+.45*sin(uT*2.6-length(vO)*.06);c=c*(1.-.7*cr)+crim*lit*pu*(.4+.6*ao);}
+  float w=abs(vn3(vO*.085+.6*vn3(vO*.03))-.5),cr=1.-smoothstep(.0,.035+.03*uWild,w),lit=cr*smoothstep(.50-.35*uWild,.68-.35*uWild,vn3(vO*.045+3.)),pu=.55+.45*sin(uT*2.6-length(vO)*.06);c=c*(1.-.7*cr)+crim*lit*pu*(.4+.6*ao);}
  else if(m==2.){float l=clamp(key*.85+.16*dot(n,v)+.10*edge,0.,1.);l=floor(l*6.+gr*1.1-.3)/6.;c=mix(vec3(.030,.008,.020),vec3(.74,.60,.62),clamp(l*l*1.05,0.,1.));c*=mix(.42,1.,smoothstep(-.1,.7,dot(n,normalize(vec3(-.4,.6,.3)))));c+=crim*(rim*(.2+bk)*.45+max(0.,-n.y)*.10);c*=.22+.78*ao;}
  else if(m==5.){c=vec3(.007,.004,.007)+vec3(.036,.022,.031)*floor(key*4.+gr)+crim*rim*.22+vec3(.6,.5,.6)*edge*key*.16;c*=.3+.7*ao;}
  else if(m==4.){float f=vn3(vO*.09+vec3(0,uT*2.,0));c=mix(crim*.9,vec3(1.,.34,.36)*1.2,smoothstep(.45,.75,f))*(.55+1.1*uGape);}
  else{vec3 w=normalize(vO-vec3(0,17.,33.));vec2 r=vec2(w.x,dot(w,vec3(0,.6,-.8)))-uLook.xy;float y=length(r),sl=abs(r.x)/(.05+.15*sqrt(max(0.,1.-r.y*r.y*1.3))),fb=vn(vec2(atan(r.y,r.x)*9.,y*5.-uT*1.4));c=crim*(.25+1.5*fb*fb)*smoothstep(1.02,.55,y);c+=vec3(1.,.30,.16)*.8*smoothstep(1.9,1.,sl)*smoothstep(.9,.5,abs(r.y));c=mix(c,vec3(1.,.90,.80)*1.9,smoothstep(1.05,.7,sl)*smoothstep(.86,.7,abs(r.y)));}
- if(m<3.&&uHot<.5){vec3 him=vec3(uHero.x,24.,uHero.y)-vW;c+=vec3(.04,.5,.6)*max(0.,dot(n,normalize(him)))*exp(-dot(him,him)/3000.)*(m==2.?.3:.1);}
+ // Closed: the fire goes out of it and it is cold iron all over.
+ if(uHot<.5){float g=dot(c,vec3(.3,.5,.2));c=mix(c,vec3(.30,.33,.40)*(.03+.20*floor(key*key*5.+gr*.6)/5.+.45*sp+.35*rim*bk)*(.15+.85*ao)+g*.06,uShut);c=mix(c,vec3(.0012)+crim*pow(rim,2.5)*.5+(m==6.||m==4.?c:vec3(0)),uBlack);}
+ if(m<3.&&uHot<.5&&uBlack<.5){vec3 him=vec3(uHero.x,24.,uHero.y)-vW;c+=vec3(.04,.5,.6)*max(0.,dot(n,normalize(him)))*exp(-dot(him,him)/3000.)*(m==2.?.3:.1);}
  if(m!=6.)c+=vec3(.55,.42,.46)*uFlash*(.006+.13*rim);o=vec4(c,1.);}
