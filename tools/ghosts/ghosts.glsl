@@ -1,5 +1,5 @@
 #version 300 es
-// What the field makes of itself: dots that hang on a body nobody has seen. uWho 0 a ghost, 1 the Gathered, 2 the choirmaster, 3 the tongue. uPose: time 0..1, act 0..1, knit 0..1
+// What the field makes of itself: dots that hang on a body nobody has seen. uWho 0 a crawler, 1 the reaper, 2 the choirmaster, 3 the tongue. uPose: time 0..1, act 0..1, knit 0..1
 precision highp float;out vec4 o;uniform vec2 uAt,uCell;uniform vec4 uPose;uniform int uWho;
 float h11(float n){return fract(sin(n*127.1)*43758.5453);}float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}float smax(float a,float b,float k){return -smin(-a,-b,k);}
@@ -9,20 +9,31 @@ vec2 pick(vec2 a,vec2 b){return a.x<b.x?a:b;}
 float W(){return uPose.x*6.2831853;}
 // A hand with long fingers, pointing along d.
 float hand(vec3 p,vec3 a,vec3 d,float s,float open){vec3 u=normalize(cross(d,vec3(.2,1.,.1))),v=cross(u,d);float r=cap(p,a,a+d*2.2*s,1.1*s,1.3*s);for(int i=0;i<4;i++){float f=float(i)-1.5;vec3 k=a+d*2.4*s+u*f*.85*s,m=k+(d+u*f*.28*open+v*.25)*3.*s,e=m+(d+u*f*.15*open-v*.45)*3.2*s;r=smin(r,min(cap(p,k,m,.55*s,.42*s),cap(p,m,e,.42*s,.1*s)),.4*s);}return r;}
-// 1 cloth of the field, 2 the hollow, 3 what hurts, 4 where it can be hurt
-vec2 wraith(vec3 p){float t=W(),a=uPose.y;vec3 H=vec3(4.+a*5.,31.-a*4.+sin(t),0.);
- // A sheet thrown over somebody. It falls from the head and the shoulders and runs out into the field.
- float y=clamp(p.y/26.,0.,1.),sway=sin(p.y*.16-t)*2.2*(1.-y);vec3 q=p-vec3(mix(-5.+sway,2.+a*2.,y),0.,sin(p.y*.12+t)*1.3*(1.-y));float an=atan(q.z,q.x),fold=sin(an*7.+p.y*.10)*mix(2.0,.25,y)+sin(an*13.-p.y*.2)*mix(.8,.1,y),r=mix(15.,5.6,pow(y,.55));float b=max((length(q.xz)-r-fold)*.62,p.y-27.);b=smin(b,ell(p-vec3(1.5+a*2.,24.,0.),vec3(5.5,4.5,8.6)),5.);
- b=smin(b,ell(p-H,vec3(5.,6.3,4.8)),2.6);b=smin(b,cap(p,H+vec3(-1.,2.,0.),H+vec3(-8.,6.,0.),3.4,.3),3.);
- for(int i=0;i<2;i++){float s=i==0?1.:-1.;vec3 sh=vec3(3.,25.,s*6.5),e=sh+vec3(5.+a*3.,-5.+a*4.,s*(5.-a*2.)),h=e+vec3(6.+a*5.,1.+a*3.+sin(t+float(i)*2.)*1.5,-s*1.5);float c=smin(cap(p,sh,e,2.6,1.5),cap(p,e,h,1.5,.9),1.);b=smin(b,c,2.);b=smin(b,hand(p,h,normalize(h-e),.95,1.+a),.6);}
- vec3 f=p-H,m=vec3(f.xy,abs(f.z));b=smax(b,-ell(m-vec3(4.1,1.2,1.9),vec3(2.2,1.5,1.2)),.5);float mo=ell(f-vec3(4.4,-3.2-a*.8,0.),vec3(2.4,1.5+a*2.4,1.3+a*.5));b=smax(b,-mo,.5);vec2 o1=vec2(b,1.);if(mo<.7)o1.y=2.;if(ell(m-vec3(4.1,1.2,1.9),vec3(2.2,1.5,1.2))<.5)o1.y=2.;return o1;}
-vec2 gathered(vec3 p){float t=W(),a=uPose.y;vec3 H=vec3(7.,50.+sin(t)*1.2,0.);float y=clamp(p.y/44.,0.,1.);vec3 q=p-vec3(mix(-4.,2.,y),0.,0.);float an=atan(q.z,q.x),fold=sin(an*9.+p.y*.08+sin(t))*mix(2.6,.3,y),r=mix(27.,9.5,pow(y,.5));float b=max((length(q.xz)-r-fold)*.55,p.y-44.);b=smin(b,ell(p-vec3(2.,40.,0.),vec3(9.,8.,15.)),7.);b=smin(b,ell(p-H,vec3(7.,8.6,6.6)),4.);
- // Three faces grow out of one head, and far too many arms hold up the rest.
- for(int i=0;i<2;i++){float s=i==0?1.:-1.;b=smin(b,ell(p-H-vec3(-3.,-2.,s*7.5),vec3(5.2,6.8,5.)),2.5);}
- for(int i=0;i<6;i++){float s=i%2==0?1.:-1.,f=float(i/2),w=sin(t+f*2.1+s)*2.;vec3 sh=vec3(2.-f*3.,41.-f*4.,s*(12.-f)),e=sh+vec3(5.-f*5.,mix(-7.,8.,a)-f*1.5+w,s*(11.+f*2.)),h=e+vec3(8.-f*3.+a*4.,mix(-8.,13.,a)+w,s*(2.+f*4.)*mix(1.,-.2,a));float c=smin(cap(p,sh,e,3.5,2.1),cap(p,e,h,2.1,1.2),1.5);b=smin(b,c,2.5);b=smin(b,hand(p,h,normalize(h-e),1.35,1.2),.8);}
- // The knot that holds it together, where a heart would be, behind ribs of its own dots. It lies open while it gathers.
- vec3 K=vec3(10.5,36.,0.);float hole=ell(p-K,vec3(7.,3.+6.*a,2.4+4.2*a));b=smax(b,-hole,1.);vec2 o1=vec2(b,hole<.8?2.:1.);o1=pick(o1,vec2(length(p-K+vec3(3.,0.,0.))-2.-1.8*a-.3*sin(t*3.),4.));
- for(int k=0;k<3;k++){vec3 c=H+(k==0?vec3(0.):vec3(-3.,-2.,k==1?7.5:-7.5));float g=k==0?0.:k==1?.95:-.95;vec3 f=p-c;f.xz=mat2(cos(g),-sin(g),sin(g),cos(g))*f.xz;vec3 m=vec3(f.xy,abs(f.z));float z=k==0?1.3:1.;float ey=ell(m-vec3(5.,1.6,2.3)*z,vec3(2.8,1.5,1.4)*z),mo=ell(f-vec3(5.,-4.6,0.)*z,vec3(3.,1.6+a*3.,1.6)*z);float c2=min(ey,mo);o1.x=smax(o1.x,-c2,.5);if(c2<.7&&o1.y<1.5)o1.y=2.;}return o1;}
+// 1 body, 2 what burns inside, 3 what hurts, 4 where it can be hurt
+vec3 bez(vec3 a,vec3 b,vec3 c,float t){return mix(mix(a,b,t),mix(b,c,t),t);}
+// Low and quick, on six bent legs, with its tail over its back. The tail draws back, and then it comes down in front of it.
+vec2 crawler(vec3 p){float t=W(),a=uPose.y,coil=smoothstep(0.,.45,a)*(1.-smoothstep(.5,.9,a)),hit=smoothstep(.5,.95,a);vec3 B=vec3(-2.*coil+3.*hit,-1.*coil+.5*sin(t*2.),0.);vec3 q=p-B;
+ float b=ell(q-vec3(2.,8.,0.),vec3(6.5,3.2,5.2));b=smin(b,ell(q-vec3(-6.,8.6,0.),vec3(5.,2.9,4.)),1.5);b=smin(b,ell(q-vec3(9.5,7.4,0.),vec3(3.6,2.2,3.2)),1.);
+ for(int i=0;i<3;i++){float f=float(i);b=min(b,cap(q,vec3(5.-f*5.,10.6,0.),vec3(2.-f*5.,13.6-f*.6,0.),1.1,.1));}
+ vec3 m=vec3(q.xy,abs(q.z));b=min(b,cap(m,vec3(11.,7.,2.),vec3(17.,7.5,5.),1.1,.8));b=min(b,cap(m,vec3(17.,7.5,5.),vec3(21.,4.5,1.8),.9,.1));
+ for(int i=0;i<6;i++){float s=i%2==0?1.:-1.,f=float(i/2),w=t+(mod(f,2.)*3.1416)+(s>0.?0.:3.1416),st=sin(w),up=max(0.,cos(w));vec3 h=vec3(6.-f*6.,8.,s*4.)+B,k=vec3(11.-f*11.+st*1.8,15.5+up*2.5,s*(13.-abs(f-1.)*.8)),e=vec3(16.-f*15.+st*4.,up*4.5,s*(21.-abs(f-1.)*2.5));b=min(b,min(cap(p,h,k,1.7,1.5),cap(p,k,e,1.5,.5)));}
+ vec2 o1=vec2(b,1.);float sw=sin(t)*1.6*(1.-hit);vec3 A=vec3(-10.,9.,0.),C=mix(mix(vec3(-27.,30.,sw),vec3(-36.,34.,0.),coil),vec3(-4.,44.,0.),hit),D=mix(mix(vec3(1.,30.,sw*1.6),vec3(-8.,37.,0.),coil),vec3(21.,13.,0.),hit);
+ for(int i=0;i<7;i++){float f=float(i)/7.;vec3 c=bez(A,C,D,f),d=bez(A,C,D,f+1./7.);o1=pick(o1,vec2(cap(p,c,d,3.-1.2*f,2.8-1.2*f),1.));}
+ vec3 dir=normalize(D-C);o1=pick(o1,vec2(ell(p-D,vec3(2.6,2.4,2.2)),3.));o1=pick(o1,vec2(cap(p,D,D+mix(vec3(6.5,-5.5,0.),vec3(4.,-10.,0.),hit),1.6,.1),3.));return o1;}
+// What the crawlers grow into: their low body, their bent legs and their tail, and out of it rises something tall, thin and only half there, with two arms that end in blades.
+const vec3 O=vec3(5.,-21.,0.);
+vec3 headAt(){return vec3(11.+3.*sin(W())*.4,83.,0.);}vec3 heart(){return vec3(6.5,63.,0.);}
+vec2 reaper(vec3 P0){float t=W(),a=uPose.y,rs=smoothstep(0.,.5,a)*(1.-smoothstep(.62,.95,a)),hit=smoothstep(.62,.95,a),br=sin(t)*.6;vec3 H=headAt(),p=P0-O-vec3(-3.*rs+4.*hit,br,0.);
+ vec3 h=p-H;h.xy=mat2(.94,.34,-.34,.94)*h.xy;float b=ell(h,vec3(5.,11.5,4.5));b=smin(b,cap(p,vec3(3.,66.,0.),H+vec3(-2.,-7.,0.),3.4,2.5),2.5);
+ b=smin(b,ell(p-vec3(2.5,61.,0.),vec3(6.6,11.5,9.6)),4.);b=smin(b,cap(p,vec3(1.,52.,0.),vec3(-2.,36.,0.),4.6,5.2),5.);
+ vec3 q=P0-vec3(0.,br*.5,0.);b=smin(b,ell(q-vec3(3.,14.,0.),vec3(11.,5.2,8.4)),5.);b=smin(b,ell(q-vec3(-12.,14.5,0.),vec3(9.,4.8,7.)),2.5);for(int i=0;i<3;i++){float f=float(i);b=smin(b,cap(q,vec3(-7.-f*5.,17.,0.),vec3(-11.-f*5.,23.-f,0.),1.8,.2),1.);}
+ for(int i=0;i<8;i++){float s=i%2==0?1.:-1.,f=float(i/2),w=t+(mod(f,2.)*3.1416)+(s>0.?0.:3.1416),st=sin(w),up=max(0.,cos(w));vec3 h1=vec3(10.-f*7.2,14.,s*6.5),k=vec3(17.-f*12.5+st*2.,26.+up*3.,s*(21.-abs(f-1.5)*1.4)),e=vec3(23.-f*16.+st*4.5,up*5.,s*(33.-abs(f-1.5)*3.));b=min(b,min(cap(P0,h1,k,2.3,1.8),cap(P0,k,e,1.8,.3)));}
+ vec2 o1=vec2(b,1.);vec3 A=vec3(-19.,15.,0.),C=mix(vec3(-52.,46.,sin(t)*3.),vec3(-50.,56.,0.),rs),D=mix(vec3(-21.,70.,sin(t)*4.),vec3(-28.,76.,0.),rs);for(int i=0;i<8;i++){float f=float(i)/8.;o1=pick(o1,vec2(cap(P0,bez(A,C,D,f),bez(A,C,D,f+.125),4.-2.*f,2.9-2.*f),1.));}o1=pick(o1,vec2(ell(P0-D,vec3(3.6,3.3,3.1)),1.));o1=pick(o1,vec2(cap(P0,D,D+vec3(9.,-8.,0.),2.2,.1),1.));
+ for(int i=0;i<2;i++){float s=i==0?1.:-1.,w=sin(t+float(i)*1.7)*1.5;vec3 sh=vec3(3.,67.,s*10.),e=mix(mix(vec3(10.,57.+w,s*24.),vec3(-3.,74.,s*24.),rs),vec3(17.,58.,s*21.),hit),d=mix(mix(vec3(27.,50.+w,s*30.),vec3(-4.,97.,s*33.),rs),vec3(44.,52.,s*17.),hit),z=mix(mix(vec3(27.,25.+w,s*21.),vec3(20.,88.,s*26.),rs),vec3(40.,23.,s*3.),hit);o1.x=smin(o1.x,cap(p,sh,e,3.9,2.7),3.);
+  for(int k=0;k<7;k++){float u=float(k)/7.;vec3 A1=bez(e,d,z,u),B=bez(e,d,z,u+1./7.);o1=pick(o1,vec2(cap(p,A1,B,2.7+.7*sin(u*3.)-2.5*u*u,2.7+.7*sin((u+.143)*3.)-2.5*(u+.143)*(u+.143)),k<3?1.:3.));}}return o1;}
+// What one sees through its skin: a spine, ribs, something burning in the head, and the light in its chest.
+vec2 inside(vec3 p){float t=W(),r=1e3;r=cap(p,vec3(-3.,40.,0.),vec3(-3.,66.,0.),1.2,1.2);for(int i=0;i<4;i++){float f=float(i);vec3 q=p-vec3(1.5,48.+f*4.7,0.);q.y+=q.x*.2+abs(q.z)*.45-2.;float w=5.8+f*.7;vec2 e=vec2((length(q.xz/vec2(.7,1.))-w)*.7,q.y);r=min(r,max(max(length(e)-.55,2.-abs(q.z)),-q.x));}vec2 o1=vec2(r,1.);vec3 H=headAt();
+ for(int i=0;i<4;i++){float f=float(i);o1=pick(o1,vec2(ell(p-H-vec3(1.-f*.5+sin(t*2.+f*2.)*.8,-5.+f*3.5,sin(t+f*2.3)*1.2),vec3(1.7-.25*f,2.9,1.6-.25*f)),2.));}return pick(o1,vec2(length(p-heart())-2.7-.4*sin(t*2.),4.));}
 vec2 master(vec3 p){float t=W(),a=uPose.y;vec3 H=vec3(5.,50.+a*2.,0.);float y=clamp(p.y/42.,0.,1.);vec3 q=p-vec3(mix(-3.,1.,y),0.,0.);float an=atan(q.z,q.x),r=mix(17.,6.,pow(y,.7))+1.6*(1.-y)*sign(sin(an*11.))*smoothstep(0.,.3,abs(sin(an*11.)));float b=max((length(q.xz)-r)*.6,p.y-42.);b=smin(b,ell(p-vec3(1.,39.,0.),vec3(6.,6.,11.)),5.);
  // A head with no eyes: all of it is one open throat, and the pipes of an organ grow out of its back.
  b=smin(b,cap(p,vec3(1.,42.,0.),H,3.4,4.),3.);b=smin(b,ell(p-H,vec3(6.5,7.5,5.)),2.);float mo=ell(p-H-vec3(5.,-.5,0.),vec3(4.5,2.8+3.6*a,2.6+a));b=smax(b,-mo,.7);vec2 o1=vec2(b,mo<.8?2.:1.);o1=pick(o1,vec2(length(p-H-vec3(1.2,-.5,0.))-1.5-1.5*a,4.));
@@ -43,8 +54,12 @@ vec2 tongue(vec3 p){float t=W(),a=uPose.y,g=.30+.62*a;vec3 J=vec3(-9.,30.+sin(t)
 vec2 singer(vec3 p){float t=W(),a=uPose.y,y=clamp(p.y/26.,0.,1.);vec3 q=p-vec3(sin(p.y*.12-t)*1.6,3.+sin(t)*1.2+a*2.,sin(p.y*.1+t)*1.2);float y1=clamp(q.y/24.,0.,1.),an=atan(q.z,q.x),r=mix(6.5+3.*a,5.,y1)+(3.5+4.*a)*exp(-y1*7.)+(1.5+4.5*a)*smoothstep(.35,.75,y1)*smoothstep(1.,.75,y1)+.5*sin(an*8.)*(1.-y1);float b=max((length(q.xz)-r)*.6,max(-q.y,q.y-24.));
  vec3 H=vec3(1.5,25.+a*2.,0.);b=smin(b,ell(q-H,vec3(6.2,7.6+a*1.5,5.8)),2.5);b=smin(b,cap(q,H+vec3(-2.,5.,0.),H+vec3(-5.,11.,0.),2.6,.2),2.);vec3 u=q-vec3(0.,1.5,0.);u.xz=u.xz;float in1=max((length(q.xz)-r+1.8)*.6,q.y-4.);b=smax(b,-in1,.5);
  vec3 f=q-H,m=vec3(f.xy,abs(f.z));float mo=ell(f-vec3(5.,-1.5-a,0.),vec3(3.2,2.6+a*4.,2.+a*1.6)),ey=ell(m-vec3(4.6,4.,2.6),vec3(2.,.7,1.5));b=smax(b,-mo,.4);b=smax(b,-ey,.3);vec2 o1=vec2(b,mo<.7||ey<.4||in1<.3?2.:1.);return o1;}
-vec2 map(vec3 p){if(uWho==4){return singer(p);}vec2 r=uWho==0?wraith(p):uWho==1?gathered(p):uWho==2?master(p):tongue(p);r.x=max(r.x,-p.y-.5);return r;}
+vec2 map(vec3 p){if(uWho==4){return singer(p);}vec2 r=uWho==0?crawler(p):uWho==1?reaper(p):uWho==2?master(p):tongue(p);r.x=max(r.x,-p.y-.5);return r;}
 vec3 nor(vec3 p){vec2 e=vec2(.08,0.);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
 void main(){float Z=uWho==0||uWho==4?56.:104.;vec3 v=normalize(vec3(.80,.50,.58)),rt=normalize(cross(vec3(0,1,0),v)),up=cross(v,rt);vec2 s=(gl_FragCoord.xy-uAt)/uCell.x*Z+vec2(-Z*.5,-Z*.13);vec3 ro=rt*s.x+up*s.y+v*90.,p;float t=0.;vec2 h;bool on=false;for(int i=0;i<150;i++){p=ro-v*t;h=map(p);if(h.x<.03){on=true;break;}t+=h.x*.7;if(t>190.)break;}if(!on){o=vec4(0.);return;}
  // R how bright a dot here would be, G which part, B how much it turns away, A there is something
- vec3 n=nor(p),key=normalize(rt*-.4+vec3(0,1.,0)+v*.5);float ao=1.;for(int i=1;i<6;i++){float d=float(i)*1.2*(Z/56.);ao-=(d-map(p+n*d).x)*.13/float(i)/(Z/56.);}float f=max(0.,dot(n,v)),l=(.25+.75*max(0.,dot(n,key)))*clamp(ao,0.,1.)+.9*pow(1.-f,2.2);o=vec4(clamp(l*.8,0.,1.),h.y/4.,f,1.);}
+ vec3 n=nor(p),key=normalize(rt*-.4+vec3(0,1.,0)+v*.5);float ao=1.;for(int i=1;i<6;i++){float d=float(i)*1.2*(Z/56.);ao-=(d-map(p+n*d).x)*.13/float(i)/(Z/56.);}float f=max(0.,dot(n,v)),l=(.25+.75*max(0.,dot(n,key)))*clamp(ao,0.,1.)+.9*pow(1.-f,2.2);
+ if(uWho==1){// Half see-through: the skin only shows where it turns away from us, and behind it is the rest.
+  float skin=.12+.95*pow(1.-f,1.5)+.12*max(0.,dot(n,key)),part=h.y;if(part>2.5)skin=.45+.55*pow(1.-f,1.2);else{float q=t;for(int i=0;i<60;i++){vec3 e=ro-v*q;vec2 g=inside(e-O);if(g.x<.08){if(g.y>1.5){part=g.y;skin=1.;}else skin+=.36;break;}q+=max(.1,g.x*.8);if(q>t+34.)break;}
+   vec3 c=heart()+O;c-=ro;c-=v*dot(c,v);float w=length(c);skin+=.8*exp(-w*.42);}o=vec4(clamp(skin,0.,1.),part/4.,f,1.);return;}
+ o=vec4(clamp(l*.8,0.,1.),h.y/4.,f,1.);}
