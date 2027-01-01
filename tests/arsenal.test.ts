@@ -7,7 +7,7 @@ import { Unseen } from '../game/gaze/Unseen';
 import { PHASES } from '../game/bosses/SaintFight';
 import { Hero, type Keys } from '../game/player/Hero';
 import type { Event } from '../game/combat';
-import { DROPS, GUNS, MIGHT, NUKE, WEAPONS, nuked, seek, spread, type Gun, type Shot } from '../game/weapons';
+import { DROPS, GUNS, MIGHT, NUKE, THUD, WEAPONS, nuked, seek, spread, type Gun, type Shot } from '../game/weapons';
 const D = 1 / 60;
 const bench = (seed = 1) => {
   const hero = new Hero(),
@@ -360,6 +360,23 @@ describe('the weapons', () => {
     b.go(0.2);
     expect(b.blasts.length).toBe(1);
     expect(b.heard).toContain('rocketBoom');
+  });
+  it('jolt the picture with the first missile, and only tremble under those that follow', () => {
+    const b = bench(),
+      thuds: number[] = [];
+    b.kit.give(0, 'missile');
+    for (let i = 0; i < 240; i++) {
+      b.go(D, { strike: i < 110 || i > 222 });
+      if (!b.hero.shots.some(s => s.x > 40)) continue;
+      b.hero.shots.forEach(s => (s.dead = s.x > 40));
+      b.kit.step(D, {}, b.f);
+      b.hero.shots = b.hero.shots.filter(s => !s.dead);
+      thuds.push(b.kit.thud);
+    }
+    expect(thuds.length).toBeGreaterThan(3);
+    expect(thuds[0]).toBe(THUD.first);
+    expect(thuds.slice(1, 3)).toEqual([THUD.next, THUD.next]);
+    expect(thuds[thuds.length - 1]).toBe(THUD.first);
   });
   it('let a seeker find what it is not aimed at, and lose what scatters', () => {
     const fly = (keep: boolean) => {
