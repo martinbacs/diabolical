@@ -5,9 +5,9 @@ void main(){
  if(uNear>0.){/* never hides him: over him it is only every other point */vec2 q=mod(floor(gl_FragCoord.xy/uCell),2.);if(vD>uNear||(length(vOff*vec2(1.25,.8))<17.&&(uHot<.5||vM!=2)&&q.x!=q.y))discard;}vec3 n=normalize(vN),v=uBack,crim=vec3(.95,.022,.045);float m=float(vM),ao=vA;
  vec3 K=normalize(vec3(-.5,.8,-.1)),R=normalize(vec3(.35,.35,-.9));float key=max(0.,dot(n,K)),rim=pow(1.-max(0.,dot(n,v)),2.2),bk=max(0.,dot(n,R)),sp=pow(max(0.,dot(reflect(-K,n),v)),14.);
  if(uGhost>0.){/* only its edges, and never the far side of it */rim*=step(0.,dot(n,v));o=vec4(mix(crim*(.02+.5*rim*rim),vec3(.50,.46,.55)*(.05+.9*rim*rim+.25*key*step(0.,dot(n,v))*step(1.5,m)*step(m,2.5)),uPale)*uGhost,0.);return;}
- // Where the waves don't add up to enough it is only points of light.
+ // Where the waves don't add up to enough there is no body, only their lines, as on the skin it stands on.
  vec3 z=vW-uAt;float wv=.5+.25*sin(length(z.xz-vec2(35.,-20.))*.38-uT*7.)+.25*sin(length(z.xz+vec2(35.,20.))*.34+uT*5.5)+.12*sin(vW.y*.6+uT*3.),have=uForm*1.35-.2;
- if(wv>have){vec2 px=mod(floor(gl_FragCoord.xy/uCell),3.);float k=smoothstep(have+.75,have,wv);if(px.x>.5||px.y>.5||k<.05||uForm<.03)discard;o=vec4((vec3(.80,.74,.82)*(.18+.6*key)+crim*(.5*rim+.7*step(wv,have+.1)))*k,1.);return;}
+ if(wv>have){float q=(wv-have)*7.,l=abs(fract(q)-.5)*2.,w=max(.16,fwidth(q)*1.3),line=smoothstep(1.-w,1.,l)*smoothstep(4.5,.5,q);if(line<.12||uForm<.03)discard;o=vec4((vec3(.62,.66,.90)*(.25+.5*key)+crim*(.5*rim+.9*step(q,.5)))*line,1.);return;}
  float gr=vn3(vO*.35)*.6+vn3(vO*.9)*.4,edge=smoothstep(.80,1.,ao);vec3 c;
  if(uHot>.5&&m==2.){c=mix(uRose*1.5,vec3(1.7,1.45,1.5),pow(max(0.,dot(n,v)),3.));}
  else if(m==1.){
