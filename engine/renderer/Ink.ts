@@ -1,6 +1,6 @@
 // THE ONE SIZE OF PIXEL. Everything in play is drawn on the hero's grid: Look.playerRes cells from top to bottom, one point per cell. Flat figures ask for it with uGrid or uCell.
 // A creature made in 3D has no grid of its own, and would be drawn as finely as the picture allows. So it goes through here: begin(), draw it, end(), then put() as often as needed.
-// What it must hand over: layout 0 its colour and how far it is from the eye, layout 1 (material, leave alone, may hide him, 0). How fine a figure may be next to him is held by fine() below and tools/windows/start.mjs.
+// What it must hand over: layout 0 its colour and how far it is from the eye, layout 1 (material, leave alone, may hide him, 0). How fine a figure may be next to him is held by tools/look/hand.mjs, which measures the picture.
 import { Program, Target, type GL } from './gl'; import inkF from '../shaders/passes/ink.glsl'; import putF from '../shaders/passes/inked.glsl';
 /** tones: how many steps from black to white; strict: how much it keeps to them; part: how dark the line between two of its parts; rim: how much of the line around it. */
 export interface Hand { tones: number; strict: number; part: number; rim: number; line: number[]; /** 0..1: fine grain given up for a few big clear planes. */ bold: number }

@@ -33,6 +33,14 @@ jobs:
           npx vite preview --port 4173 --strictPort &
           sleep 5
           node start.mjs http://localhost:4173/ stills
+      # What fights together has to look drawn by the same hand.
+      - if: always()
+        shell: bash
+        run: |
+          cp tools/look/hand.mjs "hand.mjs"
+          npx vite --port 5199 --strictPort &
+          sleep 5
+          node hand.mjs http://localhost:5199/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
