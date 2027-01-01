@@ -2,7 +2,7 @@
 // The skin is never drawn, only what it does to the light from below (engine/renderer/Fabric.ts). Shortly before a creature takes shape its wave draws together to one place. Only ridges and blows lift the net itself, and where there is nothing at all it falls into a hole.
 import { CREST, KINDS, KNOT, type Crest, type Foe, type Ring, type Spire } from './Horde';
 const { floor, exp, max, min, abs, hypot, sin, sqrt } = Math;
-/** Cells across and away, and how wide one is. */ export const NX = 192, NZ = 150, CELL = 3.6; const N = NX * NZ;
+/** Cells across and away, and how wide one is. */ export const NX = 192, NZ = 150, CELL = 4.4; const N = NX * NZ;
 /** Light that gathers in rings round a place and lifts nothing. r: how far it reaches, much: 0..1, long: from ring to ring, turn: grows with time and they run inwards, shrinks and they run outwards. */ export interface Ripple { x: number; z: number; r: number; much: number; long: number; turn: number }
 export interface Under { /** Thin waves that run outwards, and the places where two of them cross and stand up. k: 0..1. */ pulses?: { x: number; z: number; d: number; k: number }[]; peaks?: { x: number; z: number; k: number }[]; /** Waves from elsewhere, such as a boss. */ waves?: Ripple[]; foes: Foe[]; spires: Spire[]; crests: Crest[]; rings: Ring[]; /** how wild it is, 0..1 */ storm: number; /** A great face coming up: its middle, how far it has come, how far its mouth is open. */ face?: { x: number; z: number; k: number; open: number } | null; time: number }
 /** Waves are drawn wider than the rules count them: light bent by long waves flows, by short ones it only glitters. */ const WIDE = 1.55;

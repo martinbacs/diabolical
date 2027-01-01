@@ -36,3 +36,6 @@ it('the flood does not stop until a nuke takes it, and whoever has none finds on
 it('in the horde he takes a weapon by running over it, and fires faster for a while', () => {
   const w = new Swarm('normal', 1); w.blind = true; for (let i = 0; i < 60; i++) { w.horde.sink(); w.step(DT, {}, 192); } w.kit.drops = []; const gap = w.hero.weapons[0].gap; w.kit.leave('missile', w.x, w.z); for (let i = 0; i < 30; i++) { w.horde.sink(); w.step(DT, {}, 192); } expect(w.hero.weapons[1]?.id).toBe('missile'); expect(w.hero.weapons[0].gap).toBeLessThan(gap * .7); w.kit.drops = []; for (let i = 0; i < 60 * 10; i++) { w.horde.sink(); w.kit.drops = []; w.step(DT, {}, 192); } expect(w.hero.weapons[0].gap).toBe(gap);
 });
+it('the flood says what it wants, and ends even for someone who never does it, whatever he has used up', () => {
+  for (const nukes of [0, 1, 3]) { const w = new Swarm('normal', 2, 3); w.blind = true; w.cheats = { ...w.cheats, immune: true }; w.kit.nukes = nukes; w.kit.drops = []; w.horde.flood = 0; let told = 0; for (let i = 0; i < 60 * 30 && !w.spider; i++) { w.step(DT, {}, 192); if (w.call) told++; } expect(told).toBeGreaterThan(60 * 8); expect(w.spider).toBeTruthy(); expect(w.call).toBe(null); }
+});
