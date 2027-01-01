@@ -10,7 +10,7 @@ int who(vec2 c){ivec2 I=at(c);if(any(lessThan(I,ivec2(0)))||any(greaterThanEqual
 // How far his shots count here, 1 or 0 with a short way between. The line and the contrast follow it, so that the picture never promises a hit that isn't one.
 float soft(vec2 c){if(uSofts<0)return 1.;vec2 p=uView.xy+((c+.5)/uGrid*2.-1.)*uView.zw;float s=0.;for(int i=0;i<24;i++){if(i>=uSofts)break;s=max(s,uSoft[i].w*(1.-smoothstep(1.35,1.6,length(p-uSoft[i].xy)/(uSoft[i].z+5.))));}return mix(1.,s,uRest);}
 // What he stands on keeps its line: nobody takes it for a target.
-bool floorAt(vec2 c){ivec2 I=at(c);return uScene==0&&texelFetch(uS0,I,0).a>.5&&int(texelFetch(uS2,I,0).z*8.+.5)==5;}
+bool floorAt(vec2 c){ivec2 I=at(c);int h=int(texelFetch(uS2,I,0).z*8.+.5);return uScene==0&&texelFetch(uS0,I,0).a>.5&&(h==5||h==3);}
 bool inW(ivec2 I){return texelFetch(uW0,I,0).a>1.004;}
 vec4 g0(int k,ivec2 I){return k==3?texelFetch(uH0,I,0):inW(I)?texelFetch(uW0,I,0):texelFetch(uS0,I,0);}
 vec4 g2(int k,ivec2 I){return k==3?texelFetch(uH2,I,0):inW(I)?texelFetch(uW2,I,0):texelFetch(uS2,I,0);}
@@ -35,7 +35,7 @@ void main(){
   // What burns keeps its own light.
   float hot=smoothstep(.22,.4,e.x);s=mix(s,own*(h==6&&k==2&&!inW(I)?.45+1.1*smoothstep(-.1,.9,d):1.12),hot);
   // What can't be shot steps back, unless it is about to strike.
-  if(k==2&&h!=5)s*=mix(mix(giant?.5:.78,1.,smoothstep(1.35,1.7,a.a)*step(a.a,2.5)),1.,told);
+  if(k==2&&!floorAt(c))s*=mix(mix(giant?.5:.78,1.,smoothstep(1.35,1.7,a.a)*step(a.a,2.5)),1.,told);
   o=vec4(s,1);
  }
 }

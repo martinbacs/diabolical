@@ -34,7 +34,7 @@ export function swing(o: Orbit, x: number, y: number, z: number): [number, numbe
 export const LAYERS = { final: 'Final picture', material: 'Material', normal: 'Normals', depth: 'Depth', shade: 'Hollows', wetness: 'Wetness', emit: 'Emission', light: 'Light in the air', raw: 'Before pixels', glow: 'Glow' } as const;
 /** What stands behind everything: a carved place, or one of the open skies in abyss.glsl. Each is a lighting shader of its own. */ export type Sky = 'cloth' | 'nave' | 'storm' | 'throat' | 'rift' | 'unseen' | 'shaft';
 export type Layer = keyof typeof LAYERS;
-/** Which colour a creature is, for neat.glsl, which cleans a giant and a small one differently: 1 ivory, 2 bruise, 4 iron, 5 his slab, 6 his body, 7 a plant. */ const HUES: Record<string, number> = { husk: 1, thigh: 1, claw: 1, wing: 2, moth: 2, stalk: 7, petal: 7, lobe: 7, cocoon: 4, slab: 5, body: 6 };
+/** Which colour a creature is, for neat.glsl, which cleans a giant and a small one differently: 1 ivory, 2 bruise, 4 iron, 5 his slab, 6 his body, 3 a lung he stands on, 7 a plant. */ const HUES: Record<string, number> = { husk: 1, thigh: 1, claw: 1, wing: 2, moth: 2, stalk: 7, petal: 7, lobe: 3, cocoon: 4, slab: 5, body: 6 };
 const NO_QUICK = [0, 0, 1, 0], FLAT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const FX = ['none', '-', '--', 'halftone', 'contour', 'mirror'];
 
