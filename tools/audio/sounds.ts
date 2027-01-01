@@ -413,34 +413,31 @@ export interface Sound {
 }
 export const SOUNDS: Record<string, Sound> = {
   // ---- The hero
-  /** Through a silencer: a short, dull push of air with a knock under it. It comes twelve times a second, so there is nothing sharp in it, and no two takes are alike. */
+  /** Through a silencer: a short, dull push of air with a knock under it. It comes twelve times a second, so there is nothing sharp in it, and no two takes are alike.
+   *  Most of it lies between 300 and 1700 Hz: lower down the song's bass swallows it, higher up it would hurt. */
   shot: {
     takes: 5,
-    level: -25,
-    make: v =>
-      lowpass(
+    level: -20.5,
+    lean: true,
+    make: v => {
+      const k = (v * 2) % 5,
+        d = 0.018 + ((v * 3) % 5) * 0.0015;
+      return lowpass(
         lowpass(
           warm(
             all(
-              0.11,
-              [
-                air(
-                  0.1,
-                  520 + ((v * 2) % 5) * 45,
-                  0.7,
-                  t => min(1, t / 0.0025) * exp(-t / (0.016 + ((v * 3) % 5) * 0.0015)),
-                  v + 51,
-                ),
-                2.2,
-              ],
-              [thump(88 + ((v * 2) % 5) * 5, 0.024, 45), 1],
+              0.12,
+              [air(0.11, 480 + k * 40, 0.7, t => min(1, t / 0.0025) * exp(-t / d), v + 51), 2.2],
+              [air(0.11, 1050 + k * 70, 0.8, t => min(1, t / 0.0015) * exp(-t / (d * 0.7)), v + 151), 1.9],
+              [thump(88 + k * 5, 0.024, 45), 0.24],
             ),
             2.5,
           ),
-          1900,
+          2300,
         ),
-        2600,
-      ),
+        3000,
+      );
+    },
   },
   jump: {
     takes: 2,
@@ -4125,7 +4122,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** Nine at once: a flat, dull burst with bone splinters flying off it. */
   scatter: {
     takes: 2,
-    level: -20,
+    level: -16.5,
     soft: 0.25,
     make: v =>
       lowpass(
@@ -4145,7 +4142,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** The small one leaves: a knuckle flicked off, and a thin dry hiss after it. */
   seeker: {
     takes: 4,
-    level: -23,
+    level: -19.5,
     soft: 0.6,
     make: v =>
       warm(
@@ -4160,7 +4157,7 @@ export const SOUNDS: Record<string, Sound> = {
   },
   seekerHit: {
     takes: 4,
-    level: -20,
+    level: -17,
     soft: 0.4,
     lean: true,
     make: v =>
