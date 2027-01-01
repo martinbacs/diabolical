@@ -32,7 +32,7 @@ export class Stage {
   /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private pace = new Pace(); /** When the last picture was drawn. */ private drawn = 0; private shown = -1; private settle = 0; private raf = 0; private aired = false; private ceiling = 1; private off = new AbortController();
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
-    if (light) { this.quality = .3; this.ceiling = .5; }
+    if (light) { this.quality = .3; this.ceiling = .5; look.living = 0; }
     this.renderer = new Renderer(canvas, CARVINGS, FILES, ['ledge', 'frame'], HERO);
     this.run(this.world);
     const o = { signal: this.off.signal };
