@@ -14,4 +14,4 @@ export class BeastPass {
   put(b: Beast, to: Target, near: boolean, u: { pv: Float32Array; back: number[]; hero: number[] }) { if (b.form > .02) this.ink.put(to, { pv: u.pv, eye: b.eye, back: u.back }, near ? b.near : 0, [u.hero[0], 16, u.hero[1]]); }
 }
 /** How she is drawn beside him: still richer than he is, but by the same hand. */
-export const HANDS: Hand[] = [{ tones: 12, strict: .7, part: .45, rim: .5, line: [.055, .030, .042], bold: 0 }, { tones: 9, strict: .85, part: .7, rim: .8, line: [.045, .026, .038], bold: .6 }, { tones: 7, strict: 1, part: .9, rim: 1, line: [.070, .042, .060], bold: 1 }], HAND = HANDS[1];
+export const HANDS: Hand[] = [{ tones: 12, strict: .7, part: .35, rim: 0, bold: .35 }, { tones: 10, strict: .8, part: .5, rim: .5, bold: .6 }, { tones: 10, strict: .8, part: .5, rim: 0, bold: .6 }], HAND = HANDS[0];
