@@ -7456,6 +7456,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** Time stops in that storm (game/swarm/slow.ts): it runs down like a tape in half a second. What is left for 5 seconds is a hold that is felt more than heard, and his heart. Then air is drawn in, and time is back. */
   webStill: {
     takes: 1,
+    rate: 32,
     level: -19,
     deep: true,
     soft: 0.42,
