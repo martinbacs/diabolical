@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { hatch, type Foe } from '../game/enemies/Brood';
-import { Keeper, LAST } from '../game/colossus/vermin/bodies';
+import { Keeper } from '../game/colossus/vermin/bodies';
 import { whip, type Pest } from '../game/colossus/vermin/Vermin';
 import type { Spot } from '../game/colossus/space';
 const MODES: Record<Pest, string[]> = {
@@ -57,15 +57,27 @@ it('the whip is drawn where it hurts', () => {
         expect(Math.min(...b.map(q => Math.hypot(q[0] - f.x - x, q[1] - y)))).toBeLessThan(1);
     }
 });
-it('one that was shot takes a moment to die, one left behind does not stay', () => {
-  const k = new Keeper(),
-    a = born('molar'),
-    b = { ...born('sty'), id: 4 };
-  k.step([a, b], 0.1, 0);
-  a.gone = a.slain = true;
-  b.gone = true;
-  k.step([], 0.1, 0);
-  expect(k.draw(flat, [0, 0], 1, 'normal').map(p => p.mesh)).toEqual(['p-shell', 'p-horn', 'p-horn']);
-  k.step([], LAST, 0);
-  expect(k.draw(flat, [0, 0], 1, 'normal')).toEqual([]);
+it('one that was shot falls apart at its joints and the ground takes it, one left behind just goes', () => {
+  for (const kind of Object.keys(MODES) as Pest[]) {
+    const k = new Keeper(),
+      a = born(kind),
+      b = { ...born('sty'), id: 4 };
+    a.mode = MODES[kind][0];
+    k.step([a, b], 1, 0);
+    const whole = k.draw(flat, [0, 0], 1, 'normal').filter(m => m.mesh !== 'p-monstrance');
+    a.gone = a.slain = true;
+    b.gone = true;
+    k.step([], 1 / 60, 0);
+    const torn = k.draw(flat, [0, 0], 1, 'normal');
+    expect(torn.length, kind).toBeGreaterThan(4);
+    expect(torn.length, kind).toBeLessThan(whole.length);
+    for (let i = 0; i < 60; i++) k.step([], 1 / 60, 0);
+    const late = k.draw(flat, [0, 0], 1, 'normal');
+    /* Nothing of the dead shines. */ for (const m of late) {
+      expect(Array.from(m.model).every(Number.isFinite)).toBe(true);
+      expect([m.glow, ...m.heat!]).toEqual([0, 0, 0, 0, 0]);
+    }
+    for (let i = 0; i < 150; i++) k.step([], 1 / 60, 0);
+    expect(k.draw(flat, [0, 0], 1, 'normal'), kind).toEqual([]);
+  }
 });
