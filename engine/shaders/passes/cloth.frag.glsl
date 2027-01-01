@@ -4,11 +4,13 @@ in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uFlow;uniform float uT;u
 #include "../common/noise.glsl"
 #include "./hers.glsl"
 uniform vec3 uEye;uniform vec4 uLane;/* where her harp has its middle, how its first strands run, how much of it is there */uniform vec2 uKey[6];/* three notes one way and three across: how tight, how hard it strikes */
-// Her harp. All the ground a strand will hit fills with light, brightest just before it snaps; what it spares stays black and still. Across ground between two strips nothing is drawn, so that what is dark is safe. When it snaps it also whips up, higher than he could jump.
-vec3 harp(vec2 P){vec3 c=vec3(0.);float far=exp(-dot(P-uHero.xy,P-uHero.xy)/90000.),tight=0.,hit=0.;for(int d=0;d<2;d++)for(int j=0;j<3;j++){float h=float(j)*15.,a=uLane.z+float(d)*1.5707963;vec2 q=mix(P,uEye.xz,h/uEye.y)-uLane.xy;float s=(q.x*cos(a)-q.y*sin(a))/56.,i=floor(s+.5),off=(s-i)*56.,u=q.x*sin(a)+q.y*cos(a),n=mod(i,3.),m=mod(i+sign(off),3.),px=max(fwidth(q.x),fwidth(q.y)),w=max(.6,px*.9);vec2 K=uKey[d*3+int(n+.5)];
-  if(j==0){vec2 G=mix(K,uKey[d*3+int(m+.5)],.5*smoothstep(28.-px*1.5,28.,abs(off)));float g=.72+.55*exp(-off*off/170.);tight=max(tight,g*(.16*smoothstep(0.,.10,G.x)+.84*G.x*G.x*G.x));hit=max(hit,g*G.y);float b=25.*K.x*sin(u*.040+i*1.7)*sin(uT*47.+i*2.1),l=abs(off-b);c+=vec3(.95,.84,.80)*w*w/(l*l+w*w)*(.10*smoothstep(0.,.08,K.x)+.45*K.x);}
-  c+=vec3(1.,.80,.86)*K.y*exp(-pow(off/(1.6-.4*float(j)),2.))*(1.-.3*float(j));}
- return (c+uRose*(.42*tight+.72*hit)+vec3(1.,.5,.6)*.035*hit)*far*uLane.w;}
+// Her harp, strands that burn like lasers. Each begins as a hair of light, swells while it is drawn tight and flares when it snaps. Its glow ends about where it stops hurting (DANCE.half), so he is safe where no light falls. When it snaps it also whips up, higher than he could jump.
+vec3 harp(vec2 P){vec3 c=vec3(0.);float far=exp(-dot(P-uHero.xy,P-uHero.xy)/90000.);for(int d=0;d<2;d++)for(int j=0;j<3;j++){float h=float(j)*9.,a=uLane.z+float(d)*1.5707963;vec2 q=mix(P,uEye.xz,h/uEye.y)-uLane.xy;float s=(q.x*cos(a)-q.y*sin(a))/48.,f=floor(s),u=q.x*sin(a)+q.y*cos(a),px=max(fwidth(q.x),fwidth(q.y));
+  for(int k=0;k<2;k++){float i=f+float(k),off=(s-i)*48.;vec2 K=uKey[d*3+int(mod(i,3.)+.5)];if(K.x+K.y<=0.)continue;float x=K.x*K.x,l=abs(off-(1.-.6*K.x)*3.5*sin(u*.05+i*1.7)*sin(uT*47.+i*2.1)*step(K.y,.01));
+   if(j==0){float w=max(.45+.9*x+1.3*K.y,px*.75),r=mix(3.+9.5*K.x,14.5,K.y),flow=.9+.1*sin(u*.09-uT*19.+i*2.);
+    c+=(uRose*(exp(-l*l/(r*r))*(.07*smoothstep(0.,.06,K.x)+.40*x+.85*K.y)+exp(-l/(r*.28))*(.10*K.x+.35*x+.6*K.y))+mix(uRose,vec3(1.,.90,.92),.35+.65*max(x,K.y))*exp(-l*l/(w*w))*(.16*smoothstep(0.,.06,K.x)+1.1*x+2.1*K.y))*flow;}
+   else c+=mix(uRose,vec3(1.,.9,.92),.4)*K.y*exp(-l*l/max(1.2,px*px))*(.55-.18*float(j));}}
+ return c*far*uLane.w;}
 // Her web in black space: one huge web near enough to be read, two more far below, all of silk that is nearly out. It is brighter where it runs square to the light, and a slow pulse goes out along it from the middle.
 vec3 blood(vec2 P,float e,vec2 bend){vec3 c=vec3(0.);for(int i=0;i<3;i++){float D=float[3](6.,170.,520.)[i],z=(uEye.y+D)/uEye.y,S=float[3](1.,2.3,4.6)[i],fi=float(i);vec2 p=uEye.xz+(P+bend-uEye.xz)*z;float T0=since(p)-D/300.,k=uWeb.z>0.?smoothstep(.7,3.,T0):0.;if(k<=0.)continue;
   float px=max(fwidth(p.x),fwidth(p.y)),far=float[3](1.,.30,.12)[i];vec2 hub=uWeb.xy+float[3](0.,150.,-330.)[i]*vec2(1.,-.7),to,way;float d=strand((p-hub)/S,fi+1.,to,way)*S,r=length(p-hub);
