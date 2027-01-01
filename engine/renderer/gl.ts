@@ -51,7 +51,7 @@ export class Program {
 
 /** Tiny pictures to rehearse on, with one layer, two and three: a card refuses to draw when a layer is left without a colour. */ const stages = new WeakMap<GL, Target[]>();
 function rehearse(gl: GL, p: WebGLProgram, f: WebGLShader) {
-  let s = stages.get(gl); if (!s) stages.set(gl, s = [new Target(gl, [gl.RGBA16F]), new Target(gl, [gl.RGBA16F, gl.RGBA16F]), new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8])]); const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null, source = gl.getShaderSource(f) ?? '', layer = (n: number) => new RegExp(`layout\\s*\\(\\s*location\\s*=\\s*${n}\\s*\\)\\s*out`).test(source);
+  let s = stages.get(gl); if (!s) stages.set(gl, s = [new Target(gl, [gl.RGBA16F]), new Target(gl, [gl.RGBA16F, gl.RGBA8]), new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8])]); const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null, source = gl.getShaderSource(f) ?? '', layer = (n: number) => new RegExp(`layout\\s*\\(\\s*location\\s*=\\s*${n}\\s*\\)\\s*out`).test(source);
   s[layer(2) ? 2 : layer(1) ? 1 : 0].size(2, 2).bind(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null); gl.useProgram(p); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
