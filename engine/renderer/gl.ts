@@ -25,6 +25,7 @@ export class Program {
   }
   /** False while the browser is still compiling in the background. Asking never makes the page wait. */
   ready(ext: { COMPLETION_STATUS_KHR: number } | null) { return !!this.info || !ext || !!this.gl.getProgramParameter(this.p, ext.COMPLETION_STATUS_KHR); }
+  /** True once it has drawn. */ get warmed() { return !!this.info; }
   /** Finishes the link now and draws with it once, out of sight. Many drivers only build the real thing at the first drawing call, which would otherwise be a stutter in the middle of a fight. */
   warm() { if (this.info) return; this.finish(); rehearse(this.gl, this.p, this.f); }
   // Checked on first use, so the browser can compile every program in parallel.

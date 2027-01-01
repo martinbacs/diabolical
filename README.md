@@ -94,9 +94,9 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 
 `npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
 
-**T in the Saint's hall** switches between the old picture and a test, the living air (`engine/renderer/Air.ts`): smoke that flows, and light from everything that shines, which travels through the smoke, round corners and back off the walls. It is off by default, changes nothing in the fight, and switches itself off on a machine that can't keep up. The grids have the same size on every screen. What burns there (his heart, a hot hand or skull, the fires) also lights the finished picture and throws shadows (`blaze.glsl`, `blazecast.glsl`), while the old light steps back.
+**Living light and smoke** (T switches them, in act 1). What burns lights the place and throws shadows (`engine/renderer/Blazes.ts`, `blazecast.glsl`, `blaze.glsl`): the Saint's heart, a hot hand or skull, fires, coals, the furnace. A world names its fires in `Frame.blaze`, at most four count, and the place's own light steps back for them (`Frame.dim`). In the Saint's hall the air lives as well (`engine/renderer/Air.ts`): smoke that flows, and light that travels through it, round corners and back off the walls. It changes nothing in the fight, and it is the first thing to go on a machine that can't keep up; the page remembers that.
 
-**Y in act 1** switches to another test, pieces instead of sparks (`engine/renderer/Bits.ts`): what is hit loses pixels of its own picture, and a creature that dies breaks into them. Off by default.
+**Pieces instead of sparks** (Y switches them, in act 1; `engine/renderer/Bits.ts`): what is hit loses pixels of its own picture, and a creature that dies breaks into them.
 
 ## The second zone
 
