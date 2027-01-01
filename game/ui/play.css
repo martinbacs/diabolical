@@ -24,3 +24,5 @@ nav{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;padding:6px 16px
 #hud { transition: opacity .35s; }
 #hud.away { opacity: 0; }
 #cover .levels button[aria-pressed=true]{border-color:#c22534;background:#3a0d14}#cover .levels::before{content:'Picture, a test (O while playing)';flex-basis:100%;text-align:center;color:#b8a89c;font-size:15px}
+/* The start screen's two tabs, above the places. */
+.gate .tabs{gap:22px;width:fit-content;margin:0 auto 8px;padding:0 16px 4px;background:#050307d0;border-radius:4px}.gate .tabs button{min-height:36px;padding:4px 6px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;}.gate .tabs button[aria-pressed=true]{border-color:#c22534}
