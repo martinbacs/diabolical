@@ -1,14 +1,18 @@
 // The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
-in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow;uniform vec4 uHero,uAt,uBurst;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
+in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
 void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend=length(g),far=length(vP-uHero.xy),near=exp(-far*far/3400.);
  float hole=smoothstep(-3.,-15.,m.x),torn=smoothstep(.3,.8,m.w);vec2 e=min(vQ,1.-vQ);float edge=smoothstep(0.,.13,min(e.x,e.y));
- vec2 off=-g*13./(1.+.30*bend)/(uSize*uAt.z);vec3 c=vec3(texture(uBelow,vQ+off*1.10).r,texture(uBelow,vQ+off).g,texture(uBelow,vQ+off*.90).b);
+ vec2 off=-g*13./(1.+.30*bend)/(uSize*uAt.z);vec4 fl=texture(uFlow,vQ);
+ // What lies below is dragged along by the current, and sways a little even where nothing happens.
+ off-=(fl.xy*.085+2.4*vec2(sin(vP.y*.021+uT*.55)+sin(vP.x*.013-uT*.31),cos(vP.x*.019-uT*.47)))/(uSize*uAt.z);vec3 c=vec3(texture(uBelow,vQ+off*1.10).r,texture(uBelow,vQ+off).g,texture(uBelow,vQ+off*.90).b);
  vec3 n=normalize(vec3(-g.x,1.6,-g.y));float key=max(0.,dot(n,normalize(vec3(-.55,.5,-.55)))),sheen=smoothstep(.05,1.1,bend);
  // Threads of light, cold where they are faint and white where they meet.
  float w0=.10+.65*l.w,tw=max(w0,fwidth(l.z)*.9),th=tw/(abs(l.z)+tw);th*=th*smoothstep(.02,.16,l.w)*min(1.,w0/tw+.35);float back=exp(-far*far/90000.);vec3 pearl=mix(vec3(.30,.48,1.),vec3(1.,.95,.92),smoothstep(.25,1.,th));
  float lit=th*(.13+.42*th*th)*smoothstep(.02,.5,bend+.25*abs(m.y))*(.35+.65*back)*smoothstep(3.,1.2,bend)+sheen*pow(key,10.)*.05;
  // Long waves that only breathe: where two of them cancel it stays dark.
  float y=m.y*m.y;c+=vec3(.010,.021,.050)*y*back*1.3;
+ // The glow a blow leaves behind, soft and blue, until the current has carried it off.
+ c+=vec3(.007,.016,.052)*fl.z*fl.z*back;
  c+=pearl*lit*(1.-torn)+vec3(.0015,.013,.017)*near;
  // The softer pictures: what nothing stands on steps back, and bright threads give up some of their light.
  c*=1.-uRest.x*.35*(1.-near)-uRest.y*.15;
