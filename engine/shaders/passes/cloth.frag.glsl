@@ -1,6 +1,6 @@
 #include "../common/noise.glsl"
 // The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
-in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst,uFeet[4];uniform float uLeak,uEmber;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
+in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst,uFeet[4],uStrand[4],uTaut[4];uniform float uLeak,uEmber,uHush;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
 void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend=length(g),far=length(vP-uHero.xy),near=exp(-far*far/3400.);
  float hole=smoothstep(-3.,-15.,m.x),torn=smoothstep(.3,.8,m.w);vec2 e=min(vQ,1.-vQ);float edge=smoothstep(0.,.13,min(e.x,e.y));
  vec2 off=-g*13./(1.+.30*bend)/(uSize*uAt.z);vec4 fl=texture(uFlow,vQ);
@@ -26,4 +26,8 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
   float in1=smoothstep(uBurst.z,uBurst.z*.72,d),lip=exp(-pow((d-uBurst.z*.9)/16.,2.)),web=smoothstep(.0,.05,dot(c,vec3(.33)));vec3 cold=mix(vec3(.62,.52,.86),vec3(1.,.93,.90),exp(-d*d/16000.)),hot=mix(vec3(1.,.13,.07),vec3(1.,.84,.70),exp(-d*d/14000.)*smoothstep(.16,.5,uBurst.w)),tint=mix(cold,hot,uEmber);
   c+=tint*uBurst.w*(in1*(mix(.16,.50,uEmber)+.35*web+mix(1.1,.5,uEmber)*exp(-d*d/mix(16000.,9000.,uEmber)))*S+.8*lip)+uRose*.25*uBurst.w*exp(-max(0.,d-uBurst.z)/40.)*(1.-in1);
   if(uLeak>0.){vec2 e1=q/max(d,1.);float gap=vn(e1*2.3+vec2(uT*.35,7.))*.65+vn(e1*6.1-vec2(3.,uT*.8))*.35,ray=smoothstep(.74-.34*uLeak,.86-.24*uLeak,gap);c+=mix(vec3(.95,.05,.03),vec3(1.,.80,.62),exp(-d/34.))*uLeak*S*(ray*exp(-d/105.)*1.5+.5*exp(-d*d/500.));}}
- c*=1.-.97*hole*(1.-.75*min(1.,uBurst.w));o=vec4(c*edge,1.);}
+ c*=1.-.97*hole*(1.-.75*min(1.,uBurst.w));c*=1.-.72*uHush*(1.-.6*near);
+ // The strands of its web. They tremble before they tear.
+ for(int i=0;i<4;i++){vec4 A=uStrand[i],Q=uTaut[i];if(Q.x<=0.)continue;vec2 D=A.zw-A.xy;float L=max(length(D),1.);D/=L;vec2 q=vP-A.xy;float u=dot(q,D),s=q.x*D.y-q.y*D.x,in1=smoothstep(0.,12.,u)*smoothstep(L,L-12.,u),b=Q.z*sin(u*.11-uT*46.)*sin(3.14159*clamp(u/L,0.,1.)),d=abs(s-b*(1.-Q.y)),w=max(.7,fwidth(s)*.8);
+  c+=in1*Q.x*(mix(vec3(.62,.66,.95)*.75,vec3(1.,.86,.88),Q.y)*w/(d*d/w+w)+uRose*(.05*exp(-d/7.)*(1.-Q.y)+Q.y*(1.1*smoothstep(10.,4.,d)+.5*exp(-d/10.)))+vec3(1.,.8,.84)*Q.y*smoothstep(5.,1.,d));}
+ o=vec4(c*edge,1.);}
