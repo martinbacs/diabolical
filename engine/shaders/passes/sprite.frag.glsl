@@ -26,20 +26,43 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uRes,
     g = vec2(uGrid * uRes.x / uRes.y, uGrid),
     c = (floor(uv * g) + 0.5) / g,
-    s = texelAt(c);
-  if (!inside(s)) discard;
-  vec4 a = at(s, 0.0);
-  if (a.b < 0.002) discard;
-  vec2 k = texelAt(mix(c, uv, uInner));
-  if (!inside(k)) k = s;
-  vec4 b = at(k, 0.0);
-  if (b.b < 0.002) {
-    k = s;
-    b = a;
+    fine = mix(c, uv, uInner);
+  // One cell of the picture covers several texels of the sheet. All of them together make the cell, so that small forms get a clean tone instead of whichever speck lies in the middle.
+  float deep = 0.0,
+    seen = 0.0,
+    wide = 1.0 + step(1.4, 2.0 * uView.w / uGrid / (uAt.w * uOrigin.w));
+  for (int i = 0; i < 9; i++) {
+    vec2 t = texelAt(c + (vec2(i % 3, i / 3) - 1.0) / 3.0 / g);
+    float d = inside(t) ? at(t, 0.0).b : 0.0;
+    seen += step(0.002, d);
+    deep = max(deep, d);
   }
-  vec3 col = at(k, 1.0).rgb,
-    m = at(k, 2.0).rgb;
-  float z = uAt.z + (a.b * 255.0 / 8.0 - 16.0) * uAt.w;
+  if (seen < 4.0) discard;
+  vec4 b = vec4(0);
+  vec3 col = vec3(0),
+    m = vec3(0);
+  float sum = 0.0,
+    lit = 0.0;
+  for (int i = 0; i < 9; i++) {
+    vec2 t = texelAt(mix(c, fine, step(wide, 1.5)) + (vec2(i % 3, i / 3) - 1.0) / 3.0 / g);
+    if (!inside(t)) continue;
+    vec4 q = at(t, 0.0);
+    if (q.b < 0.002 || q.b < deep - 0.09) continue;
+    vec3 e = at(t, 2.0).rgb,
+      v = at(t, 1.0).rgb;
+    float w = i == 4 ? 2.0 : 1.0;
+    b += q * w;
+    col += v * v * w;
+    m += e * w;
+    lit += step(0.25, e.g) * w;
+    sum += w;
+  }
+  if (sum < 0.5) discard;
+  b /= sum;
+  col = sqrt(col / sum);
+  m /= sum;
+  m.g *= step(0.42, lit / sum) * sum / max(lit, 1.0); // a light is on in a cell or it is off
+  float z = uAt.z + (deep * 255.0 / 8.0 - 16.0) * uAt.w;
   gl_FragDepth = clamp(0.5 - z / 1200.0, 0.0, 1.0);
   vec2 n = (b.rg * 2.0 - 1.0) * vec2(uOrigin.z, 1);
   if (uAngle != 0.0) {

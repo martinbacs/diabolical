@@ -21,6 +21,12 @@ Approved on 1 January 2027. The place stays filthy, hazy and deep. He, and every
 
 Different styles and layers may be mixed. What meets in play has to look as if it belongs together, so a thing beside him must not be drawn much finer than he is.
 
+## What he is made of
+
+Picked on 1 January 2027, because the giant, the throat and the spider had outgrown him. Three materials that can be told apart: black lacquered shell with worn steel edges, dull fibrous hide, warm gunmetal. One light from the upper left that his own limbs block, so he has a dark side, and the colours of the place mirrored in the shell. Cyan only where he glows: gills, visor, heart, barrel. His own glow never lights him up as a whole, because that is what made him one pale blue.
+
+The carving (`sculpt/hero.glsl`) holds only material colours, never light. `himself()` in `passes/comp.glsl` lights him, and `sprite.frag.glsl` averages his texels to his own grid.
+
 ## Act 3, and worlds with a look of their own
 
 **No outline on act 3's creatures.** It was tried on the spider and turned down: it doesn't match her design and feel. She and the horde are made of light and points on black, and that is what sets them apart from the place. `neat.glsl` leaves act 3 seen from above alone.
