@@ -1,8 +1,17 @@
 // Every sound effect: dry, brutal cracks and crunches, close up. No sliding tones, no bubbles, no bells.
-import { SR, clamp, db, limit, punch, layer, mix, mono, peak, random, reverb, reverse, scale, svf, voice, warm, type Mono } from './dsp.ts';
+import { SR, clamp, db, limit, punch, layer, mix, mono, peak, random, reverb, reverse, scale, svf, voice, warm as bitten, type Mono } from './dsp.ts';
 import { RECORDED, finish } from './recorded.ts';
 import { PATCH, anvil, bone, struck } from './kit.ts';
 const { PI, sin, exp, pow, min, max, abs, floor } = Math, TAU = PI * 2;
+/** On while a monster's sound is being made: the same recipe and the same noise, only less torn. */
+let smooth = false;
+/** Glue: valve-like distortion. Smooth: bass and the rest apart, so that the bass can't tear the noise, and most of the density comes from a level that is ridden instead. */
+const warm = (b: Mono, k: number, skew?: number): Mono => {
+  const torn = bitten(b, k, skew); if (!smooth) return torn;
+  const low = svf(svf(b, 'lp', 160), 'lp', 160), high = b.map((x, i) => x - low[i]), o = torn.map(x => x * 0.25), full = Math.tanh(k), up = exp(-1 / (0.0015 * SR)), down = exp(-1 / (0.06 * SR));
+  for (const part of [low, high]) { let e = 0; for (let i = 0; i < o.length; i++) { const x = abs(part[i]); e = x > e ? x + (e - x) * up : x + (e - x) * down; o[i] += part[i] * (e > 1e-6 ? Math.tanh(k * e) / e : k) / full * (part === low ? 0.5 : 0.65); } }
+  return o;
+};
 type F = number | ((t: number) => number); const at = (f: F, t: number) => typeof f === 'number' ? f : f(t);
 /** A line through [time, value] points. */
 export const path = (...p: [number, number][]) => (t: number) => { let i = 0; while (i < p.length - 2 && t > p[i + 1][0]) i++; const [a, x] = p[i], [b, y] = p[i + 1]; return mix(x, y, clamp((t - a) / (b - a), 0, 1)); };
@@ -11,7 +20,7 @@ export const path = (...p: [number, number][]) => (t: number) => { let i = 0; wh
 export function air(seconds: number, freq: F, q: number, level: (t: number) => number, seed = 1): Mono { const b = mono(seconds), r = random(seed); for (let i = 0; i < b.length; i++) b[i] = (r() * 2 - 1) * level(i / SR); return svf(b, 'bp', t => at(freq, t), q); }
 /** A throat: torn vocal folds through three moving mouth resonances. Never says anything. */
 export function throat(seconds: number, pitch: F, mouth: [F, F, F], level: (t: number) => number, o: { rough?: number; breath?: number; seed?: number; drive?: number } = {}): Mono {
-  const b = mono(seconds), r = random(o.seed ?? 1), rough = o.rough ?? 0.3; let p = 0, jit = 0, sub = 1;
+  const b = mono(seconds), r = random(o.seed ?? 1), rough = (o.rough ?? 0.3) * (smooth ? 0.6 : 1); let p = 0, jit = 0, sub = 1;
   for (let i = 0; i < b.length; i++) { const t = i / SR; if (!(i % 90)) jit += ((r() * 2 - 1) * rough - jit) * 0.5; p += at(pitch, t) * (1 + jit) / SR; if (p >= 1) { p -= 1; sub = r() < rough ? 0.35 + r() * 0.4 : 1; } b[i] = ((pow(1 - p, 3) * 2 - 0.5) * sub + (r() * 2 - 1) * (o.breath ?? 0.25)) * level(t); }
   const out = mono(seconds); mouth.forEach((f, i) => layer(out, svf(b, 'bp', t => at(f, t), [5, 7, 8][i]), [1, 0.8, 0.5][i])); return warm(layer(out, svf(b, 'lp', 220), 0.35), o.drive ?? 4);
 }
@@ -27,7 +36,7 @@ const thump = (f: number, d: number, knock = 60): Mono => { const b = mono(d * 5
 /** Noise that starts open and chokes shut. */
 const blast = (sec: number, from: number, to: number, close: number, d: number, seed: number): Mono => { const b = mono(sec), r = random(seed); for (let i = 0; i < b.length; i++) { const t = i / SR; b[i] = (r() * 2 - 1) * (exp(-t / d) + 0.7 * exp(-t / 0.004)); } return svf(svf(b, 'lp', t => to + (from - to) * exp(-t / close)), 'hp', 45); };
 /** Something hard giving way: a crowd of tiny breaks. `lean` above 1 crowds them at the start, below 1 at the end. */
-export const crunch = (sec: number, n: number, dark: number, seed: number, lean = 1.8): Mono => { const b = mono(sec), r = random(seed); for (let k = 0; k < n; k++) { const s = floor(pow(r(), lean) * sec * 0.8 * SR), g = (0.3 + r()) * (lean < 1 ? 0.3 + s / b.length : 1 - s / b.length), d = 0.002 + r() * 0.007; for (let i = 0; i < d * 6 * SR && s + i < b.length; i++) b[s + i] += (r() * 2 - 1) * exp(-i / SR / d) * g; } return svf(warm(svf(b, 'bp', dark, 0.6), 5), 'lp', dark * 3.2); };
+export const crunch = (sec: number, n: number, dark: number, seed: number, lean = 1.8): Mono => { const b = mono(sec), r = random(seed); for (let k = 0; k < n; k++) { const s = floor(pow(r(), lean) * sec * 0.8 * SR), g = (0.3 + r()) * (lean < 1 ? 0.3 + s / b.length : 1 - s / b.length), d = 0.002 + r() * 0.007; for (let i = 0; i < d * 6 * SR && s + i < b.length; i++) b[s + i] += (r() * 2 - 1) * exp(-i / SR / d) * g * (smooth ? min(1, i / 30) : 1); } return svf(warm(svf(b, 'bp', dark, 0.6), 5), 'lp', dark * 3.2); };
 /** Dull, heavy metal. */
 const iron = (f: number, seed: number, d = 1) => lowpass(struck([[188 * f, 0.16 * d, 0.7], [301 * f, 0.13 * d, 0.8], [517 * f, 0.09 * d, 0.7], [883 * f, 0.05 * d, 0.6], [1490 * f, 0.03 * d, 0.4]], 0.8 * d, { hit: 1, seed, drive: 4 }), 3600);
 /** A ruined throat, far down. */
@@ -35,9 +44,9 @@ const demon = (sec: number, pitch: number, seed: number, d = 0.35) => lowpass(th
 /** Bone or sinew under load: it holds, then slips, over and over. */
 const creak = (sec: number, rate: F, body: number, level: (t: number) => number, seed: number): Mono => { const b = mono(sec), r = random(seed); let p = 1; for (let i = 0; i < b.length; i++) { const t = i / SR; p += at(rate, t) * (0.6 + r() * 0.8) / SR; if (p >= 1) { p -= 1; const g = level(t) * (0.5 + r() * 0.7); for (let j = 0; j < 90 && i + j < b.length; j++) b[i + j] += (r() * 2 - 1) * exp(-j / 24) * g; } } return lowpass(warm(all(sec, [svf(b, 'bp', body, 4), 3], [svf(b, 'bp', body * 2.3, 5), 1.6], [b, 0.25]), 4), body * 6); };
 /** Something heavy dragged over stone. */
-const grind = (sec: number, body: number, level: (t: number) => number, seed: number): Mono => { const b = mono(sec), r = random(seed); let g = 0, want = 0; for (let i = 0; i < b.length; i++) { if (!(i % 260)) want = pow(r(), 2.2); g += (want - g) * 0.02; b[i] = (r() * 2 - 1) * g * level(i / SR); } return lowpass(warm(svf(b, 'bp', body, 0.7), 5), body * 3.5); };
+const grind = (sec: number, body: number, level: (t: number) => number, seed: number): Mono => { const b = mono(sec), r = random(seed); let g = 0, want = 0; for (let i = 0; i < b.length; i++) { if (!(i % 260)) want = pow(r(), 2.2); g += ((smooth ? 0.16 + want * 0.5 : want) - g) * (smooth ? 0.008 : 0.02); b[i] = (r() * 2 - 1) * g * level(i / SR); } return lowpass(warm(svf(b, 'bp', body, 0.7), 5), body * 3.5); };
 /** Wet meat: noise that slaps shut, then sticks and lets go in small tears. */
-const flesh = (sec: number, body: number, d: number, seed: number): Mono => { const b = mono(sec), r = random(seed); let g = 1, want = 1; for (let i = 0; i < b.length; i++) { const t = i / SR; if (!(i % 420)) want = r() < 0.45 ? 1 : 0.12; g += (want - g) * 0.03; b[i] = (r() * 2 - 1) * (exp(-t / 0.006) * 1.3 + g * exp(-t / d) * min(1, t / 0.01)); } return lowpass(warm(all(sec, [svf(b, 'bp', t => body * (0.8 + 1.4 * exp(-t / 0.03)), 1.3), 1.6], [svf(b, 'bp', body * 2.6, 1.6), 0.7]), 4), body * 5); };
+const flesh = (sec: number, body: number, d: number, seed: number): Mono => { const b = mono(sec), r = random(seed); let g = 1, want = 1; for (let i = 0; i < b.length; i++) { const t = i / SR; if (!(i % 420)) want = r() < 0.45 ? 1 : smooth ? 0.4 : 0.12; g += (want - g) * (smooth ? 0.01 : 0.03); b[i] = (r() * 2 - 1) * (exp(-t / 0.006) * 1.3 + g * exp(-t / d) * min(1, t / 0.01)); } return lowpass(warm(all(sec, [svf(b, 'bp', t => body * (0.8 + 1.4 * exp(-t / 0.03)), 1.3), 1.6], [svf(b, 'bp', body * 2.6, 1.6), 0.7]), 4), body * 5); };
 /** Cuts a steady noise so that it can be laid over itself: `cross` seconds of fade at each end, at equal power. */
 const seam = (b: Mono, sec: number, cross: number): Mono => { const o = b.slice(floor(0.1 * SR), floor((0.1 + sec) * SR)), n = floor(cross * SR); for (let i = 0; i < n; i++) { const g = sin(PI / 2 * i / n); o[i] *= g; o[o.length - 1 - i] *= g; } return o; };
 /** A burst that settles into a stream which can repeat for as long as it is needed: three seconds, from 1.5 to 4.5, fit onto themselves. */
@@ -505,6 +514,15 @@ export const SOUNDS: Record<string, Sound> = {
   dimensions: { takes: 1, level: -17, deep: true, soft: 0.5, make: () => { const T = 7.6, open = (t: number) => min(1, t / 0.35) * (t < 6 ? 1 : pow(clamp((T - t) / 1.6, 0, 1), 1.4));
     return room(all(T, [lowpass(warm(endless(T, 6, 42, 2.9, open), 3), path([0, 2200], [4.2, 2200], [T, 700])), 1], [lowpass(all(T, ...[0, 1, 2].map((j): [Mono, number] => [air(T, t => 150 * pow(2, (((j - t / 1.45) % 3) + 3) % 3), 2.2, t => open(t) * pow(sin(PI * ((((j - t / 1.45) % 3) + 3) % 3) / 3), 2), 2860 + j), 1])), 1800), 1.7], ...GATES.map((t, i): [Mono, number, number] => [lowpass(warm(all(0.9, [thump(50 + i * 4, 0.12, 110), 1.5], [crunch(0.14, 12, 800, 2870 + i), 1], [bone(0.24 + i * 0.03, 2880 + i), 0.9], [air(0.85, path([0, 900], [0.85, 200]), 0.7, fall(0.22, 0.02), 2890 + i), 1.4]), 3), 2400), 0.64, t]), /* the mouth at 7: it breathes him in */ [lowpass(air(1.1, path([0, 190], [1.1, 520]), 0.7, swell(1.1, 1.5), 2899), 900), 3.2, 6.45]), 0.2, 2, 0.1, 1100); } },
   // ---- Menus and endings
+  // ---- Act 3's cattle. Their makers are in recorded.ts: a real cow, slowed down.
+  herd: { takes: 2, level: -20, make: RECORDED.herd },
+  cowDraw: { takes: 3, level: -22, make: RECORDED.cowDraw },
+  cowChop: { takes: 3, level: -19.5, make: RECORDED.cowChop },
+  cowDie: { takes: 4, level: -18, make: RECORDED.cowDie },
+  kingCome: { takes: 1, level: -15, make: RECORDED.kingCome },
+  kingDraw: { takes: 2, level: -18, make: RECORDED.kingDraw },
+  kingChop: { takes: 2, level: -15, make: RECORDED.kingChop },
+  kingDie: { takes: 1, level: -15, make: RECORDED.kingDie },
   select: { takes: 1, level: -25, make: () => all(0.1, [crunch(0.05, 4, 1300, 150), 1], [thump(78, 0.02, 50), 0.5]) },
   confirm: { takes: 1, level: -18, make: () => room(warm(all(0.5, [crunch(0.18, 18, 950, 151), 1.2], [thump(46, 0.12, 130), 1.6], [iron(0.7, 152, 0.5), 0.4]), 4), 0.25, 1, 0.4, 1100) },
   /** The Saint has missed with all his strength: he drops, his ribs fall open one after another, and the breath is pressed out of him. */
@@ -517,10 +535,18 @@ export const SOUNDS: Record<string, Sound> = {
 
 /** Loud, but never painful: what is louder than -16 comes down by a third of what it is over, so the order between the blows stays, half its edge goes unless it says how much itself, and what it has under 70 Hz is thinned out (in makeSound). */
 export const ease = (s: Sound): { level: number; soft?: number } => s.keep || s.level <= -16 ? s : { level: -16 + (s.level + 16) * 0.65, soft: s.soft ?? 0.5 };
+/** His own steps and guns, the nuke, the places, the menus, and the scream and laughter after act 3 keep their grit. Everything else is a monster or something a monster does. */
+const AS_THEY_WERE = /^(shot|jump|land|step|hurt|death|respawn|pickup|dash|winded|claw\w+|vent|checkpoint|gate|warnTide|tide|weight|spark|last|grab|climb|slip|ropeSwing|worldTurn|throatFall|landHalo|flame|rocket|scatter|seeker|nuke\w*|weapon\w+|dry|smear|solid|tunnel|lock|clear|hole\w+|wail|jesters|hurled|dimensions|select|confirm|slump|won|lost|well\w+|hushed|stilled|rush)$/;
+/** Takes the flutter out of a finished sound: where its level shivers faster than an ear can follow, it is drawn towards its own slower level, 6 dB at most. Blows keep their front. And a little off the very top. */
+const calm = (b: Mono): Mono => {
+  const ride = (ms: number) => { const k = 1 - exp(-1 / (ms / 1000 * SR)), e = new Float32Array(b.length); let a = 0; for (let i = 0; i < b.length; i++) e[i] = a += (b[i] * b[i] - a) * k; a = e[b.length - 1] ?? 0; for (let i = b.length - 1; i >= 0; i--) e[i] = a += (e[i] - a) * k; return e; };
+  const fast = ride(1.5), slow = ride(18), o = b.map((x, i) => x * pow(clamp((slow[i] + 1e-9) / (fast[i] + 1e-9), 0.25, 4), 0.45)), dark = lowpass(o, 2600);
+  for (let i = 0; i < o.length; i++) o[i] = dark[i] + (o[i] - dark[i]) * 0.65; return o;
+};
 /** One finished file: trimmed, faded, levelled. */
 export function makeSound(name: string, take: number): Mono {
   if (RECORDED[name]) return finish(RECORDED[name](take), ease(SOUNDS[name]).level);
-  const s = SOUNDS[name], { level, soft } = ease(s), r = random(take * 101 + name.length * 17 + name.charCodeAt(0)); let b = highpass(s.make(take, r), s.lean ? 66 : s.deep ? level < s.level ? 50 : 32 : 48); if (soft) { const low = lowpass(b, 1500); for (let i = 0; i < b.length; i++) b[i] = low[i] + (b[i] - low[i]) * soft; } const under = lowpass(b, s.deep ? 70 : 105); for (let i = 0; i < b.length; i++) b[i] -= under[i] * (s.deep ? level < s.level ? 0.8 : 0.55 : 0.72); const top = peak([b, b]); let end = b.length; while (end > 480 && abs(b[end - 1]) < top * 0.0015) end--;
+  smooth = !AS_THEY_WERE.test(name); const s = SOUNDS[name], { level, soft } = ease(s), r = random(take * 101 + name.length * 17 + name.charCodeAt(0)); let b = s.make(take, r); if (smooth) b = calm(b); smooth = false; b = highpass(b, s.lean ? 66 : s.deep ? level < s.level ? 50 : 32 : 48); if (soft) { const low = lowpass(b, 1500); for (let i = 0; i < b.length; i++) b[i] = low[i] + (b[i] - low[i]) * soft; } const under = lowpass(b, s.deep ? 70 : 105); for (let i = 0; i < b.length; i++) b[i] -= under[i] * (s.deep ? level < s.level ? 0.8 : 0.55 : 0.72); const top = peak([b, b]); let end = b.length; while (end > 480 && abs(b[end - 1]) < top * 0.0015) end--;
   b = b.slice(0, end); const f = min(b.length >> 2, 960); for (let i = 0; i < f; i++) b[b.length - 1 - i] *= i / f; for (let i = 0; i < 24; i++) b[i] *= i / 24; scale(b, db(level - punch(b))); return peak([b, b]) > db(-1) ? limit([b, b], db(-1), 0.03)[0] : b;
 }
 /** A minute of the nave with nothing happening in it: breath, far metal, wind in ribs. Loops without a seam. */

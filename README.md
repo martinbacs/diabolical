@@ -184,7 +184,7 @@ Creatures and architecture are 3D shapes carved once, in development, into norma
 
 ## Sound
 
-All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. For now one tune, "Two Gates" in `gates.ts`, plays through the whole game: at 100 beats a minute in the third zone, 108 on the road (`zone.ts`) and 114 for the bosses (`boss.ts`). Those speeds are also the clock of the lungs and of every boss attack, so a new track either keeps its speed or changes the fights. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`). Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A boss track may have the sections `intro` and `phase1` to `phase3`, which follow the fight.
+All music and nearly all effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. For now one tune, "Two Gates" in `gates.ts`, plays through the whole game: at 100 beats a minute in the third zone, 108 on the road (`zone.ts`) and 114 for the bosses (`boss.ts`). Those speeds are also the clock of the lungs and of every boss attack, so a new track either keeps its speed or changes the fights. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`). Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A boss track may have the sections `intro` and `phase1` to `phase3`, which follow the fight.
 
 ```
 npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
@@ -209,6 +209,8 @@ audio.gaze(1);                   // third zone, every drawn frame: 1 while he lo
 - The third zone's track, `gates.ts`, exists twice, bar for bar the same: sharp, and blurred as if nobody were looking. The engine plays both and fades between them with `gaze`.
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
 - Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
+- Monsters are made `smooth` (`sounds.ts`): the same recipes with their noise left in, but the bass can't tear the noise, and `calm` takes out the fastest flutter. His own steps and guns, the nuke, the places and the menus are listed in `AS_THEY_WERE` and keep their grit. Never swap the noise in a crack for short clean tones: it turns into water.
+- The small monster's death and act 3's cattle are real CC0 recordings, slowed down (`recorded.ts`; origins in `recordings/SOURCES.md`).
 - What lands harder than -16 is eased when it is made (`ease` in `sounds.ts`): a third of the excess comes off, half its edge above 1500 Hz, and most of what lies under 50 Hz. What repeats fast is `lean`: nothing under about 60 Hz. The nuke is marked `keep` and stays as made.
 - Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
