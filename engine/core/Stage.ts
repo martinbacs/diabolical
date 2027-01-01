@@ -28,7 +28,7 @@ export class Stage {
   // Where the pointer is on the page, and whether it was used more recently than the arrow or fire keys.
   private spot: [number, number] | null = null; private mouse = false;
   /** Mouse buttons now down that began on the stage. */ private buttons = 0; private fired = false;
-  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private pace = new Pace(); private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
+  /** Keys pressed since the last step, so even the quickest tap counts. */ private taps: Keys = {}; private last = 0; private pace = new Pace(); /** When the last picture was drawn. */ private drawn = 0; private shown = -1; private settle = 0; private raf = 0; private ceiling = 1; private off = new AbortController();
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
@@ -46,7 +46,7 @@ export class Stage {
     addEventListener('contextmenu', e => { if (e.target === canvas || this.fired) e.preventDefault(); this.fired = false; }, o); canvas.addEventListener('pointerdown', () => { this.fired = true; }, o); addEventListener('pointerdown', e => { if (e.target !== canvas) this.fired = false; }, o);
   }
   /** Puts another world on the stage. The graphics card keeps what it has loaded. */
-  run(world: World) { if (world !== this.world) this.renderer.settle(); this.world = world; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y, cold) => this.renderer.splash(x, y, cold === 1 ? 9 : cold === 3 ? 14 : cold ? 20 : 26, world.time, cold === 2 ? 120 : 70, cold === 4 ? 3 : cold === 3 ? 2 : !!cold); }
+  run(world: World) { if (world !== this.world) this.renderer.settle(); this.world = world; this.drawn = 0; this.keys = {}; this.buttons = 0; this.taps = {}; world.onHit = (x, y, cold) => this.renderer.splash(x, y, cold === 1 ? 9 : cold === 3 ? 14 : cold ? 20 : 26, world.time, cold === 2 ? 120 : 70, cold === 4 ? 3 : cold === 3 ? 2 : !!cold); }
   start() { this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); this.off.abort(); }
   /** Stops and hands all graphics memory back. */
@@ -70,15 +70,19 @@ export class Stage {
     const gap = this.last ? now - this.last : 16.7; this.last = now;
     // Never draw more pixels than a 1080p screen has, however large or dense the display is.
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
-    r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
+    const { width, height } = this.canvas; r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
     let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes, this.world.skies); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
     if (done < 1) { this.shown = done; this.onProgress(done); this.settle = 0; return; }
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     // One long frame (a scene change, another program) must not cost a fast machine its detail, so it counts as 40 ms at most; a machine that is slow all the time still shows.
     this.ms += (Math.min(gap, 40) - this.ms) * .05; this.adapt(Math.min(gap, 200));
     const w0 = this.world, at = w0.pointer = this.spot && this.toWorld(this.spot); this.keys.aim = at && this.mouse ? w0.aim(at) : null;
-    if (!this.paused && this.frozen) { this.pace.clear(); for (; this.nudge > 0; this.nudge--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; } } else if (!this.paused) for (let n = this.pace.steps(gap, look.speed); n > 0; n--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; }
-    this.beforeDraw(); r.render(this.world.frame(look, r.base[2]), look, this.quality);
+    let steps = 0;
+    if (!this.paused && this.frozen) { this.pace.clear(); for (; this.nudge > 0; this.nudge--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; } } else if (!this.paused) for (let n = steps = this.pace.steps(gap, look.speed); n > 0; n--) { this.world.step(STEP, { ...this.keys, ...this.taps }, r.base[2]); this.taps = {}; }
+    this.beforeDraw();
+    // A screen faster than 60 Hz asks again before the world has moved. The picture would be the same, so the one already there stays. In a menu, or frozen, what is set may have changed.
+    if (!steps && !this.paused && !this.frozen && now - this.drawn < 30 && width === this.canvas.width && height === this.canvas.height) return;
+    this.drawn = now; r.render(this.world.frame(look, r.base[2]), look, this.quality);
   };
   /** Allows the full chosen resolution again and climbs towards it. */
   restoreQuality() { this.ceiling = this.light ? .5 : 1; this.ms = 16.7; this.settle = 0; }
