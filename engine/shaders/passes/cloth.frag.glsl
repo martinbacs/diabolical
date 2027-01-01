@@ -1,5 +1,6 @@
+#include "../common/noise.glsl"
 // The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
-in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
+in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst,uFeet[4];uniform float uLeak,uEmber;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
 void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend=length(g),far=length(vP-uHero.xy),near=exp(-far*far/3400.);
  float hole=smoothstep(-3.,-15.,m.x),torn=smoothstep(.3,.8,m.w);vec2 e=min(vQ,1.-vQ);float edge=smoothstep(0.,.13,min(e.x,e.y));
  vec2 off=-g*13./(1.+.30*bend)/(uSize*uAt.z);vec4 fl=texture(uFlow,vQ);
@@ -20,6 +21,9 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  float up=smoothstep(.5,20.,m.x),r=clamp(m.z,0.,1.),face=max(0.,dot(n,normalize(vec3(-uBack.x,.55,-uBack.z)))),turn=1.-n.y;
  float flank=up*smoothstep(.02,.22,turn);c*=1.+1.6*flank;c+=(vec3(.030,.040,.090)*(.25+face*face)+vec3(.20,.24,.38)*pow(key,5.))*flank+uRose*.16*up*up*up;
  c=mix(c,c*.5+uRose*(.10+.45*r),smoothstep(.04,.5,r)*.9);c+=uRose*.95*smoothstep(.34,.80,r)+vec3(1.,.80,.84)*smoothstep(.52,1.,r)*.7;
- // One great light under the skin, when a form breaks out of another. Everything between it and the eye is black against it.
- if(uBurst.w>0.){float d=length(vP-uBurst.xy),in1=smoothstep(uBurst.z,uBurst.z*.72,d),lip=exp(-pow((d-uBurst.z*.9)/16.,2.)),web=smoothstep(.0,.05,dot(c,vec3(.33)));c+=vec3(1.,.90,.88)*uBurst.w*(in1*(.50+.35*web+.5*exp(-d*d/9000.))+.8*lip)+uRose*.25*uBurst.w*exp(-max(0.,d-uBurst.z)/40.)*(1.-in1);}
+ // One great light where it stands, when a form breaks out of another. Its legs stand in the way of it and throw long shadows; before that it only gets out between them.
+ if(uBurst.w+uLeak>0.){vec2 q=vP-uBurst.xy;float d=length(q),S=1.;for(int i=0;i<4;i++)for(int j=0;j<2;j++){vec2 F=(j==0?uFeet[i].xy:uFeet[i].zw)-uBurst.xy;float L=max(length(F),1.),along=dot(q,F)/L,off=abs(q.x*F.y-q.y*F.x)/L,w=1.2+3.4*max(along,0.)/L;S*=1.-.86*smoothstep(w*1.35,w*.6,off)*smoothstep(L*.35,L*.7,along);}
+  float in1=smoothstep(uBurst.z,uBurst.z*.72,d),lip=exp(-pow((d-uBurst.z*.9)/16.,2.)),web=smoothstep(.0,.05,dot(c,vec3(.33)));vec3 cold=mix(vec3(.62,.52,.86),vec3(1.,.93,.90),exp(-d*d/16000.)),hot=mix(vec3(1.,.13,.07),vec3(1.,.84,.70),exp(-d*d/14000.)*smoothstep(.16,.5,uBurst.w)),tint=mix(cold,hot,uEmber);
+  c+=tint*uBurst.w*(in1*(mix(.16,.50,uEmber)+.35*web+mix(1.1,.5,uEmber)*exp(-d*d/mix(16000.,9000.,uEmber)))*S+.8*lip)+uRose*.25*uBurst.w*exp(-max(0.,d-uBurst.z)/40.)*(1.-in1);
+  if(uLeak>0.){vec2 e1=q/max(d,1.);float gap=vn(e1*2.3+vec2(uT*.35,7.))*.65+vn(e1*6.1-vec2(3.,uT*.8))*.35,ray=smoothstep(.74-.34*uLeak,.86-.24*uLeak,gap);c+=mix(vec3(.95,.05,.03),vec3(1.,.80,.62),exp(-d/34.))*uLeak*S*(ray*exp(-d/105.)*1.5+.5*exp(-d*d/500.));}}
  c*=1.-.97*hole*(1.-.75*min(1.,uBurst.w));o=vec4(c*edge,1.);}
