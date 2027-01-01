@@ -1,7 +1,7 @@
 // Draws herd.png and lead.png in /tmp from cow.glsl: four by four poses for the herd, and the same for the one that leads it. Then pack them into the game:
-//   node tools/herd/bake.mjs 160 && python3 tools/herd/pack.py
+//   node tools/herd/bake.mjs && python3 tools/herd/pack.py
 import { readFileSync, writeFileSync } from 'node:fs'; import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
-const S = +(process.argv[2] ?? 160), only = process.argv[3]?.split(',').map(Number), here = new URL('.', import.meta.url).pathname, src = readFileSync(here + 'cow.glsl', 'utf8');
+const S = +(process.argv[2] ?? 256), only = process.argv[3]?.split(',').map(Number), here = new URL('.', import.meta.url).pathname, src = readFileSync(here + 'cow.glsl', 'utf8');
 /** step, lifted, down. Eight steps; four as the blade goes up; three as it comes down; one as it is pulled out again. */
 export const POSES = [...Array.from({ length: 8 }, (_, i) => [i / 8, 0, 0]), [.25, .3, 0], [.25, .65, 0], [.25, .9, 0], [.25, 1, 0], [.25, 0, .3], [.25, 0, .65], [.25, 0, 1], [.25, .12, 0]];
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
