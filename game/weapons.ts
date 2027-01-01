@@ -18,6 +18,8 @@ export const GUNS = Object.keys(WEAPONS) as Gun[];
 export const NUKE = { start: 1, most: 3, draw: .45, ward: .15, hold: 5, weight: .16, small: 14, share: .15, least: .03, speed: 330, lasts: 1.5 };
 /** chance: for the first enemy after a drop; more: added for each one that leaves nothing. pause: seconds between two. nuke: how many of them are nukes. lies: seconds before one fades. */
 export const DROPS = { chance: .1, more: .06, pause: 5, nuke: .14, lies: 16, most: 3, reach: 17 };
+/** In a horde: weapons rain, he takes one by running over it, and for so many seconds a weapon he has just taken makes all he holds fire faster, by this share of the pause between two shots. */
+export const RAIN = { chance: .05, more: .012, pause: 4.2, nuke: .12, hot: 9, gap: .58 };
 /** Dying takes his weapons and leaves the rifle. nukes: what he comes back with at least. */ export const DEATH = { weapons: true, nukes: 1 };
 /** What a boss has left after a nuke. It never ends a phase. */ export const nuked = (hp: number, full: number) => Math.min(hp, Math.max(full * NUKE.least, hp - full * NUKE.share));
 /** A shot in the air. */
