@@ -16,6 +16,7 @@ npm run dev        # http://localhost:8200/ is the game, /scene.html the older s
 npm test           # controls, looks, undo, simulation, sound, publishing rules, fairness of the fight, a full run
 npm run typecheck
 npm run build      # writes dist/
+npm run format     # writes all code the same way, one statement to a line; run it before every commit
 npm run preview    # serves dist/
 ```
 
@@ -94,9 +95,9 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 
 `npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
 
-**T in the Saint's hall** switches between the old picture and a test, the living air (`engine/renderer/Air.ts`): smoke that flows, and light from everything that shines, which travels through the smoke, round corners and back off the walls. It is off by default, changes nothing in the fight, and switches itself off on a machine that can't keep up. The grids have the same size on every screen. What burns there (his heart, a hot hand or skull, the fires) also lights the finished picture and throws shadows (`blaze.glsl`, `blazecast.glsl`), while the old light steps back.
+**Living light and smoke** (T switches them, in act 1 and in act 2's heart fight). What burns lights the place and throws shadows (`engine/renderer/Blazes.ts`, `blazecast.glsl`, `blaze.glsl`): the Saint's heart, a hot hand or skull, fires, coals, the furnace, and in act 2 the heart, whose arms throw their shadows on the walls of the chest. A world names its fires in `Frame.blaze`, at most four count, and the place's own light steps back for them (`Frame.dim`). In the Saint's hall the air lives as well (`engine/renderer/Air.ts`): smoke that flows, and light that travels through it, round corners and back off the walls. It changes nothing in the fight, and it is the first thing to go on a machine that can't keep up; the page remembers that.
 
-**Y in act 1** switches to another test, pieces instead of sparks (`engine/renderer/Bits.ts`): what is hit loses pixels of its own picture, and a creature that dies breaks into them. Off by default.
+**Pieces instead of sparks** (Y switches them, in act 1; `engine/renderer/Bits.ts`): what is hit loses pixels of its own picture, and a creature that dies breaks into them.
 
 ## The second zone
 
@@ -117,6 +118,15 @@ Choose "The shaft" under WIP on the start screen. It is a trial of a way to play
 - **Three stretches,** and between them the shaft itself tips over: up, across, down. Up is always up on the screen, and the controls never change. Nothing can hurt him while it tips, the light outside and the chains stay level, and with reduced motion the picture goes dark instead of turning.
 - The rules are in `game/flight/Flight.ts` and know nothing of pictures; `draw.ts` shows them and `Ride.ts` is the zone. `tools/flight` carves the shapes: `npm run flight`, or `npm run flight -- bike`.
 - `tests/flyer.ts` is a test player. `tests/flight.test.ts` holds it to this: every stretch can be flown, and none without the button. `/tests/pages/flight.html?leg=1` plays by hand with `go(3, 'bot')` and `draw()`.
+
+## The chosen, a first look at act 4
+
+Choose "The chosen" under WIP on the start screen. Something in another world has picked him for its game, and runs the same short level over and over. Sounds and music are borrowed for now.
+
+- **The number at the top is what holds him.** Coins, kills and the post at the end all make it larger. Shots at it make it smaller, and what falls off it pays it back if he touches it. The first two times it flees and can't be emptied. The third time it fights, and can. At nothing the level falls apart, and there is a way out.
+- **Three times through,** each more rotten (`rot` 0 to 1): the same bricks, hills and clouds turn into what they were all along. Creatures learn something new each time. Where he died, he gets up again on a cord.
+- The rules are in `game/chosen/`: `level.ts` is the map, `Strung.ts` and `Reach.ts` the creatures, `Chosen.ts` the zone, and `draw.ts` shows them. `engine/renderer/Picked.ts` draws the tiles, each of which works out its own relief in `thing.frag.glsl`; `pickedover.glsl` is the eyelid and the broken glass, `outside.glsl` the last scene.
+- `tests/picked.ts` is a test player and `tests/chosen.test.ts` what it is held to. `/tests/pages/chosen.html?run=2` plays by hand with `go(3, { right: true })`, `at(1300)` and `draw()`; `start(2, { scene: 'out' })` begins at the end.
 
 ## Weapons
 
@@ -227,6 +237,12 @@ audio.gaze(1);                   // act 3, every drawn frame: 1 for sharp music,
 - Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
 - Decoders add different slivers of silence to an mp3, which would break loops. Each track hides one tick before the music, and the player finds it.
+
+## How code is written
+
+`npm run format` decides how code looks, so nobody has to: one statement to a line, 120 characters wide. It writes `.ts`, `.mjs` and `.glsl` files and never changes what they do. `node tools/format/same.mjs <commit> <commit>` proves that for two versions.
+
+Once for every clone, run `npm run format -- --merge`. From then on git formats both sides of a file before it merges them, so a branch that was begun before 1 January 2027, 19:00 UTC, when everything was formatted, merges like any other. Files that are new on such a branch come as they are: run `npm run format` after the merge.
 
 ## Decisions worth knowing
 

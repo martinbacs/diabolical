@@ -1,37 +1,179 @@
 // The five weapons, the nuke, and how he comes by them. Every number that can be tuned is in this file. No drawing, no clock.
 // The powers below are the weapons against each other. MIGHT makes all of them stronger: twelve rifle shots a second of three quarters are 9, and so 27 a second on what walks the road and 18 on a boss.
-/** What every shot and every burst is multiplied by: on the road, where things have to die, and in a boss fight. The user's own numbers. */ export const MIGHT = { mobs: 3, bosses: 2 };
+/** What every shot and every burst is multiplied by: on the road, where things have to die, and in a boss fight. The user's own numbers. */
+export const MIGHT = { mobs: 3, bosses: 2 };
 export type Gun = 'rifle' | 'fan' | 'flame' | 'missile' | 'seeker';
 /** What a hand can hold. gap: seconds between shots. power: what one shot does. */
 export interface Weapon {
-  id: Gun; name: string; gap: number; speed: number; power: number; /** seconds a shot lives; without it, until it leaves the picture */ life?: number;
-  /** How far beside a target a shot still counts, at first and at the end of its life. */ wide?: [number, number]; /** It bursts: how far, and what that does to whatever stands beside the target. */ blast?: [number, number]; /** How fast it turns after a target, radians a second. */ turn?: number; /** It fires several at once: how many, and how far to each side of the aim the outermost go, radians: when he aims right before him, and when he aims far away. */ fan?: [number, number, number]; /** For so many seconds its shots are still too close together to do more than this share: what he nearly touches burns faster in the flames. */ tight?: [number, number]; /** What is left of its power in a boss fight. */ boss?: number; /** The sound it leaves with, and how close together those may be. */ sound: string; every?: number; /** How loud it still is in a long burst: the ear has it by then. */ hush?: number;
+  id: Gun;
+  name: string;
+  gap: number;
+  speed: number;
+  power: number;
+  /** seconds a shot lives; without it, until it leaves the picture */
+  life?: number;
+  /** How far beside a target a shot still counts, at first and at the end of its life. */
+  wide?: [number, number];
+  /** It bursts: how far, and what that does to whatever stands beside the target. */
+  blast?: [number, number];
+  /** How fast it turns after a target, radians a second. */
+  turn?: number;
+  /** It fires several at once: how many, and how far to each side of the aim the outermost go, radians: when he aims right before him, and when he aims far away. */
+  fan?: [number, number, number];
+  /** For so many seconds its shots are still too close together to do more than this share: what he nearly touches burns faster in the flames. */
+  tight?: [number, number];
+  /** What is left of its power in a boss fight. */
+  boss?: number;
+  /** The sound it leaves with, and how close together those may be. */
+  sound: string;
+  every?: number;
+  /** How loud it still is in a long burst: the ear has it by then. */
+  hush?: number;
 }
 export const WEAPONS: Record<Gun, Weapon> = {
-  /** A machine gun: small shots, close together, all of them where he aims. Good everywhere, best nowhere but in precision. 9 a second. */ rifle: { id: 'rifle', name: 'Rifle', gap: 5 / 60, speed: 400, power: .75, sound: 'shot', hush: .6 },
-  /** A cone that reaches across the picture, wide when he aims close by and narrow when he aims far away. Each shot does little, so it is for many weak things at once. Of what stands alone most of it goes past, and a boss is too big to mind splinters. */ fan: { id: 'fan', name: 'Scattergun', gap: 16 / 60, speed: 330, power: .75, wide: [1, 8], fan: [9, .95, .3], tight: [.07, .45], boss: .36, sound: 'scatter', hush: .7 },
-  /** Brutal, and only close by: 12 a second within 105. */ flame: { id: 'flame', name: 'Flamethrower', gap: .08, speed: 300, power: 1, life: .35, wide: [1, 10], sound: 'flame', every: .12 },
-  /** A little slower, and it hurts: the hardest single blow there is, 10 a second, and it bursts. For what is big and slow. */ missile: { id: 'missile', name: 'Missile', gap: .35, speed: 255, power: 3.6, wide: [3, 3], blast: [34, 1.6], sound: 'rocket' },
-  /** Finds its own way, and does the least: 6.8 a second. */ seeker: { id: 'seeker', name: 'Seeker', gap: .19, speed: 215, power: 1.3, life: 2.2, wide: [2, 2], turn: 6, sound: 'seeker' },
+  /** A machine gun: small shots, close together, all of them where he aims. Good everywhere, best nowhere but in precision. 9 a second. */
+  rifle: { id: 'rifle', name: 'Rifle', gap: 5 / 60, speed: 400, power: 0.75, sound: 'shot', hush: 0.6 },
+  /** A cone that reaches across the picture, wide when he aims close by and narrow when he aims far away. Each shot does little, so it is for many weak things at once. Of what stands alone most of it goes past, and a boss is too big to mind splinters. */
+  fan: {
+    id: 'fan',
+    name: 'Scattergun',
+    gap: 16 / 60,
+    speed: 330,
+    power: 0.75,
+    wide: [1, 8],
+    fan: [9, 0.95, 0.3],
+    tight: [0.07, 0.45],
+    boss: 0.36,
+    sound: 'scatter',
+    hush: 0.7,
+  },
+  /** Brutal, and only close by: 12 a second within 105. */
+  flame: {
+    id: 'flame',
+    name: 'Flamethrower',
+    gap: 0.08,
+    speed: 300,
+    power: 1,
+    life: 0.35,
+    wide: [1, 10],
+    sound: 'flame',
+    every: 0.12,
+  },
+  /** A little slower, and it hurts: the hardest single blow there is, 10 a second, and it bursts. For what is big and slow. */
+  missile: {
+    id: 'missile',
+    name: 'Missile',
+    gap: 0.35,
+    speed: 255,
+    power: 3.6,
+    wide: [3, 3],
+    blast: [34, 1.6],
+    sound: 'rocket',
+  },
+  /** Finds its own way, and does the least: 6.8 a second. */
+  seeker: {
+    id: 'seeker',
+    name: 'Seeker',
+    gap: 0.19,
+    speed: 215,
+    power: 1.3,
+    life: 2.2,
+    wide: [2, 2],
+    turn: 6,
+    sound: 'seeker',
+  },
 };
-/** How far to each side the outermost shots go when he aims at something so far from his shoulder; without a point to aim at, in between. */ export const spread = ([, near, far]: [number, number, number], d = 110) => { const k = Math.max(0, Math.min(1, (d - 45) / 145)); return near + (far - near) * Math.sqrt(k); };
+/** How far to each side the outermost shots go when he aims at something so far from his shoulder; without a point to aim at, in between. */
+export const spread = ([, near, far]: [number, number, number], d = 110) => {
+  const k = Math.max(0, Math.min(1, (d - 45) / 145));
+  return near + (far - near) * Math.sqrt(k);
+};
 export const GUNS = Object.keys(WEAPONS) as Gun[];
 /** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. weight: how long before that its sound begins, so that the heavy part falls with it. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
-export const NUKE = { start: 1, most: 3, draw: .45, ward: .15, hold: 5, weight: .16, small: 14, share: .15, least: .03, speed: 330, lasts: 1.5 };
+export const NUKE = {
+  start: 1,
+  most: 3,
+  draw: 0.45,
+  ward: 0.15,
+  hold: 5,
+  weight: 0.16,
+  small: 14,
+  share: 0.15,
+  least: 0.03,
+  speed: 330,
+  lasts: 1.5,
+};
 /** chance: for the first enemy after a drop; more: added for each one that leaves nothing. pause: seconds between two. nuke: how many of them are nukes. lies: seconds before one fades. */
-export const DROPS = { chance: .1, more: .06, pause: 5, nuke: .14, lies: 16, most: 3, reach: 17 };
+export const DROPS = { chance: 0.1, more: 0.06, pause: 5, nuke: 0.14, lies: 16, most: 3, reach: 17 };
 /** In a horde: weapons rain, he takes one by running over it, and for so many seconds a weapon he has just taken makes all he holds fire faster, by this share of the pause between two shots. */
-export const RAIN = { chance: .05, more: .012, pause: 4.2, nuke: .12, hot: 9, gap: .58 };
-/** Dying takes his weapons and leaves the rifle. nukes: what he comes back with at least. */ export const DEATH = { weapons: true, nukes: 1 };
-/** What a boss has left after a nuke. It never ends a phase. */ export const nuked = (hp: number, full: number) => Math.min(hp, Math.max(full * NUKE.least, hp - full * NUKE.share));
+export const RAIN = { chance: 0.05, more: 0.012, pause: 4.2, nuke: 0.12, hot: 9, gap: 0.58 };
+/** Dying takes his weapons and leaves the rifle. nukes: what he comes back with at least. */
+export const DEATH = {
+  weapons: true,
+  nukes: 1,
+};
+/** What a boss has left after a nuke. It never ends a phase. */
+export const nuked = (hp: number, full: number) => Math.min(hp, Math.max(full * NUKE.least, hp - full * NUKE.share));
 /** A shot in the air. */
-export interface Shot { x: number; y: number; vx: number; vy: number; t: number; dead?: boolean; gun?: Weapon; /** the share of its power it still has to do with, this close to the others */ tight?: number; /** what it does; 1 if left out */ power?: number; /** how far beside a target it still counts */ wide?: number; /** how much it turned in this step, radians */ turned?: number; /** what it is after */ goal?: [number, number] | null; /** where it has been */ tail?: [number, number][]; burst?: boolean }
+export interface Shot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  t: number;
+  dead?: boolean;
+  gun?: Weapon;
+  /** the share of its power it still has to do with, this close to the others */
+  tight?: number;
+  /** what it does; 1 if left out */
+  power?: number;
+  /** how far beside a target it still counts */
+  wide?: number;
+  /** how much it turned in this step, radians */
+  turned?: number;
+  /** what it is after */
+  goal?: [number, number] | null;
+  /** where it has been */
+  tail?: [number, number][];
+  burst?: boolean;
+}
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-/** A shot of the cone has room now, and does all it can. */ export const loosen = (s: Shot) => { if (s.tight) s.power! /= s.tight; s.tight = undefined; };
+/** A shot of the cone has room now, and does all it can. */
+export const loosen = (s: Shot) => {
+  if (s.tight) s.power! /= s.tight;
+  s.tight = undefined;
+};
 /** Once a step for every shot in the air. A seeker looks for what lies ahead of it, the nearer the better, and stays with it. When that is gone, or was never settled, it flies straight on. prey: what can be hurt now. */
 export function seek(s: Shot, prey: readonly (readonly number[])[], dt: number) {
   if (s.tight && s.t >= s.gun!.tight![0]) loosen(s);
-  s.turned = 0; const turn = s.gun?.turn; if (!turn) return; const at = Math.atan2(s.vy, s.vx); if (s.goal) { const [gx, gy] = s.goal, q = prey.filter(p => Math.hypot(p[0] - gx, p[1] - gy) < 30).sort((a, b) => Math.hypot(a[0] - gx, a[1] - gy) - Math.hypot(b[0] - gx, b[1] - gy))[0]; s.goal = q ? [q[0], q[1]] : null; }
-  if (!s.goal && s.t > .05) { let top = 1e9; for (const p of prey) { const d = Math.hypot(p[0] - s.x, p[1] - s.y), off = Math.abs(turnTo(at, Math.atan2(p[1] - s.y, p[0] - s.x))); if (d > 300 || off > 1.9) continue; const v = d * (1 + 2.5 * off); if (v < top) { top = v; s.goal = [p[0], p[1]]; } } }
-  if (!s.goal || s.t < .1) return; const a = Math.max(-turn * dt, Math.min(turn * dt, turnTo(at, Math.atan2(s.goal[1] - s.y, s.goal[0] - s.x)))), c = Math.cos(a), n = Math.sin(a); s.turned = a; [s.vx, s.vy] = [s.vx * c - s.vy * n, s.vx * n + s.vy * c];
+  s.turned = 0;
+  const turn = s.gun?.turn;
+  if (!turn) return;
+  const at = Math.atan2(s.vy, s.vx);
+  if (s.goal) {
+    const [gx, gy] = s.goal,
+      q = prey
+        .filter(p => Math.hypot(p[0] - gx, p[1] - gy) < 30)
+        .sort((a, b) => Math.hypot(a[0] - gx, a[1] - gy) - Math.hypot(b[0] - gx, b[1] - gy))[0];
+    s.goal = q ? [q[0], q[1]] : null;
+  }
+  if (!s.goal && s.t > 0.05) {
+    let top = 1e9;
+    for (const p of prey) {
+      const d = Math.hypot(p[0] - s.x, p[1] - s.y),
+        off = Math.abs(turnTo(at, Math.atan2(p[1] - s.y, p[0] - s.x)));
+      if (d > 300 || off > 1.9) continue;
+      const v = d * (1 + 2.5 * off);
+      if (v < top) {
+        top = v;
+        s.goal = [p[0], p[1]];
+      }
+    }
+  }
+  if (!s.goal || s.t < 0.1) return;
+  const a = Math.max(-turn * dt, Math.min(turn * dt, turnTo(at, Math.atan2(s.goal[1] - s.y, s.goal[0] - s.x)))),
+    c = Math.cos(a),
+    n = Math.sin(a);
+  s.turned = a;
+  [s.vx, s.vy] = [s.vx * c - s.vy * n, s.vx * n + s.vy * c];
 }

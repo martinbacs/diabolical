@@ -1,1 +1,2 @@
-import { fair } from './saint.shared'; fair('hard');
+import { fair } from './saint.shared';
+fair('hard');
