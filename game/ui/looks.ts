@@ -1,7 +1,7 @@
 // Softer pictures of the same game, to compare while playing: O steps through them, and the pause screen lists them. The last choice is remembered; whoever never chose sees the picture as it is.
 // Asked for because the picture can be hard on the eyes. What strained most: grain that changes in every drawn frame, fine detail far away as sharp as what matters, and neon beside black.
 import { SETTINGS, type Look } from '../../engine/renderer/settings';
-/** Nothing in the picture trembles any more, and one pixel is one colour. */ const STEADY: Look = { grain: 0, dither: 0, quant: .15, distort: 0, aberr: 0, pixelAmt: 1, settle: .5, settleNear: .5, dust: 160, sparks: .5 };
+/** Nothing in the picture trembles any more, and one pixel is one colour. */ const STEADY: Look = { grain: 0, dither: 0, quant: 0, palLock: .05, distort: 0, aberr: 0, pixelAmt: 1, settle: .5, settleNear: .5, dust: 160, sparks: .5 };
 export const LOOKS: { name: string; says: string; look: Look }[] = [
   { name: 'As it is', says: 'The picture as it is today', look: {} },
   { name: 'Steady', says: 'No flicker, clean pixels', look: STEADY },
