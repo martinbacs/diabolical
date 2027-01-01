@@ -7,7 +7,7 @@ uniform float uT,uAmb,uHaze,uShafts,uScat,uSmoke,uFlow,uFlowSpeed,uIrid,uWet,uRe
 vec3 film(float x){return .5+.5*cos(6.283*(x+vec3(0.,.33,.67)));}
 vec2 swirl(vec2 p,float t){for(int i=0;i<3;i++){float f=float(i)+1.;p+=vec2(sin(p.y*1.3/f+t*.7+f*1.7),cos(p.x*1.1/f-t*.6+f*2.3))*.55/f;}return p;}
 vec3 trip(float x){return mix(uVeinA,uVeinB,.5+.5*sin(x*6.283))+.35*film(x*.5+uT*.03)*length(uVeinA);}
-#if defined(STORM)||defined(THROAT)||defined(RIFT)||defined(UNSEEN)
+#if defined(STORM)||defined(THROAT)||defined(RIFT)||defined(UNSEEN)||defined(SHAFT)
 #define SKY
 #include "abyss.glsl"
 #endif
