@@ -1,4 +1,5 @@
 // Under the cloth: the one rule holds, only what shows its rose hurts, and it is won by playing well, not by standing still or running round.
+import { SLOW } from '../game/swarm/slow';
 import { expect, it } from 'vitest';
 import { LAIR, Swarm } from '../game/swarm/Swarm';
 import {
@@ -874,7 +875,7 @@ it('the nuke burns the eye, it blinks once more, and she breaks out of it: where
     (w as any).flooded = true;
     w.horde.nuke();
     let t = 0;
-    for (; t < 12 && w.spider?.act !== 'watch'; t += 1 / 60) {
+    for (; t < 12 + SLOW.lasts && w.spider?.act !== 'watch'; t += 1 / 60) {
       w.step(1 / 60, keys, 192);
       told.push(...w.heard.map(e => e.kind));
       w.heard.length = 0;
@@ -886,7 +887,7 @@ it('the nuke burns the eye, it blinks once more, and she breaks out of it: where
       }
       out = w.gaze.picture(false).at[3];
     }
-    expect(t).toBeLessThan(9);
+    expect(t).toBeLessThan(9 + SLOW.lasts);
     expect(hurt).toBe(0);
     expect(seen).toBe(1);
     expect(out).toBe(0);

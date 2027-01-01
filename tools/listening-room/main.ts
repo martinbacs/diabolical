@@ -398,6 +398,7 @@ const BOARD: [string, [SoundName, string][]][] = [
       ['spiderGrip', 'Leg on the rim'],
       ['spiderBurst', 'She breaks out'],
       ['webStorm', 'The field tears loose'],
+      ['webStill', 'Time stops in it'],
       ['webLock', 'Her web snaps tight'],
     ],
   ],

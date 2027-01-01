@@ -1,5 +1,6 @@
 // Every animation frame the hero has. Legs and torso are separate, so he can run, crouch or fall while aiming anywhere.
 import { REST, type Pose } from './poses';
+import { ROUND, round } from '../../game/swarm/slow';
 const D = Math.PI / 180,
   { sin, cos, abs, max, PI } = Math,
   P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
@@ -7,6 +8,8 @@ const D = Math.PI / 180,
 export type Part = 'legs' | 'torso' | 'all' | 'ball' | 'arm';
 export interface Clip {
   part: Part;
+  /** A file of its own, fetched only where it is needed, with texels of its own size. */
+  sheet?: 'round';
   poses: Pose[];
 }
 /** One foot through a stride. f runs 0..1; the foot is on the ground for the first 38%. */
@@ -149,6 +152,34 @@ const limp = (i: number): Pose => {
     view: look(90 * D + f, 0.5 * s, f),
   });
 };
+/** Torn off his feet in her storm while time stands still: one turn of the camera round him, see game/swarm/slow.ts. */
+const around = Array.from({ length: ROUND }, (_, i) => {
+  const { yaw, heading, held: k } = round(i / (ROUND - 1)),
+    a = yaw - heading,
+    m = (p: number, q: number) => p + (q - p) * k;
+  return P({
+    hip: [0, 20.6],
+    pelYaw: m(32, 24) * D,
+    pelLean: m(0, -12) * D,
+    lean: m(-4, -21) * D,
+    chestYaw: m(34, 26) * D,
+    headTilt: m(0, 10) * D,
+    footN: [m(-5.2, -8.5), m(2.75, 4.6), m(0, -66) * D],
+    footF: [m(5.4, 7.5), m(2.75, 11.5), m(0, -24) * D],
+    bendN: m(0, 14) * D,
+    bendF: m(0, 30) * D,
+    spread: m(2.8, 4.4),
+    aim: m(45, 16) * D,
+    kick: 1.5 * k,
+    open: k,
+    beat: k,
+    view: [
+      [cos(a), 0, sin(a)],
+      [0, 1, 0],
+      [-sin(a), 0, cos(a)],
+    ],
+  });
+});
 export const CLIPS: Record<string, Clip> = {
   stand: { part: 'legs', poses: [0, 0.25, 0.55, 0.25].map(d => P({ hip: [0, 20.6 - d] })) },
   run: { part: 'legs', poses: run },
@@ -490,4 +521,5 @@ export const CLIPS: Record<string, Clip> = {
       }),
     ],
   },
+  round: { part: 'all', poses: around, sheet: 'round' },
 };

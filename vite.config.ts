@@ -27,7 +27,7 @@ const carvings = (): Plugin => ({
   apply: 'serve',
   configureServer(server) {
     server.middlewares.use('/__hero', (req, res) => {
-      const name = /^\/(hero\.(?:webp|json))$/.exec(req.url ?? '')?.[1],
+      const name = /^\/((?:hero|round)\.(?:webp|json))$/.exec(req.url ?? '')?.[1],
         own = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host;
       if (!name || !own || req.method !== 'POST') {
         res.statusCode = 400;

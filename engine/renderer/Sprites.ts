@@ -20,59 +20,81 @@ export interface Sprite {
   mirror: number;
   /** brightness of the parts that glow */
   glow: number;
+  /** From another sheet than the character's own. Until that has come, `or` is drawn. */
+  sheet?: Sheet;
+  or?: Sprite[];
   /** Turned to the left, in radians. */
   angle?: number;
 }
 export class Sprites {
   program: Program;
-  private tex: WebGLTexture | null = null;
-  private img: ImageBitmap | null = null;
-  private error: Error | null = null;
-  private asked = false;
+  private got = new Map<
+    Sheet,
+    { tex: WebGLTexture | null; img: ImageBitmap | null; error: Error | null; asked: boolean }
+  >();
   constructor(
     private gl: GL,
     private sheet: Sheet,
   ) {
     this.program = new Program(gl, 'sprite', frag, vert);
   }
-  /** Asks for the sheet once. True when it is ready to draw; throws if it cannot be loaded, and asks again next time. */
-  want(): boolean {
-    if (this.tex) return true;
-    if (this.error) {
-      const e = this.error;
-      this.error = null;
-      this.asked = false;
+  /** Asks for a sheet once. True when it is ready to draw; throws if it cannot be loaded, and asks again next time. */
+  want(sheet = this.sheet): boolean {
+    let g = this.got.get(sheet);
+    if (!g) this.got.set(sheet, (g = { tex: null, img: null, error: null, asked: false }));
+    if (g.tex) return true;
+    if (g.error) {
+      const e = g.error;
+      g.error = null;
+      g.asked = false;
       throw e;
     }
-    if (!this.asked) {
-      this.asked = true;
-      picture(this.sheet.url).then(
+    if (!g.asked) {
+      g.asked = true;
+      picture(sheet.url).then(
         i => {
-          this.img = i;
+          g.img = i;
         },
         e => {
-          this.error = e;
+          g.error = e;
         },
       );
     }
-    if (!this.img) return false;
-    const { gl, img } = this;
-    this.tex = gl.createTexture();
+    if (!g.img) return false;
+    const { gl } = this,
+      { img } = g;
+    g.tex = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.bindTexture(gl.TEXTURE_2D, g.tex);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, img.width, img.height);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, img);
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
     img.close();
-    this.img = null;
+    g.img = null;
     return true;
   }
+  private given = new Set<Sheet>();
+  /** Fetches a sheet that is needed soon. Nothing waits for it, and if it can't be had the game goes on without. */
+  soon(sheet: Sheet) {
+    if (this.given.has(sheet)) return;
+    try {
+      this.want(sheet);
+    } catch {
+      this.given.add(sheet);
+    }
+  }
   draw(list: Sprite[], view: number[], res: [number, number], grid: number, inner: number) {
-    const { gl, sheet } = this;
+    const { gl } = this;
     for (const s of list) {
+      const sheet = s.sheet ?? this.sheet,
+        tex = this.got.get(sheet)?.tex;
+      if (!tex) {
+        if (s.or) this.draw(s.or, view, res, grid, inner);
+        continue;
+      }
       const f = sheet.frames[s.frame];
       this.program.use({
-        uS: this.tex,
+        uS: tex,
         uView: view,
         uRes: res,
         uGrid: grid,
