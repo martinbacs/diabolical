@@ -469,10 +469,10 @@ const looks = new Looks(
 $('cover-line').after(looks.box);
 /** Kinds of outline to compare, a test: N while playing. */
 const LINES: [string, number, number][] = [
+  ['The same line on everything', 0, 0],
   ['Ink, thick and uneven', 1, 1],
   ['Ink with a pale edge', 2, 1],
   ['Restless ink', 3, 1],
-  ['The same line on everything', 0, 0],
 ];
 let lineAt = 0;
 addEventListener('keydown', e => {

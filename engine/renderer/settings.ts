@@ -198,7 +198,7 @@ export const SETTINGS: Setting[] = [
   p('hold', 'finish', 'Rest for the eyes', 'Keep strong colour for danger', 0),
   p('sparks', 'finish', 'Rest for the eyes', 'Sparks where shots land', 1),
   p('neat', 'finish', 'Style', 'Clean characters', 1),
-  p('aim', 'finish', 'Style', 'Outline only what can be shot', 1),
+  p('aim', 'finish', 'Style', 'Outline only what can be shot', 0),
   s(
     'ink',
     'finish',
@@ -207,7 +207,7 @@ export const SETTINGS: Setting[] = [
     0,
     3,
     1,
-    1,
+    0,
     '',
     '0 plain, 1 ink, 2 ink with a pale edge, 3 restless ink',
   ),
