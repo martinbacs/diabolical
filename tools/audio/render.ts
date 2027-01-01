@@ -50,7 +50,7 @@ for (const n in SOUNDS)
     for (let i = 0; i < SOUNDS[n].takes; i++) {
       const b = makeSound(n, i);
       if (!b.every(Number.isFinite)) throw new Error(`${n} is broken`);
-      if (b.length > SR * 0.2) mp3(b, `${OUT}sfx/${n}${i + 1}.mp3`, SOUNDS[n].rate ?? 96);
+      if (b.length > SR * 0.2 || SOUNDS[n].packed) mp3(b, `${OUT}sfx/${n}${i + 1}.mp3`, SOUNDS[n].rate ?? 96);
       else writeFileSync(`${OUT}sfx/${n}${i + 1}.wav`, wav(b));
     }
   }

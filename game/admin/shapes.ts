@@ -3,7 +3,8 @@
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { Ride } from '../flight/Ride';
 import { Ascent } from '../colossus/ascent/Ascent';
-import { DRAG, NAIL, POUR } from '../colossus/ascent/rules';
+import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
+import { HALF } from '../colossus/ascent/shape';
 import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
 import { out as reached, spine } from '../chosen/Reach';
@@ -407,10 +408,18 @@ function climbing(w: Ascent): Shape[] {
       const u = n.t - n.warn;
       return n.t > 0 && u < NAIL.hurts
         ? [ball('Nail', n.x, n.y, NAIL.r, { coming: u < 0 })]
-        : n.drag >= 0 && n.drag < DRAG.far && u > 0
-          ? [ball('Claws dragged out', n.x, n.y, DRAG.r, { coming: u < DRAG.after })]
+        : n.drag >= 0 && n.drag < COMB.far && u > 0
+          ? [ball('Claws dragged down', n.x, n.y, COMB.r, { coming: u < COMB.after })]
           : [];
     }),
+    ...r.waves
+      .filter(v => v.t > 0 && !v.spent)
+      .map(v => ({
+        name: 'The arm shook him off',
+        by: 'body' as const,
+        area: box(-HALF, HALF, v.y - WAVE.r, v.y + WAVE.r),
+        coming: w.hero.on !== 'wall',
+      })),
     ...r.wounds.flatMap(o => {
       const p = r.pour(o);
       return p

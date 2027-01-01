@@ -11,14 +11,14 @@ const q = new URLSearchParams(location.search),
   look = { ...DEFAULTS, lamp: 0, ...JSON.parse(q.get('look') ?? '{}') };
 let w: Ascent,
   i = 0;
-const start = (from: { rest?: number; film?: boolean } = {}) => {
+const start = (from: { rest?: number; film?: boolean; end?: boolean } = {}) => {
   w = W.world = new Ascent('normal', from);
   w.onHit = (x, y, cold) =>
     r.splash(x, y, cold === 1 ? 9 : cold === 3 ? 14 : 20, w.time, 70, cold === 4 ? 3 : cold === 3 ? 2 : !!cold);
   i = 0;
   r.settle();
 };
-start({ rest: +(q.get('rest') ?? 0), film: q.has('film') });
+start({ rest: +(q.get('rest') ?? 0), film: q.has('film'), end: q.has('end') });
 r.resize(+(q.get('w') ?? 1280), +(q.get('h') ?? 720), 1);
 while (r.prepare(w!.places, w!.meshes, w!.skies) < 1) await new Promise(f => setTimeout(f, 5));
 W.start = start;

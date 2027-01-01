@@ -400,6 +400,8 @@ export interface Sound {
   rate?: number;
   /** How its loudness moves once it is made: [seconds, decibels]. What `warm` has pressed flat gets its blows back. */
   moves?: [number, number][];
+  /** Packed even though it is short: it is heard so often and so softly that a hundredth of a second of delay doesn't show. */
+  packed?: boolean;
   /** One maker, called once for each variation. */
   make: (v: number, r: () => number) => Mono;
   takes: number;
@@ -698,6 +700,173 @@ export const SOUNDS: Record<string, Sound> = {
           [thump(68, 0.03, 60), 0.7],
         ),
         3,
+      ),
+  },
+  // ---- The climb up the giant's arm
+  /** His claws go into the flesh, one hand after the other. */
+  climbHold: {
+    takes: 2,
+    packed: true,
+    level: -29,
+    rate: 56,
+    make: v =>
+      warm(
+        all(
+          0.24,
+          [flesh(0.16, 760 + v * 90, 0.03, v + 9100), 1.5],
+          [crunch(0.05, 5, 1250 + v * 160, v + 9103), 1],
+          [thump(74 - v * 4, 0.03, 60), 0.5],
+        ),
+        3,
+      ),
+  },
+  /** He falls, catches hold, and his claws plough down through the meat until they stop him. */
+  climbCatch: {
+    takes: 1,
+    level: -19,
+    rate: 56,
+    make: v =>
+      warm(
+        all(
+          0.55,
+          [thump(54, 0.07, 130), 1.3],
+          [flesh(0.4, 560 + v * 60, 0.12, v + 9110), 1.4],
+          [crunch(0.42, 34, 980 + v * 90, v + 9112), 1.1, 0.02],
+          [creak(0.4, t => 90 - 120 * t, 480, hold(0.4, 0.01, 0.2), v + 9114), 0.6, 0.03],
+        ),
+        4,
+      ),
+  },
+  /** A muscle as wide as a street draws tight and begins to roll. */
+  armFlex: {
+    takes: 1,
+    level: -15,
+    rate: 56,
+    make: () =>
+      room(
+        warm(
+          all(
+            1.5,
+            [creak(1.3, t => 13 + 26 * t, 170, hold(1.3, 0.12, 0.3), 9120), 1.6],
+            [thump(33, 0.3, 90), 1.8],
+            [lowpass(air(1.4, path([0, 130], [0.7, 380], [1.4, 170]), 0.6, hold(1.4, 0.3, 0.6), 9122), 800), 2.2],
+            [flesh(0.9, 260, 0.35, 9124), 1, 0.15],
+            [thump(41, 0.12, 60), 0.9, 0.45],
+          ),
+          4,
+        ),
+        0.3,
+        1.4,
+        0.3,
+        800,
+      ),
+  },
+  /** A shot takes a splinter out of the bone. */
+  boneChip: {
+    takes: 2,
+    packed: true,
+    level: -25,
+    rate: 56,
+    make: v =>
+      warm(
+        all(
+          0.24,
+          [bone(0.85 + v * 0.11, v + 9130), 0.9],
+          [crunch(0.1, 9, 2000 + v * 210, v + 9133), 1.3],
+          [thump(82, 0.02, 60), 0.4],
+        ),
+        3,
+      ),
+  },
+  /** A piece of bone is torn out of the flesh by its roots. */
+  boneOut: {
+    takes: 2,
+    level: -16,
+    rate: 56,
+    make: v =>
+      warm(
+        all(
+          0.8,
+          [bone(0.3 + v * 0.03, v + 9140), 1.7],
+          [crunch(0.35, 46, 900 + v * 110, v + 9142), 1.5],
+          [thump(46, 0.1, 130), 1.5],
+          [flesh(0.35, 480, 0.1, v + 9144), 1.1, 0.06],
+          [crunch(0.4, 14, 1300, v + 9146), 0.7, 0.34],
+        ),
+        5,
+      ),
+  },
+  /** Its whole hand rises behind him. Nothing else is heard. */
+  palmRise: {
+    takes: 1,
+    level: -17,
+    rate: 40,
+    make: () =>
+      room(
+        warm(
+          all(
+            3.4,
+            [
+              lowpass(
+                air(
+                  3.3,
+                  path([0, 90], [2.4, 260], [3.3, 180]),
+                  0.6,
+                  t => pow(min(1, t / 2.6), 1.6) * hold(3.3, 0.3, 0.6)(t),
+                  9150,
+                ),
+                600,
+              ),
+              2.4,
+            ],
+            ...[0.2, 1.05, 1.7, 2.15, 2.5].flatMap((t, i): [Mono, number, number][] => [
+              [crunch(0.34, 22, 420 + i * 60, 9152 + i), 0.6 + i * 0.12, t],
+              [thump(44 - i * 2, 0.12, 70), 0.6 + i * 0.1, t],
+            ]),
+            [creak(2.8, t => 8 + 9 * t, 150, hold(2.8, 0.5, 0.5), 9160), 1, 0.3],
+          ),
+          3,
+        ),
+        0.4,
+        2.2,
+        0.6,
+        700,
+      ),
+  },
+  /** It closes, and the world outside is gone. */
+  palmShut: {
+    takes: 1,
+    level: -10.5,
+    rate: 56,
+    make: () =>
+      warm(
+        all(
+          1.5,
+          [thump(29, 0.45, 180), 2.6],
+          [blast(0.5, 3200, 80, 0.04, 0.09, 9170), 1.8],
+          [flesh(0.5, 380, 0.14, 9172), 1.4],
+          [crunch(0.9, 60, 520, 9174), 1.2, 0.05],
+          [creak(1.1, t => 26 - 14 * t, 210, hold(1.1, 0.1, 0.5), 9176), 1, 0.35],
+        ),
+        5,
+      ),
+  },
+  /** He tears its palm open from the inside. */
+  palmTear: {
+    takes: 1,
+    level: -14,
+    rate: 56,
+    make: () =>
+      warm(
+        all(
+          1.2,
+          [flesh(1, 620, 0.5, 9180), 1.6],
+          [crunch(1, 90, 860, 9182), 1.3],
+          [creak(1, t => 50 + 90 * t, 400, hold(1, 0.05, 0.1), 9184), 1],
+          [thump(50, 0.08, 120), 1],
+          [thump(40, 0.16, 140), 1.5, 0.95],
+        ),
+        5,
       ),
   },
   // ---- What the shots meet

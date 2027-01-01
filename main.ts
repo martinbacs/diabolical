@@ -343,7 +343,7 @@ function each() {
   } else if (run instanceof Ascent) {
     audio.view(run.ear, 320);
     if (run.scene === 'climb' && run.since < 0.2 && !run.deaths && !run.hero.y)
-      say('W, A, S and D climb. Space leaps', 5);
+      say('W, A, S and D climb, Shift climbs faster. Space leaps', 5);
   } else if (run instanceof Colossus) {
     audio.view(run.ear, 320);
     if (run.scene === 'blast' || run.scene === 'won') stage!.renderer.ahead(['hide'], SPIDER, CLOTH);

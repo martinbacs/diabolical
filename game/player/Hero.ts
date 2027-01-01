@@ -135,6 +135,10 @@ export class Hero {
   on: 'wall' | 'bar' | 'fall' | 'flung' | 'rope' | null = null;
   private slip = 0;
   private crept = 0;
+  /** He climbs by digging his own claws in: hand over hand, with weight, faster on Shift for as long as he has breath, and a fall that is caught rakes down before it stops. */
+  claws = false;
+  /** Seconds since his claws caught hold after a leap or a fall, and how fast he was. */
+  caught = { t: 9, v: 0 };
   private drift = 0;
   state: State = 'free';
   /** seconds in this state */
@@ -796,8 +800,15 @@ export class Hero {
       else return false;
       this.grounded = false;
       this.drift = 0;
+      this.caught = { t: 0, v: Math.hypot(this.vx, this.vy) };
     }
-    this.catchBreath(dt);
+    const hurry = this.claws && !!k.sprint && !!(w || v) && !k.hold && !this.winded && this.stamina > 0;
+    if (hurry) {
+      this.stamina = max(0, this.stamina - dt / 1.8);
+      this.breath = 0.45;
+      if (!this.stamina) this.winded = true;
+    } else this.catchBreath(dt);
+    this.caught.t += dt;
     const wall = this.on === 'wall',
       [cx, cy] = this.carry?.(this.x, this.y + (wall ? 26 : HANG)) ?? [0, 0],
       at = (x: number, y: number) => {
@@ -806,7 +817,7 @@ export class Hero {
       };
     if (this.want > 0) {
       this.on = null;
-      this.slip = 0.28;
+      this.slip = this.claws ? 0.36 : 0.28;
       this.want = 0;
       this.air = 0;
       this.open = !!k.down;
@@ -819,6 +830,14 @@ export class Hero {
     }
     let ux = k.hold ? 0 : w * (wall ? 62 : 68),
       uy = k.hold || !wall ? 0 : v > 0 ? 62 : v < 0 ? -84 : 0;
+    if (this.claws && wall) {
+      /* Each pull is a heave: quickest when the arm has just caught, slowest when the other one reaches. */
+      const heave = (hurry ? 1.55 : 1.08) * (1 + 0.34 * Math.cos((this.crept * PI) / 2)) * (w && v ? 0.8 : 1),
+        slow = ux || uy ? 900 : this.caught.t < 0.35 ? 620 : 1300,
+        near = (a: number, b: number) => a + sign(b - a) * min(abs(b - a), slow * dt);
+      ux = near(this.vx, ux * heave);
+      uy = near(this.vy, uy * heave);
+    }
     this.x += cx * dt;
     this.y += cy * dt;
     if (!at(this.x, this.y)) {

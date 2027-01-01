@@ -203,7 +203,7 @@ const NONE = new Float32Array(16),
 /** A copy of a mesh for far away has this after its name. */
 const FAR = '-far';
 /** How many lines of the picture's grid a face of the far copy may span: stiff, arm, ring, throat. The ring's far side is behind the head, and the haze of the throat hides more. */
-const ROUGH = [1.3, 1.3, 2.2, 4, 1.3];
+const ROUGH = [1.3, 1.3, 2.2, 4, 1.3, 1.3];
 export class Deep {
   private mesh: Program;
   private ghost: Program | null = null;
