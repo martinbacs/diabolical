@@ -2,7 +2,6 @@
 // Soft flesh takes his claws. The bands of bone that grow across it don't (game/colossus/ascent/shape.ts).
 import {
   BONE,
-  CABLE,
   FIRE,
   SINEW,
   abs,
@@ -50,12 +49,16 @@ const sleeve: Shape = (x, y, z, r) => {
       r.cut(ell(X, Y - 0.006 * X * X, z + 2, l, 4.6, 12), 7);
     }
   }
-  // Veins like cables, sunk in at the sides and never in the way.
+  // Tendons that run up along the sides, each twisted out of three strands, half sunk in the flesh and never in the way.
   for (let i = 0; i < 4; i++) {
     const s = i % 2 ? 1 : -1,
-      cx = s * (W - 26 - 20 * (i > 1 ? 1 : 0)) + 12 * sin(y * 0.014 + i * 2),
-      cz = -7 - 16 * (i > 1 ? 0 : 1) + 5 * sin(y * 0.02 + i);
-    r.add((hypot(x - cx, z - cz) - (8 + 2 * (i % 3)) * (0.88 + 0.12 * abs(sin(y * 0.13)))) * 0.75, CABLE, 1.5);
+      cx = s * (W - 22 - 21 * (i > 1 ? 1 : 0)) + 9 * sin(y * 0.014 + i * 2) + 4 * sin(y * 0.041 + i),
+      cz = -12 - 15 * (i > 1 ? 0 : 1) + 4 * sin(y * 0.02 + i),
+      k = 0.75 + 0.3 * sin(y * 0.0083 + i * 2.1);
+    for (let n = 0; n < 3; n++) {
+      const a = y * 0.045 * s + n * 2.094 + i;
+      r.add((hypot(x - cx - 5.5 * k * cos(a), z - cz - 5.5 * k * sin(a)) - 5.4 * k) * 0.72, SINEW, 1.6);
+    }
   }
   // Its own bone breaks out along both edges, pointing up and out.
   for (const s of [-1, 1]) {
@@ -92,21 +95,59 @@ const sleeve: Shape = (x, y, z, r) => {
   }
   if (r.d < 14) r.d += (fbm(x * 0.05, y * 0.05, z * 0.05) - 0.45) * 5;
 };
-/** One piece of the bone that grows across the flesh: a worn plate with a hooked tooth, close against the next. Forty wide. */
+/** One piece of the bone that grows across the flesh. It lies like a scale: the upper edge is sunk in the skin, the lower one juts out over whoever climbs towards it, and torn flesh has healed around its root. Forty wide. */
 const scute =
   (seed: number): Shape =>
   (x, y, z, r) => {
-    const X = x + y * 0.1 * (seed - 1),
-      side = pow(pow(abs(X) / 21.5, 5) + pow(abs(y) / (22 + 2 * seed), 4), 0.22) - 1;
-    r.add(smax(side * 17, abs(z - 1) - 11 - 5 * (1 - min(1, (X * X) / 420)), 9), BONE);
-    // ridges of growth, like a horn's
-    r.d += 1.5 * abs(sin(y * 0.24 + X * 0.05 + seed)) - 0.5;
-    r.add(cone(X, y, z, [3 * (seed - 1), 6, 15], [4 * (1 - seed), -27 - 4 * seed, 22], 7 + seed, 1), BONE, 7);
-    r.add(cone(X, y, z, [9 - 9 * seed, 14, 6], [12 - 12 * seed, 33 + 4 * seed, 11], 7, 0.8), BONE, 6);
+    const X = x + y * 0.07 * (seed - 1),
+      Z = z - 4 + 0.36 * y,
+      low = 21 + 2.5 * sin(X * 0.16 + seed * 2),
+      side = pow(pow(abs(X) / 20.5, 5) + pow(abs(y) / low, 4), 0.22) - 1;
+    r.add(smax(side * 17, abs(Z) - 8 - 5 * (1 - min(1, (X * X) / 380)), 7) * 0.9, BONE);
+    // what it has grown, year by year
+    r.d += 1.3 * pow(abs(sin((y + 0.012 * X * X) * 0.21 + seed)), 0.6) - 0.6;
+    // hooks along the lip
+    for (const [q, l] of [
+      [-12 + 4 * seed, 9 + 3 * seed],
+      [5 - 5 * seed, 15 - 3 * seed],
+      [14 - seed, 8],
+    ])
+      r.add(cone(X, y, z, [q, -15, 11], [q * 1.1, -19 - l, 15 + 0.3 * l], 5.5, 0.8), BONE, 5);
     // the crack it will break along
-    r.cut(max(abs(X * 0.8 + 5 * sin(y * 0.3 + seed) + (seed ? 7 : -7)) - 0.9, 7 - z), 1.5);
+    r.cut(max(abs(X * 0.8 + 5 * sin(y * 0.3 + seed) + (seed ? 7 : -7)) - 0.8, 5 - Z), 1.5);
+    // the flesh around its root
+    const e = pow(pow(abs(x) / 21, 4) + pow(abs(y + 1) / 24, 4), 0.25) - 1,
+      lump = 5 + 1.6 * sin(atan2(y, x) * 9 + seed * 2) + 1.2 * sin(x * 0.5 + y * 0.3);
+    r.add((hypot(e * 21, z + 1 - 0.12 * y) - lump) * 0.7, SINEW, 3);
     if (r.d < 4) r.d += (fbm(x * 0.12, y * 0.12, z * 0.12 + seed) - 0.45) * 1.8;
   };
+/** The same, shot to pieces and about to come off: a corner gone, and cracks all through it. */
+const cracked: Shape = (x, y, z, r) => {
+  scute(1)(x, y, z, r);
+  const Z = 6 - z - 0.36 * y;
+  for (const [a, o] of [
+    [0.5, 2],
+    [-0.9, -4],
+    [1.7, 5],
+  ])
+    r.cut(max(abs(x * cos(a) + y * sin(a) - o + 3 * sin((x - y) * 0.35)) - 1.1, Z), 1.5);
+  r.cut(ell(x - 15, y + 15, z - 12, 12, 13, 13), 2);
+  r.cut(ell(x + 9, y - 11, z - 6, 7, 6, 9), 2);
+};
+/** Where a piece of bone has been broken out: a raw bed with torn lips and the stumps of its roots. His claws find hold in it. */
+const socket: Shape = (x, y, z, r) => {
+  const e = pow(pow(abs(x) / 19, 3) + pow(abs(y) / 22, 3), 0.33) - 1,
+    a = atan2(y, x);
+  r.add((hypot(e * 19, z - 1) - 5 - 2 * sin(a * 7 + 1) - 1.2 * sin(a * 13)) * 0.68, SINEW);
+  r.add(max(e * 17, abs(z + 4) - 3) * 0.8, SINEW, 3);
+  for (let i = 0; i < 6; i++) {
+    const b = i * 1.05 + 0.5 * h1(i + 3),
+      c = cos(b) * 13,
+      d = sin(b) * 15;
+    r.add(cone(x, y, z, [c, d, -4], [c * 0.8 + 3, d * 0.8 - 2, 5 + 6 * h1(i)], 4, 0.6), BONE, 2);
+  }
+  if (r.d < 4) r.d += (vn(x * 0.25, y * 0.25, z * 0.25) - 0.5) * 1.8;
+};
 /** What its own claw leaves in the flesh: a hole with torn lips. */
 const pock: Shape = (x, y, z, r) => {
   const d = hypot(x, y * 0.86),
@@ -124,8 +165,10 @@ const pock: Shape = (x, y, z, r) => {
 };
 export const ASCENT: Record<string, Part> = {
   sleeve: { shape: sleeve, lo: [-250, -190, -360], hi: [250, TOP + 280, 26], cell: 6.2 },
-  'scute-a': { shape: scute(0), lo: [-28, -36, -20], hi: [28, 40, 28], cell: 2.2 },
-  'scute-b': { shape: scute(1), lo: [-28, -36, -20], hi: [28, 40, 28], cell: 2.2 },
-  'scute-c': { shape: scute(2), lo: [-28, -40, -20], hi: [28, 44, 28], cell: 2.2 },
+  'scute-a': { shape: scute(0), lo: [-28, -46, -20], hi: [28, 32, 30], cell: 2.2 },
+  'scute-b': { shape: scute(1), lo: [-28, -46, -20], hi: [28, 32, 30], cell: 2.2 },
+  'scute-c': { shape: scute(2), lo: [-28, -46, -20], hi: [28, 32, 30], cell: 2.2 },
+  'scute-x': { shape: cracked, lo: [-28, -46, -20], hi: [28, 32, 30], cell: 1.8 },
+  socket: { shape: socket, lo: [-32, -36, -12], hi: [32, 36, 16], cell: 1.9 },
   pock: { shape: pock, lo: [-40, -44, -12], hi: [40, 44, 10], cell: 1.9 },
 };

@@ -6,12 +6,20 @@
 import { missed } from '../../clear';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../../combat';
 import { RING } from '../shape';
-import { COLLAR, CORD, CORD_LOW, FEET, HIGH, KNUCKLE, LOW, REACH, STAND, WIDE } from './shape';
+import { COLLAR, CORD, CORD_LOW, FEET, HIGH, KNUCKLE, LOW, REACH, SPLAY, STAND, TALL, WIDE, loose } from './shape';
 const { sin, cos, abs, min, max, sign, hypot } = Math;
 /** How high above his feet his claws hold on (Hero.cling). */
 export const GRIP = 26;
 /** A blow. It follows him, stands still `lock` seconds before it falls, strikes, is stuck, and goes back to hold again. hurts: how long the blow itself lasts. r: how far from its point. */
-export const BLOW = { warn: 1.45, lock: 0.56, hurts: 0.1, stuck: 1.3, back: 0.55, r: 15, quick: 150 };
+export const BLOW = {
+  warn: 1.45,
+  lock: 0.56,
+  hurts: 0.1,
+  stuck: 1.3,
+  back: 0.55,
+  r: 15,
+  quick: 150,
+};
 /** Seconds the nail trembles in the bone before it comes loose: until then he can stay on it. */
 export const SHAKE = 0.5;
 /** How far beside its own place a finger reaches. */
@@ -21,7 +29,15 @@ export const CUT = { hp: 24, last: 48, nail: 0.5, r: 12 };
 /** How much steeper the halo hangs the further from the middle it is held. */
 export const SAG = 0.16;
 /** What a stump throws up, and what runs down the halo from it. rise: seconds in the air, where it can be seen coming. */
-export const RUN = { rise: 0.75, speed: 95, slope: 420, long: 44, high: 13, lasts: 3.2, r: 9 };
+export const RUN = {
+  rise: 0.75,
+  speed: 95,
+  slope: 420,
+  long: 44,
+  high: 13,
+  lasts: 3.2,
+  r: 9,
+};
 /** The other hand, that comes for him when only one finger is left: how many blows in a row, and how far apart. */
 export const OTHER = { blows: 3, gap: 0.62, warn: 1.25, stuck: 0.5 };
 export const REST = 1;
@@ -149,17 +165,24 @@ export class Hold {
   top = (x: number) => this.slope * RING * (sin(x / RING) - sin(this.at / RING));
   /** How steep it is there. */
   steep = (x: number) => this.slope * cos(x / RING);
+  /** Where the middle of a finger is at a height of its sculpture: they lean towards each other. */
+  mid = (f: Finger, y: number) => f.x * (1 - SPLAY * (1 - loose(y)));
+  /** From a height of the sculpture to one above the halo. */
+  high = (f: Finger, y: number) => this.top(f.x) + y * TALL[f.i];
   /** Is there something for his claws? */
   soft = (x: number, y: number) =>
-    this.fingers.some(f => {
-      const b = this.top(f.x);
-      return this.holds(f) && abs(x - f.x) < WIDE && y > b + LOW && y < b + HIGH;
-    });
+    this.fingers.some(
+      f =>
+        this.holds(f) &&
+        y > this.top(f.x) + LOW &&
+        y < this.high(f, HIGH) &&
+        abs(x - this.mid(f, (y - this.top(f.x)) / TALL[f.i])) < WIDE,
+    );
   /** What carries him. climbs: he is on a finger, and looks for the edge above him. */
   floor = (x: number, y: number, climbs = false) => {
     for (const f of this.fingers) {
-      const top = this.top(f.x) + KNUCKLE;
-      if (this.holds(f) && abs(x - f.x) < STAND && y > top - (climbs ? 34 : 3)) return top;
+      const top = this.high(f, KNUCKLE);
+      if (this.holds(f) && abs(x - this.mid(f, KNUCKLE)) < STAND && y > top - (climbs ? 34 : 3)) return top;
     }
     const top = this.top(x);
     return abs(x) < REACH && y > top - 16 ? top : -Infinity;
@@ -167,9 +190,8 @@ export class Hold {
   /** Where a cord can be cut right now: over the collar, and in front too once that is broken. */
   cord(f: Finger): [number, number, number][] {
     if (f.off >= 0 || f.pull < 0.6) return [];
-    const b = this.top(f.x),
-      q: [number, number, number][] = [[f.x + CORD[0], b + CORD[1], CUT.r]];
-    if (!f.collar) q.push([f.x + CORD_LOW[0], b + CORD_LOW[1], CUT.r + 3]);
+    const q: [number, number, number][] = [[this.mid(f, CORD[1]), this.high(f, CORD[1]), CUT.r]];
+    if (!f.collar) q.push([this.mid(f, CORD_LOW[1]), this.high(f, CORD_LOW[1]), CUT.r + 3]);
     return q;
   }
   private lift(f: Finger, more = 0) {
@@ -182,20 +204,22 @@ export class Hold {
   }
   /** What a nail does to whatever it lands on. */
   private land(x: number, y: number, own: number, say: (k: string, x?: number, y?: number) => void) {
-    const g = this.fingers.find(f => f.i !== own && this.holds(f) && abs(f.x - x) < 24 && y > this.top(f.x) + 20);
+    const g = this.fingers.find(
+      f => f.i !== own && this.holds(f) && abs(this.mid(f, y - this.top(f.x)) - x) < 24 && y > this.top(f.x) + 20,
+    );
     if (!g) {
       say('nailIn', x, y);
       return;
     }
-    if (y - this.top(g.x) < 92) {
+    if (y < this.high(g, 92)) {
       g.hurt = 1;
       say('nailFlesh', x, y);
     } else if (g.collar) {
       g.collar = false;
       g.broke = 0;
-      say('collarBreak', g.x, this.top(g.x) + (COLLAR.from + COLLAR.to) / 2);
+      say('collarBreak', this.mid(g, COLLAR.from), this.high(g, (COLLAR.from + COLLAR.to) / 2));
     } else {
-      say('cordHit', g.x, this.top(g.x) + CORD[1]);
+      say('cordHit', this.mid(g, CORD[1]), this.high(g, CORD[1]));
       this.cut(g, g.full * CUT.nail, say);
     }
   }
@@ -205,7 +229,7 @@ export class Hold {
     if (f.hp > 0 || f.off >= 0) return;
     f.off = 0;
     f.t = -1;
-    say('cordCut', f.x, this.top(f.x) + CORD[1]);
+    say('cordCut', this.mid(f, CORD[1]), this.high(f, CORD[1]));
     /* The others let go of whatever they were doing, and take the weight. */
     for (const g of this.left)
       if (g.t >= 0 && g.t < g.warn + BLOW.stuck) {
@@ -253,7 +277,8 @@ export class Hold {
           return !!g && !this.holds(g);
         }),
         goal = this.holds(f) && (near || lone) ? 1 : 0;
-      if (goal && f.pull < 0.6 && f.pull + dt * 3.4 >= 0.6) say('cordTaut', f.x, this.top(f.x) + CORD[1]);
+      if (goal && f.pull < 0.6 && f.pull + dt * 3.4 >= 0.6)
+        say('cordTaut', this.mid(f, CORD[1]), this.high(f, CORD[1]));
       f.pull = clamp(f.pull + (goal ? 3.4 : -3) * dt, 0, 1);
       for (const c of this.cord(f))
         for (const s of h.shots)
@@ -266,9 +291,14 @@ export class Hold {
       const b = this.top(f.x);
       if (this.holds(f))
         for (const s of h.shots)
-          if (!s.dead && abs(s.x - f.x) < COLLAR.half && s.y > b + 4 && s.y < b + (f.collar ? COLLAR.to : COLLAR.from)) {
+          if (
+            !s.dead &&
+            s.y > b + 4 &&
+            s.y < this.high(f, f.collar ? COLLAR.to : COLLAR.from) &&
+            abs(s.x - this.mid(f, (s.y - b) / TALL[f.i])) < COLLAR.half
+          ) {
             s.dead = true;
-            say(f.collar && s.y > b + COLLAR.from - 4 ? 'clank' : 'thud', s.x, s.y);
+            say(f.collar && s.y > this.high(f, COLLAR.from - 4) ? 'clank' : 'thud', s.x, s.y);
           }
     }
     if (this.loose >= 0) return;
@@ -389,7 +419,13 @@ export class Hold {
       say('close', x, y);
   }
   private spurt(f: Finger, say: (k: string, x?: number, y?: number) => void) {
-    this.runs.push({ x: f.x, from: f.x, dir: 0, t: -RUN.rise, id: this.born++ });
+    this.runs.push({
+      x: f.x,
+      from: f.x,
+      dir: 0,
+      t: -RUN.rise,
+      id: this.born++,
+    });
     say('pour', f.x, this.top(f.x) + 60);
   }
   /** How high a run still burns, 0..1. */
@@ -403,7 +439,7 @@ export function raised(f: Finger): number {
     come = ease((f.t - SHAKE) / 0.55),
     draw = ease((u + BLOW.lock) / 0.34),
     fall = clamp((u + 0.08) / 0.08, 0, 1) ** 2;
-  if (u < 0) return (0.5 * come + 0.3 * draw) * (1 - fall);
+  if (u < 0) return (0.2 * come + 0.14 * draw) * (1 - fall);
   const b = (u - BLOW.stuck) / BLOW.back;
   return b > 0 ? 0.34 * sin(clamp(b, 0, 1) * Math.PI) : 0;
 }

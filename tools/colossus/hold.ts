@@ -3,7 +3,7 @@
 import {
   BONE,
   CABLE,
-  FIRE,
+  HEART,
   SINEW,
   TOOTH,
   abs,
@@ -26,7 +26,7 @@ import {
   type Shape,
 } from './kit.ts';
 import type { Part } from './mesh.ts';
-import { FEET, JOINT } from '../../game/colossus/hold/shape.ts';
+import { FEET, JOINT, SPLAY } from '../../game/colossus/hold/shape.ts';
 const rough = (r: Blend, x: number, y: number, z: number, f: number, a: number) => {
   if (r.d < a * 2 + 0.5) r.d += (fbm(x * f, y * f, z * f) - 0.45) * a;
 };
@@ -54,92 +54,138 @@ const OVER: P[] = [
 ];
 const finger: Shape = (x, y, z, r) => {
   const k: P = [0, 158, -6],
-    m: P = [0, 156, -92];
-  // The piece he climbs: long cords of muscle round the bone, flat enough in front to lie against.
+    /* in front it is bent a little forward at the middle joint */
+    fz = 7 * sin(max(0, min(1, (y - 30) / 130)) * 3.14) - 3;
+  // The two pieces he climbs: long cords of muscle round the bone, drawn in below the joint between them.
   {
-    const u = (y - 46) / 104,
-      w = 20 + 3.5 * sin(max(0, min(1, u)) * 3.14) - 2 * u,
-      a = atan2(x, z + 2),
-      q = pow(pow(abs(x) / w, 2.6) + pow(abs(z + 2) / (w * 0.92), 2.6), 1 / 2.6) - 1,
-      cord = abs(sin(a * 4 + y * 0.018 + 0.6 * sin(y * 0.04))),
-      fine = abs(sin(a * 13 + y * 0.05));
-    r.add(smax(q * w + 3 * (1 - pow(cord, 0.5)) + 0.9 * (1 - fine), abs(y - 97) - 62, 12) * 0.8, SINEW);
-    // Old scars for his claws.
+    const u = max(0, min(1, (y - 44) / 112)),
+      waist = pow(abs(sin((u - 0.5) * 3.14 * 1.9)), 1.5),
+      w = 15.5 + 5.5 * u - 3.2 * waist + 3 * (1 - min(1, abs(u - 0.5) * 7)),
+      X = x - 2.2 * sin(y * 0.035),
+      Z = z - fz,
+      a = atan2(X, Z),
+      q = pow(pow(abs(X) / w, 2.3) + pow(abs(Z) / (w * 0.96), 2.3), 1 / 2.3) - 1,
+      cord = abs(sin(a * 3 + y * 0.022 + 0.9 * sin(y * 0.05))),
+      fine = abs(sin(a * 10 + y * 0.09));
+    r.add(smax(q * w + 3.6 * (1 - pow(cord, 0.5)) * waist + 0.7 * (1 - fine), abs(y - 97) - 62, 10) * 0.8, SINEW);
+    // The joint: old bone that has worn through the skin.
+    r.add(ell(x, y - 101, Z, 18.5, 11, 18.5), BONE, 6);
+    for (const s of [-1, 1]) r.add(cone(x, y, z, [s * 14, 102, fz], [s * 24, 111 + 3 * s, fz - 6], 5, 0.7), BONE, 5);
+    // Folds of skin over it, and scars for his claws.
+    for (let i = 0; i < 3; i++) r.cut(ell(x, y - 91 - i * 10 + 0.02 * x * x, Z - 20, 15, 1.1, 5), 2.5);
     for (let i = 0; i < 4; i++) {
-      const sy = 62 + i * 23,
+      const sy = [58, 72, 124, 138][i],
         sx = (i % 2 ? 1 : -1) * 5,
         t = 0.35 * (i % 2 ? 1 : -1),
-        X = (x - sx) * cos(t) + (y - sy) * sin(t),
-        Y = (y - sy) * cos(t) - (x - sx) * sin(t);
-      r.cut(ell(X, Y - 0.02 * X * X, z - 18, 10, 2.1, 5), 3);
+        U = (x - sx) * cos(t) + (y - sy) * sin(t),
+        V = (y - sy) * cos(t) - (x - sx) * sin(t);
+      r.cut(ell(U, V - 0.02 * U * U, Z - 18, 9, 1.7, 4), 2.5);
     }
   }
   // Over the knuckle and back to the hand.
-  r.add(ell(x - k[0], y - k[1], z - k[2], 25, 25, 27), BONE, 12);
+  r.add(ell(x - k[0], y - k[1], z - k[2], 20.5, 23, 25), BONE, 12);
+  // Plates of bone down both sides, thorned, so that only the middle is soft.
+  for (const s of [-1, 1])
+    for (let i = 0; i < 6; i++) {
+      const py = 58 + i * 17 + (s > 0 ? 7 : 0),
+        q = h1(i * 5 + s + 9),
+        w = 16 + (i > 2 ? 3 : 0) + (i === 2 ? 2 : 0);
+      r.add(
+        cone(x, y, z, [s * (w - 3), py - 7, fz + 2], [s * (w + 5 + 9 * q), py + 9 + 7 * q, fz - 5 - 6 * q], 6.2, 0.8),
+        BONE,
+        4,
+      );
+    }
   for (const s of [-1, 1]) {
-    r.add(cone(x, y, z, [s * 17, 164, -10], [s * 35, 184 + 6 * s, -20], 8, 0.8), BONE, 7);
-    r.add(cone(x, y, z, [s * 19, 150, -2], [s * 33, 152, 4], 6, 0.8), BONE, 5);
+    r.add(cone(x, y, z, [s * 15, 168, -12], [s * (27 + 4 * s), 196 - 7 * s, -30], 8, 0.8), BONE, 6);
+    r.add(cone(x, y, z, [s * 17, 156, -4], [s * (31 - 3 * s), 168 + 6 * s, -10], 6.5, 0.8), BONE, 5);
   }
-  r.add(muscle(x, y, z, k, m, 21, 24, 24, 9), SINEW, 14);
-  r.add(ell(x - m[0], y - m[1], z - m[2], 27, 26, 27), BONE, 14);
-  r.add(cone(x, y, z, [m[0], m[1] + 14, m[2]], [6, 214, -112], 9, 0.8), BONE, 8);
-  r.add(muscle(x, y, z, m, B, 25, 30, 32, 9), SINEW, 16);
   // The groove the cord runs in.
   r.cut(strand(x, y, z - 1, OVER.slice(1), 6.5), 5);
-  // Nail: as long as he is tall, worn and split, dug into the bone.
-  {
-    const u = max(0, min(1, y / 62)),
-      w = 1.5 + 17 * pow(u, 0.72),
-      c = -5 * sin(u * 3.14),
-      q = hypot(x * (1 - 0.1 * u), (z - c) * 1.1) - w + 0.9 * abs(sin(atan2(x, z - c) * 6 + y * 0.03)) * u;
-    r.add(smax(q * 0.72, abs(y - 20) - 42, 3), TOOTH, 3);
-    r.cut(max(abs(x - 3 - 2.5 * sin(y * 0.11)) - 0.8, 7 - (z - c), 26 - y), 1.2);
-  }
   // The flesh has shrunk back from the nail in tatters.
   for (let i = 0; i < 9; i++) {
     const a = i * 0.698,
       s = sin(a),
       c = cos(a),
       l = 13 + 9 * h1(i + 3);
-    r.add(cone(x, y, z, [s * 18, 62, c * 17 - 2], [s * 17.5, 60 - l, c * 16.5 - 4], 4.2, 0.7), SINEW, 4);
+    r.add(cone(x, y, z, [s * 14, 50, c * 14 - 1], [s * 14, 47 - l * 0.7, c * 13.5 - 3], 4.2, 0.7), SINEW, 4);
   }
   rough(r, x, y, z, 0.085, 2.6);
 };
-/** The collar that grows round the cord in front: two plates that lock over each other. side: which of them. */
+/** The rest of it, from the knuckle back to the hand. It stretches when the finger reaches out. */
+const bridge: Shape = (x, y, z, r) => {
+  const k: P = [0, 158, -12],
+    m: P = [0, 156, -92];
+  r.add(ell(x - k[0], y - k[1], z - k[2], 18, 20, 20), BONE);
+  r.add(muscle(x, y, z, k, m, 20, 24, 24, 9), SINEW, 14);
+  r.add(ell(x - m[0], y - m[1], z - m[2], 27, 26, 27), BONE, 14);
+  r.add(cone(x, y, z, [m[0], m[1] + 14, m[2]], [6, 214, -112], 9, 0.8), BONE, 8);
+  r.add(muscle(x, y, z, m, B, 25, 30, 32, 9), SINEW, 16);
+  r.cut(strand(x, y, z - 1, OVER.slice(4), 6.5), 5);
+  rough(r, x, y, z, 0.085, 2.6);
+};
+/** Its nail, apart from the rest, so that the one thing that cuts can be told from everything else. */
+const nail: Shape = (x, y, z, r) => {
+  // Nail: as long as he is tall, worn and split, dug into the bone.
+  {
+    const u = max(0, min(1, y / 48)),
+      w = 1.2 + 13.5 * pow(u, 0.75),
+      c = -5 * sin(u * 3.14),
+      q = hypot(x * (1 - 0.1 * u), (z - c) * 1.1) - w + 0.9 * abs(sin(atan2(x, z - c) * 6 + y * 0.03)) * u;
+    r.add(smax(q * 0.72, abs(y - 14) - 36, 3), TOOTH, 3);
+    r.cut(max(abs(x - 3 - 2.5 * sin(y * 0.11)) - 0.8, 7 - (z - c), 22 - y), 1.2);
+  }
+  rough(r, x, y, z, 0.11, 1.4);
+};
+/** The collar that grows over the cord in front: two worn plates, one lapped over the other, close to the finger. side: which of them. */
 const collar =
   (side: number): Shape =>
   (x, y, z, r) => {
     const X = x * side,
-      a = atan2(X, z + 4),
-      rr = hypot(X, z + 4),
-      top = 170 + 7 * sin(a * 5 + side) - 5 * a,
-      low = 130 - 6 * abs(sin(a * 4 + 1)) + 5 * a,
-      // it stands off the finger, thickest in front
-      q = abs(rr - 29 - 2.4 * sin((y - 128) * 0.11) + 2 * a) - 4.4;
-    r.add(smax(smax(q, max(y - top, low - y), 4), max(-a - 0.14, a - 1.75) * 24, 5) * 0.8, BONE);
-    // ribs of growth and the lock
-    r.d += 1.1 * abs(sin(y * 0.3 + a * 2)) - 0.4;
-    r.add(cone(x, y, z, [side * 5, 148, 28], [-side * 8, 143 + 4 * side, 33], 5.5, 2), BONE, 4);
-    r.add(cone(x, y, z, [side * 22, 160, 14], [side * 37, 174, 20], 6, 0.8), BONE, 6);
-    r.add(cone(x, y, z, [side * 25, 138, 8], [side * 40, 130, 14], 5.5, 0.8), BONE, 6);
-    if (r.d < 4) r.d += (fbm(x * 0.14, y * 0.14, z * 0.14 + side) - 0.45) * 1.8;
+      a = atan2(X, z + 6),
+      rr = hypot(X, (z + 6) * 0.94);
+    /* long splinters side by side, each grown from above and worn to a point below, like ribs that have closed */
+    for (let i = 0; i < 3; i++) {
+      const c = 0.2 + i * 0.52 - (side > 0 ? 0.34 : 0),
+        h = h1(i * 3 + side + 4),
+        top = 166 - 7 * i + 5 * h,
+        low = 112 + 9 * i + 9 * h,
+        u = max(0, min(1, (y - low) / (top - low))),
+        half = (0.1 + 0.2 * pow(sin(pow(u, 0.72) * 3.0), 0.7)) * 24,
+        R = 23 + 3 * sin(u * 3.14) + (i % 2 ? 1.4 : 0) + (side > 0 ? 1 : 0);
+      r.add(
+        smax(
+          hypot(max(abs(a - c - 0.1 * (1 - u)) * 24 - half, 0), max(abs(rr - R) - 1.2, 0)) - 1.9,
+          max(y - top, low - y),
+          3,
+        ) * 0.8,
+        BONE,
+        1.5,
+      );
+    }
+    if (r.d < 4) r.d += (fbm(x * 0.12, y * 0.05, z * 0.12 + side) - 0.45) * 2.2;
   };
 /** The cord itself, three strands wound round each other. */
-const cord: Shape = (x, y, z, r) => {
-  for (let i = 0; i < 3; i++) {
-    const w = (u: number) => u * 0.9 + i * 2.094,
-      pts = OVER.map(([a, b, c], n): P => [a + 2.6 * cos(w(n)), b + 1.4 * sin(w(n)), c + 2.2 * sin(w(n))]);
-    r.add(strand(x, y, z, pts, 3.3, 4.2), SINEW, 1.6);
-  }
-  // knots where it has been strained before
-  for (const [cy, cz, k] of [
-    [118, 20, 6.4],
-    [184, 4, 7],
-  ] as const)
-    r.add(ell(x, y - cy, z - cz, k, k * 1.25, k * 0.9), SINEW, 4);
-  rough(r, x, y, z, 0.2, 1.2);
-};
-/** What is left where a finger was: split flesh round a hollow that burns. Its middle is the joint. */
+const cord =
+  (from: number, to: number): Shape =>
+  (x, y, z, r) => {
+    for (let i = 0; i < 3; i++) {
+      const w = (u: number) => u * 0.9 + i * 2.094,
+        pts = OVER.map(([a, b, c], n): P => [a + 2.6 * cos(w(n)), b + 1.4 * sin(w(n)), c + 2.2 * sin(w(n))]).slice(
+          from,
+          to,
+        );
+      r.add(strand(x, y, z, pts, 3.3, 4.2), SINEW, 1.6);
+    }
+    // knots where it has been strained before
+    for (const [cy, cz, k] of [
+      [118, 20, 6.4],
+      [184, 4, 7],
+    ] as const)
+      r.add(ell(x, y - cy, z - cz, k, k * 1.25, k * 0.9), SINEW, 4);
+    rough(r, x, y, z, 0.2, 1.2);
+  };
+/** What is left where a finger was: split flesh round a snapped bone that burns inside. Its middle is the joint. */
 const stump: Shape = (x, y, z, r) => {
   const a = atan2(x, y),
     d = hypot(x, y * 0.95);
@@ -153,21 +199,20 @@ const stump: Shape = (x, y, z, r) => {
       7,
     );
   }
-  r.add(cone(x, y, z, [3, -2, -8], [5, 3, 24], 10, 7.5), BONE, 3);
-  r.cut(ell(x - 5, y - 3, z - 27, 4.5, 4.5, 9), 2);
-  r.add(max(d - 24, abs(z + 3) - 4), FIRE);
+  // the bone of it, snapped off askew, and what burns inside it
+  const rim = 27 + 7 * sin(a + 0.8) + 5 * abs(sin(a * 2.5 + 1)) + 2.5 * sin(a * 7);
+  r.add(smax(abs(hypot(x, y) - 14.5) - 4.2, max(z - rim, -z - 12), 2) * 0.7, BONE, 2);
+  r.add(ell(x, y, z - 6, 12, 12, 14) + 1.4 * sin(x * 0.5) * sin(y * 0.5), HEART);
   rough(r, x, y, z, 0.12, 2.2);
 };
 /** The back of the hand behind the halo, from the joints down to the wrist. 0,0 is the same place as the middle of the halo's edge. */
 const palm: Shape = (x, y, z, r) => {
   const [jy, jz] = JOINT,
     wrist: P = [20, -330, -330];
-  r.add(
-    smax(ell(x, y + 70, z - jz + 40, 196, 176, 78) * 0.8, abs(x) - 190 - 0.1 * y, 30),
-    SINEW,
-  );
-  FEET.forEach((f, i) => {
-    const j: P = [f, jy, jz];
+  r.add(smax(ell(x, y + 70, z - jz + 40, 196, 176, 78) * 0.8, abs(x) - 190 - 0.1 * y, 30), SINEW);
+  FEET.forEach((foot, i) => {
+    const f = foot * (1 - SPLAY),
+      j: P = [f, jy, jz];
     r.add(ell(x - f, y - jy + 4, z - jz, 40, 38, 40), BONE, 20);
     r.add(muscle(x, y, z, j, [f * 0.62 + 6, -110, jz - 34], 34, 40, 34, 9), SINEW, 26);
     // the cords of the back of the hand, drawn together towards the wrist
@@ -194,7 +239,7 @@ const palm: Shape = (x, y, z, r) => {
         px = f * (0.9 - n * 0.1);
       r.add(cone(x, y, z, [px, py, jz + 30], [px + 6 * (i - 1.5), py + 16, jz + 30 + 34 * k], 15 * k, 1.5), BONE, 12);
     }
-    if (i < 3) r.add(ell(x - f - 47, y - jy + 34, z - jz, 40, 14, 20), SINEW, 16);
+    if (i < 3) r.add(ell(x - f - 36, y - jy + 34, z - jz, 34, 14, 20), SINEW, 16);
   });
   r.add(muscle(x, y, z, [6, -190, jz - 40], wrist, 120, 104, 96, 15), SINEW, 50);
   r.add(muscle(x, y, z, wrist, [120, -900, -470], 100, 150, 150, 16), SINEW, 40);
@@ -231,10 +276,13 @@ const palm: Shape = (x, y, z, r) => {
   void round;
 };
 export const HOLD: Record<string, Part> = {
-  finger: { shape: finger, lo: [-46, -26, -240], hi: [46, 222, 36], cell: 2.5 },
+  finger: { shape: finger, lo: [-46, -26, -48], hi: [46, 222, 36], cell: 2.5 },
+  nail: { shape: nail, lo: [-24, -4, -24], hi: [24, 60, 24], cell: 1.5 },
   'collar-l': { shape: collar(-1), lo: [-50, 112, -24], hi: [18, 190, 48], cell: 1.7 },
   'collar-r': { shape: collar(1), lo: [-18, 112, -24], hi: [50, 190, 48], cell: 1.7 },
-  cord: { shape: cord, lo: [-14, 86, -196], hi: [14, 204, 32], cell: 1.6 },
+  cord: { shape: cord(0, 6), lo: [-14, 86, -40], hi: [14, 204, 32], cell: 1.6 },
+  'cord-back': { shape: cord(4, 9), lo: [-14, 86, -196], hi: [14, 204, 4], cell: 1.9 },
+  bridge: { shape: bridge, lo: [-46, 40, -240], hi: [46, 222, 14], cell: 3 },
   stump: { shape: stump, lo: [-60, -60, -30], hi: [60, 60, 50], cell: 2.6 },
   back: { shape: palm, lo: [-260, -920, -640], hi: [300, 160, 60], cell: 8.5 },
 };

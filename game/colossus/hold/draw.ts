@@ -6,13 +6,17 @@ import { RING, TILE, TILES } from '../shape';
 import { HEAD, add, onHalo, type V3 } from '../space';
 import { HALO_Y } from '../shape';
 import { BLOW, SHAKE, away, raised, type Finger, type Hold } from './rules';
-import { DEEP, JOINT, REACH } from './shape';
+import { DEEP, JOINT, REACH, SPLAY, TALL, loose } from './shape';
 const { sin, cos, abs, max, min } = Math;
 export const FILES: Record<string, string> = {
   ...Giant.FILES,
   ...Object.fromEntries(
     Object.entries(
-      import.meta.glob<string>('../../../assets/hold/*.bin', { eager: true, query: '?url', import: 'default' }),
+      import.meta.glob<string>('../../../assets/hold/*.bin', {
+        eager: true,
+        query: '?url',
+        import: 'default',
+      }),
     ).map(([p, u]) => [p.split('/').pop()!.replace('.bin', ''), u]),
   ),
 };
@@ -43,33 +47,49 @@ const mapped = (mesh: string, f: (p: V3) => V3, more: Partial<Mesh> = {}): Mesh 
       const q = f(a);
       return [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
     };
-  return { mesh, model: Giant.place(o, col([1, 0, 0]), col([0, 1, 0]), col([0, 0, 1])), ...more };
+  return {
+    mesh,
+    model: Giant.place(o, col([1, 0, 0]), col([0, 1, 0]), col([0, 0, 1])),
+    ...more,
+  };
 };
 /** A place on a finger that holds or strikes, from a place in its sculpture. */
-export function onFinger(f: Finger, r: Hold, t: number, h: Held): (p: V3) => V3 {
+export function onFinger(f: Finger, r: Hold, t: number, h: Held): (p: V3, back?: boolean) => V3 {
   const k = away(f),
     u = f.t - f.warn,
     home = r.top(f.x),
     shake = f.t >= 0 && f.t < SHAKE ? 1.1 * sin(t * 80 + f.i) * (f.t / SHAKE) : f.hurt * 1.4 * sin(t * 95),
     still = f.t > SHAKE && u < -0.1 ? 1.5 * sin(t * 60) * ease((u + BLOW.lock) / 0.3) : 0,
+    a = raised(f),
     q = onHalo(f.x + (f.tx - f.x) * k).p,
     /* how far its point is from where the sculpture has it */
     d: V3 = [
       q[0] - HAND[0] - f.x + shake,
-      home + (f.ty - home) * k + still,
+      home + (f.ty - home) * k + still + 185 * a,
       (q[2] - HAND[2]) * (1 - k) + (k ? (q[2] - HAND[2] + (f.ty > home + 20 ? 30 : 0)) * k : 0),
-    ],
-    a = raised(f);
-  return ([x, y, z]) => {
-    const m = 1 - (0.25 * y) / JOINT[0] - (0.75 * z) / JOINT[1],
-      [X, Y, Z] = turnX([x, y, z], -a, [0, JOINT[0], JOINT[1]]);
-    return inHand([f.x + X + d[0] * m, Y + d[1] * m, DEEP + Z + d[2] * m], h);
+    ];
+  return ([x, y, z], back) => {
+    /* the whole front of it moves as one piece, so that the nail keeps its shape, and what is behind the knuckle stretches */
+    const m = loose(y, z),
+      g = back ? (z - JOINT[1]) / (-10 - JOINT[1]) : 1,
+      [X, Y, Z] = turnX([x, y * TALL[f.i], z], -0.2 * a, [0, JOINT[0], JOINT[1]]);
+    return inHand(
+      [
+        f.x * (1 - SPLAY * (1 - m)) + X + d[0] * g,
+        Y + d[1] * g + JOINT[0] * (1 - TALL[f.i]) * (1 - g),
+        DEEP + Z + d[2] * g,
+      ],
+      h,
+    );
   };
 }
 /** The hand, its fingers and what is left of them. hot: how tight each cord is drawn. */
 export function hand(r: Hold, t: number, h: Held): { meshes: Mesh[]; fingers: (Mesh | null)[] } {
   const meshes: Mesh[] = [
-      mapped('back', p => inHand([p[0], p[1], p[2] + DEEP], h), { tile: 210, heat: [0, 0, 0, 0.6] }),
+      mapped('back', p => inHand([p[0], p[1], p[2] + DEEP], h), {
+        tile: 210,
+        heat: [0, 0, 0, 0.6],
+      }),
     ],
     fingers: (Mesh | null)[] = [];
   for (const f of r.fingers) {
@@ -78,10 +98,22 @@ export function hand(r: Hold, t: number, h: Held): { meshes: Mesh[]; fingers: (M
     fingers.push(null);
     if (dead)
       meshes.push(
-        mapped('stump', ([x, y, z]) => inHand([f.x + x, JOINT[0] + y * 0.94 + z * 0.34, DEEP + JOINT[1] + 16 + z * 0.94 - y * 0.34], h), {
-          tile: 110,
-          heat: [0, 0, 0, 0.6 + 0.4 * sin(t * 3 + f.i)],
-        }),
+        mapped(
+          'stump',
+          ([x, y, z]) =>
+            inHand(
+              [
+                f.x * (1 - SPLAY) + 1.25 * x,
+                JOINT[0] + 8 + 1.25 * (y * 0.94 + z * 0.34),
+                DEEP + JOINT[1] + 64 + 1.25 * (z * 0.94 - y * 0.34),
+              ],
+              h,
+            ),
+          {
+            tile: 60,
+            heat: [0, 0, 0, 0.42 + 0.12 * sin(t * 2.3 + f.i) + 1.2 * Math.exp(-f.off * 1.1)],
+          },
+        ),
       );
     if (dead && fall > 2.2) continue;
     let at = onFinger(f, r, t, h);
@@ -90,18 +122,41 @@ export function hand(r: Hold, t: number, h: Held): { meshes: Mesh[]; fingers: (M
       const g = at,
         a = 0.3 * ease(f.off / 0.4) + 1.5 * fall,
         s = f.x < 0 ? -1 : 1;
-      at = p => {
+      at = (p, back) => {
         const q = turnX(p, -a, [0, 120, -60]);
-        return add(g([q[0] + s * 16 * fall, q[1], q[2]]), [s * 40 * fall, 40 * min(fall, 0.3) - 560 * fall * fall, 70 * ease(fall / 0.5)]);
+        return add(g([q[0] + s * 16 * fall, q[1], q[2]], back), [
+          s * 40 * fall,
+          40 * min(fall, 0.3) - 560 * fall * fall,
+          70 * ease(fall / 0.5),
+        ]);
       };
     }
-    const m = mapped('finger', at, { tile: 150 });
-    meshes.push(m);
-    fingers[f.i] = dead ? null : m;
+    const m = mapped('finger', at, { tile: 210 });
+    const n = mapped('nail', at, { tile: 120 });
+    const b = mapped('bridge', p => at(p, true), { tile: 210 });
+    meshes.push(m, b, n);
+    fingers[f.i] = dead ? null : n;
     if (!dead) {
-      const c = mapped('cord', at, { tile: 44 });
-      if (f.pull > 0.05) c.glow = 0.95 * f.pull * (0.8 + 0.2 * sin(t * 31 + f.i)) + 0.5 * f.hurt;
-      meshes.push(c);
+      /* Slack it is only one more dark strand. Drawn tight it swells out of its groove, raw and wet, and trembles. */
+      const swell = 1 + f.pull * (0.55 + 0.12 * sin(t * 27 + f.i)) + 0.35 * f.hurt,
+        [c, c2] = [false, true].map(back =>
+          mapped(
+            back ? 'cord-back' : 'cord',
+            p => at([p[0] * swell, p[1] + 5 * f.pull, p[2] + (back ? 0 : 4 * f.pull)], back),
+            { tile: 60 },
+          ),
+        );
+      if (f.pull > 0.05) {
+        const q = {
+          at: [[...at([0, 180, 6]), 46 * f.pull]] as [number, number, number, number][],
+          cold: 0.55 * f.pull,
+          cord: 9,
+        };
+        c.quick = c2.quick = q;
+        b.quick = { ...q, at: [[...at([0, 180, 6]), 0.01]] };
+        m.quick = { ...q, at: [[...at([0, 180, 6]), 0.01]] };
+      }
+      meshes.push(c, c2);
     }
     if (f.collar || f.broke < 1.5) {
       const u = f.collar ? 0 : f.broke;
@@ -115,7 +170,7 @@ export function hand(r: Hold, t: number, h: Held): { meshes: Mesh[]; fingers: (M
                 y = p[0] * sin(a) + (p[1] - 150) * cos(a) + 150;
               return add(at([x, y, p[2]]), [s * 95 * u, 70 * u - 430 * u * u, 60 * u]);
             },
-            { tile: 190, pale: 0.25 },
+            { tile: 170, pale: 0.22 },
           ),
         );
     }
