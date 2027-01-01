@@ -43,7 +43,7 @@ type Break = {
   spin: number;
 };
 const jag = (v: number) => 0.05 * Math.sin(v * 17) + 0.035 * Math.sin(v * 41 + 1.3) + 0.02 * Math.sin(v * 83);
-/** What each ending costs him: a horn, his ribs on one side, and at last half his face. Outside the teeth, so the falling skull still looks as wide as it crushes. */
+/** What each ending costs him: a horn, then his ribs on one side. How he comes down at the end is in Ruin.ts. Outside the teeth, so the falling skull still looks as wide as it crushes. */
 export const BREAKS: Break[][] = [
   [{ key: 'skull', inside: (x, y) => Math.min(-x - 0.74 + jag(y), y - 0.42 + jag(x)), vx: -46, vy: 130, spin: 2.1 }],
   [
@@ -56,7 +56,6 @@ export const BREAKS: Break[][] = [
     },
     { key: 'skull', inside: (x, y) => Math.min(x - 0.95 + jag(y + 1), y - 0.8 + jag(x)), vx: 70, vy: 150, spin: -2.6 },
   ],
-  [{ key: 'skull', inside: (x, y) => -x + jag(y) + 0.02, vx: -38, vy: 120, spin: 1.2 }],
 ];
 export const keyOf = (p: Pose) => (p.piece === 'upper' || p.piece === 'fore' ? p.piece + p.mirror : p.piece);
 /** From the stage to the sculpture's own units. */
@@ -276,11 +275,6 @@ export class Flesh {
         spin: b.spin,
         t: 0,
       });
-      const c = Math.cos(p.angle),
-        s = Math.sin(p.angle),
-        X = ox * p.mirror * p.scale,
-        Y = oy * p.scale;
-      this.spill(p.x + c * X - s * Y, p.y + s * X + c * Y, b.vx, b.vy, 16, 1.5);
     }
   }
   step(dt: number, ground: number) {

@@ -170,14 +170,6 @@ export const SETTINGS: Setting[] = [
   s('dustSize', 'air', 'Particles', 'Particle size', 0.3, 4, 0.05, 1, '×'),
   s('dustRes', 'air', 'Particles', 'Particle resolution', 90, 1080, 6, 360, ' lines'),
   p(
-    'shreds',
-    'air',
-    'Particles',
-    'Pieces instead of sparks',
-    1,
-    'In act 1: what is hit loses pixels of its own picture',
-  ),
-  p(
     'living',
     'air',
     'Air',
