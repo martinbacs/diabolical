@@ -3,7 +3,14 @@
 //   quiet everything behind it steps back while it threatens.
 //   casts the sky lights the ground, and what comes down darkens it (Scene.casts).
 //   near  a blow that missed him by a hair is answered: his armour glints and the dust goes past him.
-// A drawing must never be wider than what it hurts.
+// A drawing must never be wider than what it hurts, and it stops being keen as soon as it can't hurt any more.
+// Nothing harmless looks like a shot: no burning embers in the air where fire is the danger.
+// The standard, measured in the finished picture at 1280x720 with tests/pages/clear.ts (window.clarity and window.creatures on tests/pages/run.html):
+//   clear   2 or more against what is around it. Under 1.5 the eye has to search for it.
+//   lost    at most .3 of its edge may drown.
+//   specks  as low as it goes, about .5: its light and dark should be form, not fine detail. Fine detail is for things that are big or far away.
+//   body    .5 or more: one main shape with a head, and few thin parts.
+// And by eye: filled with black at game size, it can still be told what it is, where its head is and what it is about to do.
 import type { Mesh, Scene } from '../engine/renderer/Deep';
 type V3 = [number, number, number]; const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Nearer than this to the side of a blow counts as a close one. */ export const HAIR = 34;

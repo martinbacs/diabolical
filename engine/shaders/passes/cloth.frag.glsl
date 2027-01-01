@@ -1,5 +1,5 @@
 // The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
-in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst;uniform vec2 uSize;uniform vec3 uRose,uBack;
+in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uBelow,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
 void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend=length(g),far=length(vP-uHero.xy),near=exp(-far*far/3400.);
  float hole=smoothstep(-3.,-15.,m.x),torn=smoothstep(.3,.8,m.w);vec2 e=min(vQ,1.-vQ);float edge=smoothstep(0.,.13,min(e.x,e.y));
  vec2 off=-g*13./(1.+.30*bend)/(uSize*uAt.z);vec4 fl=texture(uFlow,vQ);
@@ -14,6 +14,8 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  // The glow a blow leaves behind, soft and blue, until the current has carried it off.
  c+=vec3(.007,.016,.052)*fl.z*fl.z*back;
  c+=pearl*lit*(1.-torn)+vec3(.0015,.013,.017)*near;
+ // The softer pictures: what nothing stands on steps back, and bright threads give up some of their light.
+ c*=1.-uRest.x*.35*(1.-near)-uRest.y*.15;
  // The ridge: a wall of clear glass. Its flanks throw the light aside, and the one colour that hurts burns in its edge.
  float up=smoothstep(.5,20.,m.x),r=clamp(m.z,0.,1.),face=max(0.,dot(n,normalize(vec3(-uBack.x,.55,-uBack.z)))),turn=1.-n.y;
  float flank=up*smoothstep(.02,.22,turn);c*=1.+1.6*flank;c+=(vec3(.030,.040,.090)*(.25+face*face)+vec3(.20,.24,.38)*pow(key,5.))*flank+uRose*.16*up*up*up;

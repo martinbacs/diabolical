@@ -23,3 +23,4 @@ nav{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;padding:6px 16px
 /* Nothing on the picture while the Saint dies. */
 #hud { transition: opacity .35s; }
 #hud.away { opacity: 0; }
+#cover .levels button[aria-pressed=true]{border-color:#c22534;background:#3a0d14}#cover .levels::before{content:'Picture, a test (O while playing)';flex-basis:100%;text-align:center;color:#b8a89c;font-size:15px}
