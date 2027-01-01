@@ -1,5 +1,5 @@
 // Fire, skulls and burst stone can lean: b.z is their angle.
-// kind 0 coal, 1 bolt, 2 floor warning, 3 beam, 4 fire, 5 brackets, 6 burst stone, 7 his cold fire. A: kind,x,y,r  B: a,b,c,seed
+// kind 0 coal, 1 bolt, 2 floor warning, 3 beam, 4 fire, 5 brackets, 6 burst stone, 7 his cold fire, 8 one flame of his chain. A: kind,x,y,r  B: a,b,c,seed
 layout(location = 0) in vec4 A;
 layout(location = 1) in vec4 B;
 uniform vec4 uView;
@@ -21,6 +21,9 @@ void main() {
   } else if (k == 7) {
     lo = c - r * 2.1;
     hi = c + r * 2.1;
+  } else if (k == 8) {
+    lo = c - r * 3.6;
+    hi = c + r * 3.6;
   } else if (k == 1) {
     lo = c - r * 6.0;
     hi = c + r * 6.0;

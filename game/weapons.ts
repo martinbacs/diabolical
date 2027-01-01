@@ -14,6 +14,8 @@ export interface Weapon {
   life?: number;
   /** How far beside a target a shot still counts, at first and at the end of its life. */
   wide?: [number, number];
+  /** How many times its power it has grown to at the end of its life. */
+  ripe?: number;
   /** It bursts: how far, and what that does to whatever stands beside the target. */
   blast?: [number, number];
   /** How fast it turns after a target, radians a second. */
@@ -47,17 +49,18 @@ export const WEAPONS: Record<Gun, Weapon> = {
     sound: 'scatter',
     hush: 0.7,
   },
-  /** Brutal, and only close by: 12 a second within 105. */
+  /** A chain of single flames, small at the gun and tall at the end. Each keeps the way it left, so the chain bends after him like a whip when he swings the aim. The most of all over time, within 140; its last flames burn a little hotter and reach widest, but they arrive more than half a second after he aimed. */
   flame: {
     id: 'flame',
     name: 'Flamethrower',
-    gap: 0.08,
-    speed: 300,
+    gap: 5 / 60,
+    speed: 225,
     power: 1,
-    life: 0.35,
-    wide: [1, 10],
+    life: 0.62,
+    wide: [2, 12],
+    ripe: 1.2,
     sound: 'flame',
-    every: 0.12,
+    every: 0.16,
   },
   /** A little slower, and it hurts: the hardest single blow there is, 10 a second, and it bursts. For what is big and slow. */
   missile: {
@@ -131,6 +134,8 @@ export interface Shot {
   power?: number;
   /** how far beside a target it still counts */
   wide?: number;
+  /** the how manieth he fired: what is drawn by it stays the same as long as the shot lives */
+  n?: number;
   /** how much it turned in this step, radians */
   turned?: number;
   /** what it is after */
@@ -145,6 +150,16 @@ export const loosen = (s: Shot) => {
   if (s.tight) s.power! /= s.tight;
   s.tight = undefined;
 };
+/** Once a step, after its age has been added to: what widens and burns hotter on its way does so, and what has lived its life goes out. */
+export function ripen(s: Shot, dt: number) {
+  const g = s.gun;
+  if (!g) return;
+  const u = Math.min(1, s.t / (g.life ?? 1)),
+    was = Math.max(0, u - dt / (g.life ?? 1));
+  if (g.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * u;
+  if (g.ripe) s.power = ((s.power ?? 1) * (1 + (g.ripe - 1) * u)) / (1 + (g.ripe - 1) * was);
+  if (g.life && s.t > g.life) s.dead = s.burst = true;
+}
 /** Once a step for every shot in the air. A seeker looks for what lies ahead of it, the nearer the better, and stays with it. When that is gone, or was never settled, it flies straight on. prey: what can be hurt now. */
 export function seek(s: Shot, prey: readonly (readonly number[])[], dt: number) {
   if (s.tight && s.t >= s.gun!.tight![0]) loosen(s);

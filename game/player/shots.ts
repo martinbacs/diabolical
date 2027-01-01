@@ -4,7 +4,7 @@ import type { Arsenal } from '../Arsenal';
 import type { Marks } from '../Marks';
 import type { Limbs, V } from './Limbs';
 import type { Hero } from './Hero';
-const { sin, cos, PI, hypot, min, max } = Math;
+const { sin, cos, atan2, PI, hypot, min, max } = Math;
 const DARK = 1,
   BONE = 3,
   TEAL = 5,
@@ -48,25 +48,56 @@ function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number,
   }
   r.part(at(-8.5, 0, 51), 1.9 * k, at(-13 - 7 * f, 0, 50), 0.3, LIGHT, 0, 1);
 }
-/** Cold fire: a jet of puffs that swell as they go out, close enough together to be one flame. Call it first, so that enemy fire is drawn over it. */
+/** His flames: a chain of single ones, small at the gun and tall where it ends. Each stands by itself, streams behind at first and then up. Call it first, so that enemy fire is drawn over it. */
 export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) {
+  for (const s of shots) {
+    if (s.gun?.id !== 'flame' || s.t <= 0) continue;
+    const u = min(1, s.t / s.gun.life!),
+      L = hypot(s.vx, s.vy) || 1,
+      free = 1 - (1 - u) ** 2, // how much it has come to rest and burns straight up
+      a = atan2((s.vx / L) * (0.95 - 0.7 * free), 0.25 + 0.75 * free),
+      r = 3.2 + 5.6 * u ** 0.8;
+    m.lick(ox + s.x, G + s.y - 2 * u, r, a, u, ((s.n ?? 0) * 0.618) % 1);
+  }
+}
+/** The light of his flames. It follows the two halves of the chain slowly, so that it swings along with them and never blinks as one flame goes out and the next one comes. */
+export type Blaze = [number, number, number][];
+/** For each half: x, y from him, and how much of it burns. Plain numbers, because worlds are copied. */
+export const blaze = (): Blaze => [
+  [0, 0, 0],
+  [0, 0, 0],
+];
+export function glow(halves: Blaze, shots: Shot[], x: number, y: number, dt: number) {
+  const sum = [
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
   for (const s of shots)
-    if (s.gun?.id === 'flame')
-      for (let i = 2; i >= 0; i--) {
-        const back = (i * s.gun.gap) / 3,
-          t = s.t - back,
-          u = min(1, t / s.gun.life!);
-        if (t >= 0)
-          m.cold(
-            ox + s.x - s.vx * back,
-            G + s.y - s.vy * back + 5 * u * u,
-            5 + 9 * u,
-            s.vx,
-            s.vy,
-            u,
-            s.x * 0.013 + s.y * 0.017 - s.t * 4 + i * 0.37,
-          );
+    if (s.gun?.id === 'flame' && !s.dead) {
+      const u = min(1, s.t / s.gun.life!);
+      // each counts for nothing as it comes and as it goes
+      for (const [i, w] of [max(0, sin(PI * min(1, u / 0.6))), u < 0.4 ? 0 : sin((PI * (u - 0.4)) / 0.6)].entries()) {
+        sum[i][0] += (s.x - x) * w;
+        sum[i][1] += (s.y - y) * w;
+        sum[i][2] += w;
       }
+    }
+  halves.forEach((h, i) => {
+    const [X, Y, n] = sum[i],
+      k = min(1, dt * 7);
+    if (n > 0.05) {
+      const go = h[2] < 0.03 ? 1 : min(1, dt * 12);
+      h[0] += (X / n - h[0]) * go;
+      h[1] += (Y / n - h[1]) * go;
+    }
+    h[2] += (min(1, n / 2) - h[2]) * k;
+  });
+}
+/** x, y, reach, strength, haze of its lights. */
+export function blazeLights(halves: Blaze, x: number, y: number): [number, number, number, number, number][] {
+  return halves.flatMap(([a, b, k], i) =>
+    k < 0.03 ? [] : [[x + a, y + b, 62 + 26 * i, (1 + 0.5 * i) * k, (0.1 + 0.08 * i) * k]],
+  );
 }
 /** What sits at the mouth of the gun shows which weapon it is, before it is fired. */
 export function drawLoaded(r: Limbs, w: Weapon, m: V, x: number, y: number, t: number) {
@@ -109,7 +140,7 @@ export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: 
   } else if (what === 'flame') {
     r.part(p(-7, -3), 2.6, p(0, -2), 2, DARK);
     r.part(p(0, -2), 1.5, p(5, 0), 1.7, BONE);
-    m.cold(x + 8, h + 5, 6, 1, 2.2, 0.35, 0.3);
+    m.lick(x + 8, h + 3, 4, 0.25, 0.6, 0.3);
   } else if (what === 'fan') {
     r.part(p(-9, -4), 1.7, p(-1, -1), 2.2, DARK);
     for (const d of [-1, 0, 1]) {
@@ -202,7 +233,10 @@ export function shotLights(h: Hero): [number, number, number, number, number][] 
   return [[h.x + cos(a) * h.dir * far, h.y + 24 + sin(a) * far, 84, 1.05 * h.heat, 0.11 * h.heat]];
 }
 /** The lights of all that, the strongest first: x, y, reach, strength, haze. */
-export function kitLights(k: Arsenal, h: { x: number; y: number }): [number, number, number, number, number][] {
+export function kitLights(
+  k: Arsenal,
+  h: { x: number; y: number; blaze?: Blaze },
+): [number, number, number, number, number][] {
   const o: [number, number, number, number, number][] = [];
   if (k.bomb !== null) {
     const n = nukeLook(k.bomb);
@@ -213,6 +247,7 @@ export function kitLights(k: Arsenal, h: { x: number; y: number }): [number, num
     );
   }
   for (const b of k.bursts) o.push([b.x, b.y, 110, 3.6 * (1 - b.t / 0.32), 0.4]);
+  if (h.blaze) o.push(...blazeLights(h.blaze, h.x, h.y));
   const d = [...k.drops].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
   if (d) o.push([d.x, d.y + 16, 58, 1.9, 0.35]);
   return o;

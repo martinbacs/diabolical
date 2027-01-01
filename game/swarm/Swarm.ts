@@ -1,7 +1,7 @@
 // Under the cloth, as a World: seen from above, he runs in every direction. Moves him and the camera, and draws; the rules of the horde are in Horde.ts, the cloth in Cloth.ts.
 import { Arsenal, type Field, type Thing } from '../Arsenal';
-import { GUNS, loosen, NUKE, seek, type Shot as Pulse } from '../weapons';
-import { bombLook, drawKit, kitLights } from '../player/shots';
+import { GUNS, loosen, NUKE, ripen, seek, type Shot as Pulse } from '../weapons';
+import { bombLook, blaze, blazeLights, drawKit, glow, kitLights } from '../player/shots';
 import type { World } from '../../engine/core/Stage';
 import type { Look } from '../../engine/renderer/settings';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
@@ -1029,10 +1029,7 @@ export class Swarm implements World {
       h.shots.forEach(loosen); // small things come from everywhere here: each shot of a cone must fell one, however near
       h.shots.forEach((s, i) => {
         const v = hypot(s.vx, s.vy) * 1.15,
-          b =
-            a +
-            atan2(sin(turn[i] - mid), cos(turn[i] - mid)) +
-            (s.gun?.id === 'flame' ? 0.08 * sin(this.time * 31) : 0),
+          b = a + atan2(sin(turn[i] - mid), cos(turn[i] - mid)),
           g = clamp(s.y - h.y, 8, 40);
         this.shots.push({
           ...s,
@@ -1125,8 +1122,10 @@ export class Swarm implements World {
     for (const b of this.horde.bolts) put(b.x, b.z, b.vx * 0.6, b.vz * 0.6, 9);
     return [...this.stirs, ...o].slice(0, 32);
   }
+  private blaze = blaze();
   private fly(dt: number) {
     const prey = this.hero.prey;
+    glow(this.blaze, this.shots, this.x, this.z, dt);
     this.shots = this.shots.filter(s => !s.dead);
     for (const s of this.shots) {
       const g = s.gun as (Pulse['gun'] & object) | undefined,
@@ -1149,8 +1148,7 @@ export class Swarm implements World {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       q.high += (TARGET - q.high) * min(1, dt * 9);
-      if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1));
-      if (g?.life && s.t > g.life) s.dead = s.burst = true;
+      ripen(s, dt);
     }
     this.shots = this.shots.filter(s => !(s.dead && s.burst) && abs(s.x - this.x) < 320 && abs(s.y - this.z) < 260);
   }
@@ -1686,6 +1684,8 @@ export class Swarm implements World {
       };
     put(h.dir * 8, h.y + 34, 60, 90, ice, 2.6 + 0.35 * h.heat, 0.05);
     put(-40, h.y + 90, 50, 200, lin('#b8a8ff'), 1.5, 0.02);
+    for (const [x, y, range, k, air] of blazeLights(this.blaze, this.x, this.z))
+      put(...flat(x, y, 18), 46, range, ice, k, air * 0.4);
     for (const [x, y, range, k, air] of kitLights(kit, h)) put(x, y, 60, range, ice, k, air * 0.4);
     const d = this.limbs.data;
     for (let i = 0; i < this.limbs.n * 12; i += 4) {

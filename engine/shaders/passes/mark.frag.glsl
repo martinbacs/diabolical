@@ -106,6 +106,46 @@ void paint() {
     if (f.a <= 0.0) discard;
     return;
   }
+  if (k == 8) {
+    // One flame of his chain: a ball of cold fire that grows a tongue on its way, then tears loose from below and is gone.
+    fire = vec3(0.04, 0.46, 0.68);
+    warm = vec3(0.14, 0.92, 1.12);
+    core = vec3(0.8, 1.05, 1.1);
+    float g = cos(b.x),
+      q = sin(b.x),
+      age = b.y,
+      tall = smoothstep(0.08, 0.75, age),
+      gone = smoothstep(0.84, 1.0, age);
+    vec2 d = mat2(g, q, -q, g) * (p - c) / r;
+    float up = max(0.0, d.y),
+      high = 1.0 + 2.1 * tall,
+      y = up / high,
+      side = s > 0.5 ? 1.0 : -1.0;
+    // the whole flame sways, the tip most; finer licks eat into its sides
+    d.x += (vn(vec2(d.y * 0.6 - T * 2.4, s * 23.0)) - 0.5) * 1.25 * up * tall / (1.0 + 0.3 * up);
+    d.x += (vn(vec2(d.y * 1.9 - T * 4.4, s * 41.0 + 5.0)) - 0.5) * 0.6 * tall * smoothstep(-0.6, 0.8, d.y);
+    float n = fbm(vec2(d.x * 1.7 + s * 31.0, d.y * 0.8 - T * 3.0 + s * 17.0)),
+      w = d.y > 0.0 ? pow(max(0.0, 1.0 - y), 1.15) : sqrt(max(0.0, 1.0 - d.y * d.y)),
+      h = (1.0 - abs(d.x) / max(w, 0.04)) * min(1.0, w * 1.6) - step(w, 0.0);
+    // two smaller tongues beside the big one, each with a height of its own that comes and goes
+    for (int i = 0; i < 2; i++) {
+      float j = i == 0 ? side : -side,
+        top = (i == 0 ? 1.7 : 1.05) * (0.75 + 0.5 * vn(vec2(T * 1.7 + j * 3.0, s * 7.0))) * tall,
+        x = d.x - j * (0.62 + 0.16 * up);
+      if (up < top && d.y > -0.45) h = max(h, (1.0 - abs(x) / (0.44 * max(0.05, 1.0 - up / max(top, 0.05)))) * 0.7);
+    }
+    h = mix(1.0 - length(d * vec2(1.0, 0.85)), h, smoothstep(0.0, 0.45, tall));
+    h = h * mix(1.5, 1.12, tall) + 0.1;
+    h += (n - 0.5) * (0.25 + 0.95 * tall * smoothstep(-0.7, 1.2, d.y));
+    h -= sinew(vec2(d.x * 1.25 + s * 9.0, d.y * 0.55 - T * 2.2)) * 0.6 * tall * smoothstep(-0.7, 0.6, d.y);
+    // white only in its seat
+    h = min(h, mix(1.3, 1.24 - 0.55 * smoothstep(0.0, 0.75, y), tall));
+    h -= gone * (1.5 - 0.42 * d.y + 0.5 * n);
+    vec4 f = ramp(h);
+    o = vec4(f.rgb * f.a, f.a);
+    if (f.a <= 0.0) discard;
+    return;
+  }
   if (k == 1) {
     // a spat bolt: a torn comet, hottest at the lip, its tail splitting as it burns out
     vec2 d = rot(b.x) * (p - c) / r;
