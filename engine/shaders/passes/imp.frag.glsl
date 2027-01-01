@@ -16,7 +16,7 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  if(k==4){float d=length(q*vec2(.55,1.6));o=vec4(mix(vec3(.9,.92,1.),uRose,hot)*smoothstep(1.5,.2,d)*B.x,0.);return;}
  if(k==3){float d=ell(q,vec2(7.,2.9)),e=ell(q-vec2(2.,0.),vec2(3.6,1.5));vec3 c=uRose*exp(-max(d,0.)*.6)*.5;c=mix(c,uRose*1.9,clamp(.5-d/px,0.,1.));c=mix(c,vec3(1.,.9,.93)*1.6,clamp(.5-e/px,0.,1.));float s=clamp(.5-d/px,0.,1.);o=vec4(c*smoothstep(7.,3.5,abs(q.y))*smoothstep(11.,7.,abs(q.x)),s);return;}
  if(k>=9){// What the field makes of itself. A body nobody can see, and the field's own points hung on it. B: where it is in its drift, how far it strikes, how much of it is there, light of a hit. C: which way it looks, how hot, how far it has fallen apart.
-  bool few=k==9||k==13;float Z=few?56.:104.,g=px*(k==9?1.3:k==10?1.5:few?2.35:2.7),high=k==9?30.:k==10?78.:few?38.:72.,n=B.y<=0.?floor(fract(run)*8.):B.y<.999?8.+floor(B.y*4.):12.+mod(floor(run*8.),4.);vec2 P=p,c=floor(vec2(P.x/g+.5*mod(floor(P.y/g),2.),P.y/g));vec2 mid=vec2((c.x+.5-.5*mod(c.y,2.))*g,(c.y+.5)*g);
+  bool few=k==9||k==13;float Z=k==14?84.:few?56.:104.,g=px*(k==14?1.:k==9?1.3:k==10?1.5:few?2.35:2.7),high=k==14?42.:k==9?30.:k==10?78.:few?38.:72.,n=B.y<=0.?floor(fract(run)*8.):B.y<.999?8.+floor(B.y*4.):12.+mod(floor(run*8.),4.);vec2 P=p,c=floor(vec2(P.x/g+.5*mod(floor(P.y/g),2.),P.y/g));vec2 mid=vec2((c.x+.5-.5*mod(c.y,2.))*g,(c.y+.5)*g);
   float h=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453),hc=fract(sin(c.x*91.7)*43758.5453),fall=C.z*C.z*high*(.7+1.1*hc),front=rise*1.35-.18*h;
   #define AT(v) ((vec2(mod(n,4.)+float((k-9)&1)*4.,floor(n*.25)+float((k-9)>>1)*4.)+vec2(((v).x*C.x+Z*.5)/Z,1.-((v).y+Z*.13)/Z))*vec2(.125,1./12.))
   #define IN(v) (abs((v).x)<Z*.49&&(v).y>-Z*.12&&(v).y<Z*.86)
@@ -27,6 +27,15 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
   if(k==10&&part==1.){float w=fract(sin(dot(c+vec2(0.,-floor(uT*5.+h*.3)),vec2(39.34,11.13)))*24634.63);// The field's points go on drifting up inside it.
    pc+=vec3(.55,.62,.9)*smoothstep(.955,.99,w)*.9;R=max(R,.8*step(.96,w));}
   if(k==9&&part!=3.)pc*=C.w*mix(.22,1.15,smoothstep(.05,.75,up));
+  if(k==14){// The hunter: black as glass. The field's points run along its nerves, and rose is what it opens. Four looks at every cell, or the thin light along its edges breaks into crumbs.
+   float sum=0.,on=0.;for(int i=0;i<4;i++){vec2 e=m+(vec2(float(i&1),float(i>>1))-.5)*g*.55;vec4 u=IN(e)?textureLod(uDots,AT(e),0.):vec4(0.);if(u.a>.5){sum+=u.r;on+=1.;if(t.a<.5)t=u;}}l=sum/max(on,1.);t.a=step(1.5,on);part=floor(t.g*4.+.5);
+   solid=t.a*step(h*.25,front)*(1.-smoothstep(0.,.25,C.z));c0=vec3(.0030,.0016,.0016);R=1.1;lit=step(.5,t.a)*there;
+   // Its light is the mouth's own: dried blood in the dark of it, rust along the edge that looks up. Only the edge is clear, the rest is nearly nothing.
+   vec3 blood=vec3(.085,.018,.016),rust=vec3(.52,.225,.135);float own=.82+.36*fract(C.w*7.3);vec2 over=m+vec2(-.3*C.x,1.)*g;float edge=1.-step(.5,textureLod(uDots,AT(over),0.).a);
+   pc=blood*(.06+.9*floor(pow(l,1.6)*6.+.5)/6.)+rust*.42*smoothstep(.74,1.,l);if(part==1.)pc=max(pc,rust*edge*(.30+.55*l))*own*(1.+.9*smoothstep(.72,.96,fract(t.b*2.2-run*1.5)));
+   // Before it goes, the edge turns to the colour of what will hurt; then the blade and the wound have it alone. Afterwards the wound still glimmers, and that is where to shoot.
+   float wound=max(hot,.34*step(.5,B.y));if(part==1.&&B.y<.5)pc=mix(pc,uRose*1.25*(edge*.8+l*.35),hot*.8);if(part==3.)pc=mix(pc*.9+rust*.12,uRose*(1.1+1.3*l),hot);if(part==4.)pc=mix(uRose*2.4,vec3(1.,.72,.78)*2.2,step(.62,fract(h*5.+uT*3.))*hot)*wound;
+  }
   // What is still on its way climbs out of the ground towards its place.
   if(there<.5&&rise>.01&&C.z<.01){float w=fract(sin(dot(vec2(c.x,c.y-floor(uT*22.)),vec2(39.34,11.13)))*24634.63);lit=step(.80,w)*step(.5,t.a)*step(up,front+.5);pc=vec3(.55,.58,.72)*.35;R=.6;}
   pc+=vec3(.8,.9,1.)*B.w*.8*step(.5,t.a);float a=lit*clamp(R+.5-d,0.,1.)*(1.-.6*C.z);o=vec4(c0*solid*.93*(1.-a)+pc*a,max(solid*.93,a));if(o.a<.01)discard;return;}

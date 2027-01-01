@@ -54,11 +54,38 @@ vec2 tongue(vec3 p){float t=W(),a=uPose.y,g=.30+.62*a;vec3 J=vec3(-9.,30.+sin(t)
 vec2 singer(vec3 p){float t=W(),a=uPose.y,y=clamp(p.y/26.,0.,1.);vec3 q=p-vec3(sin(p.y*.12-t)*1.6,3.+sin(t)*1.2+a*2.,sin(p.y*.1+t)*1.2);float y1=clamp(q.y/24.,0.,1.),an=atan(q.z,q.x),r=mix(6.5+3.*a,5.,y1)+(3.5+4.*a)*exp(-y1*7.)+(1.5+4.5*a)*smoothstep(.35,.75,y1)*smoothstep(1.,.75,y1)+.5*sin(an*8.)*(1.-y1);float b=max((length(q.xz)-r)*.6,max(-q.y,q.y-24.));
  vec3 H=vec3(1.5,25.+a*2.,0.);b=smin(b,ell(q-H,vec3(6.2,7.6+a*1.5,5.8)),2.5);b=smin(b,cap(q,H+vec3(-2.,5.,0.),H+vec3(-5.,11.,0.),2.6,.2),2.);vec3 u=q-vec3(0.,1.5,0.);u.xz=u.xz;float in1=max((length(q.xz)-r+1.8)*.6,q.y-4.);b=smax(b,-in1,.5);
  vec3 f=q-H,m=vec3(f.xy,abs(f.z));float mo=ell(f-vec3(5.,-1.5-a,0.),vec3(3.2,2.6+a*4.,2.+a*1.6)),ey=ell(m-vec3(4.6,4.,2.6),vec3(2.,.7,1.5));b=smax(b,-mo,.4);b=smax(b,-ey,.3);vec2 o1=vec2(b,mo<.7||ey<.4||in1<.3?2.:1.);return o1;}
-vec2 map(vec3 p){if(uWho==4){return singer(p);}vec2 r=uWho==0?crawler(p):uWho==1?reaper(p):uWho==2?master(p):tongue(p);r.x=max(r.x,-p.y-.5);return r;}
+// The hunter in the mouth: shoulders higher than its back, a smooth head without a face hanging between them, and arms with a joint too many that end as blades. Only when it rears do throat and chest come apart, and what burns in there is the only colour on it.
+float PH=0.;void limb(inout vec2 o1,vec3 p,vec3 a,vec3 m,vec3 b,float r0,float r1,float r2,float u,float v){for(int i=0;i<4;i++){float f=float(i)*.25,g=f+.25;vec3 A=bez(a,m,b,f),B=bez(a,m,b,g),d=B-A;float h=clamp(dot(p-A,d)/dot(d,d),0.,1.),w=f+h*.25,R=mix(mix(r0,r1,w),mix(r1,r2,w),w);float e=length(p-A-d*h)-R;if(e<o1.x){o1=vec2(e,1.);PH=mix(u,v,w);}}}
+vec2 hunter(vec3 P){float t=W(),a=uPose.y,co=smoothstep(0.,.42,a)*(1.-smoothstep(.55,.9,a)),hit=smoothstep(.55,.95,a),le=-.20*co+.62*hit,cl=cos(le),sl=sin(le);vec3 H=vec3(-13.-4.*co+2.*hit,25.-6.*co+1.*hit+sin(t*2.)*.5,0.);
+ #define AT(v) (H+vec3(cl*(v).x-sl*(v).y,sl*(v).x+cl*(v).y,(v).z))
+ vec3 q=P-H;q.xy=mat2(cl,-sl,sl,cl)*q.xy;
+ // Hips, a waist one could close a hand around, and a deep chest under high shoulders.
+ float b=ell(q,vec3(5.5,4.4,4.2));b=smin(b,cap(q,vec3(1.,1.,0.),vec3(11.,7.,0.),2.8,3.2),3.);vec3 c=q-vec3(20.,11.,0.);c.xy=mat2(.86,-.50,.50,.86)*c.xy;b=smin(b,ell(c,vec3(10.5,7.8,5.8)),4.);b=smin(b,ell(vec3(q.xy,abs(q.z))-vec3(19.,17.,5.6),vec3(6.2,4.8,3.8)),3.);
+ // Ribs under the skin.
+ b+=.38*sin(c.x*1.9+c.y*.35)*smoothstep(3.,-3.,c.y)*smoothstep(8.,2.,abs(c.x));
+ // Long splinters out of its shoulders and spine.
+ for(int i=0;i<3;i++){float f=float(i),s=i%2==0?1.:-1.;vec3 r=vec3(15.-f*4.6,17.-f*4.2,s*(2.4-f*.3));b=smin(b,cap(q,r,r+vec3(-13.+f*1.1,11.5-f*1.5,s*(3.-f*.4)),2.3-.2*f,.25),.9);}
+ // The slit, from throat to belly, and what burns behind it.
+ vec3 g=q-vec3(25.,7.,0.);g.xy=mat2(.80,-.60,.60,.80)*g.xy;float w=4.6*hit,gap=1e3;if(hit>.03){gap=max(abs(g.z)-w*sqrt(max(0.,1.-g.y*g.y/150.)),-g.x-5.);b=smax(b,-gap,.6);}vec2 o1=vec2(b,1.);PH=.5+q.x*.012;
+ if(hit>.03){o1=pick(o1,vec2(ell(g-vec3(-2.5,0.,0.),vec3(3.4,10.5,w+.6)),4.));for(int i=0;i<10;i++){float s=i%2==0?1.:-1.,y=8.-float(i/2)*4.;vec3 r=vec3(1.5,y+s*.7,s*(w*sqrt(max(0.,1.-y*y/150.))+1.)),e=r+vec3(3.6,-1.2,-s*w*.75);o1=pick(o1,vec2(min(cap(g,r-vec3(2.5,0.,0.),r+vec3(2.6,0.,s*.6),1.3,1.),cap(g,r+vec3(2.6,0.,s*.6),e,1.,.06)),1.));}}
+ // The head: a long smooth shell, drawn out behind and sharp in front, low between the shoulders.
+ vec3 n0=vec3(26.,15.,0.),n2=mix(vec3(42.,13.+sin(t)*.7,sin(t)*1.2),vec3(33.,24.,0.),hit);n2.y-=2.*co;limb(o1,q,n0,mix(vec3(35.,20.,0.),vec3(27.,22.,0.),hit),n2,3.4,2.1,2.,.7,.95);
+ for(int i=0;i<2;i++){float s=i==0?1.:-1.;vec3 m=n2+vec3(-1.,1.,0.);float z=s*(1.3+2.6*hit);vec3 f=mix(vec3(11.,-13.,z*.15),vec3(12.,-15.,z*1.9),hit),k=mix(vec3(-13.,15.5,z*2.6),vec3(-6.,17.,z*2.5),hit);limb(o1,q,m+f,m+mix(vec3(5.5,2.5,z),vec3(8.5,-.5,z),hit),m+vec3(-3.,3.,z),.05,2.9,2.9,1.,1.);limb(o1,q,m+vec3(-3.,3.,z),m+mix(vec3(-10.5,4.5,z*1.9),vec3(-8.5,7.,z*1.7),hit),m+k,2.9,1.9,.05,1.,1.);}
+ if(hit>.03)o1=pick(o1,vec2(ell(q-n2-vec3(3.,1.5,0.),vec3(5.5,1.9,.5+2.*hit)),4.));
+ for(int i=0;i<4;i++){bool fr=i<2;float s=i%2==0?1.:-1.,ph=t+(i==0||i==3?0.:3.1416),st=sin(ph),up=max(0.,cos(ph));
+  if(fr){vec3 j0=AT(vec3(19.,16.,s*6.5)),j1=mix(vec3(17.+st*4.-4.*co,32.+up*2.-6.*co,s*14.),j0+vec3(3.,10.,s*12.),hit),j2=mix(vec3(6.+st*6.-5.*co,20.+up*4.-3.*co,s*15.),j1+vec3(11.,7.,s*2.),hit),j3=mix(vec3(19.+st*10.-4.*co,up*6.,s*12.),j2+vec3(15.,-19.,-s*9.),hit);
+   limb(o1,P,j0,mix(j0,j1,.5)+vec3(1.5,3.,s*1.),j1,3.9,3.5,1.7,.6,.42);limb(o1,P,j1,mix(j1,j2,.45)+vec3(-1.5,2.5,0.),j2,2.1,2.7,1.2,.42,.22);o1=pick(o1,vec2(cap(P,j1,j1+vec3(4.,5.,s*1.5),1.2,.06),1.));
+   limb(o1,P,j2,mix(j2,j3,.4)+mix(vec3(-3.,-1.,0.),vec3(7.,4.,0.),hit),j3,1.5,2.5,.05,.22,0.);if(hit>.5&&o1.y==1.&&PH<.17)o1.y=3.;}
+  else{vec3 j0=AT(vec3(0.,0.,s*3.)),j1=vec3(-5.+st*4.-4.*co+3.*hit,17.+up*2.-2.*co+1.*hit,s*8.),j2=vec3(-21.+st*6.-1.*co,12.+up*4.,s*8.5),j3=vec3(-14.+st*8.,up*4.,s*9.5);limb(o1,P,j0,mix(j0,j1,.5)+vec3(1.5,2.,s*1.),j1,3.8,3.8,1.6,.5,.35);limb(o1,P,j1,mix(j1,j2,.4)+vec3(0.,2.,0.),j2,1.7,2.1,.9,.35,.18);limb(o1,P,j2,mix(j2,j3,.5)+vec3(-1.5,0.,0.),j3,1.3,1.5,.2,.18,0.);o1=pick(o1,vec2(cap(P,j2,j2+vec3(-5.,3.,0.),1.,.06),1.));}}
+ return o1;}
+#undef AT
+vec2 map(vec3 p){if(uWho==5){vec2 h=hunter(p);h.x=max(h.x,-p.y-.5);return h;}if(uWho==4){return singer(p);}vec2 r=uWho==0?crawler(p):uWho==1?reaper(p):uWho==2?master(p):tongue(p);r.x=max(r.x,-p.y-.5);return r;}
 vec3 nor(vec3 p){vec2 e=vec2(.08,0.);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
-void main(){float Z=uWho==0||uWho==4?56.:104.;vec3 v=normalize(vec3(.80,.50,.58)),rt=normalize(cross(vec3(0,1,0),v)),up=cross(v,rt);vec2 s=(gl_FragCoord.xy-uAt)/uCell.x*Z+vec2(-Z*.5,-Z*.13);vec3 ro=rt*s.x+up*s.y+v*90.,p;float t=0.;vec2 h;bool on=false;for(int i=0;i<150;i++){p=ro-v*t;h=map(p);if(h.x<.03){on=true;break;}t+=h.x*.7;if(t>190.)break;}if(!on){o=vec4(0.);return;}
+void main(){float Z=uWho==5?84.:uWho==0||uWho==4?56.:104.;vec3 v=normalize(uWho==5?vec3(.58,.42,.70):vec3(.80,.50,.58)),rt=normalize(cross(vec3(0,1,0),v)),up=cross(v,rt);vec2 s=(gl_FragCoord.xy-uAt)/uCell.x*Z+vec2(-Z*.5,-Z*.13);vec3 ro=rt*s.x+up*s.y+v*90.,p;float t=0.;vec2 h;bool on=false;for(int i=0;i<150;i++){p=ro-v*t;h=map(p);if(h.x<.03){on=true;break;}t+=h.x*.7;if(t>190.)break;}if(!on){o=vec4(0.);return;}
  // R how bright a dot here would be, G which part, B how much it turns away, A there is something
  vec3 n=nor(p),key=normalize(rt*-.4+vec3(0,1.,0)+v*.5);float ao=1.;for(int i=1;i<6;i++){float d=float(i)*1.2*(Z/56.);ao-=(d-map(p+n*d).x)*.13/float(i)/(Z/56.);}float f=max(0.,dot(n,v)),l=(.25+.75*max(0.,dot(n,key)))*clamp(ao,0.,1.)+.9*pow(1.-f,2.2);
+ if(uWho==5){// Black glass: nothing but the edge the light catches, one hard glint, and a line of nerves down the middle of every limb.
+  map(p);float run=PH,rim=pow(1.-f,1.55)*smoothstep(-.5,.7,dot(n,normalize(vec3(0,1,0)-rt*.25))),gl=pow(max(0.,dot(reflect(-key,n),v)),22.);float part=h.y;float far=smoothstep(9.,-9.,p.z);o=vec4(clamp((rim*1.7+gl*1.1+.17*pow(max(0.,dot(n,key)),1.5))*mix(1.05,.6,far)*mix(.4,1.,clamp(ao,0.,1.)),0.,1.),part/4.,run,1.);return;}
  if(uWho==1){// Half see-through: the skin only shows where it turns away from us, and behind it is the rest.
   float skin=.12+.95*pow(1.-f,1.5)+.12*max(0.,dot(n,key)),part=h.y;if(part>2.5)skin=.45+.55*pow(1.-f,1.2);else{float q=t;for(int i=0;i<60;i++){vec3 e=ro-v*q;vec2 g=inside(e-O);if(g.x<.08){if(g.y>1.5){part=g.y;skin=1.;}else skin+=.36;break;}q+=max(.1,g.x*.8);if(q>t+34.)break;}
    vec3 c=heart()+O;c-=ro;c-=v*dot(c,v);float w=length(c);skin+=.8*exp(-w*.42);}o=vec4(clamp(skin,0.,1.),part/4.,f,1.);return;}
