@@ -125,7 +125,7 @@ export class Spider {
   private feint(dt: number) { const k = min(1, this.t / FEINT.out), q = 1 - (1 - k) ** 2, x = this.from[0] + (this.to[0] - this.from[0]) * q, z = this.from[1] + (this.to[1] - this.from[1]) * q; this.vx = (x - this.x) / dt; this.vz = (z - this.z) / dt; this.x = x; this.z = z; if (this.t > FEINT.out + FEINT.holds) this.prowl(.55); }
   /** One of its young comes down a strand he has cut, and ties it. When all is whole it looks for the next one. */
   private mend(y: Young, dt: number, to: (vx: number, vz: number, q: number) => void, turn: (a: number, q: number) => void) { const h = this.harp; if (!h) return; if (h.rays[y.on!].cut === null) { const n = h.rays.findIndex((r, i) => r.cut !== null && !this.young.some(q => q !== y && q.on === i)); if (n < 0) { to(0, 0, 9); return; } y.on = n; }
-    const [x, z] = h.knot(y.on!), X = x - y.x, Z = z - y.z, d = hypot(X, Z) || 1; turn(atan2(X, Z), 10); if (d > 5) { to(X / d * KNOT.walks, Z / d * KNOT.walks, 9); return; } to(0, 0, 14); if (h.tie(y.on!, dt)) this.say('harpTied', x, z); }
+    const [x, z] = h.knot(y.on!), X = x - y.x, Z = z - y.z, d = hypot(X, Z) || 1; turn(atan2(X, Z), 10); if (d > 5) { to(X / d * KNOT.walks, Z / d * KNOT.walks, 9); return; } to(0, 0, 14); if (h.rays[y.on!].cut !== null && !h.rays[y.on!].tied) this.say('harpTying', x, z); if (h.tie(y.on!, dt)) this.say('harpTied', x, z); }
   climb() { this.played = true; this.go('play'); this.beats = -DANCE.climbs; this.harp = null; this.dances++; this.say('spiderClimb'); }
   /** It hangs over the far edge of what he sees and plucks. The music leads; without any it counts for itself. */
   private play(dt: number, p: Prey) {
