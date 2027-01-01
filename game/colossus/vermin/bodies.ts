@@ -4,7 +4,7 @@ import type { Mesh } from '../../../engine/renderer/Deep';
 import type { Foe } from '../../enemies/Brood';
 import type { Spot, V3 } from '../space';
 import { LEVELS, clamp, ease, type Level } from '../../combat';
-import { CANTOR, GLUTTON, TWIN } from './Stars';
+import { CANTOR, GLUTTON, TWIN, turned } from './Stars';
 import type { Blood } from '../../Blood';
 import { BLISTER, BONES, LASH, MOLAR, STY, TICK, spikes, whip, isPest, type Pest } from './Vermin';
 const { sin, cos, PI, max, min, abs, atan2, hypot, sign } = Math,
@@ -635,17 +635,17 @@ const BODY: Record<Pest, Body> = {
     // Two imps with one gut between them. The one that is left alone runs at him on all it has.
     const S = SIZE.twin,
       ph = f.from[1] * 0.2,
-      k = f.from[0] * PI * 2,
+      k = turned(f.from[0]),
       two = f.mode === 'walk' && !l.dead,
       want = crave(l, t),
       run = f.mode === 'rush' ? 1 : 0,
       stun = f.mode === 'pulled' && !l.dead ? 1 - ease((f.t - TWIN.stun + 0.5) / 0.5) : 0,
-      bob = abs(sin(ph)) * 1.4 + (two ? 1 * cos(k) : 0),
+      bob = abs(sin(ph)) * 1.4 + (two ? 3.2 * cos(k) : 0),
       y = 13.5 + bob - 8 * stun - 2 * run,
       b = at(
         o,
         [-3 - 3 * stun, y, 0],
-        (two ? -0.22 + 0.12 * cos(k) : run ? -0.85 : -0.3) + 0.2 * f.pain - 0.5 * stun,
+        (two ? -0.3 + 0.38 * cos(k) : run ? -0.85 : -0.3) + 0.2 * f.pain - 0.5 * stun,
         0.35 * d,
       );
     r.put('p-ribs', b, [0.95, 0.92, 0.95]);
@@ -666,7 +666,7 @@ const BODY: Record<Pest, Body> = {
         [-2 + 7 * cos(q) * go1 + 6 * stun, 0.6 + 4 * max(0, sin(q)) * go1, e * 4.6],
         1.1,
       );
-      const hold: V3 = [8 + 2 * sin(k), TWIN.hand / S + 3 * cos(k), e * 2];
+      const hold: V3 = [8 + 2 * sin(k), (TWIN.hand + TWIN.heave * cos(k)) / S, e * 2];
       r.limb(
         o,
         [two ? 0 : 6 * run, y + 12.5 - 5 * run, e * 4.6],
