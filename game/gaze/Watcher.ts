@@ -7,7 +7,7 @@ import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target
 import { nuked } from '../weapons';
 import { LOOK, WATCH } from './shape';
 import type { Gaze, Thing } from './Room';
-const { abs, cos, floor, hypot, max, min, sign, PI } = Math,
+const { abs, cos, floor, hypot, max, min, PI } = Math,
   X = WATCH.x;
 export const BEAT = 60 / sheet.tracks.gates.bpm,
   HALL = WATCH.half;

@@ -2,10 +2,8 @@
 import {
   BONE,
   CABLE,
-  FIRE,
   SINEW,
   STONE,
-  TOOTH,
   PI,
   abs,
   cone,
@@ -18,7 +16,6 @@ import {
   min,
   round,
   sin,
-  smax,
   smin,
   type Blend,
   type P,

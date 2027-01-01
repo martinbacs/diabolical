@@ -36,7 +36,7 @@ import {
   type Prey,
 } from './Horde';
 import { CELL, Cloth, NX, NZ, type Ripple } from './Cloth';
-import { LUNGE, RIP, torn, DIVE, PHASES, STOMP, Spider } from './boss/Spider';
+import { LUNGE, RIP, torn, DIVE, PHASES, Spider } from './boss/Spider';
 import { Body, FILES } from './boss/body';
 import { DANCE } from './boss/harp';
 import { BIRTH } from './boss/birth';

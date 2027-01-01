@@ -8,7 +8,7 @@
 import sheet from '../audio/tracks.json';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
 import { CHEST } from './shape';
-const { sin, cos, PI, abs, hypot, atan2, max, min, sign, floor } = Math;
+const { sin, cos, PI, abs, hypot, atan2, max, min, floor } = Math;
 const { R } = CHEST;
 export const BEAT = 60 / sheet.tracks.boss.bpm;
 /** Once round. */

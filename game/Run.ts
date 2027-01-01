@@ -122,7 +122,6 @@ export class Run implements World {
   private struckAt: Event = { kind: 'hit', x: 0, y: Saint.HEART[1] };
   private born = 0;
   private safe = Zone.START;
-  private fall = 0;
   private dark = 1;
   private wait = 0;
   private jolt = 0;
