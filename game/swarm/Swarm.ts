@@ -36,9 +36,8 @@ import {
   type Prey,
 } from './Horde';
 import { CELL, Cloth, NX, NZ, type Ripple } from './Cloth';
-import { LUNGE, RIP, torn, DIVE, PHASES, Spider } from './boss/Spider';
+import { DANCE, LUNGE, RIP, torn, DIVE, PHASES, Spider } from './boss/Spider';
 import { Body, FILES } from './boss/body';
-import { DANCE } from './boss/harp';
 import { BIRTH } from './boss/birth';
 export const NAME = 'The Weaver of Hours',
   SKIES: Sky[] = ['unseen', 'cloth'];
@@ -827,14 +826,10 @@ export class Swarm implements World {
   straight = false;
   /** The harp it plays, for the eye. */
   private get harp() {
-    const s = this.spider,
-      h = s?.harp;
-    if (!s || !h || (s.act !== 'play' && !(s.act === 'reel' && s.fell && s.t < 0.7))) return undefined;
-    return {
-      lane: [h.x, h.z, s.act === 'play' ? ease(s.t / 1.6) : 1 - ease(s.t / 0.7), DANCE.rim],
-      rays: h.lines.map((v, i) => (i % 4 === 3 && this.still ? v * 0.6 : v)),
-      knots: h.knots,
-    };
+    const s = this.spider;
+    if (!s || (s.act !== 'play' && !(s.act === 'reel' && s.beats > 9 && s.t < 0.7))) return undefined;
+    const on = s.act === 'play' ? ease(s.t / 1.6) : 1 - ease(s.t / 0.7);
+    return { lane: [...s.harp, DANCE.way, on], keys: s.keys.flat().map((v, i) => (i % 2 && this.still ? v * 0.6 : v)) };
   }
   /** Its strands, for the eye: where they run, and for each how bright, how hot, how far it trembles. */
   private get web() {
@@ -902,7 +897,6 @@ export class Swarm implements World {
     h.prey = [
       ...this.horde.foes.filter(q => q.state !== 'under').map(q => [q.x, q.z]),
       ...(this.spider?.young.map(q => [q.x, q.z]) ?? []),
-      ...(this.spider?.act === 'play' ? (this.spider.harp?.targets ?? []) : []).map(q => [q[0], q[1]]),
       ...(this.spider?.shut ? [] : (this.spider?.targets ?? [])).slice(0, 1).map(q => [q[0], q[1]]),
     ] as typeof h.prey;
     h.update(dt, { ...k, up: false, down: false, claw: false, aim, right: side > 0, left: side < 0 }, 1e6, this.time);

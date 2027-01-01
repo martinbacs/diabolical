@@ -2,17 +2,15 @@
 import type { Swarm } from '../game/swarm/Swarm';
 import type { Keys } from '../game/player/Hero';
 import { CREST, KINDS, cleaves, cuts, REAP, PACK, PULL, ahead } from '../game/swarm/Horde';
-import { DIVE, HOLE, STAB, RIP, STOMP, Spider } from '../game/swarm/boss/Spider';
-import { DANCE, SCORE, edge } from '../game/swarm/boss/harp';
+import { DANCE, SCORE, lead, DIVE, HOLE, STAB, RIP, STOMP, Spider } from '../game/swarm/boss/Spider';
 export type Skill = 'still' | 'circle' | 'poor' | 'fair' | 'good' | 'human' | 'masher';
 const { hypot, cos, sin, PI, abs, atan2 } = Math;
 /** No hole where a dash that way would end. */
 const clear = (w: Swarm, [X, Z]: [number, number]) =>
   !w.horde.spires(w.x + X * 72, w.z + Z * 72, 40).some(s => hypot(s.x - w.x - X * 72, s.z - w.z - Z * 72) < s.r * 2.6);
-const max0 = (v: number) => Math.max(0, v);
 const memory = new WeakMap<
   Swarm,
-  { n: number; keys: Keys; dash: number; jump: number; way: [number, number]; goal?: [number, number]; cut?: number }
+  { n: number; keys: Keys; dash: number; jump: number; way: [number, number]; goal?: [number, number] }
 >();
 /** What a person knows: how it stood .3 s ago. And he makes up his mind five times a second. */
 export const HUMAN = {
@@ -26,7 +24,6 @@ const before = (w: Swarm): Spider => {
   const s = w.spider!,
     o = Object.assign(Object.create(Spider.prototype), s) as Spider;
   for (const k of ['young', 'stabs', 'holes', 'strands'] as const) (o[k] as object[]) = s[k].map(q => ({ ...q }));
-  o.harp = s.harp?.copy() ?? null;
   P.push(o);
   if (P.length > HUMAN.late) P.shift();
   return P[0];
@@ -35,15 +32,7 @@ const before = (w: Swarm): Spider => {
 function duel(
   w: Swarm,
   skill: Skill,
-  m: {
-    n: number;
-    keys: Keys;
-    dash: number;
-    jump: number;
-    way: [number, number];
-    goal?: [number, number];
-    cut?: number;
-  },
+  m: { n: number; keys: Keys; dash: number; jump: number; way: [number, number]; goal?: [number, number] },
 ): Keys {
   const s = skill === 'human' || skill === 'masher' ? before(w) : w.spider!,
     k: Keys = {},
@@ -129,84 +118,38 @@ function duel(
       }
     }
   }
-  // It plays: he goes where no light will fall. Where a whole fan burns he cuts the strand that frees the nearest place, and between two patterns he shoots what comes to tie it again. Who mashes only dashes about, and shoots at what is near.
+  // It plays: into the lane that lies still when the next strands snap, and already towards the one after that. Who mashes only dashes about.
   if (s.act === 'play') {
-    const h = s.harp;
     k.strike = false;
-    if (!h) return k;
-    const aim = (x: number, z: number) => {
-        const q = w.see(x, z, 9);
-        k.aim = w.aim([q.x + wob * 0.5, q.y - wob * 0.3]);
-        k.strike = true;
-      },
-      late1 = s === w.spider ? 0 : HUMAN.late / 60 / DANCE.beat,
-      now = s.beats + late1,
-      next = SCORE.filter(n => n.at > now - 0.35 && n.at - n.lead < s.beats),
-      net = next.find(n => n.net),
-      ties = s.young
-        .filter(y => y.act !== 'rise')
-        .sort((a, b) => hypot(a.x - w.x, a.z - w.z) - hypot(b.x - w.x, b.z - w.z))[0];
-    const spot = (gone: number) => {
-      let best = -1e9,
-        to: [number, number] = [w.x, w.z];
-      for (let X = -130; X <= 130; X += 13)
-        for (let Z = -130; Z <= 130; Z += 13) {
-          const x = h.x + X,
-            z = h.z + Z,
-            d = hypot(x - w.x, z - w.z);
-          if (edge(X, Z) > -14) continue;
-          let v = -d * 0.01;
-          for (const n of next) {
-            const u = max0(n.at - now) * DANCE.beat,
-              q = d > 1 ? Math.min(1, (u * 105) / d) : 1,
-              L = h.light(
-                n.rays.filter(i => i !== gone),
-                w.x + (x - w.x) * q,
-                w.z + (z - w.z) * q,
-              );
-            v -= L > 0.12 ? 3 + L : L * 4;
-          }
-          if (v > best) {
-            best = v;
-            to = [x, z];
-          }
-        }
-      return { best, to };
-    };
-    if (m.n % late === 0) {
-      const a = spot(-1);
-      m.goal = a.to;
-      m.cut = undefined;
-      if (net && a.best < -3) {
-        let top = a.best;
-        for (const i of net.rays)
-          if (h.open(i)) {
-            const q = spot(i),
-              [x, z] = h.knot(i),
-              v = q.best - hypot(x - w.x, z - w.z) * 0.004 - h.rays[i].hp * 0.1;
-            if (v > top) {
-              top = v;
-              m.cut = i;
-              m.goal = q.to;
-            }
-          }
-        if (m.cut === undefined)
-          m.cut = net.rays
-            .filter(i => h.open(i))
-            .sort(
-              (a, b) => hypot(h.knot(a)[0] - w.x, h.knot(a)[1] - w.z) - hypot(h.knot(b)[0] - w.x, h.knot(b)[1] - w.z),
-            )[0];
-      }
-    }
     if (skill === 'masher') {
-      const t = h.targets[0];
-      if (t) aim(t[0], t[1]);
       steer(...m.way);
       if (m.n % 8 === 0) k.dash = true;
       return k;
     }
-    if (m.cut !== undefined && h.open(m.cut)) aim(...h.knot(m.cut));
-    else if (ties) aim(ties.x, ties.z);
+    if (m.n % late === 0) {
+      const now = s.beats + (s === w.spider ? 0 : HUMAN.late / 60 / DANCE.beat),
+        next = SCORE.filter(q => q[0] > now - 0.35 && q[0] - lead(q[0]) < s.beats);
+      let best = -1e9;
+      for (let i = 0; i <= 16; i++)
+        for (const R of i < 16 ? [22, 44, 70] : [0]) {
+          const a = (i / 16) * 2 * PI,
+            X = w.x + cos(a) * R,
+            Z = w.z + sin(a) * R;
+          let v = -R * 0.12;
+          for (const [at, way, n] of next) {
+            const u = at < now ? 0.13 : (at - now) * DANCE.beat + 0.05,
+              q = R ? Math.min(1, (u * 105) / R) : 0,
+              [c, off] = s.note(w.x + (X - w.x) * q, w.z + (Z - w.z) * q, way);
+            if (n.includes(c)) v -= (60 + (24 - abs(off)) * -1) / (0.5 + u);
+            else v += ((24 - abs(off)) * 0.25) / (0.5 + u);
+          }
+          if (v > best) {
+            best = v;
+            m.way = R ? [X - w.x, Z - w.z] : [0, 0];
+            m.goal = [X, Z];
+          }
+        }
+    }
     const g = m.goal;
     if (g) {
       const X = g[0] - w.x,

@@ -1,8 +1,7 @@
 // How the spider stands and moves: eight legs that find their own footing, and where every carved piece of it goes. No rules here. Lengths as carved in tools/spider/shapes.ts, times SIZE.
 import type { Bone } from '../../../engine/renderer/Beast';
-import { DANCE } from './harp';
 import { BIRTH, HOLDS, grip, heave, torn } from './birth';
-import { DART, DIVE, STAB, STOMP, YOUNG, spike, type Spider } from './Spider';
+import { DANCE, DART, DIVE, STAB, STOMP, YOUNG, spike, type Spider } from './Spider';
 const { sin, cos, min, max, hypot, PI } = Math;
 type V = [number, number, number];
 export const FILES = Object.fromEntries(
@@ -540,7 +539,7 @@ export class Body {
         k = 0.78 * (a === 'coil' ? 1 + 0.07 * sin(this.time * 60) : 1),
         n = sin(y.yaw) * k,
         m = cos(y.yaw) * k,
-        run = a === 'run' || a === 'tie' ? Math.floor(this.time * 15 + i) % 2 : a === 'leap' ? 1 : 0;
+        run = a === 'run' ? Math.floor(this.time * 15 + i) % 2 : a === 'leap' ? 1 : 0;
       return {
         mesh: `spider-young-${run ? 'b' : 'a'}`,
         model: new Float32Array([m, 0, -n, 0, 0, k, 0, 0, n, 0, m, 0, y.x, hop, y.z, 1]),

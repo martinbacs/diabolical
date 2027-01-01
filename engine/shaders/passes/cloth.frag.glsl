@@ -1,5 +1,4 @@
 #include "../common/noise.glsl"
-#include "../common/tender.glsl"
 // The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
 in vec2 vP, vQ;
 out vec4 o;
@@ -14,100 +13,45 @@ uniform vec2 uRest;
 #include "./hers.glsl"
 uniform vec3 uEye;
 uniform vec4 uLane;
-/* the middle of her web, how much of it is there, how wide it is */
-uniform vec4 uRay[16];
-/* x cos a - z sin a = c; how tight, under 0 how slack it hangs since it was cut; how hard it burns */
-uniform vec4 uKnot[16]; /* where, how open, under 0 it is gone; how hurt */
-// Her harp: two fans of strands that burn like lasers. Each begins as a hair of light, swells while it is drawn tight and flares when it snaps. Light and harm have one shape (Harp.light): where no light falls he is safe. When it snaps it also whips up, higher than he could jump.
-const vec3 HOT = vec3(1.0, 0.9, 0.92);
-float hash1(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}
+/* where her harp has its middle, how its first strands run, how much of it is there */
+uniform vec2 uKey[6]; /* three notes one way and three across: how tight, how hard it strikes */
+// Her harp, strands that burn like lasers. Each begins as a hair of light, swells while it is drawn tight and flares when it snaps. Its glow ends about where it stops hurting (DANCE.half), so he is safe where no light falls. When it snaps it also whips up, higher than he could jump.
 vec3 harp(vec2 P) {
-  vec2 q = P - uLane.xy;
   vec3 c = vec3(0.0);
-  float px = max(fwidth(q.x), fwidth(q.y)),
-    e = length(q) * (1.0 + 0.11 * abs(cos(4.0 * atan(q.y, q.x)))) - uLane.w,
-    in1 = smoothstep(3.0, -1.0, e);
-  if (e < 4.0)
-    for (int n = 0; n < 16; n++) {
-      vec4 R = uRay[n];
-      float a = cos(R.x),
-        b = sin(R.x),
-        off = q.x * a - q.y * b - R.y,
-        u = q.x * b + q.y * a,
-        k = max(R.z, 0.0),
-        x = k * k,
-        id = float(n);
-      if (R.z < 0.0) {
-        /* cut: it falls slack and goes out */
-        float g = -R.z,
-          l = abs(off - g * 9.0 * sin(u * 0.045 + id * 2.3) * (0.6 + 0.4 * sin(u * 0.11 + id)));
-        c += uRose * 0.22 * (1.0 - g) * exp(-l * l / (px * px + 0.3));
-        continue;
+  float far = exp(-dot(P - uHero.xy, P - uHero.xy) / 90000.0);
+  for (int d = 0; d < 2; d++)
+    for (int j = 0; j < 3; j++) {
+      float h = float(j) * 9.0,
+        a = uLane.z + float(d) * 1.5707963;
+      vec2 q = mix(P, uEye.xz, h / uEye.y) - uLane.xy;
+      float s = (q.x * cos(a) - q.y * sin(a)) / 48.0,
+        f = floor(s),
+        u = q.x * sin(a) + q.y * cos(a),
+        px = max(fwidth(q.x), fwidth(q.y));
+      for (int k = 0; k < 2; k++) {
+        float i = f + float(k),
+          off = (s - i) * 48.0;
+        vec2 K = uKey[d * 3 + int(mod(i, 3.0) + 0.5)];
+        if (K.x + K.y <= 0.0) continue;
+        float x = K.x * K.x,
+          l = abs(off - (1.0 - 0.6 * K.x) * 3.5 * sin(u * 0.05 + i * 1.7) * sin(uT * 47.0 + i * 2.1) * step(K.y, 0.01));
+        if (j == 0) {
+          float w = max(0.45 + 0.9 * x + 1.3 * K.y, px * 0.75),
+            r = mix(3.0 + 9.5 * K.x, 14.5, K.y),
+            flow = 0.9 + 0.1 * sin(u * 0.09 - uT * 19.0 + i * 2.0);
+          c +=
+            (uRose *
+              (exp(-l * l / (r * r)) * (0.07 * smoothstep(0.0, 0.06, K.x) + 0.4 * x + 0.85 * K.y) +
+                exp(-l / (r * 0.28)) * (0.1 * K.x + 0.35 * x + 0.6 * K.y)) +
+              mix(uRose, vec3(1.0, 0.9, 0.92), 0.35 + 0.65 * max(x, K.y)) *
+                exp(-l * l / (w * w)) *
+                (0.16 * smoothstep(0.0, 0.06, K.x) + 1.1 * x + 2.1 * K.y)) *
+            flow;
+        } else
+          c += mix(uRose, vec3(1.0, 0.9, 0.92), 0.4) * K.y * exp(-l * l / max(1.2, px * px)) * (0.55 - 0.18 * float(j));
       }
-      float l = abs(
-        off -
-          (1.0 - 0.6 * k) *
-            3.5 *
-            min(1.0, k * 9.0) *
-            sin(u * 0.05 + id * 1.7) *
-            sin(uT * 47.0 + id * 2.1) *
-            step(R.w, 0.01)
-      );
-      if (l > 46.0) continue;
-      float w = max(0.45 + 0.9 * x + 1.3 * R.w, px * 0.75),
-        r = mix(3.0 + 11.0 * k, 16.5, R.w),
-        flow = 0.9 + 0.1 * sin(u * 0.09 - uT * 19.0 + id * 2.0);
-      c +=
-        (uRose *
-          (exp(-l * l / (r * r)) * (0.07 * smoothstep(0.0, 0.06, k) + 0.4 * x + 0.66 * R.w) +
-            exp(-l / (r * 0.28)) * (0.1 * k + 0.35 * x + 0.6 * R.w)) +
-          mix(uRose, HOT, 0.35 + 0.65 * max(x, R.w)) *
-            exp(-l * l / (w * w)) *
-            (0.045 + 0.13 * smoothstep(0.0, 0.06, k) + 1.1 * x + 2.1 * R.w)) *
-        flow;
-      if (R.w > 0.0)
-        for (int j = 1; j < 3; j++) {
-          vec2 o = mix(P, uEye.xz, float(j) * 9.0 / uEye.y) - uLane.xy;
-          float d = o.x * a - o.y * b - R.y;
-          c += mix(uRose, HOT, 0.4) * R.w * exp(-d * d / max(1.2, px * px)) * (0.55 - 0.18 * float(j));
-        }
     }
-  c *= in1;
-  /* Its edge burns all the time, and beyond it everything does. */
-  float y = max(e, 0.0);
-  c +=
-    uRose * (0.16 * exp(-y / 20.0) + 0.005) * smoothstep(-1.5, 1.5, e) +
-    uRose * 0.26 * exp(-e * e / 20.0) +
-    HOT * 0.5 * exp(-e * e / max(0.45, px * px));
-  // Its knots: brown, wet, tied flesh. Shut they are small and dark; open they swell and beat, and a shot goes in.
-  vec2 g = (floor(P / 0.8) + 0.5) * 0.8;
-  if (e < 20.0)
-    for (int n = 0; n < 16; n++) {
-      vec4 K = uKnot[n];
-      if (K.z < 0.0) continue;
-      vec2 m = (g - K.xy) / vec2(1.0, 1.12);
-      float id = float(n),
-        d = length(m);
-      if (d > 14.0) continue;
-      float an = atan(m.y, m.x),
-        r =
-          mix(4.0, 10.4 + 0.7 * sin(uT * 9.0 + id), K.z) *
-          (1.0 + 0.05 * sin(an * 4.0 + id * 1.9) + 0.06 * sin(an * 7.0 - id * 3.1));
-      if (d > r) continue;
-      vec3 N = vec3(m / r, sqrt(max(0.0, 1.0 - d * d / (r * r))));
-      vec4 w = cords(N * 1.9 + id * 3.7, uT);
-      float L = clamp(dot(normalize(N + w.xyz * vec3(5.0, 5.0, 0.0)), normalize(vec3(-0.45, -0.65, 0.6))), 0.0, 1.0);
-      L = floor(L * 5.0 + 0.5) / 5.0;
-      vec3 t =
-        flesh(w.w, hash1(vec2(id, 3.0))) *
-        mix(vec3(0.17, 0.12, 0.12), vec3(0.95, 0.3, 0.34) * (0.18 + 1.15 * L), K.z) *
-        (0.25 + 0.75 * N.z);
-      t += vec3(0.75, 0.55, 0.45) * 0.3 * K.z * step(0.95, L) * step(0.6, w.w);
-      c = mix(t, vec3(1.3), K.w * 0.8);
-    }
-  return c * uLane.z;
+  return c * far * uLane.w;
 }
 // Her web in black space: one huge web near enough to be read, two more far below, all of silk that is nearly out. It is brighter where it runs square to the light, and a slow pulse goes out along it from the middle.
 vec3 blood(vec2 P, float e, vec2 bend) {
@@ -247,6 +191,6 @@ void main() {
         uRose * (0.05 * exp(-d / 7.0) * (1.0 - Q.y) + Q.y * (1.1 * smoothstep(10.0, 4.0, d) + 0.5 * exp(-d / 10.0))) +
         vec3(1.0, 0.8, 0.84) * Q.y * smoothstep(5.0, 1.0, d));
   }
-  if (uLane.z > 0.0) c = c * (1.0 - 0.9 * uLane.z) + harp(vP);
+  if (uLane.w > 0.0) c = c * (1.0 - 0.9 * uLane.w) + harp(vP);
   o = vec4(c * edge, 1.0);
 }
