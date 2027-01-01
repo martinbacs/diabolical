@@ -1,5 +1,5 @@
 // What he carries, what enemies leave behind, and the nuke. Every zone owns one and calls step after its own rules. No drawing, no clock; chance comes from a seed.
-import { DEATH, DROPS, GUNS, NUKE, RAIN, WEAPONS, type Gun } from './weapons';
+import { DEATH, DROPS, GUNS, NUKE, THUD, RAIN, WEAPONS, type Gun } from './weapons';
 import type { Event } from './combat';
 import type { Hero, Keys } from './player/Hero';
 export type Thing = Gun | 'nuke';
@@ -43,6 +43,9 @@ export class Arsenal {
   /** Where its ring starts: his chest as it lands. */
   at: [number, number] = [0, 0];
   bursts: { x: number; y: number; t: number }[] = [];
+  /** How hard the newest burst jolts the picture. */
+  thud = THUD.first;
+  private rings = 0;
   /** Counts up whenever what he holds changes. */
   news = 0;
   /** Admin mode: they never run out. */
@@ -203,6 +206,7 @@ export class Arsenal {
       alive = h.state !== 'dead';
     this.was = { swap: keys.swap, nuke: keys.nuke };
     this.pause -= dt;
+    this.rings -= dt;
     if (this.hot > 0 && (this.hot = f.drops ? Math.max(0, this.hot - dt) : 0) === 0) this.heat();
     if (this.endless) this.nukes = NUKE.most;
     for (const k in this.quiet) this.quiet[k] -= dt;
@@ -231,6 +235,8 @@ export class Arsenal {
         s.burst = true;
         const [r, harm] = s.gun.blast;
         this.bursts.push({ x: s.x, y: s.y, t: 0 });
+        this.thud = this.rings > 0 ? THUD.next : THUD.first;
+        this.rings = THUD.rings;
         say('rocketBoom', s.x, s.y);
         f.blast(s.x, s.y, r, harm * h.might);
       } else if (s.dead && s.gun?.turn && !s.burst) {

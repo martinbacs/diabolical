@@ -1175,7 +1175,7 @@ export class Colossus implements World {
     }
     if (k === 'nukeLand') this.halt.hold(NUKE.hold);
     if (k === 'rocketBoom') {
-      this.jolt = Math.max(this.jolt, 1.6);
+      this.jolt = Math.max(this.jolt, this.kit.thud);
       const p = this.show(e.x, e.y);
       if (p.k > 0.3) for (let i = 0; i < 3; i++) this.onHit(p.x + i * 5 - 5, p.y, 1);
     }

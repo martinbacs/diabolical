@@ -483,7 +483,7 @@ export class Run implements World {
       this.onHit(e.x, G + e.y);
     }
     if (k === 'rocketBoom') {
-      this.jolt = Math.max(this.jolt, 1.6);
+      this.jolt = Math.max(this.jolt, this.kit.thud);
       for (let i = 0; i < 3; i++) this.onHit(e.x + i * 5 - 5, G + e.y, 1);
     }
     if (k === 'hit') this.hurt = Math.max(this.hurt, this.fight ? 0.3 : 0);
