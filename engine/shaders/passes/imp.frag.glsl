@@ -1,29 +1,28 @@
 // kind 0 gnaw, 1 stilt, 2 ram, 3 bolt, 4 a point of light, 5 shadow, 6 a great eye, 7 knot. Pale bone, black flesh, and rose only where and when it can hurt.
 // B.z: how settled it is. 1 is a body; below that it is a wave that bends and comes in bands.
-in vec2 p;flat in vec4 A,B,C;out vec4 o;uniform vec3 uRose;uniform float uT,uCell,uCrisp;uniform vec2 uGrid,uRes;/* his grid: cells across and up, for the whole picture. uCrisp: how far edges are whole cells */
+in vec2 p;flat in vec4 A,B,C;out vec4 o;uniform vec3 uRose;uniform float uT,uCell;
 float ell(vec2 q,vec2 r){return (length(q/r)-1.)*min(r.x,r.y);}
 float bone(vec2 q,vec2 a,vec2 b,float r,float s){vec2 d=b-a;float h=clamp(dot(q-a,d)/dot(d,d),0.,1.);return length(q-a-d*h)-mix(r,s,h);}
 vec3 col;float cov;float px;
-float whole(float d){return mix(clamp(.5-d/px,0.,1.),step(d,.08*px),uCrisp);}
-void lay(float d,vec3 c){float k=whole(d);col=mix(col,c,k);cov=max(cov,k);}
-void body(float d,vec3 c){float k=whole(d-max(.6,.9*px*uCrisp));col=mix(col,vec3(.004,.004,.006),k);cov=max(cov,k);lay(d,c);}
-vec3 pale(float l){l=clamp(l,0.,1.);l=mix(l,floor(l*5.+.5)/5.,uCrisp);return mix(vec3(.030,.012,.018),vec3(.92,.90,.86),l*l*(1.6-.6*l));}
+void lay(float d,vec3 c){float k=clamp(.5-d/px,0.,1.);col=mix(col,c,k);cov=max(cov,k);}
+void body(float d,vec3 c){float k=clamp(.5-(d-.6)/px,0.,1.);col=mix(col,vec3(.004,.004,.006),k);cov=max(cov,k);lay(d,c);}
+vec3 pale(float l){l=clamp(l,0.,1.);return mix(vec3(.030,.012,.018),vec3(.92,.90,.86),l*l*(1.6-.6*l));}
 void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  float run=B.x,act=B.y,rise=B.z,hot=C.y;
  if(k==5){float d=length(p);o=vec4(0.,0.,0.,smoothstep(1.05,.35,d)*B.x);return;}
  if(k==6){float d=length(p),e=B.x;vec2 q=vec2(p.x,p.y/max(.08,e));float lid=length(q)-2.2;vec3 c=uRose*(exp(-d*d*.35)*1.6+exp(-d*1.1)*.35)*e;c+=vec3(1.,.8,.85)*smoothstep(.3,-.6,lid)*1.2*e;c*=1.-.92*smoothstep(.55,.35,abs(p.x)*1.6)*smoothstep(.2,-.4,lid);o=vec4(c*smoothstep(5.,3.5,d),0.);return;}
- vec2 c0=gl_FragCoord.xy/uRes*uGrid,d0=(floor(c0)+.5-c0)/uGrid*uRes,q=p+dFdx(p)*d0.x+dFdy(p)*d0.y;
+ vec2 q=(floor(p/px)+.5)*px;
  if(k==4){float d=length(q*vec2(.55,1.6));o=vec4(mix(vec3(.9,.92,1.),uRose,hot)*smoothstep(1.5,.2,d)*B.x,0.);return;}
  if(k==3){float d=ell(q,vec2(7.,2.9)),e=ell(q-vec2(2.,0.),vec2(3.6,1.5));vec3 c=uRose*exp(-max(d,0.)*.6)*.5;c=mix(c,uRose*1.9,clamp(.5-d/px,0.,1.));c=mix(c,vec3(1.,.9,.93)*1.6,clamp(.5-e/px,0.,1.));float s=clamp(.5-d/px,0.,1.);o=vec4(c*smoothstep(7.,3.5,abs(p.y))*smoothstep(11.,7.,abs(p.x)),s);return;}
  float tall=k==0?22.:k==1?42.:k==2?30.:44.,loose=1.-rise;
  // Not settled yet: seen through moving water, the more so the farther it is from being a body.
- if(loose>.01){vec2 z=q;q=z+loose*vec2(5.*sin(z.y*.34+uT*5.)+2.*sin(z.y*.8-uT*7.),3.2*sin(z.x*.40-uT*4.));}
+ if(loose>.01)q=(floor((p+loose*vec2(5.*sin(p.y*.34+uT*5.)+2.*sin(p.y*.8-uT*7.),3.2*sin(p.x*.40-uT*4.)))/px)+.5)*px;
  float s=abs(q.x),sg=q.x<0.?-1.:1.;vec3 dark=vec3(.034,.014,.020);
  if(k==0){float up=C.z,st=sin(run*6.283+(sg>0.?0.:3.14159)),bob=abs(cos(run*6.283))*1.3;q.y/=1.-.26*act*(1.-up);q.y-=bob*.4;s=abs(q.x);vec2 z=vec2(s,q.y);
   // A long horned skull carried low between arms that are far too long. Its brow is the widest, its eyes are slits, and there is no jaw until it opens.
   vec2 el=mix(vec2(9.2+st*.8,11.2+st*1.6),vec2(10.,15.),up),ha=mix(vec2(11.4-st*2.4,.2+max(0.,st)*3.4),vec2(6.,-1.5),up);
   body(bone(z,vec2(2.6,9.6),el,1.35,.8),pale(.20));body(bone(z,el,ha,.85,.45),pale(.34));lay(bone(z,ha,ha+vec2(1.7,-1.),.5,.1),pale(.75));lay(bone(z,ha,ha+vec2(-1.2,-1.3),.5,.1),pale(.75));
-  body(ell(q-vec2(0.,11.),vec2(4.6,4.4)),dark);for(int i=0;i<3;i++){float f=float(i);lay(bone(z,vec2(.6+f*1.5,14.6-f*.7),vec2(1.2+f*2.3,18.2-f*1.3),.55,.1),pale(.30-.17*uCrisp));}
+  body(ell(q-vec2(0.,11.),vec2(4.6,4.4)),dark);for(int i=0;i<3;i++){float f=float(i);lay(bone(z,vec2(.6+f*1.5,14.6-f*.7),vec2(1.2+f*2.3,18.2-f*1.3),.55,.1),pale(.30));}
   vec2 m=vec2(s,q.y-7.6+act*.8);body(bone(m,vec2(2.6,3.6),vec2(6.4,5.6),1.25,.9),pale(.42));body(bone(m,vec2(6.4,5.6),vec2(7.6,11.6),.9,.12),pale(.62));
   float hd=max(max(m.y-4.6-.16*m.x,-m.y-5.4),m.x*.86-2.05-.34*(m.y+1.2)-1.1*smoothstep(1.,4.,m.y));body(hd,pale(.70+.055*m.y-.04*q.x));
   lay(max(abs(m.y-1.5-.62*(m.x-2.2))-.95,abs(m.x-2.4)-1.7),vec3(.003));lay(max(abs(m.y-1.5-.62*(m.x-2.2))-.38,abs(m.x-2.1)-.85),mix(vec3(.10,.10,.12),uRose*2.6,hot));lay(bone(m,vec2(.55,-2.),vec2(.35,-3.6),.42,.2),vec3(.01));lay(max(max(abs(m.x)-.22,-m.y+2.2),hd+.4),vec3(.10));
