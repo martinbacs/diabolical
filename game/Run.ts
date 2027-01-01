@@ -139,7 +139,7 @@ export class Run implements World {
   }
   private fell(f: Saint.Fight) { Saint.end(f); for (const e of f.events) { this.events.push(e); this.react(e); } }
   /** From the last hit on he shows everything that was done to him. */ private ended = false;
-  /** What goes through the air of the hall, and where it was in the last picture. */ private air: Stir[] = []; private airAt = -1; private blaze: Blaze[] = []; /** Blows that drive the smoke along the floor: where, when, how hard. */ private gusts: [number, number, number][] = []; private airWas: Record<string, [number, number]> = {};
+  /** What goes through the air of the hall, and where it was in the last picture. */ private air: Stir[] = []; private airAt = -1; private blaze: Blaze[] = []; /** How far his heart's light steps back because many shots cross the walls it lights, and when that was last worked out. */ private hush = [0, 0]; /** Blows that drive the smoke along the floor: where, when, how hard. */ private gusts: [number, number, number][] = []; private airWas: Record<string, [number, number]> = {};
   private body() { return this.pose(Math.floor(this.time * this.fps) / this.fps).pose; }
 
   frame(look: Look, _half: number): Frame {
@@ -203,8 +203,9 @@ export class Run implements World {
       // His parts can strike together, so each one that does has its own light. When both hands do, the light of the hero's shot gives way.
       l.push(core, bite ? { at: [bite.gap, G + (bite.t < bite.warn ? 96 : 40), 62], range: 130, color: c(T.fire), k: (1.1 * swell(bite) + 2 * ease((bite.t - bite.warn + Saint.SKULL.still) / .15) * (bite.t < bite.warn + .1 ? 1 : 0) + 2.6 * Saint.jaws(bite)) * flick + this.hurt, air: .16 } : maw, { at: [0, C.win[1] + 40, -330], range: 640, color: c(T.key), k: 7, air: .0001 }, { at: [-190, 235, 85], range: 420, color: c(T.key), k: 3.1, air: .0001 }, { at: [215, 60, -10], range: 330, color: c(T.fill), k: 3.2, air: .06 });
       { // What lights the hall itself, for the look that lets its air live: the heart behind its ribs, the hand or the skull that is hot, and what burns on the floor.
-        const strike = Math.max(burns[-1] ?? 0, burns[1] ?? 0); 
-        B.push({ x: p.core[0] + jitter(1), y: p.core[1] + jitter(2), z: 12, thin: true, reach: 300, wide: 15, color: c(bare > .02 ? '#ffc98a' : '#ff8a4c'), k: bare > .02 ? .8 + 1.3 * bare : (1.7 + 1.5 * beat + .5 * hot + .25 * this.hurt) * flick * (1 - .6 * strike) * (1 - .7 * swell(bite)) });
+        const strike = Math.max(burns[-1] ?? 0, burns[1] ?? 0), H = this.hush, full = Math.min(1, f.bolts.length / 8 + (f.fires.length + f.waves.length ? .45 : 0)); H[0] += (full - H[0]) * (1 - Math.exp(-5 * Math.max(0, Math.min(.1, t - H[1])))); H[1] = t;
+       
+        B.push({ x: p.core[0] + jitter(1), y: p.core[1] + jitter(2), z: 12, thin: true, reach: 300, wide: 15, color: c(bare > .02 ? '#ffc98a' : '#ff8a4c'), k: bare > .02 ? (.8 + 1.3 * bare) * (1 - .8 * H[0]) : (1.7 + 1.5 * beat + .5 * hot + .25 * this.hurt) * flick * (1 - .6 * strike) * (1 - .7 * swell(bite)) * (1 - .8 * H[0]) });
         for (const d of [-1, 1]) if (burns[d]) B.push({ x: f.hands[d].x + jitter(d), y: G + f.hands[d].y + 18 + jitter(d + 5), z: 58, reach: 330, wide: 24, color: warm, k: 1.25 * burns[d] * flick });
         if (bite) B.push({ x: p.mouth[0], y: p.mouth[1] + 8, z: 50, reach: 330, wide: 34, color: warm, k: 1.15 * swell(bite) * flick });
         const o = f.coals[0], w = f.waves.find(q => q.fire), e = f.fires[0]; if (tide && tide.t > tide.warn) B.push({ x: tide.x, y: G + 34, z: 50, reach: 300, wide: 26, color: warm, k: 1.1 * flick }); else if (w) B.push({ x: w.x, y: G + 14, z: 50, reach: 230, wide: 13, color: warm, k: .8 * flick * Math.min(1, w.t / .1) }); else if (o) { const k = o.t / o.fly; B.push({ x: o.x * k, y: G + Saint.HEART[1] * (1 - k * k) + 209 * k * (1 - k) + 6 * k, z: 50, reach: 230, wide: 12, color: warm, k: flick * Math.min(1, k * 4) }); } else if (e) B.push({ x: e.x, y: G + 12, z: 50, reach: 210, wide: 12, color: warm, k: flick * (1 - e.t / Saint.FIRE) });

@@ -1,5 +1,5 @@
 // Inside its chest: where things are, what the camera sees, and how the last fight is drawn. The rules are in Heart.ts. The middle of the wheel is at 0,0,0.
-import type { Mesh } from '../../engine/renderer/Deep'; import type { Light } from '../../engine/renderer/Renderer'; import type { Shot as Bolt } from '../player/Hero'; import type { Blood } from '../Blood';
+import type { Blaze } from '../../engine/renderer/Blazes'; import type { Mesh } from '../../engine/renderer/Deep'; import type { Light } from '../../engine/renderer/Renderer'; import type { Shot as Bolt } from '../player/Hero'; import type { Blood } from '../Blood';
 import type { Clear } from '../clear'; import { THEMES, lin } from '../levels/themes'; import { clamp, ease } from '../combat'; import { limb, place } from './giant'; import { CHEST } from './shape'; import * as Heart from './Heart'; import * as Turns from './Turns'; import { add, mixShot, unit, type Camera, type Shot, type Spot, type V3 } from './space';
 const { sin, cos, PI, abs, hypot, max, min } = Math, { R } = CHEST, K = Heart.FACE.k;
 /** A place in the wheel; up: the direction that is up there, as an angle. */ const stand = (X: number, Y: number, up: number): Spot => ({ p: [X, Y, 0], t: [sin(up), -cos(up), 0], u: [cos(up), sin(up), 0], n: [0, 0, 1] });
@@ -117,3 +117,11 @@ export function bleeding(f: Heart.Fight, x: number, g: Blood, l: Light[], show: 
 }
 /** The light in there: its face from below, a cold rim from above, and a little of its violet everywhere. */
 export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0): Light[] { const at: V3 = f ? [...Heart.plane(f.x, f.y), 60] as V3 : [0, 0, 60], p = cam.see(at), mad = f ? f.phase / 2 : 0, live = f ? Heart.awake(f) : .25; return [{ at: [p.x, p.y - 30, 100], range: max(60, 230 * p.k * (1 + .1 * (f?.thump ?? 0))), color: lin('#ffe2c8'), k: (.8 + .7 * (f?.thump ?? 0) + .25 * mad + 2 * (f?.choke ?? 0)) * live + 5 * torn, air: .05 + .1 * (f?.thump ?? 0) + torn * .5 }, { at: [-170, 230, 110], range: 420, color: lin('#8f7bff'), k: 1.7, air: .0001 }, { at: [0, 24, 105], range: 210, color: lin('#f2d2c0'), k: 1.3, air: .0001 }, { at: [190, -10, 90], range: 330, color: lin(mad > .9 ? '#ff2f2a' : '#a23cff'), k: f && !torn ? .7 : 1.4, air: .0001 }]; }
+/** What burns in there and throws its light on the ribs: the heart, harder with every beat, its mouth as it fills, its blood where it lands and runs. The light is paler than the blood, and round each of them it stays dark, so that the blood stands out. */
+export function burning(f: Heart.Fight, x: number, out: Blaze[], show: (x: number, y: number) => { x: number; y: number; k: number }, flick: number) {
+  const warm = lin('#ff9c68'), home = (v: number) => x + Heart.way(v, x), put = (X: number, y: number, z: number, reach: number, wide: number, k: number) => { const q = show(X, y); if (k > .02 && q.k > .1 && abs(q.x) < 300) out.push({ x: q.x, y: q.y, z, reach: reach * q.k, wide: wide * q.k, color: warm, k }); };
+  const live = Heart.awake(f), v = f.heat[0]; put(home(f.x), f.y + 6, 30, 420, 62, (1.9 + 1.5 * f.thump + .4 * f.phase + 2 * f.choke) * live);
+  if (v > .05) put(home(f.x), f.y - 27, 80, 260, 16, 2.4 * v * flick);
+  for (const a of f.attacks) { const u = a.t - a.warn; if (a.kind === 'jet' && u >= 0) put(home(a.x), 16, 50, 270, 30, 3 * (u < a.long ? 1 : max(0, 1 - (u - a.long) / .3)) * flick); }
+  for (const w of f.waves) put(home(w.x), 12, 50, 190, 20, 1.7 * min(1, w.t * 8) * max(0, min(1, (Heart.WAVE.life - w.t) * 4)) * flick);
+}
