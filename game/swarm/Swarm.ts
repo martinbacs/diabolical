@@ -30,6 +30,7 @@ export class Swarm implements World {
   /** The camera. He is a little below the middle, and it leans to where he aims. */
   private look() { this.camera.aim({ p: [this.eye[0], 0, this.eye[1]], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] }, { half: this.half, x: 0, y: 0, yaw: 0, pitch: this.pitch, roll: 0 }, 16 / 9); }
   /** For admin mode. */ place(x: number, y: number): [number, number] { const p = this.see(this.x + x, this.z, y); return [p.x, p.y]; }
+  /** For admin mode: where a point of the field is on the stage. */ lay(x: number, z: number): [number, number] { const p = this.see(x, z); return [p.x, p.y]; }
   see(x: number, z: number, y = 0) { return this.camera.see([x, y, z]); }
   /** The point at a height over the cloth that lies under a point of the stage. */
   under([x, y]: [number, number], high = TARGET): [number, number] { const c = this.camera, k = TAN / 108, d = [0, 1, 2].map(i => -c.back[i] + c.right[i] * x * k + c.up[i] * (y - 108) * k), t = (high - c.eye[1]) / min(-.02, d[1]); return [c.eye[0] + d[0] * t, c.eye[2] + d[2] * t]; }
