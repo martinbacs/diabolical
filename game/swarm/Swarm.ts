@@ -1488,8 +1488,15 @@ export class Swarm implements World {
       beast = f.fabric!.beast,
       d = f.limbs.data;
     f.fabric!.field.hang = q.hang;
-    if (beast) {
-      for (const b of [...beast.bones, ...beast.ghosts.flatMap(g => g.bones)]) b.model[14] -= q.back;
+    if (beast && q.back > 0) {
+      /* Copies: her pose may be kept for the next picture. */
+      const off = <T extends { model: Float32Array }>(b: T): T => {
+        const model = new Float32Array(b.model);
+        model[14] -= q.back;
+        return { ...b, model };
+      };
+      beast.bones = beast.bones.map(off);
+      beast.ghosts = beast.ghosts.map(g => ({ ...g, bones: g.bones.map(off) }));
       beast.at[2] -= q.back;
     }
     if (q.before)
