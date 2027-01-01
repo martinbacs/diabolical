@@ -26,6 +26,7 @@ import {
   KINDS,
   SIZES,
   GRIP,
+  RUSH,
   REAP,
   PACK,
   bare,
@@ -103,7 +104,6 @@ const CODE: Record<Kind, number> = {
 /** How much the field dances to the music. 0 not at all, 1 as it was made, 2 twice as much. */
 export const DANCING = 1;
 /** What the field becomes in the last flood: every eye in it opens. */
-const EYES = 1;
 /** How wide and how hard what happens pushes the field away. */
 const SHOVE: Record<string, [number, number]> = {
   ramDie: [70, 260],
@@ -340,10 +340,7 @@ export class Swarm implements World {
     this.flooded = false;
     this.gaze.close();
     this.opened = !first;
-    if (!n) {
-      if (first) this.horde.clock = -3;
-      else this.gaze.watch(this.x, this.z, 0);
-    }
+    if (!n && first) this.horde.clock = -3;
     this.spider = null;
     this.ending = 0;
     this.waves = [];
@@ -400,7 +397,7 @@ export class Swarm implements World {
   private flooded = false;
   private wake(shows: number[], rage: number) {
     this.opened = true;
-    this.gaze.open(this.x, this.z, shows, rage, !this.horde.part || rage >= 1);
+    this.gaze.open(this.x, this.z, shows, rage);
     this.jolt = max(this.jolt, 3 + 5 * rage);
   }
   private stare(dt: number) {
@@ -409,7 +406,7 @@ export class Swarm implements World {
     if (this.spider?.act === 'come' && this.spider.birth !== null)
       g.end(this.coming, this.spider.x, this.spider.z, this.spider.torn, this.body.grips);
     else if (this.spider || this.ending) g.close();
-    else if (this.horde.still >= 0 && this.erupts) g.hit();
+    else if (this.horde.still >= 0 && this.erupts) g.hit(this.x, this.z);
     g.step(dt, this.x, this.z, Math.exp(-((this.bar * 4) % 1) * 5));
     for (const e of g.events) this.say(e.kind, e.level);
     g.events.length = 0;
@@ -430,7 +427,7 @@ export class Swarm implements World {
     if ((this.told -= dt) < 0) this.bar = (this.bar + dt / 2.4) % 1e5;
     for (const t of this.themes) t[3] += dt;
     const [now] = this.themes,
-      want = this.spider || this.ending ? 0 : this.gaze.holds ? 0 : this.horde.flood >= 0 ? EYES : this.horde.now.theme,
+      want = this.spider || this.ending ? 0 : this.gaze.holds ? 0 : this.horde.flood >= 0 ? 0 : this.horde.now.theme,
       T = now[3];
     if (now[0] !== want && (this.horde.part || this.horde.flood >= 0 || this.since > 2.4)) this.turn(want);
     // The herd walks in one step, on the beat of the music, and the ground answers. In the pause it is heard from far off.
@@ -1869,7 +1866,7 @@ export class Swarm implements World {
         continue;
       }
       if (f.kind === 'shade') {
-        const q = GRIP,
+        const q = f.long ? RUSH : GRIP,
           up =
             f.act === 'coil'
               ? 1 - max(0, f.at) / (q.coil * LEVELS[this.level].warn)

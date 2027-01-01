@@ -16,13 +16,11 @@ export const END = { shuts: 1.2, down: 1.55, opens: 1.95, wide: 2.14, hands: 2.7
 /** Seconds after the nuke until it can be heard that it hurt. */
 const SMARTS = 1.15;
 const VOICE = ['eyeOpen', 'eyeCrawler', 'eyeSkull', 'eyeTeeth', 'eyeSplit', 'eyeAll', 'eyeHer'];
-/** Seconds. looks: how long it is an eye. shuts, held, opens: one blink. stays: how long each of the others looks out. leaves: how long it takes to fade. */
-export const LOOK = { snaps: 0.34, looks: 1.5, shuts: 0.09, held: 0.13, opens: 0.15, stays: 1.55, leaves: 1.1 };
+/** Seconds. looks: how long it is an eye. shuts, held, opens: one blink. stays: how long each of the others looks out. closes: how long its lids take when it has sent them; then it is gone. */
+export const LOOK = { snaps: 0.34, looks: 1.5, shuts: 0.09, held: 0.13, opens: 0.15, stays: 1.55, closes: 0.32 };
 const TURN = LOOK.shuts + LOOK.held + LOOK.opens + LOOK.stays;
 /** How long it has the field to itself. */
 export const lasts = (shows: number[]) => LOOK.looks + shows.length * TURN;
-/** How much of it is left while they fight, in the parts in which it watches. */
-export const FAINT = 0.03;
 /** How far behind him it lies, so that he does not stand in its pupil. */
 const BEHIND = 78;
 export class Gaze {
@@ -33,8 +31,6 @@ export class Gaze {
   shows: number[] = [];
   /** How furious it is, 0..1. */
   rage = 0;
-  /** It stays when they come, and watches. */
-  watches = false;
   seen = 0;
   private at = [0, 0];
   private to = [0, 0];
@@ -43,13 +39,12 @@ export class Gaze {
   private was = 0;
   wide = 20;
   events: { kind: string; level?: number }[] = [];
-  open(x: number, z: number, shows: number[], rage: number, watches = false) {
+  open(x: number, z: number, shows: number[], rage: number) {
     this.x = x;
     this.z = z - BEHIND;
     this.t = 0;
     this.shows = shows;
     this.rage = rage;
-    this.watches = watches;
     this.was = 0;
     this.seen = 1;
     this.at = [0, 0];
@@ -57,31 +52,27 @@ export class Gaze {
     this.events.push({ kind: 'eyeOpen' });
     if (rage > 0) this.events.push({ kind: 'greatRage', level: min(1, 0.35 + 0.65 * rage) });
   }
-  /** It is there from the start and only watches. */
-  watch(x: number, z: number, rage: number) {
-    this.open(x, z, [], rage, true);
-    this.events.length = 0;
-    this.t = 99;
-    this.seen = 0;
-  }
   close() {
     this.t = this.burn = this.last = -1;
     this.torn = 0;
-    this.watches = false;
   }
   /** Seconds since the nuke went off over it, and then since the last of them was gone; how far it is torn; the feet that hold its rim. */
   private burn = -1;
   private last = -1;
   private torn = 0;
   private grips: number[] = [];
-  /** The nuke burns it. */
-  hit() {
+  /** The nuke burns it: it lay under him all the time. */
+  hit(x: number, z: number) {
     if (this.burn < 0) {
+      if (this.t < 0) {
+        this.x = x;
+        this.z = z - BEHIND;
+        this.seen = 0;
+      }
       this.burn = 0;
       this.shows = [];
       this.t = 99;
       this.rage = 1;
-      this.watches = true;
     }
   }
   /** Its end: seconds into it. It goes where she is. */
@@ -132,13 +123,9 @@ export class Gaze {
       return [0, 0, max(0.1, 0.38 + 0.6 * exp(-this.burn * 5) + 0.1 * sin(this.burn * 37) * exp(-this.burn))];
     if (t < 0) return [0, 0, 0];
     if (!this.holds) {
-      const k = (this.clock * 0.9) % 6.3,
-        b = k < 0.09 ? 1 - k / 0.09 : k < 0.3 ? (k - 0.09) / 0.21 : 1;
-      const n = this.shows[this.shows.length - 1],
-        gone = t - lasts(this.shows);
-      return t < 90 && n && gone < (this.watches ? 1.1 : 99)
-        ? [n, TURN + t - lasts(this.shows), gone > 1 && this.watches ? (1.1 - gone) * 10 : 1.05]
-        : [0, 0, 0.86 * b * (t < 90 ? clamp((gone - 1.1) * 4, 0, 1) : 1)];
+      // It has sent them. What looked out last is shut in, and the eye is gone.
+      const gone = t - lasts(this.shows);
+      return [this.shows[this.shows.length - 1] ?? 0, TURN + gone, 1.05 * (1 - ease(min(1, gone / LOOK.closes)))];
     }
     const wide = 1.08 + 0.1 * this.rage;
     if (t < LOOK.looks)
@@ -178,14 +165,12 @@ export class Gaze {
         ? max(0, 1 - max(0, this.last - END.out) / END.gone)
         : this.burn >= 0
           ? 1
-          : this.holds
+          : this.holds || this.t < lasts(this.shows) + LOOK.closes
             ? 1
-            : this.watches
-              ? FAINT
-              : 0;
+            : 0;
     this.seen =
-      goal > this.seen ? min(goal, this.seen + dt * (this.holds ? 9 : 0.2)) : max(goal, this.seen - dt / LOOK.leaves);
-    if (!this.holds && !this.watches && !this.seen) {
+      goal > this.seen ? min(goal, this.seen + dt * (this.holds ? 9 : 0.2)) : max(goal, this.seen - dt / 0.12);
+    if (!goal && !this.seen) {
       this.t = -1;
       return;
     }
@@ -243,7 +228,7 @@ export class Gaze {
     const [who, t, open] = this.now,
       tremor = still || who ? 0 : 0.012 * this.rage * sin(this.clock * 41);
     return {
-      at: [this.x, this.z, 1, this.seen * (0.55 + 0.45 * min(1, this.t * 6))],
+      at: [this.x, this.z, 1, this.seen * (0.55 + 0.45 * clamp(this.t * 6, 0, 1))],
       lid: [max(0, open + tremor * open), who, t, this.rage],
       look: [...this.at, this.wide, this.torn],
       away: max(0, this.last - END.out),

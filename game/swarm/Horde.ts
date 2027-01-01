@@ -34,6 +34,8 @@ export interface Foe {
   /** what the reaper is about to do, and how many times it has */
   way?: 'slash' | 'pounce' | 'call';
   turn?: number;
+  /** a crawler that comes from afar: it crouches, its tail bends back, and it shoots forward */
+  long?: boolean;
   /** a hunter that has left the circle and comes for him */
   out?: boolean;
   /** The blow that hit it last: which way it throws the body, and how hard, units a second. */
@@ -105,7 +107,7 @@ export const KINDS: Record<
 > = {
   gnaw: { hp: 0.75, r: 6, slow: 52, fast: 96, rise: 0.5, split: 7, ring: 36 },
   stilt: { hp: 2.5, r: 7, slow: 40, fast: 34, rise: 0.7, split: 1e9, ring: 48 },
-  shade: { hp: 1.1, r: 7, slow: 46, fast: 82, rise: 0.55, split: 11, ring: 38 },
+  shade: { hp: 1.1, r: 7, slow: 46, fast: 94, rise: 0.55, split: 11, ring: 38 },
   /* the one that takes a while: worth it, for its death clears everything round it */ ram: {
     hp: 48,
     r: 14,
@@ -170,6 +172,20 @@ export const RING_SPEED = 236,
     speed: 205,
     lasts: 0.3,
     rest: 0.8,
+  },
+  /** Or it charges, from between `near` and `far`. settles: seconds before in which its way is fixed. once, more: how many at a time, at the start of the hunt and later. every: seconds between two of them, so that he can answer each. waits: seconds on its feet before it may. */
+  RUSH = {
+    near: 84,
+    far: 172,
+    coil: 0.62,
+    settles: 0.16,
+    speed: 345,
+    lasts: 0.52,
+    rest: 0.9,
+    once: 2,
+    more: 4,
+    every: 0.42,
+    waits: 0.35,
   },
   LEAP = { near: 58, coil: 0.36, speed: 262, lasts: 0.27, rest: 0.55 },
   CHARGE = {
@@ -300,7 +316,7 @@ const small = (k: Kind) => k === 'gnaw' || k === 'shade';
 export const PARTS: Part[] = [
   {
     name: 'The eye',
-    theme: 1,
+    theme: 0,
     shows: [SHOW.crawler],
     small: 'shade',
     need: 34,
@@ -440,6 +456,8 @@ export class Horde {
   private rocks = new Map<number, Spire | null>();
   private warn;
   private pack = 0;
+  /** Seconds until the next crawler may charge. */
+  private rushed = 0;
   private packs = 0;
   constructor(
     readonly level: Level = 'normal',
@@ -826,6 +844,7 @@ export class Horde {
   }
   step(dt: number, p: Prey, live: boolean) {
     this.fade -= dt;
+    this.rushed -= dt;
     if (this.fade <= 0) this.chain = 0;
     if (live) this.direct(dt, p);
     this.grid.clear();
@@ -1105,6 +1124,19 @@ export class Horde {
       }
     }
   }
+  /** What a small one or a ram does when it goes. */
+  private way(f: Foe) {
+    return f.kind === 'ram' ? CHARGE : f.long ? RUSH : f.kind === 'shade' ? GRIP : LEAP;
+  }
+  /** Whether one more may charge now. */
+  private rushes(f: Foe) {
+    if (this.rushed > 0) return false;
+    let n = 0;
+    for (const g of this.foes) if (g.long && (g.act === 'coil' || g.act === 'strike')) n++;
+    if (n >= RUSH.once + Math.round(RUSH.more * this.heat)) return false;
+    this.rushed = RUSH.every * (0.7 + 0.6 * f.seed);
+    return true;
+  }
   /** What it does on top of the cloth. Returns 1 when it begins to coil for a leap. */
   private live(f: Foe, dt: number, p: Prey, d: number, ux: number, uz: number, live: boolean, leaps: number): number {
     f.at -= dt;
@@ -1139,8 +1171,15 @@ export class Horde {
           d < own.near &&
           leaps < this.hard.leaps + HUNT.leaps * this.heat + (this.flood > 0 ? FLOOD.leaps : 0)
         ) {
+          f.long = false;
           act('coil', own.coil * this.warn * (1 - HUNT.coil * this.heat));
           this.say('coil', f.x, f.z, 0.5);
+          return 1;
+        }
+        if (f.kind === 'shade' && d > RUSH.near && d < RUSH.far && f.t > RUSH.waits && this.rushes(f)) {
+          f.long = true;
+          act('coil', RUSH.coil * this.warn);
+          this.say('coil', f.x, f.z, 0.9);
           return 1;
         }
         if (f.kind === 'stilt' && d < SPIT.near) {
@@ -1155,7 +1194,7 @@ export class Horde {
     } else if (f.act === 'coil') {
       // It fixes on him until shortly before it goes. Then the way is settled, and he can leave it.
       to(0, 0, 12);
-      if (f.at > (f.kind === 'ram' ? 0.28 : 0.1) || (!f.dx && !f.dz)) {
+      if (f.at > (f.kind === 'ram' ? 0.28 : f.long ? RUSH.settles : 0.1) || (!f.dx && !f.dz)) {
         const q = f.kind === 'ram' ? 0.3 : f.kind === 'stilt' ? (d / SPIT.speed) * 0.55 : 0.2,
           X = p.x + p.vx * q - f.x,
           Z = p.z + p.vz * q - f.z,
@@ -1180,13 +1219,13 @@ export class Horde {
           this.say('stiltSpit', f.x, f.z);
           act('walk', SPIT.rest);
         } else {
-          const q = f.kind === 'ram' ? CHARGE : f.kind === 'shade' ? GRIP : LEAP;
-          act('strike', q.lasts * (small(f.kind) ? 1 + 0.35 * this.heat : 1));
+          const q = this.way(f);
+          act('strike', q.lasts * (small(f.kind) && !f.long ? 1 + 0.35 * this.heat : 1));
           this.say(f.kind === 'ram' ? 'ramCharge' : f.kind === 'shade' ? 'shadeGrip' : 'leap', f.x, f.z, 0.6);
         }
       }
     } else if (f.act === 'strike') {
-      const q = f.kind === 'ram' ? CHARGE : f.kind === 'shade' ? GRIP : LEAP;
+      const q = this.way(f);
       f.vx = f.dx * q.speed;
       f.vz = f.dz * q.speed;
       if (hypot(f.x - p.x, f.z - p.z) < k.r * 0.8 + 6 && p.up < (f.kind === 'ram' ? 20 : 15))

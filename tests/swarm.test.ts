@@ -6,6 +6,7 @@ import {
   CLEAVE,
   REAP,
   PACK,
+  RUSH,
   bare,
   cuts,
   Horde,
@@ -931,4 +932,30 @@ it('every part is crowded within seconds, and one rifle is enough for what it se
     const soon = q.waves.filter(w => w.at < 8).reduce((n, w) => n + w.n, 0);
     expect(soon, q.name).toBeGreaterThanOrEqual(q.small === 'hunter' ? 12 : 30);
   }
+});
+it('crawlers charge from afar: they crouch first, few at a time and one after the other, and a step aside is enough', () => {
+  const go = (vz: number) => {
+    const h = new Horde('normal', 3);
+    h.begin(0);
+    let hits = 0,
+      most = 0,
+      z = 0,
+      last = -9;
+    const f = h.add('shade', 140, 0);
+    for (let i = 0; i < 24; i++) h.add('shade', 600 + i, 600);
+    for (const g of h.foes) g.state = 'up';
+    for (let i = 0; i < 60 * 2; i++) {
+      h.clock = -99;
+      const moves = f.long && f.act !== 'walk' && f.at < 0.12 ? vz : 0;
+      z += moves * DT;
+      h.step(DT, him({ z, vz: moves, blow: () => !!++hits }), true);
+      most = Math.max(most, h.foes.filter(g => g.long && (g.act === 'coil' || g.act === 'strike')).length);
+      if (f.act === 'coil' && last < 0) last = i;
+    }
+    expect(last).toBeGreaterThanOrEqual(0);
+    expect(most).toBeLessThanOrEqual(RUSH.once + RUSH.more);
+    return hits;
+  };
+  expect(go(0)).toBeGreaterThan(0);
+  expect(go(116)).toBe(0);
 });
