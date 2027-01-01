@@ -19,6 +19,7 @@ import {
   type Mono,
 } from './dsp.ts';
 import { RECORDED, finish } from './recorded.ts';
+import { STANDS } from './stands.ts';
 import { PATCH, anvil, bone, struck } from './kit.ts';
 const { PI, sin, exp, pow, min, max, abs, floor } = Math,
   TAU = PI * 2;
@@ -395,6 +396,8 @@ const laugh = (
 const GATES = [0.4, 2.3, 3.47, 4.2];
 
 export interface Sound {
+  /** Kilobits a second in the file, for long and dull sounds. 96 if not given. */
+  rate?: number;
   /** How its loudness moves once it is made: [seconds, decibels]. What `warm` has pressed flat gets its blows back. */
   moves?: [number, number][];
   /** One maker, called once for each variation. */
@@ -425,6 +428,7 @@ const slowed = (b: Mono, k: number): Mono => {
 const cutOff = (b: Mono, seconds: number, down: number): Mono =>
   b.slice(0, seconds * SR).map((v, i) => v * clamp((seconds - i / SR) / down, 0, 1));
 export const SOUNDS: Record<string, Sound> = {
+  ...STANDS,
   // ---- The hero
   /** Through a silencer: a short, dull push of air with a knock under it. It comes twelve times a second, so there is nothing sharp in it, and no two takes are alike. */
   shot: {
@@ -1684,49 +1688,6 @@ export const SOUNDS: Record<string, Sound> = {
         1.9,
         0.6,
         1000,
-      ),
-  },
-  /** Its face burns off (bare, same places): fire eats its way through dry skin, louder and wider, and stops. Then the sun behind its horns, like a wall of horns far down; and at 1.95 its last eye opens. */
-  bare: {
-    takes: 1,
-    level: -12,
-    deep: true,
-    soft: 0.5,
-    make: () =>
-      room(
-        warm(
-          all(
-            3.3,
-            [thump(44, 0.08, 150), 1],
-            [crunch(1, 210, 900, 1871, 0.6), 1.5, 0.06],
-            [
-              air(
-                1.05,
-                path([0, 240], [0.9, 720], [1.05, 300]),
-                0.6,
-                t =>
-                  pow(min(1, t / 0.9), 1.5) *
-                  clamp((1.05 - t) / 0.12, 0, 1) *
-                  (0.65 + 0.35 * sin(t * 61 + 3 * sin(t * 23))),
-                1872,
-              ),
-              1.8,
-              0.03,
-            ],
-            [grind(0.9, 260, t => pow(min(1, t / 0.8), 2) * clamp((0.9 - t) / 0.08, 0, 1), 1873), 0.9, 0.1],
-            [thump(30, 0.5, 150), 3.6, 1.3],
-            [blast(0.9, 2200, 90, 0.08, 0.24, 1874), 2, 1.3],
-            [hum(1.7, [41, 61.5, 82.3, 97], t => min(1, t / 0.05) * exp(-t / 0.75), 0.01), 2.6, 1.3],
-            [demon(1.8, 36, 1875, 0.6), 1.3, 1.32],
-            [flesh(0.3, 210, 0.08, 1876), 1.5, 1.95],
-            [thump(38, 0.16, 60), 1.3, 1.97],
-          ),
-          5,
-        ),
-        0.38,
-        2.2,
-        0.8,
-        900,
       ),
   },
   /** The heart drinks (drink, same places): gulps, quicker and quicker, and all air goes to it. One beat at 0.95 throws him, and the room rings after it. */

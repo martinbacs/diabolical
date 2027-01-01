@@ -5,7 +5,8 @@ import { mesh } from './mesh.ts';
 import { PARTS as GIANT } from './shapes.ts';
 import { VERMIN } from './vermin.ts';
 import { FACE } from './face.ts';
-const PARTS = { ...GIANT, ...VERMIN, ...FACE };
+import { STANDS } from './stands.ts';
+const PARTS = { ...GIANT, ...VERMIN, ...FACE, ...STANDS };
 mkdirSync('assets/colossus', { recursive: true });
 const only = process.argv.slice(2);
 for (const [name, part] of Object.entries(PARTS)) {

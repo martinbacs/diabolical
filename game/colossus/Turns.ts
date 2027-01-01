@@ -1,7 +1,7 @@
 // What the head and the heart do between their phases, in seconds since the phase ended. Only looks: the rules never read them, and nothing can hurt him meanwhile.
 // Every change comes from what it is, and ends as what he fights next.
 //   blind  (head)   Its eye bursts. It goes dark, because the eye was what looked at him; then its fire breaks out of the hole as a shaft it can't shut, and finds him. Its own hand closes over it: that hand is the next phase.
-//   bare   (head)   Its face burns off from that hole until only horn and teeth are left. It rises in front of the black sun, and the one eye it still has opens: the eye it bows down to him from now on.
+//   What it does after its second form is Stands.ts.
 //   drink  (heart)  It lives on what its vessels bring. Beaten, it drinks the whole room dark until its flesh glows, and beats once: that beat throws him across.
 //   The heart's second change is the fall of the giant: Tip.ts.
 import { clamp, ease } from '../combat';
@@ -11,10 +11,9 @@ const { sin, cos, exp, max, min, atan2 } = Math;
 const hit = (t: number, at: number, down: number) => (t < at ? 0 : min(1, (t - at) / 0.035) * exp(-(t - at) * down));
 /** When the great blow falls. */
 export const BLIND = 0.8,
-  BARE = 1.3,
   DRINK = 0.95;
 /** Seconds after the last hit the head of each change is another: it swaps in the dark, or in the blow. */
-export const SWAP = { blind: 0.12, bare: 0, drink: DRINK };
+export const SWAP = { blind: 0.12, drink: DRINK };
 type Shape = Pick<Omen, 'k' | 'm'>;
 /** How far its own fingers have closed over the burning hole, 0..1. */
 export const clasp = (t: number) => ease((t - 1.62) / 0.4) * (1 - ease((t - 2.3) / 0.3));
@@ -35,22 +34,6 @@ export function blind(t: number, hole: [number, number], he: [number, number], s
   return {
     k: [ease(t / 0.14) * (1 - ease((t - 1.95) / 0.55)), P, to + up + shiver, still ? 1 : 0],
     m: [shut, u < 0 ? 0.03 : 0.15 + 0.1 * exp(-u * 7), he[1], side],
-  };
-}
-/** How far its face has burnt away from the hole, in the units of its sculpture. */
-export const burnt = (t: number) => (t > BARE - 0.1 ? 0 : 1 + 760 * clamp((t - 0.08) / (BARE - 0.32), 0, 1) ** 1.5);
-/** How far it has risen in front of the sun, 0..1, and gone home again. */
-export const risen = (t: number) => ease((t - 0.85) / 0.4) * (1 - ease((t - 2.55) / 0.55));
-/** How wide its last eye is. */
-export const opened = (t: number) => (t < 0.1 ? 1 : ease((t - 1.95) / 0.16));
-export function bare(t: number, still: boolean, size = 0): Shape {
-  const u = t - BARE,
-    P = u < 0 ? 0 : (still ? 0.55 * ease(u / 0.6) : 1 + 0.8 * exp(-u * 5)) * (1 - ease((t - 2.5) / 0.5)),
-    burn = ease((t - 0.05) / 0.25) * (1 - ease((t - 0.85) / 0.22)) * (0.85 + 0.15 * sin(t * 37) * sin(t * 23)),
-    eye = t > 1.6 ? opened(t) * (1 - ease((t - 2.6) / 0.4)) : 0;
-  return {
-    k: [ease(t / 0.14) * (1 - ease((t - 2.55) / 0.6)), P, max(burn, eye), still ? 1 : 0],
-    m: [t > 1.6 ? 1 : 0, size],
   };
 }
 /** How large the heart is and how it is turned while it drinks. */
@@ -86,13 +69,5 @@ export function drink(t: number, k: number, still: boolean): Shape {
   };
 }
 /** How close the camera leans in on the head while it is dark, before the blow throws it back. */
-export const held = (a: number | null, b: number | null) =>
-  a !== null
-    ? a < BLIND
-      ? ease(a / BLIND)
-      : exp(-(a - BLIND) * 7) * cos((a - BLIND) * 11)
-    : b !== null
-      ? b < BARE
-        ? ease(b / 0.9)
-        : exp(-(b - BARE) * 6) * cos((b - BARE) * 10)
-      : 0;
+export const held = (a: number | null) =>
+  a === null ? 0 : a < BLIND ? ease(a / BLIND) : exp(-(a - BLIND) * 7) * cos((a - BLIND) * 11);

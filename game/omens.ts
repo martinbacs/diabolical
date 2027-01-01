@@ -3,7 +3,6 @@
 //   kindle  a boss's heart lights his dark hall as he appears
 //   split   the Saint is broken open: his heart's own light shines out between his ribs and throws their shadows through the hall, then the bones give way
 //   blind   the giant's eye bursts: everything goes out, then its fire breaks out through the hole as one shaft of light without a lid
-//   bare    its face burns off it, and it rises naked and horned in front of the black sun
 //   drink   the heart drinks all light out of its chest and beats it back through the whole room. Later it is only seen while it beats
 //   last    the hero dies: his own light is the last one, and it shows what stood over him
 // What the head and the heart do in theirs is in game/colossus/Turns.ts.
@@ -11,7 +10,7 @@ import { swing, type Frame, type Omen as Drawn, type Orbit } from '../engine/ren
 import { clamp, ease } from './combat';
 export type Kind = Drawn['kind'];
 /** Seconds each one takes. No boss may strike before they are over; tests/omens.test.ts holds them to it. */
-export const LASTS = { kindle: 3.4, split: 2.35, blind: 2.6, bare: 3.3, drink: 3.4, last: 1 };
+export const LASTS = { kindle: 3.4, split: 2.35, blind: 2.6, drink: 3.4, last: 1 };
 /** split: when the bones give way. Until then it is dark and nearly silent. */
 export const BLOW = 0.8;
 /** kindle: when his heart catches. By then he has risen so far that it can be seen. */
