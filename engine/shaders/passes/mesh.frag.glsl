@@ -3,7 +3,7 @@
 #include "../common/tender.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO,vW,vN,vON;in float vAO,vTooth;flat in int vM;
-uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody,uKeen,uCastLight,uBoss,uHalf;uniform vec4 uCast[4],uCastUp,uCut,uQuick[3];uniform vec2 uCold;
+uniform sampler2D uHA,uHB,uHC;uniform mat3 uCamera;uniform mat4 uModel;uniform vec3 uEye,uEyes[3];uniform vec4 uHeat;uniform vec2 uFog;uniform float uT,uFar,uUnit,uTile,uDim,uPale,uOwn,uGlow,uBloody,uKeen,uCastLight,uBoss,uHalf,uNeat;uniform vec4 uCast[4],uCastUp,uCut,uQuick[3];uniform vec2 uCold;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 #ifdef GHOST
 #include "psi.glsl"
@@ -60,7 +60,7 @@ void surface(){
  /* What comes out from under it is still white-hot. */else if(uCut.w<0.){float q=-uCut.w-length(vO-uCut.xyz);em=max(em,.8*smoothstep(90.,-10.,q)*(.4+.6*vn3(vO*.04)));}
  // The two halves of a skull that has split: raw and burning along the edge.
  if(uHalf!=0.){float q=vO.x*uHalf+9.*(vn3(vO.yzz*.05)-.5);float line=smoothstep(7.,0.,q);em=max(em,1.1*line);c*=1.-line;if(line>.3)fl=1.;}
- o0=vec4(e.xy,z,1.+max(clamp(uKeen,0.,1.),.01*uBoss));/* like a piece: over 1 it is keen; a trace over 1 only tells that it belongs to the boss */o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&((uOwn>0.&&m!=8||uKeen>0.)&&em>0.||gate&&m==8)?5:m)/8.,fl);}
+ o0=vec4(e.xy,z,uNeat>.5&&uOwn>0.?3.:1.+max(clamp(uKeen,0.,1.),.01*uBoss));/* like a piece: over 1 it is keen; a trace over 1 only tells that it belongs to the boss */o1=vec4(sqrt(clamp(c*al*uDim,0.,1.)),gl);o2=vec4(em,clamp(ao,0.,1.),float(uPale>.5?4:uBloody>.5&&((uOwn>0.&&m!=8||uKeen>0.)&&em>0.||gate&&m==8)?5:m)/8.,fl);}
 void main(){
 #ifdef GHOST
  float f=torn();if(f<=.1||uCopy.w>0.)ghost(f);else
