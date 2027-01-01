@@ -44,6 +44,7 @@ import { CELL, Cloth, NX, NZ, type Ripple } from './Cloth';
 import { DANCE, LUNGE, RIP, torn, DIVE, PHASES, Spider } from './boss/Spider';
 import { Body, FILES } from './boss/body';
 import { BIRTH } from './boss/birth';
+import { FALL, Fall } from './boss/fall';
 export const NAME = 'The Weaver of Hours',
   SKIES: Sky[] = ['unseen', 'cloth'];
 const { sin, cos, abs, min, max, hypot, atan2, PI, floor } = Math;
@@ -1486,7 +1487,9 @@ export class Swarm implements World {
             ? 1
             : 1 - 0.4 * ease(s.t / s.shift.back)
           : this.ending
-            ? 1 - ease((this.ending - 1.3) / 2.2)
+            ? this.ending < FALL.gone
+              ? 1
+              : 0
             : s.act === 'come'
               ? ease((k - 0.3) / 0.6)
               : s.act === 'sink' || s.act === 'hide'
@@ -1775,14 +1778,14 @@ export class Swarm implements World {
           s && this.body.form > 0.02
             ? {
                 bones: [
-                  ...this.body.posed(s),
+                  ...(this.body.fallen(s, this.ending) ?? this.body.posed(s)),
                   ...this.body.young(s),
                   ...(s.act === 'change' && s.shift.snaps.length ? this.body.husk(s, s.born) : []),
                 ],
                 ghosts: [...this.body.pasts(s), ...this.body.ghosts(s), ...this.body.doubles(s, doubles(this.cross))],
                 wild: (s.phase / 2 + s.rage * (0.5 + 0.5 * sin(this.time * 9)) * 0.7) * this.body.fire,
                 raw: this.body.raw,
-                shut: max(this.body.clench, 0.8 * (1 - min(1, this.body.fire))),
+                shut: max(this.body.clench, 0.8 * (1 - min(1, this.body.fire)), Fall.cold(this.ending)),
                 black:
                   s.act === 'stalk'
                     ? 0.5 * ease(s.t / 0.25)
@@ -1793,7 +1796,7 @@ export class Swarm implements World {
                         : 0,
                 at: [s.x, this.body.up, s.z],
                 eye: [...eye],
-                hole: this.body.hole(s),
+                hole: this.ending > FALL.gives ? [1e5, 1e5, 0.01, 1] : this.body.hole(s),
                 near: -((this.x - eye[0]) * back[0] - eye[1] * back[1] + (this.z - eye[2]) * back[2]),
                 form: this.body.form,
                 gape: this.body.gape,
@@ -1882,7 +1885,7 @@ export class Swarm implements World {
       w = this.spider;
     const shade = (x: number, z: number, r: number, k: number) => put(x, z, 0.5, 5, [k, 0, 1, 0], [0, 0, r, r * 0.62]);
     if (w && this.body.form > 0.1) {
-      const k = this.body.form,
+      const k = this.body.form * (1 - Fall.sunk(e)),
         up = max(0, this.body.high);
       if (!(w.birth! < 1.5 && w.birth !== null)) shade(w.x, w.z, (27 - up * 0.2) * k, 0.8);
       shade(w.x - sin(w.yaw) * 30, w.z - cos(w.yaw) * 30, 24 * k, 0.7);
