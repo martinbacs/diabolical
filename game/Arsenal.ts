@@ -36,7 +36,7 @@ export class Arsenal {
     for (const k in this.quiet) this.quiet[k] -= dt; for (const k in this.burst) this.burst[k] = Math.max(0, this.burst[k] - dt * .85); for (const q of h.fired) if (!(this.quiet[q.gun.sound] > 0)) { const { sound, hush, gap } = q.gun; if (hush) { const b = this.burst[sound] ?? 0; f.events.push({ kind: sound, x: h.x, y: h.y, level: (1 - (1 - hush) * b) * [1, .84, .94, .8, .9][this.shots++ % 5] }); this.burst[sound] = Math.min(1, b + gap * 1.7); } else say(sound); this.quiet[q.gun.sound] = q.gun.every ?? .02; }
     if (f.drops && alive) for (const e of [...f.events]) if (e.kind === 'enemyDie' && this.fell(e.x, e.y, f.rain)) say('weaponDrop', e.x, e.y);
     // Missiles that struck something burst there, and hurt what stands beside it.
-    for (const s of h.shots) if (s.dead && s.gun?.blast && !s.burst) { s.burst = true; const [r, harm] = s.gun.blast; this.bursts.push({ x: s.x, y: s.y, t: 0 }); say('rocketBoom', s.x, s.y); f.blast(s.x, s.y, r, harm); } else if (s.dead && s.gun?.turn && !s.burst) { s.burst = true; say('seekerHit', s.x, s.y); }
+    for (const s of h.shots) if (s.dead && s.gun?.blast && !s.burst) { s.burst = true; const [r, harm] = s.gun.blast; this.bursts.push({ x: s.x, y: s.y, t: 0 }); say('rocketBoom', s.x, s.y); f.blast(s.x, s.y, r, harm * h.might); } else if (s.dead && s.gun?.turn && !s.burst) { s.burst = true; say('seekerHit', s.x, s.y); }
     for (const b of this.bursts) b.t += dt; this.bursts = this.bursts.filter(b => b.t < .32);
     for (const d of this.drops) {
       // Over a pit it floats, and drifts to where he can get it.

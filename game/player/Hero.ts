@@ -1,7 +1,7 @@
 // The Unhallowed: a slender assassin in black living armour, lit from inside through its gills and cracks.
 // His heart is a cell of cold light set in his spine, and the rifle fires his own pulse.
 import type { Sprite } from '../../engine/renderer/Sprites';
-import { HERO } from './sheet'; import { WEAPONS, seek, spread, type Shot, type Weapon } from '../weapons'; import { drawLoaded, drawShot } from './shots'; import type { Limbs, V } from './Limbs'; import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
+import { HERO } from './sheet'; import { MIGHT, WEAPONS, seek, spread, type Shot, type Weapon } from '../weapons'; import { drawLoaded, drawShot } from './shots'; import type { Limbs, V } from './Limbs'; import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
 const { sin, cos, PI, hypot, min, max, abs, sign, round, floor } = Math;
 /** strike and strike2: fire the first and the second weapon; both together plant him where he is. hold: stand still and aim. dash: slide, or dash in the air. down on its own: lie flat. down and dash on a platform: drop through it. aim: from the shoulder to the point a mouse or stick aims at; it takes the place of up, down and facing. */
 export interface Keys { left?: boolean; right?: boolean; up?: boolean; down?: boolean; jump?: boolean; strike?: boolean; strike2?: boolean; hold?: boolean; dash?: boolean; sprint?: boolean; /** throws the hook claw */ claw?: boolean; /** picks up what lies there for the weapon he fired last */ swap?: boolean; /** sets off a nuke */ nuke?: boolean; aim?: [number, number] | null }
@@ -191,7 +191,7 @@ export class Hero {
     // The far rifle is not in the frame list: it always lies the same way from the near one.
     if (this.twin && this.hand) { const a = (i - 4) * PI / 8, [u, v] = this.split ? TWIN_AIR : TWIN; x += u * cos(a) - v * sin(a); y += u * sin(a) + v * cos(a); } return [(x + f[8]) * SIZE * this.dir, (y + f[9]) * SIZE];
   }
-  private count = 0; /** He faces a boss: his Arsenal says so. */ duel = false;
+  private count = 0; /** He faces a boss: his Arsenal says so. */ duel = false; /** How much stronger everything he fires is, here. */ get might() { return this.duel ? MIGHT.bosses : MIGHT.mobs; }
   private shoot(hand: number, gun: Weapon) {
     this.fire = 1; this.hand = hand; const a = this.aim * PI / 8, far = this.mark ? hypot(...this.mark) : undefined; let [mx, my] = this.muzzle(), ux = cos(a) * this.dir, uy = sin(a);
     // From the muzzle through the very point aimed at. What is so close that the gun nearly reaches it is shot along the line from his shoulder, and from in front of it.
@@ -200,7 +200,7 @@ export class Hero {
     // Flames waver a little. Everything else leaves straight for the point he aims at, seekers too; they bend afterwards.
     const n = this.count++, off = gun.id === 'flame' ? .07 * sin(n * 2.4) : 0; if (off) { const c = cos(off), q = sin(off); [ux, uy] = [ux * c - uy * q, ux * q + uy * c]; }
     const many = gun.fan?.[0] ?? 1, side = gun.fan ? spread(gun.fan, this.prone ? undefined : far) : 0; for (let i = 0; i < many; i++) {
-      const w = many > 1 ? side * (2 * i / (many - 1) - 1) : 0, c = cos(w), q = sin(w), s: Shot = { x: this.x + mx, y: this.y + my, vx: (ux * c - uy * q) * gun.speed, vy: (ux * q + uy * c) * gun.speed, t: 0, gun, tight: gun.tight?.[1], power: gun.power * (this.duel ? gun.boss ?? 1 : 1) * (gun.tight?.[1] ?? 1), wide: gun.wide?.[0] }; if (gun.turn) s.tail = []; this.shots.push(s);
+      const w = many > 1 ? side * (2 * i / (many - 1) - 1) : 0, c = cos(w), q = sin(w), s: Shot = { x: this.x + mx, y: this.y + my, vx: (ux * c - uy * q) * gun.speed, vy: (ux * q + uy * c) * gun.speed, t: 0, gun, tight: gun.tight?.[1], power: gun.power * this.might * (this.duel ? gun.boss ?? 1 : 1) * (gun.tight?.[1] ?? 1), wide: gun.wide?.[0] }; if (gun.turn) s.tail = []; this.shots.push(s);
     }
   }
   /** Flickers while he cannot be hurt. */

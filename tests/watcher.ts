@@ -19,7 +19,7 @@ export function wise(sprint = true, depth = 90): Who {
 }
 export interface Result { f: Fight; hits: string[]; falls: number; seconds: number; bars: string[]; slumps: number }
 export function play(level: Level, phase: number, who: Who, seconds = 200, set: Partial<Fight> = {}, stop: (f: Fight) => boolean = f => f.won || f.phase !== phase, x = X - 60): Result {
-  const f = Object.assign(begin(level, phase), { wait: .5 }, set), h = new Hero(), hits: string[] = [], bars: string[] = []; let falls = 0, i = 0, was = 0, slumps = 0; h.x = x; steer(h, f); h.sight = 260;
+  const f = Object.assign(begin(level, phase), { wait: .5 }, set), h = new Hero(), hits: string[] = [], bars: string[] = []; let falls = 0, i = 0, was = 0, slumps = 0; h.x = x; h.duel = true; steer(h, f); h.sight = 260;
   const t = target(h, () => {}); t.blow = (from, what) => { if (!h.hit(from, true)) return false; hits.push(what ?? '?'); bars.push('!' + what); return true; };
   for (; i < seconds * 60 && !stop(f); i++) { both(f, h, t, who(f, h, i)); if (h.y < -75) { falls++; bars.push('!fell'); f.clean = false; h.rise(firm(f), 30); h.grounded = false; } if (f.round !== was) { was = f.round; if (was) bars.push(PHASES[f.phase].bars[f.bar].name); } if (f.events.some(e => e.kind === 'slump')) slumps++; }
   return { f, hits, falls, bars, slumps, seconds: i / 60 };

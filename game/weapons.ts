@@ -1,5 +1,6 @@
 // The five weapons, the nuke, and how he comes by them. Every number that can be tuned is in this file. No drawing, no clock.
-// The standard rifle does 9 a second: twelve shots of three quarters. What has a health of 1, 2 or 3 takes two, three or four of them.
+// The powers below are the weapons against each other. MIGHT makes all of them stronger: twelve rifle shots a second of three quarters are 9, and so 27 a second on what walks the road and 18 on a boss.
+/** What every shot and every burst is multiplied by: on the road, where things have to die, and in a boss fight. The user's own numbers. */ export const MIGHT = { mobs: 3, bosses: 2 };
 export type Gun = 'rifle' | 'fan' | 'flame' | 'missile' | 'seeker';
 /** What a hand can hold. gap: seconds between shots. power: what one shot does. */
 export interface Weapon {
