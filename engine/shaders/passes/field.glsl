@@ -16,7 +16,7 @@ float swell(vec2 p,out vec2 d){d=vec2(0.);float h=0.,own=1.-.45*max(uMood.z,uMoo
 // It rides on whatever moves the field under it. x, height, z, and how much it is stirred. gone: it is at the edge of what is drawn, or a hole has it.
 vec4 ride(vec2 p,out float gone){vec2 u=(p/uAt.z-uAt.xy)/uSize,c=min(u,1.-u),v=clamp(u,.004,.996);vec2 g=textureLod(uLens,v,0.).xy;vec4 f=textureLod(uFlow,v,0.),m=textureLod(uStill,v,0.);vec2 push=f.xy*.14;push*=min(1.,15./(length(push)+.01));gone=1.-smoothstep(0.,.12,min(c.x,c.y));
  // Near a hole the points of the lattice give way to those that are falling.
- float held=0.;for(int i=0;i<8;i++){vec4 h=uHole[i];if(h.z>0.){float r=length(h.xy-p),k=clamp((h.z-r)/(h.z-h.w),0.,1.);held=max(held,k);vec2 w=(h.xy-p)/max(r,.1);push+=(w*.5-vec2(-w.y,w.x)*.55)*k*h.z*.30;}}gone=max(gone,smoothstep(.10,.34,held));
+ float held=0.;for(int i=0;i<8;i++){vec4 h=uHole[i];if(h.z>0.){float r=length(h.xy-p),k=clamp((h.z-r)/(h.z-h.w),0.,1.);held=max(held,k);vec2 w=(h.xy-p)/max(r,.1);push+=(w*.5-vec2(-w.y,w.x)*.55)*k*h.z*.30;}}gone=max(gone,smoothstep(.06,.24,held));
  float free=1.-smoothstep(0.,.35,held);vec2 q=p+push-g*9./(1.+.5*length(g))*free;float y=textureLod(uStill,clamp((q/uAt.z-uAt.xy)/uSize,.004,.996),0.).x;return vec4(q.x,y+1.,q.y,min(1.6,f.z*mix(.28,1.25,free)+free*(.9*smoothstep(.06,.9,abs(m.y))+.45*smoothstep(.15,1.3,length(g)))));}
 float dim(vec2 q){float d=length(q-uHero.xy);return .30+.70*exp(-d*d/62000.);}
 // Grey, and after her blow the dark red of her web.
