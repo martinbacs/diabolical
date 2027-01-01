@@ -51,7 +51,7 @@ export class Program {
 
 /** Tiny pictures to rehearse on, with one, two and three layers: a shader has to fill every one of them. */ const stages = new WeakMap<GL, Target[]>();
 function rehearse(gl: GL, p: WebGLProgram, f: WebGLShader) {
-  let s = stages.get(gl); if (!s) stages.set(gl, s = [1, 2, 3].map(n => new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8].slice(0, n)))); const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null, layers = [...(gl.getShaderSource(f) ?? '').matchAll(/layout\s*\(\s*location\s*=\s*(\d)\s*\)\s*out/g)].reduce((n, m) => Math.max(n, +m[1] + 1), 1);
+  let s = stages.get(gl); if (!s) stages.set(gl, s = [1, 2, 3].map(n => new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8].slice(0, n)))); const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null, layers = [...String(gl.getShaderSource(f) ?? '').matchAll(/layout\s*\(\s*location\s*=\s*(\d)\s*\)\s*out/g)].reduce((n, m) => Math.max(n, +m[1] + 1), 1);
   s[layers - 1].size(2, 2).bind(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null); gl.useProgram(p); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
