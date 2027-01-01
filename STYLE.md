@@ -8,7 +8,7 @@ Approved on 1 January 2027. The place stays filthy, hazy and deep. He, and every
 - Nothing in the background gets an outline or a lit upper edge. That is how the eye tells what it can touch.
 - The one exception is the edge he stands on, which catches the light.
 
-## He, creatures, bosses and things that matter
+## He, creatures, bosses and things that matter, in acts 1 and 2
 
 1. **Shape first.** As a black shape at game size it must still say what it is.
 2. **Outline.** One pixel of the hero's size, nearly black, all the way around. Also where one limb crosses another. Never a coloured or glowing outline, which would be mistaken for danger.
@@ -21,11 +21,17 @@ Approved on 1 January 2027. The place stays filthy, hazy and deep. He, and every
 
 Different styles and layers may be mixed. What meets in play has to look as if it belongs together, so a thing beside him must not be drawn much finer than he is.
 
+## Act 3, and worlds with a look of their own
+
+**No outline on act 3's creatures.** It was tried on the spider and turned down: it doesn't match her design and feel. She and the horde are made of light and points on black, and that is what sets them apart from the place. `neat.glsl` leaves act 3 seen from above alone.
+
+So the outline belongs to acts 1 and 2, not to everything. What holds everywhere is the aim: what matters is found at once, its surfaces are calm, and it looks as if it belongs beside him. A new world first finds out what does that in its own design. Show a sample before it is built in.
+
 ## How it is done
 
 `engine/shaders/passes/neat.glsl` does this to the lit picture, for everything drawn as a piece or as a mesh marked `own`, `keen` or `boss`. Use those and it comes by itself. `neat` in `engine/renderer/settings.ts` is how much of it there is.
 
-Act 3 seen from above draws its own creatures on its cloth and is not touched by it. What is drawn there, or in any picture of its own, has to follow the rules itself. The numbers to start from, in pixels of his size (360 lines on the screen):
+It can be switched off for a world that has a look of its own. The numbers, in pixels of his size (360 lines on the screen):
 
 | What | Value |
 | --- | --- |
@@ -39,4 +45,4 @@ Act 3 seen from above draws its own creatures on its cloth and is not touched by
 
 ## Before it counts as done
 
-Put it beside him in one picture at game size. It belongs if both look drawn by the same hand, and if it is found at once without a glow. Then look at it moving: the outline must not crawl.
+Put it beside him in one picture at game size. It belongs if both look drawn by the same hand, and if it is found at once without a glow. Then look at it moving: no edge may crawl.
