@@ -1,6 +1,6 @@
 // The long fall down its throat, as rules only. x, y: a point in the opening he falls through, 0,0 in the middle. z: how far below him.
 // The throat does all of it itself, no creatures. What has a hole is steered through, and the hole is never in the middle; what has none is shot open;
-// ribs stab out of the wall, and burning veins turn across the way. Nothing flies at him: the user found that out of place. Who stays still is hit (tests/throat.test.ts).
+// ribs stab out of the wall, and some of them stand in a hoop that turns. Nothing flies at him: the user found that out of place. Who stays still is hit (tests/throat.test.ts).
 import { ease, harm, type Event, type Level } from '../combat';
 import { OVER, stabbed, winding, type Gate } from './throat';
 import { gulpAt } from './shape';
@@ -55,12 +55,12 @@ const clots = (at: number, n: number, r: number, spin: number, middle = false) =
       ...(middle ? [{ x: 0, y: 0, hp: 2 * RIFLE, pain: 0 }] : []),
     ],
   });
-/** Burning veins on both sides of the wall whose jets meet and cut the way in two. */
-const gush = (at: number, turns: number, spin: number) => g(at, 'gush', turns, { spin });
+/** A hoop of the throat that turns; its ribs stab out until they nearly meet in the middle, and cut the way in n. */
+const spokes = (at: number, n: number, turns: number, spin: number) => g(at, 'spokes', turns, { spin, n });
 /** Ribs that stab out one after another, each from another side. */
 const ribs = (at: number, apart: number, ...turns: number[]) => turns.map((n, i) => g(at + i * apart, 'rib', n));
 /** How wide they are for his body. */
-export const WIDE = { rib: 25, tip: 92, gush: 22 };
+export const WIDE = { rib: 25, tip: 92, spoke: 12 };
 /** Seconds, and what he has to pass. A gulp leaves a hole beside the middle, a flap less than one half. Each new thing comes alone first, then they begin to turn, then they come close together. */
 const COURSE: Gate[] = [
   g(3.4, 'gulp', 0),
@@ -73,7 +73,7 @@ const COURSE: Gate[] = [
   g(20, 'rib', 2),
   clench(21.6, 0),
   g(23.1, 'gulp', 1, { spin: 0.6 }),
-  gush(25, 0.5, 0.7),
+  spokes(25, 2, 1.5, 0.7),
   caul(
     27.3,
     [
@@ -87,7 +87,7 @@ const COURSE: Gate[] = [
   g(33.4, 'gulp', 2.5, { spin: 0.7 }),
   ...ribs(34.4, 0.7, 1, 2),
   clots(36.4, 6, 92, 0.6, true),
-  gush(37.7, 1.3, -0.9),
+  spokes(37.7, 3, 1.1, -0.9),
   g(39, 'gulp', 3, { spin: -0.8 }),
   caul(
     40.9,
@@ -100,7 +100,7 @@ const COURSE: Gate[] = [
   ),
   ...ribs(41.9, 0.55, 0.5, 2.5, 1.5),
   g(44.1, 'flap', 2, { spin: -0.7 }),
-  gush(45.2, 0, 1.2),
+  spokes(45.2, 2, 1.5, 1.2),
 ];
 /** It flies in a straight line through the air, from his muzzle to the spot he pointed at, and stays on that spot however the throat bends. x, y: where it left from. z: how far below him it is. at: how far down the spot is, u, v: where in the throat, part: which knot or tooth. fx, fy: how much it spreads. dx, dy: its slope once it is past. */
 export interface Dart {
@@ -166,16 +166,36 @@ const own = (q: Gate, x: number, y: number): [number, number] => {
     s = Math.sin(q.angle);
   return [x * c + y * s, y * c - x * s];
 };
+/** Does one of the ribs in a turning hoop stand here? */
+function spoke(q: Gate, u: number, v: number) {
+  const out = -165 + (WIDE.spoke + 165) * stabbed(q.lead ?? 0);
+  for (let i = 0; i < q.n!; i++) {
+    const a = (i / q.n!) * 2 * Math.PI,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    if (Math.abs(u * c + v * s) < sharp(out - v * c + u * s)) return true;
+  }
+  return false;
+}
+/** How wide a rib is so far behind its point, for his body: it ends in a splinter. */
+const sharp = (d: number) => (d > 0 ? Math.min(WIDE.rib, 9 + d * 0.28) : 0);
 /** Is this point of a gate solid? */
 export function solid(q: Gate, x: number, y: number): boolean {
   const [u, v] = own(q, x, y);
   if (q.kind === 'gulp') return Math.hypot(...gulpAt(u, v)) > 84;
   if (q.kind === 'flap') return v < OVER - 7;
-  if (q.kind === 'rib') return Math.abs(u) < WIDE.rib && v < -165 + (WIDE.tip + 165) * stabbed(q.lead ?? 0);
-  if (q.kind === 'gush') return Math.abs(v) < WIDE.gush;
+  if (q.kind === 'rib') return Math.abs(u) < sharp(-165 + (WIDE.tip + 165) * stabbed(q.lead ?? 0) - v);
+  if (q.kind === 'spokes') return spoke(q, u, v);
   if (q.kind === 'caul') return alive(q);
   if (q.kind === 'clots') return q.parts!.some(p => p.hp > 0 && Math.hypot(u - p.x, v - p.y) < CLOT);
   return q.parts!.some(p => p.hp > 0 && Math.abs(u - p.x) < FANG / 2 - 3);
+}
+/** Where the way through lies, or the middle of what has none: light falls from there. */
+export function middle(q: Gate): [number, number] {
+  const c = Math.cos(q.angle),
+    s = Math.sin(q.angle),
+    [x, y] = q.kind === 'gulp' ? [78, 0] : q.kind === 'flap' ? [0, 60] : q.kind === 'rib' ? [60, 0] : [0, 0];
+  return [x * c - y * s, x * s + y * c];
 }
 /** The parts of a gate that his shots can break, in the picture's axes: x, y, radius, which. Of a tooth he may hit any height, so its point follows y. */
 export function marks(q: Gate, x = 0, y = 0): [number, number, number, number][] {
@@ -234,7 +254,7 @@ export function pointed(f: Fall, px: (z: number) => [number, number]): Spot {
       }
     }
     if (best) return best;
-    if (q.kind !== 'gush' && solid(q, x, y)) return { at: q.at, u: x, v: y };
+    if (solid(q, x, y)) return { at: q.at, u: x, v: y };
   }
   const z = 2400,
     [a, b] = winding(now, z),
@@ -322,7 +342,7 @@ export function step(
   for (const q of f.gates) {
     q.lead = when(q.at) - f.t;
     turnTo(q, f.t);
-    if (q.kind === 'rib' && !q.torn && stabbed(q.lead) > 0) {
+    if ((q.kind === 'rib' || q.kind === 'spokes') && !q.torn && stabbed(q.lead) > 0) {
       q.torn = 1e-3;
       say('spear');
     }
@@ -394,7 +414,7 @@ export function step(
             say('caulTear');
           }
         }
-      } else if (q.kind !== 'gush' && solid(q, X, Y)) {
+      } else if (solid(q, X, Y)) {
         d.gone = true;
         say('blocked', X, Y);
       }
@@ -415,5 +435,5 @@ export const WHAT: Record<Gate['kind'], string> = {
   clots: 'Hanging clot',
   gulp: 'Wall of the throat',
   rib: 'Stabbing rib',
-  gush: 'Burning veins',
+  spokes: 'Turning ribs',
 };

@@ -85,14 +85,14 @@ it('lights the chest with the heart, and nothing else of act 2', () => {
   expect(most).toBeGreaterThan(1);
   expect(new Colossus('normal', { checkpoint: 0 }).frame(DEFAULTS, 192).blaze).toBeUndefined();
 });
-it('breaks pieces off what is hit, and all of what dies', () => {
-  const run = new Run('normal', { checkpoint: 1 }),
+it('breaks pieces off the Saint where he is hit, and all of him when he dies', () => {
+  const run = new Run('normal', { saint: true, phase: 2 }),
     seen: number[] = [];
   run.onShred = s => {
     expect([s.x, s.y, s.r, s.n, s.power].every(Number.isFinite)).toBe(true);
     seen.push(s.stone ?? 0);
   };
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 6000 && !seen.includes(-1); i++) {
     run.step(1 / 60, bot(run, i), 192);
     run.health = run.max;
   }

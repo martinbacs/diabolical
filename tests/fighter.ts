@@ -288,7 +288,7 @@ export function fighter(w: Swarm, skill: Skill): Keys {
           } else if (skill !== 'poor' && (f.act === 'strike' || f.act === 'coil')) {
             const along = (x - f.x) * f.dx + (z - f.z) * f.dz,
               off = abs((x - f.x) * f.dz - (z - f.z) * f.dx),
-              far = f.kind === 'ram' ? 300 : f.kind === 'hunter' ? 150 : 75;
+              far = f.kind === 'ram' ? 300 : f.kind === 'hunter' ? 150 : f.long ? 185 : 75;
             if (f.kind !== 'stilt' && along > -5 && along < far && off < (f.kind === 'hunter' ? PACK.broad + 9 : r + 7))
               v -= 30;
           }
@@ -339,7 +339,7 @@ export function fighter(w: Swarm, skill: Skill): Keys {
           f.kind !== 'king' &&
           f.kind !== 'reaper' &&
           f.act === 'strike' &&
-          d < (f.kind === 'ram' ? 70 : f.kind === 'hunter' ? 48 : 34) &&
+          d < (f.kind === 'ram' ? 70 : f.kind === 'hunter' || f.long ? 48 : 34) &&
           (w.x - f.x) * f.dx + (w.z - f.z) * f.dz > 0 &&
           abs((w.x - f.x) * f.dz - (w.z - f.z) * f.dx) < KINDS[f.kind].r + 7,
       ) ||

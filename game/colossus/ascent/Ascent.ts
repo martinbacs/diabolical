@@ -463,7 +463,7 @@ export class Ascent implements World {
       }
       if (t > A.dig && t < A.burst && (this.raked += 60 * dt) > 3) {
         this.raked = 0;
-        for (const s of [-1, 1]) this.gouge(h.x + s * 7, h.y + 33, 0);
+        for (const s of [-1, 1]) this.gouge(h.x + s * 16, h.y + 33, 0);
       }
       if (now(A.burst)) {
         this.jolt = 9;

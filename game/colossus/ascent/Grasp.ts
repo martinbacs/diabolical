@@ -143,6 +143,6 @@ export function bleed(G: Blood, t: number, x: number) {
   if (t < AT.dig) return;
   const d = rake(t),
     wide = 1.2 + 2.6 * ease((t - AT.burst) / 0.2);
-  for (const s of [-10, -7, -4, 4, 7, 10])
-    G.stream(x + s, 11, x + s + 0.6, 8 - d - 30 * max(0, t - AT.burst), wide, 0.5, s);
+  for (const s of [-19, -16, -13, 13, 16, 19])
+    G.stream(x + s, 11, x + s * 0.94, 8 - d - 30 * max(0, t - AT.burst), wide, 0.5, s);
 }
