@@ -1,11 +1,11 @@
 // The flight, as rules only: a bike with a black star in it, in a shaft that tips over. No drawing, no clock.
 //
 // THE ONE BUTTON. Held, the star crushes him to almost nothing. He fits through what would tear him apart, and shots that
-// come near are pulled into a ring around him instead of hitting. But he weighs what he always did, so he drops like a stone,
-// and he can't shoot. Let go, and he bursts back: thrown up by it, the more the longer he held, and all he caught flies where he aims.
+// come near are pulled into a ring around him instead of hitting. He flies just as freely as when he is whole, but it takes his breath
+// and he can't shoot. Let go, or run out of breath, and he bursts back to his size where he is, and all he caught flies where he aims.
 //
-// THE SHAFT TIPS. Down is always down on the screen; only the way he is going turns. So the same button is a brake on the way up,
-// a way under things on the level, and a lunge on the way down. Nothing about the controls ever changes.
+// THE SHAFT TIPS. Down is always down on the screen; only the way he is going turns.
+// Nothing about the controls ever changes: up is up, whole or crushed, whichever way the shaft lies.
 //
 // x, y: on the screen, 0,0 in the middle. u, w: along the shaft the way he is going, and across it. `way` is the angle between the two.
 import { LEVELS, clamp, ease, type Event, type Level } from '../combat';
@@ -14,7 +14,7 @@ const { sin, cos, hypot, min, max, abs, PI, sign } = Math;
 
 /** Half of what one sees, upright and sideways. */ export const HALF = 120, WIDE = HALF * 16 / 9;
 /** What he does. big and tiny: how much room he needs along and across. core: what shots must touch. */
-export const BIKE = { fast: 172, gain: 1500, tiny: .2, shrink: .07, grow: .3, along: 30, across: 26, core: 8, weight: 390, most: 340, steer: .72, kick: [118, 250] as const, full: .55, reach: 40, catches: 6, heavier: .1, gap: 5 / 60, shot: 430 };
+export const BIKE = { fast: 172, gain: 1500, tiny: .2, shrink: .07, grow: .3, along: 30, across: 26, core: 8, nimble: 2400, full: .55, /** seconds of breath, seconds to get it back, and how much he needs again once he has run out */ lasts: 2.3, rests: 1.6, again: .35, reach: 40, catches: 6, gap: 5 / 60, shot: 430 };
 /** The three ways the shaft lies: how he flies, how fast, how long, half its width, and how far back in the picture he starts. */
 export const LEGS = [
   { name: 'Up', way: PI / 2, pace: 112, lasts: 29, room: 146, start: -44 },
@@ -33,7 +33,7 @@ export interface Bolt { x: number; y: number; vx: number; vy: number; t: number;
 export interface Wreck { x: number; y: number; vx: number; vy: number; t: number; kind: Foe['kind']; spin: number }
 export interface Flight {
   level: Level; leg: number; /** seconds in this leg */ t: number; /** how far along the shaft */ far: number; way: number; room: number; /** seconds since it was struck for the last time, or null */ tip: number | null; lull: number;
-  x: number; y: number; vx: number; vy: number; /** 1 whole, BIKE.tiny crushed */ size: number; held: number; was: boolean; ward: number; wait: number; aim: [number, number]; /** seconds since the last burst */ burst: number;
+  x: number; y: number; vx: number; vy: number; /** 1 whole, BIKE.tiny crushed */ size: number; held: number; was: boolean; /** 0 to 1 */ breath: number; /** ran out: he must let go and get some back */ spent: boolean; idle: number; ward: number; wait: number; aim: [number, number]; /** seconds since the last burst */ burst: number;
   caught: Caught[]; shots: Shot[]; bolts: Bolt[]; foes: Foe[]; gates: Gate[]; wrecks: Wreck[]; cues: Cue[]; seed: number; events: Event[]; done: boolean; hit: string | null; blows: number[]
 }
 interface Cue { t: number; do: 'moths' | 'censer' | 'maw' | 'gate' | 'row' | 'shears'; w?: number; n?: number; gap?: number; step?: number }
@@ -56,7 +56,7 @@ const chance = (f: Flight) => { f.seed = f.seed * 16807 % 2147483647; return f.s
 export const lives = (l: Level) => LEVELS[l].lives;
 
 export function begin(level: Level, leg = 0, seed = 1): Flight {
-  const L = LEGS[leg], f: Flight = { level, leg, t: 0, far: 0, way: L.way, room: L.room, tip: null, lull: 0, x: 0, y: 0, vx: 0, vy: 0, size: 1, held: 0, was: false, ward: 1, wait: 0, aim: [1, 0], burst: 9, caught: [], shots: [], bolts: [], foes: [], gates: [], wrecks: [], cues: [...COURSE[leg]], seed: seed * 7919 % 2147483647 || 1, events: [], done: false, hit: null, blows: [...BLOWS[leg]] };
+  const L = LEGS[leg], f: Flight = { level, leg, t: 0, far: 0, way: L.way, room: L.room, tip: null, lull: 0, x: 0, y: 0, vx: 0, vy: 0, size: 1, held: 0, was: false, breath: 1, spent: false, idle: 0, ward: 1, wait: 0, aim: [1, 0], burst: 9, caught: [], shots: [], bolts: [], foes: [], gates: [], wrecks: [], cues: [...COURSE[leg]], seed: seed * 7919 % 2147483647 || 1, events: [], done: false, hit: null, blows: [...BLOWS[leg]] };
   [f.x, f.y] = put(f, L.start, 0); return f;
 }
 /** How wide the hole of a gate is now, half of it. */
@@ -93,17 +93,17 @@ export function step(f: Flight, keys: Keys, dt: number) {
   f.far += pace * dt; while (f.tip === null && f.cues.length && f.t >= f.cues[0].t) cue(f, f.cues.shift()!);
 
   // The button.
-  const press = !!keys.jump; if (press && !f.was) { f.held = 0; say('crush'); f.vy = min(f.vy, 20); } if (press) { f.held += dt; f.size = max(BIKE.tiny, f.size - dt * (1 - BIKE.tiny) / BIKE.shrink); }
-  if (!press && f.was) { const k = min(1, f.held / BIKE.full); f.vy = BIKE.kick[0] + (BIKE.kick[1] - BIKE.kick[0]) * k; f.burst = 0; say('burst', f.x, f.y, .55 + .45 * k); const n = f.caught.length, at = Math.atan2(f.aim[1], f.aim[0]); f.caught.forEach((c, i) => { const a = at + (n > 1 ? (i / (n - 1) - .5) * min(.5, n * .09) : 0); f.bolts.push({ x: f.x + 8 * cos(a), y: f.y + 8 * sin(a), vx: cos(a) * 520, vy: sin(a) * 520, t: 0, star: true }); void c; }); if (n) say('hurl', f.x, f.y); f.caught = []; }
+  if (f.spent && !keys.jump && f.breath >= BIKE.again) f.spent = false; if (f.was) { f.breath = max(0, f.breath - dt / BIKE.lasts); f.idle = .25; if (!f.breath) f.spent = true; } else if ((f.idle -= dt) <= 0) f.breath = min(1, f.breath + dt / BIKE.rests);
+  const press = !!keys.jump && !f.spent; if (press && !f.was) { f.held = 0; say('crush'); } if (press) { f.held += dt; f.size = max(BIKE.tiny, f.size - dt * (1 - BIKE.tiny) / BIKE.shrink); }
+  if (!press && f.was) { const k = min(1, f.held / BIKE.full); f.burst = 0; say('burst', f.x, f.y, .55 + .45 * k); const n = f.caught.length, at = Math.atan2(f.aim[1], f.aim[0]); f.caught.forEach((c, i) => { const a = at + (n > 1 ? (i / (n - 1) - .5) * min(.5, n * .09) : 0); f.bolts.push({ x: f.x + 8 * cos(a), y: f.y + 8 * sin(a), vx: cos(a) * 520, vy: sin(a) * 520, t: 0, star: true }); void c; }); if (n) say('hurl', f.x, f.y); f.caught = []; }
   if (!press) f.size = min(1, f.size + dt * (1 - BIKE.tiny) / BIKE.grow); f.was = press;
 
-  // Whole, he goes where he is told, at once. Crushed, he falls.
+  // He goes where he is told, at once. Crushed he turns quicker still.
   const X = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), Y = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), l = hypot(X, Y) || 1, to = (v: number, goal: number, r: number) => v + clamp(goal - v, -r * dt, r * dt);
-  if (press) { f.vy = max(-BIKE.most, f.vy - BIKE.weight * (1 + BIKE.heavier * f.caught.length) * dt); f.vx = to(f.vx, X * BIKE.fast * BIKE.steer, BIKE.gain); }
-  else { const thrown = f.burst < .32; f.vx = to(f.vx, X / l * BIKE.fast, BIKE.gain); f.vy = to(f.vy, Y / l * BIKE.fast, thrown ? 480 : BIKE.gain); }
+  const gain = press ? BIKE.nimble : BIKE.gain; f.vx = to(f.vx, X / l * BIKE.fast, gain); f.vy = to(f.vy, Y / l * BIKE.fast, gain);
   f.x += f.vx * dt; f.y += f.vy * dt;
   { // The walls hold him; they don't hurt.
-    let [u, w] = own(f, f.x, f.y); const e = sight(f) - 8 - BIKE.along * f.size * .9, r = f.room - 6 - BIKE.across * f.size; if (abs(w) > r || abs(u) > e) { w = clamp(w, -r, r); u = clamp(u, -e, e); const [x, y] = put(f, u, w); if (abs(x - f.x) > .01) f.vx = 0; if (abs(y - f.y) > .01) { if (f.vy < -180 && press) say('scrape'); f.vy = 0; } f.x = x; f.y = y; }
+    let [u, w] = own(f, f.x, f.y); const e = sight(f) - 8 - BIKE.along * f.size * .9, r = f.room - 6 - BIKE.across * f.size; if (abs(w) > r || abs(u) > e) { w = clamp(w, -r, r); u = clamp(u, -e, e); const [x, y] = put(f, u, w); if (abs(x - f.x) > .01) f.vx = 0; if (abs(y - f.y) > .01) f.vy = 0; f.x = x; f.y = y; }
   }
   // His gun. Not while he is crushed.
   if (keys.aim && hypot(...keys.aim) > 1) { const d = hypot(...keys.aim); f.aim = [keys.aim[0] / d, keys.aim[1] / d]; } else if (!keys.aim) f.aim = [cos(f.way), sin(f.way)];
