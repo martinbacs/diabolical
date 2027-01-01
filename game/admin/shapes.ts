@@ -2,11 +2,11 @@
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { Ride } from '../flight/Ride'; import { LEVELS, touches, type Level, type Target } from '../combat'; import { heart, type Bolt, type Foe } from '../enemies/Brood'; import { Run } from '../Run'; import { Unseen } from '../gaze/Unseen'; import { Swarm } from '../swarm/Swarm'; import * as Field from '../swarm/shapes'; import { SONG, fire, song } from '../gaze/Room'; import { CHOIR } from '../gaze/shape'; import * as Vigil from '../gaze/Vigil'; import * as Vow from '../gaze/Vow'; import { hurts as watched, looks } from '../gaze/eye'; import { bites } from '../gaze/Many'; import type { Colossus } from '../colossus/Colossus';
-import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import * as Heart from '../colossus/Heart'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { CLAW, CLAWS, RINGS } from '../colossus/shape';
+import * as Zone from '../zone/level'; import * as Lungs from '../zone/lungs'; import * as Saint from '../bosses/SaintFight'; import * as Up from '../colossus/Climb'; import * as Crown from '../colossus/CrownFight'; import * as Down from '../colossus/Fall'; import { OVER, spat } from '../colossus/throat'; import * as Heart from '../colossus/Heart'; import { isPest } from '../colossus/vermin/Vermin'; import { pests } from '../colossus/vermin/shapes'; import { CLAW, CLAWS, RINGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string; /** 'body': must touch his box. 'feet': the point he stands on must be inside. */ by: 'body' | 'feet';
-  /** A circle, or the corners of an area. */ circle?: [number, number, number]; area?: Point[]; /** Everything outside the circle. */ outside?: boolean; /** A ring: inside this it is safe. */ hole?: number;
+  /** A circle, or the corners of an area. */ circle?: [number, number, number]; area?: Point[]; /** Everything outside it. */ outside?: boolean; /** A ring: inside this it is safe. */ hole?: number;
   /** Not dangerous yet, but about to be here. */ coming?: boolean;
 }
 const TALL = 220, box = (x0: number, x1: number, y0: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -46,7 +46,9 @@ function crown(w: Colossus): Shape[] {
 // The next thing across the throat, drawn where he is.
 function fall(f: Down.Fall): Shape[] {
   const now = Down.travel(f.t), g = f.gates.find(q => q.at > now); if (!g || g.at - now > 1500) return []; const coming = g.at - now > 60, name = Down.WHAT[g.kind], c = Math.cos(g.angle), s = Math.sin(g.angle), L = 260, turn = ([x, y]: Point): Point => [x * c - y * s, x * s + y * c], area = (a: Point[]): Shape => ({ name, by: 'feet', area: a.map(turn), coming });
-  if (g.kind === 'iris') return [{ name, by: 'feet', circle: [0, 0, 84], outside: true, coming }]; if (g.kind === 'flap') return [area([[-L, -7], [L, -7], [L, -L], [-L, -L]])];
+  if (g.kind === 'flap') return [area([[-L, OVER - 7], [L, OVER - 7], [L, -L], [-L, -L]])];
+  if (g.kind === 'gulp') { const edge: Point[] = []; for (let i = 0; i < 24; i++) { const a = i / 12 * Math.PI, e = (r: number): Point => [78 + r * Math.cos(a), r * Math.sin(a)]; let r = 20; while (r < 110 && !Down.solid({ ...g, angle: 0 }, ...e(r))) r += 2; edge.push(e(r)); } return [{ ...area(edge), outside: true }]; }
+  if (g.kind === 'rib') return [area(box(-Down.WIDE.rib, Down.WIDE.rib, -L, Down.WIDE.tip))]; if (g.kind === 'gush') return [area(box(-L, L, -Down.WIDE.gush, Down.WIDE.gush))]; if (g.kind === 'spit') { const [x, y] = spat(g); return [{ name, by: 'feet', circle: [x, y, Down.WIDE.spit], coming }]; }
   if (g.kind === 'clots') return g.parts!.filter(p => p.hp > 0).map(p => { const [x, y] = turn([p.x, p.y]); return { name, by: 'feet', circle: [x, y, Down.CLOT], coming } as Shape; });
   if (g.kind === 'caul') return Down.solid(g, 0, 0) ? [area(box(-L, L, -L, L))] : []; return g.parts!.filter(p => p.hp > 0).map(p => area(box(p.x - Down.FANG / 2 + 3, p.x + Down.FANG / 2 - 3, -L, L)));
 }
@@ -77,5 +79,5 @@ export function weak(w: World): [number, number, number][] { if (w instanceof Ri
 /** Would this shape hit him? slack widens it, for things that moved since. */
 export function hits(s: Shape, h: Pick<Target, 'x' | 'y' | 'box'>, slack = 0): boolean {
   if (s.circle) { const [x, y, r] = s.circle, d = s.by === 'body' ? 0 : Math.hypot(h.x - x, h.y - y); if (s.hole && d < s.hole - slack) return false; return s.outside ? d > r - slack : s.by === 'body' ? touches(h as Target, x, y, r + slack) : d < r + slack; }
-  const a = s.area!; return a.every(([x, y], i) => { const [X, Y] = a[(i + 1) % a.length], l = Math.hypot(X - x, Y - y), side = ((X - x) * (h.y - y) - (Y - y) * (h.x - x)) / l, m = a[(i + 2) % a.length], in_ = Math.sign((X - x) * (m[1] - y) - (Y - y) * (m[0] - x)); return side * in_ > -slack; });
+  const a = s.area!, inside = (by: number) => a.every(([x, y], i) => { const [X, Y] = a[(i + 1) % a.length], l = Math.hypot(X - x, Y - y), side = ((X - x) * (h.y - y) - (Y - y) * (h.x - x)) / l, m = a[(i + 2) % a.length], in_ = Math.sign((X - x) * (m[1] - y) - (Y - y) * (m[0] - x)); return side * in_ > -by; }); return s.outside ? !inside(-slack) : inside(slack);
 }

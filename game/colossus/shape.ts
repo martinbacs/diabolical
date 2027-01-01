@@ -18,6 +18,7 @@ export const FINGERS = [-198, -66, 66, 198], FINGER = 34;
 export const CLAWS = FINGERS.map(f => f * 1.2), CLAW = 26;
 /** The throat. */
 export const THROAT = 250, RIB = 320;
+/** A gulp is an iris that shuts beside the middle. From its own place to the iris's, where the hole has a radius of 84. The carving and the rule use the same sum. */ export const gulpAt = (x: number, y: number): [number, number] => { const w = Math.max(0, Math.min(1, (262 - Math.hypot(x, y)) / 130)), k = 1 + .3 * w; return [(x - 78 * w) * k, y * k]; };
 /** Eyes, from the middle of the head. */
 export const EYES: [number, number, number][] = [[-168, 45, 330], [168, 45, 330], [0, 215, 345]];
 /** Inside its chest: the rim he runs on and the heart in the middle, as radii. */
