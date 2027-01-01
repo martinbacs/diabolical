@@ -1,7 +1,9 @@
 // The spider at the end of the level seen from above: it can be beaten by watching it, not by standing still or running round, and what hurts is only what the picture shows.
+import { SLOW } from '../game/swarm/slow';
 import { expect, it } from 'vitest';
 import { FINALE, LAIR, Swarm } from '../game/swarm/Swarm';
 import { DANCE, HOLE, HUNTS, RIP, SCORE, STALK, STOMP, Spider, spike } from '../game/swarm/boss/Spider';
+import { FALL, Fall } from '../game/swarm/boss/fall';
 import { BIRTH, torn } from '../game/swarm/boss/birth';
 import { CREST, Horde, type Prey } from '../game/swarm/Horde';
 import { fighter, type Skill } from './fighter';
@@ -509,7 +511,7 @@ it('it tears its way out of the eye legs first, wider with every pair, and nothi
       hits.push(q);
     },
   };
-  for (let t = 0; w.spider!.act === 'come' && t < 9; t += DT) {
+  for (let t = 0; w.spider!.act === 'come' && t < 9 + SLOW.lasts; t += DT) {
     w.spider!.birth = t - 2.7;
     w.heard.length = 0;
     w.step(DT, {}, 192);
@@ -562,4 +564,28 @@ it('its legs move in steps as his do, but it is always drawn where it is, and wh
   }
   expect(drawn).toBeGreaterThan(300);
   expect(poses / drawn).toBeLessThan(0.5);
+});
+it('dies into a few whole, heavy pieces that lie on the floor, go cold and are gone when its death always ended', () => {
+  const w = new Swarm('normal', 1, LAIR + 2);
+  w.blind = true;
+  while (!w.spider!.solid) w.step(DT, {}, 192);
+  w.spider!.hurt(9999);
+  while (!w.ending) w.step(DT, {}, 192);
+  const s = w.spider!;
+  expect(w.body.fallen(s, 1)).toBe(null);
+  const first = w.body.fallen(s, FALL.gives)!,
+    before = w.body.bones(s).filter(b => b.seed !== 30);
+  expect(first.length).toBe(before.length);
+  /* it begins exactly as it stood */
+  const at = (b: { model: Float32Array }) => [...b.model.slice(12, 15)].map(v => v.toFixed(1)).join();
+  expect(first.map(at).sort()).toEqual(before.map(at).sort());
+  const lies = w.body.fallen(s, 2.5)!;
+  for (const b of lies.filter(b => /upper|lower|blade|ring/.test(b.mesh))) expect(b.model[13]).toBeLessThan(16);
+  for (const b of lies) expect(b.model[13]).toBeGreaterThan(-6);
+  expect(lies.some(b => b.hot)).toBe(false);
+  expect(Fall.cold(2.5)).toBe(1);
+  for (let e = 1.3; e < 3.5; e += DT)
+    for (const b of w.body.fallen(s, e)!) expect([...b.model].every(Number.isFinite)).toBe(true);
+  while (w.ending < FALL.gone + 0.1) w.step(DT, {}, 192);
+  expect(w.body.form).toBeLessThan(0.02);
 });
