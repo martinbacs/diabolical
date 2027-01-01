@@ -17,6 +17,7 @@ import { Marks } from './Marks';
 import { Halt } from './halt';
 import { BLOW, Omen } from './omens';
 import { Clear, missed } from './clear';
+import { BLOW as BUILT, DARK, LASTS as TAKES, TEARS, Tearing } from './bosses/Tearing';
 import { FAIR, type Cheats } from './admin/cheats';
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level';
@@ -85,6 +86,9 @@ export class Run implements World {
   still = false;
   /** Admin mode. */
   cheats: Cheats = FAIR;
+  /** He tears his own hall down for his last body. A film first: only when this is set. */
+  tears = false;
+  private tearing: Tearing | null = null;
   private events: Event[] = [];
   private yard: Yard;
   private coming = [...Zone.SPAWNS];
@@ -343,6 +347,7 @@ export class Run implements World {
     this.waves = [];
     this.scene = 'saint';
     this.fight = Saint.begin(this.level, phase);
+    this.tearing = null;
     this.fight.wait = again ? 1.5 : 3.2;
     this.health = this.max;
     this.rise = again ? 0.7 : 0;
@@ -382,6 +387,7 @@ export class Run implements World {
     const go = this.halt.pass(keys);
     if (!go) return;
     keys = go;
+    this.tear(dt);
     if (this.cheats.breath) this.hero.stamina = 1;
     this.events.length = 0;
     this.time += dt;
@@ -492,7 +498,10 @@ export class Run implements World {
       if (k === 'slam') this.shock(e.x, 0, 0.45);
       if (k === 'bite') this.shock(e.x, 8, 0.85);
       if (k === 'weight') this.shock(0, 0, 1.1);
-      if (k === 'break') {
+      if (k === 'break' && this.tears && this.fight.phase === 2) {
+        this.tearing = new Tearing();
+        this.fight.change = TAKES;
+      } else if (k === 'break') {
         this.omen.start('split');
         e.kind = 'split'; /* it has a sound of its own, that waits for the bones */
       }
@@ -874,6 +883,19 @@ export class Run implements World {
     for (const d of [-1, 1]) put('lobe', X + d * dead * 5, top - S - 5 * dent - 12 * dead, d * a, 34 + d * 0.2, d, S);
   }
 
+  /** One piece of his hall after the other, then the dark, then the new body. */
+  private tear(dt: number) {
+    const q = this.tearing;
+    if (!q || q.over) return;
+    q.step(dt);
+    TEARS.forEach((a, i) => {
+      if (!q.past(a.at)) return;
+      this.jolt = Math.max(this.jolt, 3 + 0.45 * i);
+      this.gusts.push([a.x, this.time, 0.5]);
+      this.hurt = Math.max(this.hurt, 0.25);
+    });
+    if (q.past(DARK)) this.omen.start('split');
+  }
   /** How the Saint stands at a moment of his animation. */
   private pose(at: number) {
     const f = this.fight!,
@@ -918,6 +940,8 @@ export class Run implements World {
         hands[d].y += (2 - hands[d].y) * low;
       }
     }
+    if (this.tearing && !this.tearing.over)
+      for (const d of [-1, 1]) [hands[d].x, hands[d].y] = this.tearing.hand(d, hands[d].x, hands[d].y);
     const act: Doing = {
       hands,
       sunk,
@@ -1296,8 +1320,9 @@ export class Run implements World {
         heartAt = [heartAt[0] + (s.x - heartAt[0]) * k, heartAt[1] + (s.y - 9 - heartAt[1]) * k];
       }
       {
-        const w = this.cheats.torn || this.ended ? this.flesh : this.scars,
-          form = formAt(f.phase, f.change > 0 ? 2 - f.change : 9);
+        const q0 = this.tearing,
+          w = this.cheats.torn || this.ended ? this.flesh : this.scars,
+          form = formAt(f.phase, q0 && !q0.over ? q0.t - BUILT + 0.53 : f.change > 0 ? 2 - f.change : 9);
         for (const q of p.pose)
           if (q.piece === 'skull' || q.piece === 'jaw') q.char = -form.pale;
           else if (q.piece !== 'fore') q.char = form.char;
@@ -1305,7 +1330,8 @@ export class Run implements World {
           w.dress(p.pose);
           w.draw(F);
         }
-        drawForm(F, form, p.pose[0].x, p.pose[0].y, 31, t);
+        drawForm(F, form, p.pose[0].x, p.pose[0].y, 31, t, !!q0);
+        q0?.draw(p.pose[0].x, p.pose[0].y);
       }
       /* his heart is what his bones are built round, and the only soft thing on him */ if (!f.won)
         p.pose[0].quick = [0, -0.42, 4.6, 0.74 + 0.03 * p.beat + 0.1 * Saint.slumped(f)];
@@ -1442,6 +1468,11 @@ export class Run implements World {
         k: k * 3.6 * flick,
         air: 0.22,
       });
+      // With every piece he tears out, the light of the hall goes too. In the end only his heart is left.
+      const night = this.tearing?.bare ?? 0,
+        dusk = 1 - 0.84 * night;
+      for (const k of ['hazeIn', 'hazeOut', 'smoke', 'amb'] as const)
+        if (night && C[k]) C[k] = C[k]!.map(v => v * (1 - 0.8 * night));
       const bare = Saint.slumped(f),
         core: Light =
           bare > 0.02
@@ -1454,7 +1485,7 @@ export class Run implements World {
               }
             : {
                 at: [p.core[0] - 12, p.core[1] + 4, 48],
-                range: 84,
+                range: 84 + 70 * night,
                 color: c('#ffb184'),
                 k:
                   1.5 *
@@ -1487,9 +1518,9 @@ export class Run implements World {
               air: 0.16,
             }
           : maw,
-        { at: [0, C.win[1] + 40, -330], range: 640, color: c(T.key), k: 7, air: 0.0001 },
-        { at: [-190, 235, 85], range: 420, color: c(T.key), k: 3.1, air: 0.0001 },
-        { at: [215, 60, -10], range: 330, color: c(T.fill), k: 3.2, air: 0.06 },
+        { at: [0, C.win[1] + 40, -330], range: 640, color: c(T.key), k: 7 * dusk, air: 0.0001 },
+        { at: [-190, 235, 85], range: 420, color: c(T.key), k: 3.1 * (1 - 0.68 * night), air: 0.0001 },
+        { at: [215, 60, -10], range: 330, color: c(T.fill), k: 3.2 * dusk, air: 0.06 },
       );
       {
         // What lights the hall itself, for the look that lets its air live: the heart behind its ribs, the hand or the skull that is hot, and what burns on the floor.
@@ -1514,7 +1545,8 @@ export class Run implements World {
                 flick *
                 (1 - 0.6 * strike) *
                 (1 - 0.7 * swell(bite)) *
-                (1 - 0.8 * H[0]),
+                (1 - 0.8 * H[0]) *
+                (1 + 0.9 * night + 1.2 * (this.tearing?.pull ?? 0)),
         });
         for (const d of [-1, 1])
           if (burns[d])
@@ -1788,7 +1820,8 @@ export class Run implements World {
             1,
             this.blaze.reduce((a, b) => a + b.k, 0),
           )
-        : 0.55,
+        : 0.55 + 0.4 * (this.tearing?.bare ?? 0),
+      torn: this.tearing ? { gone: this.tearing.torn, data: this.tearing.data, n: this.tearing.n } : undefined,
       calm: road ? 0 : busy ? 0.2 : 0.6,
       room: road ? 'choir' : 'ossuary',
       open: road ? 1 : 0.35,

@@ -12,6 +12,8 @@ import { Blazes, type Blaze } from './Blazes';
 import { Bits, type Shred } from './Bits';
 import { WoundMaps, type Wave, type Wound } from './Wounds';
 import unpackF from '../shaders/passes/unpack.glsl';
+import boneV from '../shaders/passes/bone.vert.glsl';
+import boneF from '../shaders/passes/bone.frag.glsl';
 import pieceV from '../shaders/passes/piece.vert.glsl';
 import pieceF from '../shaders/passes/piece.frag.glsl';
 import partV from '../shaders/passes/part.vert.glsl';
@@ -140,6 +142,12 @@ export interface Frame {
   air?: Stir[];
   /** What burns here and lights the place, for the same look. */
   blaze?: Blaze[];
+  /** What has been torn out of this hall, 0..1 for each piece, and the pieces that are in the air (bone.vert.glsl). */
+  torn?: {
+    gone: number[];
+    data: Float32Array;
+    n: number;
+  };
   /** How much of the place's own light gives way to it, 0..1. */
   dim?: number;
   /** How much of that light falls on him. Left out: 1.5. */
@@ -295,7 +303,8 @@ const HUES: Record<string, number> = {
   slab: 5,
   body: 6,
 };
-const NO_QUICK = [0, 0, 1, 0],
+const WHOLE = Array<number>(10).fill(0),
+  NO_QUICK = [0, 0, 1, 0],
   FLAT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const FX = ['none', '-', '--', 'halftone', 'contour', 'mirror'];
 
@@ -381,6 +390,7 @@ export class Renderer {
       unpack: P('unpack', unpackF),
       piece: P('piece', pieceF, pieceV),
       part: P('part', partF, partV),
+      bone: P('bone', boneF, boneV),
       world: P('world', worldF),
       road: P('road', roadF),
       shadow: P('shadow', shadowF),
@@ -797,6 +807,7 @@ export class Renderer {
         uNScale: 33,
         uLScale: 34,
         uBreath: s.breath,
+        uTears: f.torn?.gone ?? WHOLE,
         ...skin,
       });
     if (!f.picked) tri();
@@ -842,6 +853,22 @@ export class Renderer {
     if (f.picked) {
       this.picks().things(f.picked.front, view, t.foe.res, s.spriteRes, f.picked.rot, T);
       gl.bindVertexArray(this.quad);
+    }
+    if (f.torn?.n) {
+      gl.bindVertexArray(this.limbV);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.limbB);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.torn.data, 0, f.torn.n * 12);
+      p.bone.use({
+        uView: view,
+        uRes: t.foe.res,
+        uGrid: s.spriteRes,
+        uNA: nave.tex[0],
+        uNB: nave.tex[1],
+        uNC: nave.tex[2],
+        uNBox: box(room),
+        uNScale: 33,
+      });
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.torn.n);
     }
     if (f.foes?.n) {
       gl.bindVertexArray(this.limbV);

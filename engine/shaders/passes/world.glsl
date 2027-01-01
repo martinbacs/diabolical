@@ -1,5 +1,6 @@
 #include "../common/noise.glsl"
 #include "../common/living.glsl"
+#include "../common/stripped.glsl"
 // Places the baked architecture on stage, slowly breathing.
 in vec2 uv;
 uniform sampler2D uNA, uNB, uNC, uLA, uLB, uLC;
@@ -59,6 +60,11 @@ void main() {
   vec2 k = qk / uNBox.zw * 0.5 + vec2(0.5, 0.0);
   k += vec2(uCam.x * 0.0009, 0.0) * (1.0 - clamp(-z0 / 700.0, 0.0, 1.0)) * 0.5;
   vec4 a = texture(uNA, u);
+  // Where he has torn the bones out there is only night.
+  if (uTears[0] > 0.0 && a.a > 0.5 && gone(Ps, a.z / a.a, vec3(a.xy / a.a, 0))) {
+    o0 = vec4(0, 0, -880, 1);
+    return;
+  }
   if (a.a > 0.5 && u.y > 0.0 && u.y < 1.0 && u.x > 0.0 && u.x < 1.0) {
     vec4 b = texture(uNA, k);
     if (b.a < 0.95) {

@@ -50,9 +50,18 @@ export interface Doing {
   lift?: number;
 }
 /** What his forms add behind him: the broken ribs and the crown. x, y: the middle of his body. */
-export function drawForm(F: Limbs, f: Form, x: number, y: number, S: number, t: number) {
-  const mat = f.char > 0.7 ? 7 : 2,
-    tip = f.char > 0.7 ? 1 : 3;
+export function drawForm(
+  F: Limbs,
+  f: Form,
+  x: number,
+  y: number,
+  S: number,
+  t: number,
+  /** built of his hall's bones */
+  bone = false,
+) {
+  const mat = f.char > 0.7 && !bone ? 7 : 2,
+    tip = f.char > 0.7 && !bone ? 1 : 3;
   // Each rib leaves his side, bends out and up, and ends in a point. They spread as he breathes.
   if (f.open > 0.01)
     for (const s of [-1, 1])
