@@ -1539,6 +1539,34 @@ const chest: Shape = (x, y, z, r) => {
   r.d = max(r.d, (abs(a) - PI / 12 - 0.012) * l * 0.9, l - R - 125);
   rough(r, x, y, z, 0.035 * min(1, deep / 30), 5, 16);
 };
+/** The same twelfth after the giant has fallen: the wall behind is torn open from side to side of the rib, and the ends of the rib stick into the hole. */
+const breach: Shape = (x, y, z, r) => {
+  chest(x, y, z, r);
+  const a = atan2(x, -y),
+    l = hypot(x, y),
+    u = a * l,
+    v = l - 440,
+    torn = 26 * (vn(x * 0.02, y * 0.02, z * 0.02) - 0.5) + 15 * abs(sin(atan2(v, u) * 5 + 1.3)),
+    hole = hypot(u * 1.24, v * 0.64) - 140 + torn;
+  if (z < -120) r.d = max(r.d, -hole * 0.7);
+  for (const [q, h, w] of [
+    [-1.9, 62, 11],
+    [-0.9, 40, 8],
+    [0.35, 70, 12],
+    [1.5, 46, 9],
+    [2.6, 58, 10],
+  ]) {
+    const g = (k: number): P => {
+      const U = cos(q) * k,
+        V = sin(q) * k * 1.15,
+        L = 440 + V,
+        A = U / L,
+        d = 620 * sqrt(max(0, 1 - (L / 604) ** 2));
+      return [sin(A) * L, -cos(A) * L, -46 - d];
+    };
+    r.add(cone(x, y, z, g(150), g(150 - h), w, 1.5), BONE, 6);
+  }
+};
 /** What the wheel is grown into, one twelfth: folds of flesh all round it, further than the picture. */
 const flank: Shape = (x, y, z, r) => {
   const l = hypot(x, y),
@@ -1936,6 +1964,16 @@ const hooks: Shape = (x, y, z, r) => {
     );
   rough(r, x, y, z, 0.06, 2, 7);
 };
+/** Blood that hangs in the air while nothing weighs anything: a large drop that is still pulling itself together, with small ones joined to it. */
+const gout: Shape = (x, y, z, r) => {
+  const w = 1.8 * sin(x * 0.07 + 1) + 1.8 * sin(y * 0.08) + 1.5 * sin(z * 0.08 + 2);
+  r.add(ell(x, y, z, 34, 29, 31) + w, SINEW);
+  for (const [X, Y, Z, q] of [
+    [36, 22, 4, 9],
+    [-22, -36, 10, 7],
+  ])
+    r.add(hypot(x - X, y - Y, z - Z) - q, SINEW, 17);
+};
 /** A rib that has learnt to stab. Root at y=0, point at y=100. */
 /** One rib of the cage that closes over the last thing's face: hinged at 0, up and then inwards along x, to a point. */
 const cage: Shape = (x, y, z, r) => {
@@ -2091,7 +2129,14 @@ export const PARTS: Record<string, Part> = {
   shade: { shape: shade, lo: [-216, -250, -170], hi: [216, 250, 130], cell: 4 },
   riven: { shape: riven, lo: [-280, -250, -110], hi: [280, 300, 130], cell: 3.8 },
   hooks: { shape: hooks, lo: [-110, -112, -40], hi: [110, 60, 128], cell: 3 },
-  flank: { shape: flank, lo: [-370, -1300, -100], hi: [370, -620, 190], cell: 19 },
+  flank: {
+    shape: flank,
+    lo: [-370, -1300, -100],
+    hi: [370, -620, 190],
+    cell: 19,
+  },
+  breach: { shape: breach, lo: [-190, -700, -740], hi: [190, 0, 64], cell: 9 },
+  gout: { shape: gout, lo: [-58, -58, -58], hi: [58, 58, 58], cell: 3.4 },
   cage: { shape: cage, lo: [-24, -18, -20], hi: [92, 158, 20], cell: 3 },
   thorn: { shape: thorn, lo: [-22, -20, -22], hi: [22, 104, 22], cell: 2.4 },
   teat: { shape: teat, lo: [-34, -74, -74], hi: [124, 74, 74], cell: 3.6 },
@@ -2111,6 +2156,7 @@ for (const [name, cell] of Object.entries({
   gullet: 17,
   halo: 5.6,
   chest: 18,
+  breach: 18,
   flank: 32,
   fiend: 8,
   maw: 7,

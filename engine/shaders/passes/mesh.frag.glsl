@@ -103,6 +103,12 @@ void surface() {
     c = mix(c, vec3(0.05, 0.03, 0.04), smoothstep(0.55, 0.8, r2) * 0.5);
     gl = max(gl, 0.45);
     if (m == 6) c *= 0.5;
+  } else if (uDim > 1.5 && m == 2) {
+    // Blood that floats: dark and wet, thin and redder at its edge, where the light comes through.
+    float thin = 1.0 - clamp(dot(n, normalize(-V)), 0.0, 1.0);
+    c = mix(vec3(0.007, 0.0004, 0.001), vec3(0.06, 0.0015, 0.004), thin * thin) + vec3(0.006, 0.0, 0.0) * r2;
+    al = vec3(1);
+    gl = 1.0;
   } else if (gate && m == 2) c = mix(vec3(0.17, 0.026, 0.065), vec3(0.42, 0.12, 0.17), r2), gl = 0.95;
   else if (m == 2) {
     c = mix(vec3(0.03, 0.016, 0.026), vec3(0.14, 0.045, 0.05), r2);

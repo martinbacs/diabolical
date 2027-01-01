@@ -33,6 +33,7 @@ import * as Giant from './giant';
 import * as Heart from './Heart';
 import * as Depths from './Depths';
 import * as Beyond from './Beyond';
+import * as Tip from './Tip';
 import * as Turns from './Turns';
 import * as Cast from './Cast';
 import { HALO_Y, RING, RINGS, THROAT, TILE, TILES, WOUNDS } from './shape';
@@ -70,7 +71,6 @@ const HALT: Record<string, number> = {
   blind: 16,
   bare: 16,
   drink: 16,
-  throb: 16,
   giantDie: 24,
   heartDie: 26,
   nukeLand: NUKE.hold,
@@ -171,6 +171,8 @@ export class Colossus implements World {
   private straight = new Depths.Straight();
   private held = true;
   private thrown = 0;
+  /** Which x `air` stands for: between the heart's forms it follows him from where he stood, and from the moment he leaves the ground that is 0. */
+  private base = 0;
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
   private marks = new Marks(700);
@@ -254,6 +256,8 @@ export class Colossus implements World {
   }
   /** Which track belongs here. */
   get song(): 'zone' | 'boss' | null {
+    const tip = Tip.at(this.heart);
+    if (this.scene === 'chest' && tip !== null && tip < Tip.AT.end - 0.6) return null;
     return this.scene === 'crown' ||
       this.scene === 'fall' ||
       this.scene === 'land' ||
@@ -410,6 +414,7 @@ export class Colossus implements World {
     this.scene = scene;
     this.since = 0;
     this.air = null;
+    this.base = 0;
     h.shots = [];
     h.flung = false;
     h.falling = null;
@@ -495,7 +500,7 @@ export class Colossus implements World {
     h.rise(0, 0);
     h.grounded = true;
     this.kit.lay(34, 0);
-    this.camS = 0;
+    this.camS = this.thrown = 0;
     this.shot = Depths.SHOT;
     this.look();
   }
@@ -539,7 +544,7 @@ export class Colossus implements World {
               this.scene === 'blast' ||
               this.scene === 'cast'
             ? this.air
-              ? { ...this.air, p: add(this.air.p, this.air.t, s) }
+              ? { ...this.air, p: add(this.air.p, this.air.t, s - this.base) }
               : this.spot
             : HOLE;
   }
@@ -597,7 +602,12 @@ export class Colossus implements World {
     } else if (e === 'chest') {
       const f = this.heart!;
       if (f.change !== null) {
-        const q = f.change < 0 ? Depths.gulping(this.thrown, f, this.still) : Depths.across(this.thrown, f.change);
+        const q =
+          f.change < 0
+            ? Depths.gulping(this.thrown, f, this.still)
+            : f.phase
+              ? Tip.course(this.thrown, f.change, Depths.SHOT, this.still)
+              : Depths.across(this.thrown, f.change);
         this.air = this.spot = q.spot;
         this.shot = q.shot;
       } else {
@@ -911,7 +921,11 @@ export class Colossus implements World {
       this.held = !!keys.jump;
     }
     Heart.step(f, this.target, dt);
-    this.events.push(...f.events.map(e => (e.kind === 'heartBreak' ? { ...e, kind: f.phase ? 'throb' : 'drink' } : e)));
+    this.events.push(
+      ...f.events
+        .filter(e => e.kind !== 'heartBreak' || !f.phase)
+        .map(e => (e.kind === 'heartBreak' ? { ...e, kind: 'drink' } : e)),
+    );
     for (const e of f.events) {
       const wide =
           e.kind === 'spear'
@@ -924,7 +938,8 @@ export class Colossus implements World {
         by = wide ? missed([e.x], wide, x => Heart.way(x, h.x)) : null;
       if (by !== null) this.say('close', h.x + by);
     }
-    if (f.change !== null) {
+    if (f.change !== null && f.phase) this.tip(f, was, keys);
+    else if (f.change !== null) {
       if (was === null || was < 0) this.thrown = h.x;
       if (f.change >= 0 && (was === null || was < 0)) this.omen.start('drink');
       if (f.change < 0) this.jolt = Math.max(this.jolt, 0.6 + 2.2 * ease(1 + f.change / Heart.GULP));
@@ -954,10 +969,66 @@ export class Colossus implements World {
         this.jolt = 7;
       }
     }
+    this.base = f.change === null || h.x === 0 ? 0 : this.thrown;
     if (f.won && (this.wait += dt) > 2.4) {
       this.wait = 0;
       this.burst();
     }
+  }
+  /** The giant falls with him inside, see Tip.ts. */
+  private tip(f: Heart.Fight, was: number | null, keys: Keys) {
+    let t0 = was ?? -1;
+    const h = this.hero,
+      now = (at: number) => t0 < at && f.change! >= at;
+    if (was === null) {
+      this.thrown = h.x;
+      this.held = true;
+    }
+    if (keys.jump && !this.held && f.change! > 0.6 && f.change! < Tip.AT.blow - 0.02)
+      t0 = f.change = Tip.AT.blow - 0.02;
+    this.held = !!keys.jump;
+    const t = f.change!;
+    h.shots = [];
+    f.x = this.thrown;
+    f.y = Tip.hang(t);
+    for (const at of Tip.AT.beats)
+      if (now(at)) {
+        f.thump = 1;
+        this.jolt = at < 1 ? 8 : 4;
+        this.say('pump', h.x);
+      }
+    if (now(Tip.AT.lean)) this.say('giantFall', h.x);
+    if (t > Tip.AT.lean && t < Tip.AT.loose) this.jolt = Math.max(this.jolt, 1.4 * ease((t - Tip.AT.lean) / 0.3));
+    if (t >= Tip.AT.loose && t < Tip.AT.blow) {
+      h.flung = true;
+      h.x = h.y = 0;
+    }
+    if (now(Tip.AT.blow)) {
+      h.flung = false;
+      h.rise(0, 0);
+      h.safe = 0; // Nothing can hurt him, so he doesn't flicker.
+      h.grounded = true;
+      this.jolt = 26;
+      this.say('giantCrash', 0);
+    }
+    if (t >= Tip.AT.blow) h.x = h.y = 0;
+    if (now(Tip.AT.wakes)) this.say('eyeOpen', 0);
+    if (now(Tip.AT.rights + 0.45)) this.say('heartRoar', 0);
+    if (t < Tip.AT.end) return;
+    const x = Heart.across(this.thrown),
+      high = 2 * Depths.HIGH - f.y;
+    Heart.land(f, x);
+    this.events.push(...f.events);
+    f.y = high;
+    f.wait = 0.6;
+    f.choke = 0;
+    this.thrown = x;
+    h.x = x;
+    h.y = 0;
+    this.camS = x;
+    this.shot = Depths.SHOT;
+    this.air = null;
+    this.health = this.max;
   }
   /** It cracks, bursts, and all of it falls into the black sun, he last, through its pupil: dark, one dot of light, white, silence. A new press of jump goes to the white at once. */
   private tear(dt: number, keys: Keys) {
@@ -1179,7 +1250,7 @@ export class Colossus implements World {
       const p = this.show(e.x, e.y);
       if (p.k > 0.3) for (let i = 0; i < 3; i++) this.onHit(p.x + i * 5 - 5, p.y, 1);
     }
-    if (k === 'heartRoar' || k === 'drink' || k === 'throb' || k === 'blind' || k === 'bare') this.jolt = 9;
+    if (k === 'heartRoar' || k === 'drink' || k === 'blind' || k === 'bare') this.jolt = 9;
     if (k === 'jaws') {
       this.jolt = 14;
       for (let i = -4; i <= 4; i++) puff(e.x + i * 14, 4);
@@ -1241,7 +1312,8 @@ export class Colossus implements World {
     this.clear.begin();
     const g = h.build(this.limbs, 0, 0);
     if (!fell && !end && !out && this.scene !== 'cast') drawKit(this.kit, this.limbs, m, h.shots, 0, 0, at);
-    const sprites = h.sprites(t, 0, 0),
+    const tipping = this.scene === 'chest' ? Tip.at(this.heart) : null,
+      sprites = h.sprites(t, 0, 0),
       meshes: Mesh[] = [];
     let win: [number, number];
     if (end) {
@@ -1304,7 +1376,7 @@ export class Colossus implements World {
         s.y = q.y;
         s.scale *= q.k;
         s.z *= Math.min(1.4, q.k);
-        s.angle = (s.angle ?? 0) + cam.lean(sp);
+        s.angle = (s.angle ?? 0) + cam.lean(sp) + (tipping === null ? 0 : Tip.tumble(tipping, this.still));
       }
       const eye = this.show(g.slit[0] + h.dir * 9, g.slit[1]),
         shot = h.shots[h.shots.length - 1];
@@ -1370,6 +1442,9 @@ export class Colossus implements World {
                   : 0.15,
           fell || deep,
         ),
+        ...(this.scene === 'chest' && this.heart && (this.heart.phase > 1 || (Tip.at(this.heart) ?? 0) >= Tip.AT.blow)
+          ? { sunSize: 0.066, sun: this.sky() }
+          : {}),
         ...(out ? { look: Beyond.look(this.since) } : {}),
       },
       fade:
@@ -1418,7 +1493,7 @@ export class Colossus implements World {
     if (D !== null && q) {
       const p = this.camera.see([...Heart.plane(q.x, q.y), 0]);
       return {
-        omen: { kind: 'drink', at: [p.x, p.y], hot: [1.5, 0.2, 0.12], ...Turns.drink(D, q.phase > 0, p.k, this.still) },
+        omen: { kind: 'drink', at: [p.x, p.y], hot: [1.5, 0.2, 0.12], ...Turns.drink(D, p.k, this.still) },
       };
     }
     return o.dress(he, hot, this.still);
@@ -1884,16 +1959,31 @@ export class Colossus implements World {
       );
     }
   }
+  /** Where the black sun stands, seen through the torn wall of the chest. */
+  private sky(): V3 {
+    const f = this.heart!;
+    return Tip.sun(f, f.phase > 1 ? this.thrown : Heart.across(this.thrown), this.camera.eye);
+  }
   private wheel(l: Light[], meshes: Mesh[], flick: number) {
     const f = this.scene === 'land' ? null : this.heart,
       h = this.hero,
       t = this.time,
       torn = f?.won ? ease(this.wait / 2.2) : 0;
-    l.push(...Depths.glowing(this.camera, f, torn));
-    meshes.push(...Depths.chest(f, t, h.x, torn, f ? -1 : this.air!.p[2], this.clear, this.omen.at('drink')));
+    l.push(...Depths.glowing(this.camera, f, torn, this.still));
+    meshes.push(
+      ...Depths.chest(f, t, h.x, torn, f ? -1 : this.air!.p[2], this.clear, this.omen.at('drink'), this.thrown),
+    );
     if (f?.attacks.some(a => a.t > a.warn * 0.4)) this.clear.quiet = Math.max(this.clear.quiet, 0.7);
     if (this.clear.casts) this.clear.casts.light *= 0.4;
     if (f && f.change === null) Depths.bleeding(f, h.x, this.gore, l, (x, y) => this.show(x, y), t, flick);
+    if (f && !torn)
+      Depths.sunlit(
+        f,
+        this.blaze,
+        this.camera.see(add(this.camera.eye, this.sky(), 1e5)),
+        Math.min(1, Depths.SHOT.half / this.shot.half),
+        this.still,
+      );
     if (f && f.change === null && !torn)
       Depths.burning(f, h.x, this.blaze, (x, y) => this.show(x, y), this.still ? 0.9 : flick);
   }
