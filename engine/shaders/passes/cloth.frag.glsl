@@ -3,7 +3,7 @@
 in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst,uFeet[4],uStrand[4],uTaut[4];uniform float uLeak,uEmber,uHush;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
 #include "../common/noise.glsl"
 #include "./hers.glsl"
-uniform vec3 uEye;uniform vec4 uStep[18];
+uniform vec3 uEye;
 // Her web in black space: one huge web near enough to be read, two more far below, all of silk that is nearly out. It is brighter where it runs square to the light, and a slow pulse goes out along it from the middle.
 vec3 blood(vec2 P,float e,vec2 bend){vec3 c=vec3(0.);for(int i=0;i<3;i++){float D=float[3](6.,170.,520.)[i],z=(uEye.y+D)/uEye.y,S=float[3](1.,2.3,4.6)[i],fi=float(i);vec2 p=uEye.xz+(P+bend-uEye.xz)*z;float T0=since(p)-D/300.,k=uWeb.z>0.?smoothstep(.7,3.,T0):0.;if(k<=0.)continue;
   float px=max(fwidth(p.x),fwidth(p.y)),far=float[3](1.,.30,.12)[i];vec2 hub=uWeb.xy+float[3](0.,150.,-330.)[i]*vec2(1.,-.7),to,way;float d=strand((p-hub)/S,fi+1.,to,way)*S,r=length(p-hub);
@@ -19,8 +19,6 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  // The glow a blow leaves behind, soft and blue, until the current has carried it off.
  c+=vec3(.0035,.0036,.0046)*fl.z*fl.z/(1.+fl.z*fl.z)*.7*back;
  c+=vec3(.0006,.0042,.0055)*near;
- // The ground keeps a breath of light where he trod.
- {float l=0.;for(int i=0;i<18;i++){vec4 s=uStep[i];if(s.w<=0.)continue;vec2 d=vP-s.xy;l+=s.w*exp(-dot(d,d)/110.)*smoothstep(0.,.07,s.z)*exp(-s.z*.95);}c+=vec3(.0022,.0100,.0125)*min(l,1.6)*(1.-hole);}
  if(uWeb.z>0.)c+=blood(vP,fl.z,fl.xy*.10-g*9./(1.+.5*bend))*uWeb.w*(.25+.75*back)*(1.-hole);
  // The softer pictures: what nothing stands on steps back, and bright threads give up some of their light.
  c*=1.-uRest.x*.35*(1.-near)-uRest.y*.15;
