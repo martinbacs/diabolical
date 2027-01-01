@@ -1,6 +1,6 @@
 #include "../common/noise.glsl"
 #include "../common/living.glsl"
-in vec2 L;uniform sampler2D uA,uB,uC;uniform vec4 uView,uBox,uPose;uniform vec2 uRes;uniform float uMirror,uT,uZ,uGrid,uInner,uWarp,uDisp,uFlail,uKeen,uChar;uniform vec2 uLip;
+in vec2 L;uniform sampler2D uA,uB,uC;uniform vec4 uView,uBox,uPose;uniform vec2 uRes;uniform float uMirror,uT,uZ,uGrid,uInner,uWarp,uDisp,uFlail,uKeen,uChar,uHue;uniform vec2 uLip;
 #include "../common/wounds.glsl"
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
 vec2 wp(vec2 l){ // tissue never quite stops moving
@@ -33,4 +33,5 @@ void main(){
   else{o0.xy*=1.-.3*uKeen;o1.rgb=mix(o1.rgb,sqrt(clamp(vec3(1.,.86,.68)*(.035+1.8*g*o2.y),0.,1.)),.75*uKeen);}
   if(o2.x<.3&&rim*uKeen>.5&&up>.4){o2.x=.3+.42*up;o2.w=1.;}
  }
+ if(uHue>0.)o2.z=uHue/8.;
 }
