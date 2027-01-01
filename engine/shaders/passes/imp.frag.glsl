@@ -31,14 +31,14 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
    float sum=0.,on=0.;for(int i=0;i<4;i++){vec2 e=m+(vec2(float(i&1),float(i>>1))-.5)*g*.55;vec4 u=IN(e)?textureLod(uDots,AT(e),0.):vec4(0.);if(u.a>.5){sum+=u.r;on+=1.;if(t.a<.5)t=u;}}l=sum/max(on,1.);t.a=step(1.5,on);part=floor(t.g*4.+.5);
    solid=t.a*step(h*.25,front)*(1.-smoothstep(0.,.25,C.z));c0=vec3(.0030,.0016,.0016);R=1.1;lit=step(.5,t.a)*there;
    // Its light is the mouth's own: dried blood in the dark of it, rust along the edge that looks up. Only the edge is clear, the rest is nearly nothing.
-   vec3 blood=vec3(.085,.018,.016),rust=vec3(.52,.225,.135);float own=.82+.36*fract(C.w*7.3);vec2 over=m+vec2(-.3*C.x,1.)*g;float edge=1.-step(.5,textureLod(uDots,AT(over),0.).a);
+   vec3 blood=vec3(.052,.011,.010),rust=vec3(.52,.225,.135);float own=.82+.36*fract(C.w*7.3);vec2 over=m+vec2(-.3*C.x,1.)*g;float edge=1.-step(.5,textureLod(uDots,AT(over),0.).a);
    pc=blood*(.06+.9*floor(pow(l,1.6)*6.+.5)/6.)+rust*.42*smoothstep(.74,1.,l);if(part==1.)pc=max(pc,rust*edge*(.30+.55*l))*own*(1.+.9*smoothstep(.72,.96,fract(t.b*2.2-run*1.5)));
    // Before it goes, the edge turns to the colour of what will hurt; then the blade and the wound have it alone. Afterwards the wound still glimmers, and that is where to shoot.
    float wound=max(hot,.34*step(.5,B.y));if(part==1.&&B.y<.5)pc=mix(pc,uRose*1.25*(edge*.8+l*.35),hot*.8);if(part==3.)pc=mix(pc*.9+rust*.12,uRose*(1.1+1.3*l),hot);if(part==4.)pc=mix(uRose*2.4,vec3(1.,.72,.78)*2.2,step(.62,fract(h*5.+uT*3.))*hot)*wound;
   }
   // What is still on its way climbs out of the ground towards its place.
   if(there<.5&&rise>.01&&C.z<.01){float w=fract(sin(dot(vec2(c.x,c.y-floor(uT*22.)),vec2(39.34,11.13)))*24634.63);lit=step(.80,w)*step(.5,t.a)*step(up,front+.5);pc=vec3(.55,.58,.72)*.35;R=.6;}
-  pc+=vec3(.8,.9,1.)*B.w*.8*step(.5,t.a);float a=lit*clamp(R+.5-d,0.,1.)*(1.-.6*C.z);o=vec4(c0*solid*.93*(1.-a)+pc*a,max(solid*.93,a));if(o.a<.01)discard;return;}
+  pc+=(k==14?vec3(1.,.52,.34)*(.10+.9*l):vec3(.8,.9,1.))*B.w*.8*step(.5,t.a);float a=lit*clamp(R+.5-d,0.,1.)*(1.-.6*C.z);o=vec4(c0*solid*.93*(1.-a)+pc*a,max(solid*.93,a));if(o.a<.01)discard;return;}
  float tall=k==0?22.:k==1?42.:k==2?30.:k==8?60.:44.,loose=1.-rise;
  // Not settled yet: it is put together out of points of the field. They climb from the ground up, grow, and close into a body; coming apart goes the other way.
  float grain=k==2||k>=7?3.1:2.5,dots=1.;if(loose>.01){vec2 P=q,cell=floor(P/grain);float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),up=clamp(P.y/tall,0.,1.),here=smoothstep(0.,.22,rise*1.30-up*.72-h*.30);vec2 mid=(cell+.5)*grain;mid.y-=(1.-here)*3.;
