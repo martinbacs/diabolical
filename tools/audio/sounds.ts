@@ -392,7 +392,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** A shot is lost: on the rim of a hole, or on the spider when it has closed itself. A dull knock with nothing behind it. */
   stone: { takes: 3, level: -25, soft: 0.4, make: v => highpass(lowpass(warm(all(0.18, [thump(96 - v * 6, 0.03, 60), 1], [bone(0.46 + v * 0.05, v + 2142), 1], [crunch(0.05, 5, 800, v + 2145), 0.6]), 3), 1800), 70) },
   /** A ridge comes from outside the picture: it swells for two seconds, goes by, and the field slaps flat behind it. Its edge is glass under load. It hurts, so it stands out. */
-  crest: { takes: 1, level: -15, soft: 0.6, make: () => { const go = (t: number) => t < 2.15 ? pow(t / 2.15, 2.2) : exp(-(t - 2.15) / 0.2); return lowpass(warm(all(3, [air(2.95, t => 260 + 620 * go(t), 0.5, go, 2146), 2.6], [grind(2.95, 380, go, 2147), 1.7], [hum(2.95, [68, 72.5, 102], go), 1.3], [creak(2.3, t => 30 + 300 * pow(t / 2.3, 3), 1250, t => go(t) * 1.2, 2149), 1], [thump(64, 0.09, 80), 1.1, 2.2], [crunch(0.4, 34, 900, 2148), 0.8, 2.2]), 3), 2800); } },
+  crest: { takes: 1, level: -15, soft: 0.6, make: () => { const go = (t: number) => t < 2.27 ? 0.05 * min(1, t / 0.02) + 0.95 * pow(t / 2.27, 2.2) : exp(-(t - 2.27) / 0.2); return lowpass(warm(all(3, [air(2.95, t => 260 + 620 * go(t), 0.5, go, 2146), 2.6], [grind(2.95, 380, go, 2147), 1.7], [hum(2.95, [68, 72.5, 102], go), 1.3], [creak(2.4, t => 30 + 300 * pow(t / 2.4, 3), 1250, t => go(t) * 1.2, 2149), 1], [thump(64, 0.09, 80), 1.1, 2.3], [crunch(0.4, 34, 900, 2148), 0.8, 2.3]), 3), 2800); } },
   /** Everything that waved lies down at once, and it is far too quiet. */
   hushed: { takes: 1, level: -18, soft: 0.4, make: () => room(lowpass(all(2, [hum(1.9, [92, 97, 138], t => min(1, t / 0.05) * exp(-t / 0.5), -0.16), 1.6], [crunch(1, 60, 760, 2152, 2.2), 0.9], [air(1.8, path([0, 700], [1.8, 160]), 0.6, t => min(1, t / 0.04) * exp(-t / 0.42), 2153), 1.8]), 1500), 0.3, 2, 0.6, 800) },
   /** His dash goes through a pack: they lose their hold on being something, and ring like cracked panes. Louder the more there are. */
@@ -427,7 +427,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** It lands, and the fold it has made runs away from it. */
   spiderLand: { takes: 2, level: -15.5, soft: 0.45, make: v => fold(v) },
   /** 0.4 s of held breath, and then the fold comes home: its landing, played backwards, with the blow at the end. */
-  spiderTurn: { takes: 2, level: -16, soft: 0.45, make: v => { const b = reverse(fold(v)), n = floor(1.14 * SR), o = b.slice(max(0, b.length - n)); for (let i = 0; i < o.length; i++) o[i] *= pow(min(1, i / (0.7 * SR)), 1.3); return o; } },
+  spiderTurn: { takes: 2, level: -16, soft: 0.45, make: v => { const b = reverse(fold(v)), n = floor(1.2 * SR), o = b.slice(max(0, b.length - n)); for (let i = 0; i < o.length; i++) o[i] *= pow(min(1, i / (0.7 * SR)), 1.3); return o; } },
   /** 0.4 s. A hole remembers the leg that made it: the stab, backwards. */
   spiderStir: { takes: 2, level: -20, soft: 0.45, make: v => { const b = reverse(stab(v)), o = b.slice(max(0, b.length - floor(0.4 * SR))); for (let i = 0; i < o.length; i++) o[i] *= min(1, i / (0.12 * SR)); return highpass(o, 74); } },
   /** And strikes again, from below. */
