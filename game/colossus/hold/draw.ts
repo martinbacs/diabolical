@@ -131,9 +131,9 @@ export function hand(r: Hold, t: number, h: Held): { meshes: Mesh[]; fingers: (M
         ]);
       };
     }
-    const m = mapped('finger', at, { tile: 210 });
+    const m = mapped('finger', at, { tile: 45 });
     const n = mapped('nail', at, { tile: 120 });
-    const b = mapped('bridge', p => at(p, true), { tile: 210 });
+    const b = mapped('bridge', p => at(p, true), { tile: 45 });
     meshes.push(m, b, n);
     fingers[f.i] = dead ? null : n;
     if (!dead) {
@@ -170,7 +170,7 @@ export function hand(r: Hold, t: number, h: Held): { meshes: Mesh[]; fingers: (M
                 y = p[0] * sin(a) + (p[1] - 150) * cos(a) + 150;
               return add(at([x, y, p[2]]), [s * 95 * u, 70 * u - 430 * u * u, 60 * u]);
             },
-            { tile: 170, pale: 0.22 },
+            { tile: 26, pale: 0.22 },
           ),
         );
     }
