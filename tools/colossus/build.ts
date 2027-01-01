@@ -7,10 +7,11 @@ import { VERMIN } from './vermin.ts';
 import { FACE } from './face.ts';
 import { STANDS } from './stands.ts';
 import { ASCENT } from './ascent.ts';
-const PARTS = { ...GIANT, ...VERMIN, ...FACE, ...STANDS, ...ASCENT };
-/** The ascent's own lie apart, so that nobody fetches them who doesn't climb. */
-const folder = (name: string) => (name in ASCENT ? 'assets/ascent' : 'assets/colossus');
-for (const f of ['assets/colossus', 'assets/ascent']) mkdirSync(f, { recursive: true });
+import { HOLD } from './hold.ts';
+const PARTS = { ...GIANT, ...VERMIN, ...FACE, ...STANDS, ...ASCENT, ...HOLD };
+/** What only one place shows lies apart, so that nobody fetches it who isn't there. */
+const folder = (name: string) => `assets/${name in ASCENT ? 'ascent' : name in HOLD ? 'hold' : 'colossus'}`;
+for (const f of ['assets/colossus', 'assets/ascent', 'assets/hold']) mkdirSync(f, { recursive: true });
 const only = process.argv.slice(2);
 for (const [name, part] of Object.entries(PARTS)) {
   if (only.length && !only.includes(name)) continue;
