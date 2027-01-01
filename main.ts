@@ -7,6 +7,7 @@ import { Admin } from './game/admin/Admin'; import { Arms } from './game/ui/arms
 type Zone = Run | Colossus | Unseen | Swarm | Ride;
 /** Files each zone needs besides its own place's, so that they can load while the intro plays. */ const SHAPES: Record<string, string>[] = [{}, MESHES, UNSEEN, SPIDER, SHAFT];
 const NEXT = { places: [...Object.keys(BROOD), 'hide'], meshes: MESHES };
+/** The sculptures each zone shows, and no others: act 1's alone are 15 MB. */ const CARVED = [Run.PLACES, NEXT.places, ['hide'], ['hide'], ['hide']];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, view = $('view'), hud = $('hud'), cover = $('cover'), white = $('white'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The pointer aims the gun here, so it doesn't also carry a lamp.
 const look: Look = { ...DEFAULTS, lamp: 0 }; if (calm) Object.assign(look, { breath: 0, flow: .2, flowSpeed: .3, warp: 0, distort: 0 });
@@ -66,7 +67,7 @@ for (const k of ['music', 'effects'] as const) { const i = $<HTMLInputElement>(`
 gate(view, look, s => { stage = s; looks.recall(); s.beforeDraw = () => { if (hud.hidden) { hud.hidden = false; $('pause').hidden = false; } if (controls.open && cover.hidden && !ended) { pause(); controls.after = () => $('cover-go').click(); } each(); admin.draw(); }; }, {
   world: () => fresh(), extra: choices, also, intro: 'A road of bone, and what waits at the end of it.',
   // While the studio intro plays, files download. The graphics card gets the game afterwards.
-  before: async () => { void audio.unlock(); for (const n of ['ledge', 'frame', 'body', 'skull', 'jaw', 'upper', 'fore', 'choir', 'columns', 'slab', 'gate', 'ossuary']) fetch(FILES[n], { priority: 'low' }).catch(() => {}); if (introduced) return; introduced = true; for (const u of Object.values(SHAPES[zone])) fetch(u, { priority: 'low' }).catch(() => {}); const ctx = audio.engine?.ctx; if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]); await playIdent(view, audio.volumes.mute ? {} : { audio: ctx }).done; },
+  before: async () => { void audio.unlock(); for (const n of ['ledge', 'frame', ...CARVED[zone]]) fetch(FILES[n], { priority: 'low' }).catch(() => {}); if (introduced) return; introduced = true; for (const u of Object.values(SHAPES[zone])) fetch(u, { priority: 'low' }).catch(() => {}); const ctx = audio.engine?.ctx; if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]); await playIdent(view, audio.volumes.mute ? {} : { audio: ctx }).done; },
 });
 // Which version this is, on the start screen and while paused. Word and number come from tools/publish/site.sh.
 for (const at of [view.querySelector('.gate')!, cover]) { const v = document.createElement('div'); v.className = 'version'; v.textContent = import.meta.env.VITE_VERSION ? `${import.meta.env.VITE_CHANNEL ?? 'Version'} ${import.meta.env.VITE_VERSION}` : 'Unpublished version'; at.append(v); }

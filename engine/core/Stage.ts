@@ -3,7 +3,7 @@ import { Renderer, type Frame, type Sky } from '../renderer/Renderer';
 import type { Look } from '../renderer/settings';
 import { HERO } from '../../game/player/sheet';
 import { CARVINGS, FILES } from '../../game/carvings';
-import { Encounter } from '../../game/Encounter';
+import { SAINT } from '../../game/bosses/PelvicSaint'; import { Encounter } from '../../game/Encounter';
 import type { Keys } from '../../game/player/Hero';
 import { Pace, STEP } from './Pace';
 
@@ -32,7 +32,7 @@ export class Stage {
 
   constructor(private canvas: HTMLCanvasElement, public look: Look, readonly light = false, public world: World = new Encounter()) {
     if (light) { this.quality = .3; this.ceiling = .5; }
-    this.renderer = new Renderer(canvas, CARVINGS, FILES, ['body', 'skull', 'jaw', 'upper', 'fore', 'ledge', 'frame'], HERO);
+    this.renderer = new Renderer(canvas, CARVINGS, FILES, ['ledge', 'frame'], HERO);
     this.run(this.world);
     const o = { signal: this.off.signal };
     addEventListener('keydown', this.key, o); addEventListener('keyup', this.key, o);
@@ -71,7 +71,7 @@ export class Stage {
     // Never draw more pixels than a 1080p screen has, however large or dense the display is.
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     const { width, height } = this.canvas; r.resize(w, h, Math.min(Math.min(devicePixelRatio || 1, 2) * look.dispRes, Math.sqrt((this.light ? 854 * 480 : 1920 * 1080) / (w * h))));
-    let done: number; try { done = r.prepare(this.world.places ?? look.theme, this.world.meshes, this.world.skies); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
+    let done: number; try { done = r.prepare(this.world.places ?? [look.theme, ...Object.keys(SAINT)], this.world.meshes, this.world.skies); } catch (e) { console.error(e); if (r.lost) return; this.stop(); this.onStop((e as Error).message); return; }
     if (done < 1) { this.shown = done; this.onProgress(done); this.settle = 0; return; }
     if (this.shown !== 1) { this.shown = 1; this.ms = 16.7; this.onProgress(1); }
     // One long frame (a scene change, another program) must not cost a fast machine its detail, so it counts as 40 ms at most; a machine that is slow all the time still shows.
