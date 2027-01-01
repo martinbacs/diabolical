@@ -8,7 +8,8 @@ import { PHASES } from '../game/bosses/SaintFight';
 import { Hero, type Keys } from '../game/player/Hero';
 import type { Event } from '../game/combat';
 import { DROPS, GUNS, MIGHT, NUKE, THUD, WEAPONS, nuked, seek, spread, type Gun, type Shot } from '../game/weapons';
-const D = 1 / 60;
+const D = 1 / 60,
+  { PI } = Math;
 const bench = (seed = 1) => {
   const hero = new Hero(),
     kit = new Arsenal(hero, seed),
@@ -315,7 +316,7 @@ describe('the weapons', () => {
     expect(rate('missile')).toBeGreaterThan(rate('rifle'));
     expect(rate('rifle')).toBeGreaterThan(rate('seeker'));
     expect(WEAPONS.missile.gap).toBeGreaterThan(WEAPONS.rifle.gap);
-    expect(WEAPONS.flame.speed * WEAPONS.flame.life!).toBeLessThan(120);
+    expect(WEAPONS.flame.speed * WEAPONS.flame.life!).toBeLessThan(145);
   });
   it('fire the flames only as far as they reach', () => {
     const b = bench();
@@ -326,7 +327,30 @@ describe('the weapons', () => {
       b.hero.shots.forEach(s => (far = Math.max(far, s.x)));
     }
     expect(far).toBeGreaterThan(95);
-    expect(far).toBeLessThan(150);
+    expect(far).toBeLessThan(165);
+  });
+  it('let the flames bend after him like a whip: each keeps its way, grows and burns hotter as it goes', () => {
+    const b = bench();
+    b.kit.give(0, 'flame');
+    const way = new Map<Shot, number>();
+    for (let i = 0; i < 40; i++) {
+      const a = (PI * i) / 40; // from the right over his head to the left
+      b.go(D, { strike: true, aim: [120 * Math.cos(a), 120 * Math.sin(a)] });
+      for (const s of b.hero.shots) {
+        const at = Math.atan2(s.vy, s.vx);
+        if (way.has(s)) expect(at).toBeCloseTo(way.get(s)!, 9);
+        else way.set(s, at);
+      }
+    }
+    const chain = b.hero.shots.filter(s => !s.dead); // the oldest first
+    expect(chain.length).toBeGreaterThan(5);
+    for (let i = 1; i < chain.length; i++) {
+      expect(way.get(chain[i])!).toBeGreaterThan(way.get(chain[i - 1])!);
+      expect(chain[i].wide!).toBeLessThan(chain[i - 1].wide!);
+      expect(chain[i].power!).toBeLessThan(chain[i - 1].power!);
+    }
+    expect(way.get(chain[chain.length - 1])! - way.get(chain[0])!).toBeGreaterThan(1.8);
+    expect(chain[0].power! / (WEAPONS.flame.power * MIGHT.mobs)).toBeLessThanOrEqual(WEAPONS.flame.ripe! + 1e-9);
   });
   it('all leave straight for the point he aims at', () => {
     for (const g of GUNS) {

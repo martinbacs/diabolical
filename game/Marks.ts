@@ -28,6 +28,10 @@ export class Marks {
   cold(x: number, y: number, r: number, vx: number, vy: number, age: number, seed: number) {
     this.add(7, x, y, r, Math.atan2(vy, vx), age, 0, seed);
   }
+  /** One flame of his, standing by itself. x, y: the middle of its body; r: half its width; lean: which way its tip points, radians from straight up; age 0..1: a ball at first, tall at the end. */
+  lick(x: number, y: number, r: number, lean: number, age: number, seed: number) {
+    this.add(8, x, y, r, lean, age, 0, seed);
+  }
   /** Floor mark. k goes 0 to 1 and is full at the moment of impact. */
   warn(x: number, floor: number, halfWidth: number, k: number) {
     this.add(2, x, floor, halfWidth, k);

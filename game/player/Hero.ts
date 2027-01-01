@@ -2,8 +2,8 @@
 // His heart is a cell of cold light set in his spine, and the rifle fires his own pulse.
 import type { Sprite } from '../../engine/renderer/Sprites';
 import { HERO } from './sheet';
-import { MIGHT, WEAPONS, seek, spread, type Shot, type Weapon } from '../weapons';
-import { drawLoaded, drawShot } from './shots';
+import { MIGHT, WEAPONS, ripen, seek, spread, type Shot, type Weapon } from '../weapons';
+import { blaze, drawLoaded, drawShot, glow } from './shots';
 import type { Limbs, V } from './Limbs';
 import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
 const { sin, cos, PI, hypot, min, max, abs, sign, round, floor } = Math;
@@ -411,8 +411,7 @@ export class Hero {
       }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1));
-      if (g?.life && s.t > g.life) s.dead = s.burst = true;
+      ripen(s, dt);
       if (g?.blast && s.y <= this.floor(s.x, s.y + 8)) s.dead = true;
     }
     this.shots = this.shots.filter(
@@ -421,6 +420,7 @@ export class Hero {
         (s.dead ||
           (abs(s.x - this.x) < half * 2 + 40 && s.y > this.floor(s.x, s.y) - 4 && abs(s.y - this.y) < this.sight)),
     );
+    glow(this.blaze, this.shots, this.x, this.y, dt);
   }
   /** Lets go of the claw without a leap. */
   private drop() {
@@ -979,6 +979,8 @@ export class Hero {
     return [(x + f[8]) * SIZE * this.dir, (y + f[9]) * SIZE];
   }
   private count = 0;
+  /** The light his flames throw. */
+  blaze = blaze();
   /** He faces a boss: his Arsenal says so. */
   duel = false;
   /** How much stronger everything he fires is, here. */
@@ -1012,14 +1014,8 @@ export class Hero {
     }
     this.fired.push({ hand, gun, x: this.x + mx, y: this.y + my });
     if (this.falling) return;
-    // Flames waver a little. Everything else leaves straight for the point he aims at, seekers too; they bend afterwards.
-    const n = this.count++,
-      off = gun.id === 'flame' ? 0.07 * sin(n * 2.4) : 0;
-    if (off) {
-      const c = cos(off),
-        q = sin(off);
-      [ux, uy] = [ux * c - uy * q, ux * q + uy * c];
-    }
+    // Everything leaves straight for the point he aims at, seekers too; they bend afterwards.
+    const n = this.count++;
     const many = gun.fan?.[0] ?? 1,
       side = gun.fan ? spread(gun.fan, this.prone ? undefined : far) : 0;
     for (let i = 0; i < many; i++) {
@@ -1032,6 +1028,7 @@ export class Hero {
           vx: (ux * c - uy * q) * gun.speed,
           vy: (ux * q + uy * c) * gun.speed,
           t: 0,
+          n,
           gun,
           tight: gun.tight?.[1],
           power: gun.power * this.might * (this.duel ? (gun.boss ?? 1) : 1) * (gun.tight?.[1] ?? 1),
