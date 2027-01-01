@@ -1,11 +1,11 @@
 // The heart's second change. It has drunk the giant empty, its third beat never comes, and the giant that stands outside goes limp and falls with him inside. Only looks: nothing can hurt him meanwhile.
 // Two beats, silence, the chamber leans, and for three seconds nothing weighs anything. Then one blow: he stands on what was the ceiling, the wall is torn open to the sky, and the blow has split the skull of the heart.
-import type { Mesh } from "../../engine/renderer/Deep";
-import { ease } from "../combat";
-import { place } from "./giant";
-import { CHEST } from "./shape";
-import * as Heart from "./Heart";
-import { add, mixShot, unit, type Shot, type Spot, type V3 } from "./space";
+import type { Mesh } from '../../engine/renderer/Deep';
+import { ease } from '../combat';
+import { place } from './giant';
+import { CHEST } from './shape';
+import * as Heart from './Heart';
+import { add, mixShot, unit, type Shot, type Spot, type V3 } from './space';
 const { sin, cos, PI, max, min, exp, floor, round } = Math,
   { R } = CHEST;
 /** Seconds after the last hit. beats: the last two; lean: the giant goes limp; loose: nothing holds him any more; blow: it has fallen; wakes: its eyes open again, upside down; rights: it turns its face up; end: the last phase. */
@@ -23,8 +23,7 @@ const hash = (i: number, k: number) => {
   return v - floor(v);
 };
 /** Seconds since this change began, or null. */
-export const at = (f: Heart.Fight | null) =>
-  f && f.phase === 1 && f.change !== null ? f.change : null;
+export const at = (f: Heart.Fight | null) => (f && f.phase === 1 && f.change !== null ? f.change : null);
 /** How far he has come, 0 on the floor he leaves and 1 on the ceiling: he drifts, and the end goes fast. */
 export const drift = (t: number) => {
   const u = max(0, t - AT.loose),
@@ -34,14 +33,11 @@ export const drift = (t: number) => {
 };
 /** How far the chamber has turned round him, 0..1. */
 export const turned = (t: number) =>
-  0.1 * ease((t - AT.lean) / 0.9) +
-  0.9 * ease((t - AT.loose) / (AT.blow - AT.loose));
+  0.1 * ease((t - AT.lean) / 0.9) + 0.9 * ease((t - AT.loose) / (AT.blow - AT.loose));
 /** How dead the heart is, 0..1. */
-export const limp = (t: number) =>
-  ease((t - AT.beats[1] - 0.35) / 0.9) * (1 - ease((t - AT.wakes) / 0.25));
+export const limp = (t: number) => ease((t - AT.beats[1] - 0.35) / 0.9) * (1 - ease((t - AT.wakes) / 0.25));
 /** How much is weightless, 0..1. */
-export const afloat = (t: number) =>
-  ease((t - AT.lean) / 1) * (1 - ease((t - AT.blow) / 0.12));
+export const afloat = (t: number) => ease((t - AT.lean) / 1) * (1 - ease((t - AT.blow) / 0.12));
 const shot = (half: number, x = 0, y = 0): Shot => ({
   half,
   x,
@@ -51,23 +47,14 @@ const shot = (half: number, x = 0, y = 0): Shot => ({
   roll: 0,
 });
 /** from: his x on the floor he leaves. close: the picture of the fight. */
-export function course(
-  from: number,
-  t: number,
-  close: Shot,
-  still: boolean,
-): { spot: Spot; shot: Shot } {
+export function course(from: number, t: number, close: Shot, still: boolean): { spot: Spot; shot: Shot } {
   const a = Heart.facing(from),
     k = drift(t),
     L = R - 2 * R * k,
     up = a + PI + PI * turned(t),
     aside = 120 * sin(PI * k) ** 2,
     // Across the way he goes, so that he passes its face and not through it.
-    p: V3 = [
-      cos(a) * L - sin(a) * aside,
-      sin(a) * L + cos(a) * aside,
-      30 * sin(PI * k),
-    ];
+    p: V3 = [cos(a) * L - sin(a) * aside, sin(a) * L + cos(a) * aside, 30 * sin(PI * k)];
   let s = mixShot(close, shot(104, 0, 92), ease((t - 0.2) / 1.6));
   s = mixShot(s, shot(430, 0, 190), ease((t - AT.lean) / 1.5));
   s = mixShot(s, shot(still ? 430 : 150, 62, 14), ease((t - 4) / 1.2));
@@ -93,26 +80,13 @@ export function hang(t: number): number {
     from = Heart.FACE.high,
     mid = R + 20,
     low = 2 * R - 205;
-  if (u < 0)
-    return (
-      from +
-      (mid - from) * ease((t - AT.lean - 0.2) / 3) +
-      90 * max(0, (u + 0.5) / 0.5) ** 2
-    );
-  return (
-    low +
-    62 * exp(-u * 2.6) * sin(u * 11) -
-    (low - mid - 90) * exp(-u * 16) +
-    48 * ease((t - AT.rights) / 0.8)
-  );
+  if (u < 0) return from + (mid - from) * ease((t - AT.lean - 0.2) / 3) + 90 * max(0, (u + 0.5) / 0.5) ** 2;
+  return low + 62 * exp(-u * 2.6) * sin(u * 11) - (low - mid - 90) * exp(-u * 16) + 48 * ease((t - AT.rights) / 0.8);
 }
 /** How its head is turned: it hangs the way the room did, and rights itself at the end. */
 export const roll = (t: number) =>
   0.5 * sin(t * 0.8) * afloat(t) * 0.5 +
-  0.22 *
-    exp(-max(0, t - AT.blow) * 1.3) *
-    sin((t - AT.blow) * 7) *
-    +(t > AT.blow) +
+  0.22 * exp(-max(0, t - AT.blow) * 1.3) * sin((t - AT.blow) * 7) * +(t > AT.blow) +
   PI * ease((t - AT.rights) / 0.7);
 /** The blood that lay on the floor and ran in its vessels. Dark and wet, because none of it can hurt him. from: his x on the floor he left. */
 export function blood(from: number, t: number): Mesh[] {
@@ -128,37 +102,22 @@ export function blood(from: number, t: number): Mesh[] {
       u = t - born;
     if (u < 0) continue;
     const g = a + (h(2) - 0.5) * 2.3,
-      rise =
-        14 +
-        (150 + 820 * h(3)) *
-          (1 - exp(-u * (0.22 + 0.3 * h(4)))) *
-          ease(u / 0.9),
+      rise = 14 + (150 + 820 * h(3)) * (1 - exp(-u * (0.22 + 0.3 * h(4)))) * ease(u / 0.9),
       side = 26 * sin(u * (0.5 + h(5)) + i),
       L = R - rise,
       z = big ? -60 - 260 * h(6) : 120 - 420 * h(6);
-    let p: V3 = [
-      cos(g) * L - sin(g) * side,
-      sin(g) * L + cos(g) * side,
-      z * ease(u / 1.4),
-    ];
+    let p: V3 = [cos(g) * L - sin(g) * side, sin(g) * L + cos(g) * side, z * ease(u / 1.4)];
     p = add(p, down, 1500 * fall * fall);
     if (Math.hypot(p[0], p[1]) > R + 10 && fall > 0) continue;
-    const size =
-        (big ? 0.62 + 0.5 * h(7) : 0.07 + 0.3 * h(7) ** 2) * ease(u / 0.5),
+    const size = (big ? 0.62 + 0.5 * h(7) : 0.07 + 0.3 * h(7) ** 2) * ease(u / 0.5),
       wob = 0.16 * sin(u * (3.2 - 1.6 * h(8)) + i) * exp(-u * 0.25),
       pull = 1 + 0.9 * ease(1 - u / 0.8) + 0.8 * min(1, fall * 3),
       b = g + PI / 2 + (1 - ease(u / 0.6)) * 0 + u * 0.3 * (h(9) - 0.5),
       X: V3 = [cos(b), sin(b), 0],
       Y: V3 = [-sin(b), cos(b), 0];
     out.push({
-      mesh: "gout",
-      model: place(
-        p,
-        X,
-        Y,
-        [0, 0, 1],
-        [size * (1 + wob), size * pull * (1 - wob), size],
-      ),
+      mesh: 'gout',
+      model: place(p, X, Y, [0, 0, 1], [size * (1 + wob), size * pull * (1 - wob), size]),
       tile: 60,
       dim: 2,
     });
@@ -177,11 +136,7 @@ export function bones(from: number, t: number): Mesh[] {
     if (u < 0) continue;
     const g = a + (h(2) - 0.5) * 2.6,
       L = R + 6 - (110 + 760 * h(3)) * (1 - exp(-u * 0.34)) * ease(u / 0.8),
-      p = add(
-        [cos(g) * L, sin(g) * L, 90 - 330 * h(4)],
-        [-cos(a), -sin(a), 0],
-        1500 * fall * fall,
-      );
+      p = add([cos(g) * L, sin(g) * L, 90 - 330 * h(4)], [-cos(a), -sin(a), 0], 1500 * fall * fall);
     if (Math.hypot(p[0], p[1]) > R + 14 && fall > 0) continue;
     const b = h(5) * 6.3 + u * (h(6) - 0.5) * 1.6,
       c = h(7) * 6.3 + u * (h(8) - 0.5) * 1.3,
@@ -190,7 +145,7 @@ export function bones(from: number, t: number): Mesh[] {
       Z: V3 = [sin(b) * sin(c), -cos(b) * sin(c), cos(c)],
       size = 0.3 + 0.5 * h(9);
     out.push({
-      mesh: i % 3 ? "thorn" : "cage",
+      mesh: i % 3 ? 'thorn' : 'cage',
       model: place(p, X, Y, Z, [size, size, size]),
       tile: 60,
       dim: 0.75,
@@ -199,10 +154,8 @@ export function bones(from: number, t: number): Mesh[] {
   return out;
 }
 /** Whether this twelfth of the chamber is torn open, once the giant has fallen. onto: the x he landed at. */
-export const open = (i: number, onto: number) =>
-  (((i - first(onto)) % 3) + 3) % 3 === 0;
-const first = (onto: number) =>
-  round((Heart.facing(onto) + PI / 2) / (PI / 6)) + 1;
+export const open = (i: number, onto: number) => (((i - first(onto)) % 3) + 3) % 3 === 0;
+const first = (onto: number) => round((Heart.facing(onto) + PI / 2) / (PI / 6)) + 1;
 /** Where the black sun stands: behind the hole nearest to where he landed. As long as the picture stands back it follows that hole; in the fight it stays where it is. */
 export function sun(f: Heart.Fight, onto: number, eye: V3): V3 {
   const g = (first(onto) * PI) / 6 - PI / 2,
