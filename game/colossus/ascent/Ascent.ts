@@ -19,9 +19,11 @@ import { bombLook, drawKit, kitLights } from '../../player/shots';
 import * as Giant from '../giant';
 import { GAPS } from '../CrownFight';
 import { Camera, add, mixShot, onArm, type Pose, type Shot, type Spot, type V3 } from '../space';
+import { Flank, OFF } from './Flank';
 import * as Grasp from './Grasp';
+import { reach as hand } from './Reach';
 import { Ascent as Rules, BONE, COMB, NAIL, POUR, WAVE, out, stuck } from './rules';
-import { FOOT, HALF, RESTS, TOP } from './shape';
+import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, RESTS, ROUND, SIDE_RESTS, TOP } from './shape';
 const { sin, cos, max, min, abs, PI } = Math;
 export const FILES: Record<string, string> = {
   ...Giant.FILES,
@@ -40,6 +42,9 @@ export const SOUND: Record<string, string> = {
   hold: 'climbHold',
   catch: 'climbCatch',
   flex: 'armFlex',
+  handNear: 'warnHand',
+  beckon: 'bone',
+  handGone: 'clawLeave',
   over: 'close',
   pressed: 'vesselSpit',
   palmFall: 'handSlap',
@@ -55,7 +60,9 @@ export const SOUND: Record<string, string> = {
   reached: 'landHalo',
 };
 /** Heard only by the picture. */
-const MUTE = new Set(['nailCome', 'handNear', 'close']);
+const MUTE = new Set(['nailCome', 'close']);
+/** Where the skin is in the picture when the arm is seen from the side. */
+const WALL = -ROUND;
 /** How the arm is held before and while he climbs. */
 const REST: Pose = { fore: 0, elbow: 0.82 },
   UP: Pose = { fore: PI / 2, elbow: -0.5 };
@@ -66,6 +73,10 @@ const SIDE = 150,
 export const TIP = { from: 0.9, slide: 2.1, dig: 3.35, end: 4.7 };
 const NEAR: Shot = { half: 124, x: 0, y: 52, yaw: 0, pitch: -0.07, roll: 0 },
   FAR: Shot = { half: 2500, x: 1250, y: 500, yaw: 0, pitch: 0, roll: 0 };
+/** The side of the arm: he is right of the middle, because what comes at him comes from the left. */
+const SIDE_SHOT: Shot = { half: 124, x: -64, y: 52, yaw: 0, pitch: -0.05, roll: 0 };
+/** The twist, in seconds: it winds up, it throws itself round, he can play. */
+export const TWIST = { wind: 0.5, go: 1.15, round: 2.05, end: 3.3 };
 /** The way a nail points back to the hand: to the right, a little up and towards us. And how the finger lies. */
 const S: V3 = [0.62, 0.26, 0.74],
   X: V3 = (() => {
@@ -81,9 +92,11 @@ const round = (x: number): [number, number, number] => {
   const a = abs(x);
   return a < 90 ? [x, 0, 0] : a < 130 ? [x, -9, 0.3 * Math.sign(x)] : [149 * Math.sign(x), -38, 1 * Math.sign(x)];
 };
-type Scene = 'tip' | 'climb' | 'top' | 'won';
+type Scene = 'tip' | 'climb' | 'twist' | 'top' | 'won';
 /** The end: how many seconds into it its parts begin, see Grasp.ts. */
 const END = Grasp.AT.end;
+/** The last resting point of the whole climb. */
+const LASTS = RESTS.length + SIDE_RESTS.length - 1;
 export class Ascent implements World {
   time = 0;
   pointer: [number, number] | null = null;
@@ -103,6 +116,11 @@ export class Ascent implements World {
   scene: Scene = 'climb';
   since = 0;
   rules: Rules;
+  /** The second half, once the arm has twisted. */
+  flank: Flank | null = null;
+  /** How far the arm has twisted, in radians, and how far from the plane of the front he is for it. */
+  private twist = 0;
+  private plane = 0;
   readonly camera = new Camera();
   private shot: Shot = NEAR;
   private cam: [number, number] = [0, 0];
@@ -142,7 +160,7 @@ export class Ascent implements World {
     this.health = this.max;
     const h = this.hero,
       w = this;
-    this.rules = new Rules(level, from.rest ?? 0);
+    this.rules = new Rules(level, min(from.rest ?? 0, RESTS.length - 1));
     this.kit = new Arsenal(h, from.seed);
     h.sight = 300;
     h.claws = true;
@@ -187,9 +205,9 @@ export class Ascent implements World {
       this.scene = 'tip';
       h.flung = false;
       this.cam = [0, 0];
-    } else this.hang(from.end ? RESTS.length - 1 : (from.rest ?? 0));
+    } else this.hang(from.end ? LASTS : (from.rest ?? 0));
     if (from.end) {
-      h.y = TOP - 40;
+      h.y = SUMMIT - 39;
       this.cam[1] = h.y;
     }
     this.look();
@@ -210,13 +228,17 @@ export class Ascent implements World {
     return this.scene === 'climb' ? 'zone' : null;
   }
   get checkpoint() {
-    return this.rules.rest;
+    return this.flank ? RESTS.length + this.flank.rest : this.rules.rest;
   }
   get ear() {
     return this.hero.x;
   }
   soft(): [number, number, number][] {
-    return this.scene === 'climb' ? this.rules.nails.flatMap(n => [this.rules.joint(n)].filter(j => !!j)) : [];
+    const f = this.flank;
+    if (this.scene !== 'climb') return [];
+    return f
+      ? f.claws.flatMap(n => [f.joint(n)].filter(j => !!j)).map(([x, y, r]) => [x + WALL, y, r])
+      : this.rules.nails.flatMap(n => [this.rules.joint(n)].filter(j => !!j));
   }
   aim(p: [number, number]): [number, number] {
     const h = this.hero,
@@ -229,7 +251,18 @@ export class Ascent implements World {
   }
   /** A point on the skin, in the world. */
   private on(x: number, y: number, z = 0): V3 {
-    return add(add(add(this.o, this.ax[0], x), this.ax[1], y), this.ax[2], z);
+    return add(add(add(this.o, this.ax[0], x), this.ax[1], y), this.ax[2], z + this.plane);
+  }
+  /** The same for what grows on the arm and turns with it: x across its front, z out of its skin. */
+  private skin(x: number, y: number, z = 0): V3 {
+    const [P, N] = this.turned();
+    return add(add(add(add(this.o, this.ax[1], y), this.ax[2], -ROUND), P, x), N, z + ROUND);
+  }
+  private turned(): [V3, V3] {
+    const c = cos(this.twist),
+      n = sin(this.twist),
+      [P, , N] = this.ax;
+    return [add([P[0] * c, P[1] * c, P[2] * c], N, n), add([N[0] * c, N[1] * c, N[2] * c], P, -n)];
   }
   private show(x: number, y: number, z = 0) {
     return this.camera.see(this.on(x, y, z));
@@ -251,22 +284,39 @@ export class Ascent implements World {
   /** He hangs by his claws, at a rest. */
   private hang(rest: number) {
     const h = this.hero,
-      y = RESTS[rest] + (rest ? 14 : 0);
+      far = rest - RESTS.length,
+      side = far >= 0,
+      y = side ? SIDE_RESTS[far] + (far ? 14 : 0) : RESTS[rest] + (rest ? 14 : 0);
     this.scene = 'climb';
     this.since = 0;
-    h.grip = (x, y) => (this.rules.soft(x, y) ? 'wall' : null);
-    h.floor = this.rules.floor;
+    if (side) {
+      if (this.flank) this.flank.again();
+      else this.flank = new Flank(this.level, this.rules.hp, far);
+      this.rules.nails = [];
+      this.rules.waves = [];
+      this.twist = PI / 2;
+      this.plane = -ROUND;
+      h.bounds = [WALL - OFF - 24, WALL - OFF];
+      h.grip = (x, y) => (this.flank!.soft(x - WALL, y) ? 'wall' : null);
+      h.floor = () => -Infinity;
+    } else {
+      h.grip = (x, y) => (this.rules.soft(x, y) ? 'wall' : null);
+      h.floor = this.rules.floor;
+    }
+    h.side = side ? 1 : 0;
+    /* He hangs there looking over his shoulder, out at what comes. */
+    if (side) h.dir = -1;
     h.flung = false;
     h.shots = [];
-    h.rise(0, y);
+    h.rise(side ? WALL - OFF : 0, y);
     h.grounded = false;
     h.on = 'wall';
     h.safe = 1;
-    this.heldOn = [0, y];
+    this.heldOn = [h.x, y];
     this.pose = UP;
     this.deep = 0;
-    this.cam = [0, y];
-    this.shot = NEAR;
+    this.cam = [h.x * (side ? 1 : 0.45), y];
+    this.shot = side ? SIDE_SHOT : NEAR;
   }
   private blow(from: number, what = 'Something') {
     if (this.scene !== 'climb' || !this.hero.hit(from, this.cheats.immune)) return false;
@@ -306,30 +356,12 @@ export class Ascent implements World {
     else {
       /* Falling along the skin he catches hold by himself, unless he wants down. */
       const falls = !h.on && !h.grounded && h.vy < -60 && h.state === 'free' && !keys.down;
-      if (this.scene !== 'top')
-        h.update(dt, this.scene === 'climb' ? (falls ? { ...keys, up: true } : keys) : {}, max(half, 300), this.time);
       if (this.scene === 'climb') {
-        if (!h.on && h.vy > 0) {
-          const top = r.roof(h.x, h.y);
-          if (h.y > top) {
-            h.y = top;
-            h.vy = 0;
-            this.say('skid', h.x, h.y + 38);
-          }
-        }
-        r.step(dt, this.target, !!keys.up && h.on === 'wall', !this.dying, this.events, h.on === 'wall');
-        /* The whole arm trembles while a muscle rolls. */
-        if (r.waves.some(v => v.t > 0 && !v.spent)) this.jolt = max(this.jolt, 0.9);
-        this.cling(dt);
-        if (r.done) {
-          this.scene = 'top';
-          this.since = 0;
-          h.shots = [];
-          h.vx = 0;
-          this.say('reached');
-          this.held = true;
-        }
-      } else if (this.scene === 'top') this.grasped(dt, keys);
+        h.update(dt, falls ? { ...keys, up: true } : keys, max(half, 300), this.time);
+        if (this.flank) this.aside(dt, keys);
+        else this.ahead(dt, keys);
+      } else if (this.scene === 'twist') this.twisting(dt, keys);
+      else if (this.scene === 'top') this.grasped(dt, keys);
       if (this.scene === 'climb') this.kit.step(dt, keys, this.field);
     }
     for (const g of this.gouges) g.t += dt;
@@ -343,12 +375,116 @@ export class Ascent implements World {
       this.kit.clear();
       this.health = this.max;
       r.again();
-      this.hang(r.rest);
+      this.hang(this.checkpoint);
       this.dark = 1;
       this.say('respawn');
       this.heard.push(...this.events.splice(0));
     }
   }
+  /** The first half, on the front of the arm. */
+  private ahead(dt: number, keys: Keys) {
+    const h = this.hero,
+      r = this.rules;
+    if (!h.on && h.vy > 0) this.bump(r.roof(h.x, h.y));
+    r.step(dt, this.target, !!keys.up && h.on === 'wall', !this.dying, this.events, h.on === 'wall');
+    /* The whole arm trembles while a muscle rolls. */
+    if (r.waves.some(v => v.t > 0 && !v.spent)) this.jolt = max(this.jolt, 0.9);
+    this.cling(dt);
+    if (r.done) {
+      this.scene = 'twist';
+      this.since = 0;
+      this.across = h.x;
+      this.held = true;
+      h.shots = [];
+      r.wounds = [];
+      r.waves = [];
+      this.say('giantGroan');
+    }
+  }
+  /** The second half, on its side. The rules count x from the skin. */
+  private aside(dt: number, keys: Keys) {
+    const h = this.hero,
+      f = this.flank!;
+    if (!h.on && h.vy > 0) this.bump(f.roof(h.y));
+    /* A leap carries him out a little and back to the arm. */
+    if (h.on === 'wall') h.x += (WALL - OFF - h.x) * min(1, dt * 14);
+    else if (!this.dying) {
+      h.vx = 0;
+      h.x = WALL - OFF - 18 * clamp(h.vy / 200, 0, 1);
+    }
+    const n = this.events.length,
+      shots = h.shots;
+    h.x -= WALL;
+    for (const s of shots) s.x -= WALL;
+    f.step(dt, this.target, !!keys.up && h.on === 'wall', !this.dying, this.events);
+    h.x += WALL;
+    for (const s of shots) s.x += WALL;
+    for (const e of this.events.slice(n)) e.x += WALL;
+    this.cling(dt);
+    if (f.done) {
+      this.scene = 'top';
+      this.since = 0;
+      h.shots = [];
+      h.vx = h.vy = 0;
+      this.say('reached');
+      this.held = true;
+    }
+  }
+  private bump(top: number) {
+    const h = this.hero;
+    if (h.y <= top) return;
+    h.y = top;
+    h.vy = 0;
+    this.say('skid', h.x, h.y + 38);
+  }
+  /** The arm winds up and throws itself round to shake him off. He hangs on, and when it stops he is on its side. Jump skips it, and dying never brings it back. */
+  private twisting(dt: number, keys: Keys) {
+    const h = this.hero,
+      T = TWIST,
+      now = (at: number) => this.since >= at && this.since - dt < at;
+    if (keys.jump && !this.held && this.since > 0.3 && this.since < T.round) this.since = T.round;
+    this.held = !!keys.jump;
+    const t = this.since,
+      go = clamp((t - T.go) / (T.round - T.go), 0, 1),
+      over = t > T.round ? 0.1 * Math.exp(-5 * (t - T.round)) * sin(11 * (t - T.round)) : 0;
+    if (now(T.wind)) this.say('flex');
+    if (now(T.go)) {
+      this.say('tipOver');
+      this.jolt = 7;
+    }
+    if (now(T.round)) {
+      this.say('catch');
+      this.jolt = 9;
+      this.halt.hold(4);
+    }
+    this.twist = -0.2 * ease((t - T.wind) / 0.55) * (1 - go) + (PI / 2) * go * go * (3 - 2 * go) + over;
+    const c = cos(this.twist),
+      n = sin(this.twist);
+    h.grip = () => 'wall';
+    h.vx = h.vy = 0;
+    h.on = 'wall';
+    h.bounds = [-400, 400];
+    h.update(dt, {}, 300, this.time);
+    const front = this.across * (1 - go);
+    h.x = front * c - (ROUND + OFF * go) * n;
+    this.plane = -ROUND + ROUND * c + front * n;
+    h.side = this.twist > 0.75 ? 1 : 0;
+    h.y += (FLANK - h.y) * min(1, dt * (t > T.go ? 2.2 : 0));
+    if (t > T.go && t < T.round && (this.raked += 90 * dt) > 7) {
+      this.raked = 0;
+      for (const s of [-1, 1]) this.gouge(front + s * 6, h.y + 33, 0.5 * s);
+    }
+    if (t >= T.end) {
+      const shot = this.shot,
+        cam = this.cam;
+      this.hang(RESTS.length);
+      this.shot = shot;
+      this.cam = cam;
+      h.safe = 0;
+    }
+  }
+  /** Where on the front he hung when the arm began to twist. */
+  private across = 0;
   /** His hands leave marks, and a fall that nobody stops ends where he last held on. */
   private cling(dt: number) {
     const h = this.hero;
@@ -361,13 +497,13 @@ export class Ascent implements World {
       /* While his claws still rake down, all of them leave their marks. */
       if (h.caught.t < 0.5 && h.vy < -50 && (this.raked += -h.vy * dt) > 7) {
         this.raked = 0;
-        for (const s of [-1, 1]) this.gouge(h.x + s * 6, h.y + 33, 0.03 * s);
+        for (const s of [-1, 1]) this.gouge(this.onSkin + s * 6, h.y + 33, 0.03 * s);
       }
       const d = Math.hypot(h.vx, h.vy) * dt;
       if ((this.stepped += d) > 13) {
         this.stepped = 0;
         this.hand = 1 - this.hand;
-        this.gouge(h.x + (this.hand ? 6 : -6), h.y + 33 + 3 * this.hand, 0.25 * (this.hand ? 1 : -1));
+        this.gouge(this.onSkin + (this.hand ? 6 : -6), h.y + 33 + 3 * this.hand, 0.25 * (this.hand ? 1 : -1));
         this.say('hold');
       }
     } else if (!this.dying && h.y < this.heldOn[1] - 210) {
@@ -379,6 +515,10 @@ export class Ascent implements World {
         h.on = 'wall';
       }
     }
+  }
+  /** Where he is across the skin. */
+  private get onSkin() {
+    return this.flank ? 0 : this.hero.x;
   }
   private gouge(x: number, y: number, a: number) {
     this.gouges.push({ x, y, a, t: 0 });
@@ -444,6 +584,10 @@ export class Ascent implements World {
     } else if (t < A.open) {
       if (now(A.shut) || !this.gripped) {
         this.gripped = true;
+        this.twist = this.plane = 0;
+        h.side = 0;
+        h.x = 0;
+        h.bounds = [-40, 40];
         h.grip = () => 'wall';
         h.floor = () => -Infinity;
         h.grounded = false;
@@ -496,9 +640,9 @@ export class Ascent implements World {
     const h = this.hero,
       t = this.since;
     if (this.scene === 'top' || this.scene === 'won') {
-      this.cam[0] += (h.x * 0.45 - this.cam[0]) * min(1, dt * 4);
-      this.cam[1] += (TOP - this.cam[1]) * min(1, dt * 3);
-      this.shot = Grasp.shot(this.scene === 'won' ? END : t, NEAR, this.still);
+      this.cam[0] += ((t < Grasp.AT.shut ? h.x : 0) - this.cam[0]) * min(1, dt * 4);
+      this.cam[1] += (SUMMIT - this.cam[1]) * min(1, dt * 3);
+      this.shot = Grasp.shot(this.scene === 'won' ? END : t, SIDE_SHOT, this.still);
       return;
     }
     if (this.scene === 'tip') {
@@ -510,6 +654,20 @@ export class Ascent implements World {
           : mixShot(a, NEAR, ease((t - TIP.dig - 0.3) / 1));
       return;
     }
+    if (this.scene === 'twist' || this.flank) {
+      /* For the twist the picture steps back, so that the whole arm is seen turning, and comes close again before he can play. */
+      const out = this.scene === 'twist' ? ease((t - 0.4) / 0.7) * (1 - ease((t - TWIST.round - 0.15) / 1)) : 0,
+        k = this.scene === 'twist' ? ease((t - TWIST.go) / 1.3) : 1;
+      this.cam[0] += (h.x * (0.45 + 0.55 * k) - this.cam[0]) * min(1, dt * 6);
+      this.cam[1] += (h.y - this.cam[1]) * min(1, dt * (h.on ? 4 : 2.4));
+      const to = mixShot(
+        mixShot(NEAR, SIDE_SHOT, k),
+        { half: 330, x: 0, y: 40, yaw: 0, pitch: -0.05, roll: 0 },
+        out,
+      );
+      this.shot = mixShot(this.shot, to, min(1, dt * (this.scene === 'twist' ? 9 : 3)));
+      return;
+    }
     const k = min(1, dt * 4);
     this.cam[0] += (h.x * 0.45 - this.cam[0]) * k;
     this.cam[1] += (h.y - this.cam[1]) * min(1, dt * (h.on ? 4 : 2.4));
@@ -517,7 +675,8 @@ export class Ascent implements World {
     this.shot = mixShot(this.shot, sway, min(1, dt * 3));
   }
   private look() {
-    const q = onArm(FOOT, this.pose);
+    /* The second half is the same forearm again, so what lies behind him passes by half as fast, and the end is where its hand can reach. */
+    const q = onArm(FOOT - (this.cam[1] * AGAIN) / SUMMIT, this.pose);
     this.ax = [[-q.u[0], -q.u[1], 0], q.t, [0, 0, 1]];
     this.o = add(add(q.p, q.u, -SIDE), q.n, FRONT);
     if (this.ending && (this.since >= Grasp.AT.shut || this.scene === 'won')) {
@@ -528,7 +687,7 @@ export class Ascent implements World {
       this.camera.aim(s, this.shot, 16 / 9);
       return;
     }
-    this.fist = { p: this.on(0, TOP + Grasp.HIGH, Grasp.OUT), t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
+    this.fist = { p: this.on(0, SUMMIT + Grasp.HIGH, Grasp.OUT), t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
     const at: Spot = { p: this.on(this.cam[0], this.cam[1], this.deep), t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
     this.camera.aim(at, this.shot, 16 / 9);
   }
@@ -652,7 +811,8 @@ export class Ascent implements World {
     const own = (mesh: string, x: number, y: number, z = 0, a = 0, k = 1, more: Partial<Mesh> = {}, turn = 0): Mesh => {
       const c = cos(a) * k,
         s = sin(a) * k,
-        [P0, Q, N0] = this.ax,
+        [P0, N0] = this.turned(),
+        Q = this.ax[1],
         ct = cos(turn),
         st = sin(turn),
         P = add([P0[0] * ct, P0[1] * ct, P0[2] * ct], N0, -st),
@@ -660,7 +820,7 @@ export class Ascent implements World {
       return {
         mesh,
         model: Giant.place(
-          this.on(x, y, z + (mesh === 'sleeve' ? 0 : lift(y))),
+          this.skin(x, y, z + (mesh === 'sleeve' ? 0 : lift(y))),
           add([P[0] * c, P[1] * c, P[2] * c], Q, s),
           add([Q[0] * c, Q[1] * c, Q[2] * c], P, -s),
           [N[0] * k, N[1] * k, N[2] * k],
@@ -668,10 +828,12 @@ export class Ascent implements World {
         ...more,
       };
     };
-    if (end >= Grasp.AT.rise) meshes.push(...Grasp.hand(end, this.fist, this.on(h.x, TOP), (i: number) => r.hp[i] > 0));
+    if (end >= Grasp.AT.rise) meshes.push(...Grasp.hand(end, this.fist, this.on(h.x, SUMMIT), (i: number) => r.hp[i] > 0));
     if (held) meshes.push(own('sleeve', 0, -560, 0, 0.12, 1.25, { tile: 190 }));
     else if (!flies && (this.scene !== 'tip' || this.since > TIP.slide))
-      meshes.push(own('sleeve', 0, 0, 0, 0, 1, { tile: 190, bend: [5, swell(0), swell(1), high] }));
+      for (const up of [0, AGAIN])
+        if (abs(this.cam[1] - up - TOP / 2) < TOP / 2 + reach + 200)
+          meshes.push(own('sleeve', 0, up, 0, 0, 1, { tile: 190, bend: [5, swell(0), swell(1), high] }));
     const near = (y: number) => abs(y - this.cam[1] - 50) < reach;
     for (const p of r.plates) {
       if (held || flies || (this.scene === 'tip' && this.since < TIP.slide) || !near(p.y)) continue;
@@ -694,6 +856,37 @@ export class Ascent implements World {
           turn,
         ),
       );
+    }
+    const f = this.flank;
+    if (f && !held && !flies) {
+      /* In profile a row of bone is three plates, one behind the other round the edge. */
+      for (const p of f.plates) {
+        if (!near(p.y)) continue;
+        for (const s of [-1, 0, 1]) {
+          const turn = 0.36 * s,
+            x = 62 * s,
+            z = -11 * abs(s),
+            o = sin(p.y + s * 2.3),
+            u = max(0, p.off);
+          if (p.off >= 0) meshes.push(own('socket', x, p.y, z + 1, o, min(1, 0.6 + p.off * 4), { tile: 60 }, turn));
+          if (p.off > 1.6) continue;
+          meshes.push(
+            own(
+              p.hp < BONE * 0.6 && !s ? 'scute-x' : ['scute-a', 'scute-b', 'scute-c'][(p.look + s + 3) % 3],
+              x + 40 * u * s + 1.6 * p.hit * sin(t * 95),
+              p.y + 4 * o + 60 * u - 420 * u * u,
+              z + 130 * min(u, 0.6),
+              0.07 * o + u * 4 * o,
+              1.12,
+              { tile: 260, pale: 0.3 },
+              turn,
+            ),
+          );
+        }
+      }
+      for (const o of f.holes)
+        if (near(o.y))
+          meshes.push(own('pock', 0, o.y, 6, o.id * 2.1, min(1, 0.5 + o.t * 4) * 0.9, { tile: 60 }));
     }
     if (!wide && !held && !flies)
       for (const w of r.wounds) {
@@ -719,7 +912,7 @@ export class Ascent implements World {
       }
     if (held) Grasp.bleed(G, end, h.x);
     // The marks of his own claws.
-    if (!wide && !flies)
+    if (!wide && !flies && !this.twist)
       for (const g of this.gouges)
         if (held || near(g.y))
           for (const d of [-3, 0, 3])
@@ -746,6 +939,14 @@ export class Ascent implements World {
       if (u < 0) shades.push([this.on(n.x, n.y), up]);
       if (n.drag > 0) G.stream(n.x, n.y + min(n.drag, 120), n.x, n.y + 6, 2.2, 0.2, n.i);
     }
+    let claw: V3 | null = null;
+    if (f && this.scene === 'climb')
+      for (const g of hand(f, t, (x, y, z = 0) => this.on(x + WALL, y, z))) {
+        if (g.threat) this.clear.threat(g.threat, g.f);
+        if (g.joint) g.f.quick = { at: [[...g.joint, 30]], cold: 0.5, cord: 12 };
+        if (g.threat > 0.3) claw = [g.f.model[12], g.f.model[13], g.f.model[14]] as V3;
+        meshes.push(g.f);
+      }
     if (shades.length) {
       /* One finger alone throws the shadow of all of it, several only of their points. It lies where the nail will land. */
       const [[p, up]] = shades,

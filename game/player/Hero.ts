@@ -134,6 +134,8 @@ export class Hero {
   private crept = 0;
   /** He climbs by digging his own claws in: hand over hand, with weight, faster on Shift for as long as he has breath, and a fall that is caught rakes down before it stops. */
   claws = false;
+  /** The wall he climbs is seen from the side: 1 it is to his right, -1 to his left, 0 he is seen from behind. */
+  side: -1 | 0 | 1 = 0;
   /** Seconds since his claws caught hold after a leap or a fall, and how fast he was. */
   caught = { t: 9, v: 0 };
   private drift = 0;
@@ -1147,7 +1149,8 @@ export class Hero {
     // The somersault never stops for a shot: the body turns with his flight, the rifle stays on the target.
     if (this.split) {
       const i = this.on ? this.crept % 8 : (this.air * 22) % 8,
-        body = this.on ? { wall: 'climb', bar: 'hang', fall: 'plunge', flung: 'flungBall' }[this.on] : 'ball',
+        flank = this.on === 'wall' && this.side !== 0,
+        body = flank ? 'scale' : this.on ? { wall: 'climb', bar: 'hang', fall: 'plunge', flung: 'flungBall' }[this.on] : 'ball',
         q = round(this.shown),
         a = (q * PI) / 8,
         gun = (hand: number) => clip(this.fire > 0.45 && this.hand === hand ? 'armFire' : 'arm', q + 4),
@@ -1165,7 +1168,7 @@ export class Hero {
                   ),
                 ]
               : []),
-            this.on ? one(clip(body, i)) : one(clip(body, i), 0, 4, this.roll),
+            this.on ? one(clip(body, i), 0, 0, flank ? this.side : this.dir) : one(clip(body, i), 0, 4, this.roll),
             one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ...this.arm, this.dir, 50),
           ]
         : [one(clip('spin', i), 0, 4, this.roll)];

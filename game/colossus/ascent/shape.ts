@@ -25,3 +25,14 @@ export const RESTS = [0, 375, 775, 1035];
 export const LEDGE = -34;
 /** Where on the giant's arm the climb begins (s in space.ts). */
 export const FOOT = 340;
+/** Where the arm twists and carries him round to its side: his feet, when he can play on. */
+export const FLANK = 1446;
+/** The same sculpture of the forearm once more, so much higher up. Its lowest rib lies over the topmost of the first. */
+export const AGAIN = TOP - LEDGE;
+/** The end of the whole climb. */
+export const END = TOP + AGAIN;
+/** The bone on the side: in profile each row is one piece that shuts the way. */
+export const SIDE_ROWS = [1790, 2120, 2440, 2660];
+export const SIDE_RESTS = [FLANK, 1900, 2330];
+/** How thick the arm is from its middle to the skin. */
+export const ROUND = 176;
