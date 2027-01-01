@@ -8,7 +8,7 @@ import { colours } from '../Encounter';
 import { THEMES, lin } from '../levels/themes';
 import { Limbs, type V } from '../player/Limbs';
 import { Marks } from '../Marks';
-import { bombLook, drawKit, kitLights } from '../player/shots';
+import { bombLook, drawKit, kitLights, shotLights } from '../player/shots';
 import type { Chosen } from './Chosen';
 import { COUNT, STEPS, WAY_OUT } from './Chosen';
 import { END, GROUND, POLE, T } from './level';
@@ -245,9 +245,8 @@ export class Painter {
       cy = lin('#59e6ff'),
       gold = lin(T_.fire);
     for (const [x, y, r, k, q] of kitLights(w.kit, h)) light(X(x), G + y, 60, r, cy, k, q);
-    if (outside === undefined) light(g.slit[0] + h.dir * 9, g.slit[1], 66, 62, cy, 0.7 + h.fire * 1.5, 0.16);
-    const shot = h.shots[h.shots.length - 1];
-    if (shot) light(X(shot.x), G + shot.y, 58, 80, cy, 1.7, 0.38);
+    if (outside === undefined) light(g.slit[0] + h.dir * 9, g.slit[1], 66, 62, cy, 0.7 + h.heat * 0.55, 0.16);
+    for (const [x, y, r, k, q] of shotLights(h)) light(X(x), G + y, 58, r, cy, k, q);
     light(-180, 250, 90, 470, air('key'), 3.6, 0.0001);
     light(215, 60, -10, 340, air('fill'), 2.8, 0.05);
     if (zero < 0 && c.mode !== 'hide')

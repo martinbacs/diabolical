@@ -2,7 +2,9 @@
 const MOST = 24,
   FADE = 0.14,
   NEAR = 45,
-  JUMP = 0.12;
+  JUMP = 0.3,
+  /** A burst holds the line a little thicker instead of making it throb. */
+  MOST_HIT = 0.5;
 export class Softs {
   /** x, y, radius, how much it counts (0..1) plus twice how freshly it was hit (0..15). */
   readonly data = new Float32Array(MOST * 4);
@@ -52,7 +54,7 @@ export class Softs {
           top = q;
         }
       }
-      if (top) top[4] = 1;
+      if (top) top[4] = Math.min(MOST_HIT, top[4] + 0.25);
     }
     this.hits = [];
     this.all = next.slice(0, MOST);

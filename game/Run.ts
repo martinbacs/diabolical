@@ -5,7 +5,7 @@ import type { Blaze } from '../engine/renderer/Blazes';
 import type { Frame, Light, Piece } from '../engine/renderer/Renderer';
 import { Arsenal, type Field } from './Arsenal';
 import { NUKE, nuked } from './weapons';
-import { bombLook, drawKit, kitLights } from './player/shots';
+import { bombLook, drawKit, kitLights, shotLights } from './player/shots';
 import type { Look } from '../engine/renderer/settings';
 import type { Sprite } from '../engine/renderer/Sprites';
 import type { World } from '../engine/core/Stage';
@@ -82,6 +82,9 @@ export class Run implements World {
   fight: Saint.Fight | null = null;
   /** Since the last frame drew: for sound. */
   heard: Event[] = [];
+  get grand() {
+    return !!this.last || this.scene === 'gate' || this.scene === 'won';
+  }
   /** No shaking or flashing. */
   still = false;
   /** Admin mode. */
@@ -124,6 +127,9 @@ export class Run implements World {
   private dark = 1;
   private wait = 0;
   private jolt = 0;
+  /** What he shoots at glows a little as long as he hits it, instead of flaring up with every shot. */
+  private stung = 0;
+  private sore = 0;
   private halt = new Halt();
   /** What can hurt, and whether it missed: game/clear.ts. */
   private clear = new Clear();
@@ -399,6 +405,8 @@ export class Run implements World {
     h.update(dt, this.scene === 'gate' ? { right: true } : this.grasp?.grips ? {} : keys, half, this.time);
     if (this.grasp && !this.grasp.over) this.crush(dt, keys);
     this.hurt = Math.max(0, this.hurt - dt * 3);
+    this.stung = Math.max(0, this.stung - dt);
+    this.sore += ((this.stung > 0 ? 0.16 : 0) - this.sore) * Math.min(1, dt * 8);
     this.clear.step(dt);
     this.quiet += (this.loud - this.quiet) * Math.min(1, dt * 7);
     this.jolt *= 1 - 7 * dt;
@@ -491,7 +499,7 @@ export class Run implements World {
       this.jolt = Math.max(this.jolt, 1.6);
       for (let i = 0; i < 3; i++) this.onHit(e.x + i * 5 - 5, G + e.y, 1);
     }
-    if (k === 'hit') this.hurt = Math.max(this.hurt, this.fight ? 0.3 : 0);
+    if (k === 'hit' && this.fight) this.stung = 0.15;
     if (this.fight) {
       if (k === 'slam') this.shock(e.x, 0, 0.45);
       if (k === 'bite') this.shock(e.x, 8, 0.85);
@@ -538,7 +546,7 @@ export class Run implements World {
       for (let i = 0; i < 8; i++) this.onHit(Math.sin(i * 2.4) * 40, G + 60 + Math.cos(i * 3.1) * 40);
     }
     if (k === 'vent') for (const d of [-7, 7]) this.onHit(e.x + d, G + 4);
-    if (k === 'enemyDie') this.jolt = Math.max(this.jolt, 1.2);
+    if (k === 'enemyDie') this.jolt = Math.max(this.jolt, 0.7);
   }
   /** What breaks loses pieces of its own picture, for the look that asks for it: a few where a shot lands, all of it when a creature dies, chips of the floor under a blow. */
   private shred({ kind: k, x, y }: { kind: string; x: number; y: number }) {
@@ -546,7 +554,7 @@ export class Run implements World {
       Y = this.ground + y,
       h = this.hero,
       off = Math.sign(h.x - x) || 1;
-    if (k === 'hit') f({ x, y: Y + 2, r: 8, n: 22, dx: off * 45, dy: 50, power: 55 });
+    if (k === 'hit') f({ x, y: Y + 2, r: 7, n: 11, dx: off * 40, dy: 45, power: 45 });
     else if (k === 'rocketBoom') f({ x, y: Y, r: 15, n: 60, dx: off * 50, dy: 70, power: 130 });
     else if (k === 'enemyDie') f({ x, y: Y, r: 19, n: 340, dy: 45, power: 105, size: 2, stone: -1 });
     else if (k === 'bossDie')
@@ -1027,16 +1035,15 @@ export class Run implements World {
       warm = c('#ffae78'),
       jitter = (n: number) => (this.still ? 0 : 1.6 * Math.sin(t * 11 + n) * Math.sin(t * 7.3 + n * 2));
     B.length = 0;
-    const cy = '#59e6ff',
-      shot = h.shots[h.shots.length - 1];
+    const cy = '#59e6ff';
     l.push({
       at: [g.slit[0] + h.dir * 9, g.slit[1], 66],
       range: 62 + 40 * this.clear.near,
       color: c(cy),
-      k: 0.7 + h.fire * 1.5 + 5 * this.clear.near ** 2,
+      k: 0.7 + h.heat * 0.55 + 5 * this.clear.near ** 2,
       air: 0.16,
     });
-    if (shot) l.push({ at: [shot.x + ox, G + shot.y, 58], range: 80, color: c(cy), k: 1.7, air: 0.38 });
+    for (const [x, y, range, k, air] of shotLights(h)) l.push({ at: [x + ox, G + y, 58], range, color: c(cy), k, air });
     if (road) {
       const drift = 40 * Math.sin(this.cam * 0.0016);
       C.win[0] = 30 - drift;
@@ -1808,7 +1815,7 @@ export class Run implements World {
       sprites: this.taken(h.sprites(t, G, ox)),
       lights: l,
       colours: C,
-      hurt: Math.min(1, this.hurt),
+      hurt: Math.min(1, Math.max(this.hurt, this.sore)),
       beat,
       focus: [h.x + ox, G + h.y + 24],
       fade: Math.min(

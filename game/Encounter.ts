@@ -3,6 +3,7 @@ import type { Frame, Light, Colours } from '../engine/renderer/Renderer';
 import type { Look } from '../engine/renderer/settings';
 import { THEMES, lin, rgb } from './levels/themes';
 import { Limbs, MATS } from './player/Limbs';
+import { shotLights } from './player/shots';
 import { Hero, SHOULDER, type Keys } from './player/Hero';
 import { Marks } from './Marks';
 import { preview } from './preview';
@@ -91,14 +92,14 @@ export class Encounter {
         at: [h.slit[0] + pl.dir * 9, h.slit[1], 66],
         range: 62,
         color: c('#59e6ff'),
-        k: 0.7 + pl.fire * 1.5,
+        k: 0.7 + pl.heat * 0.55,
         air: 0.16,
       },
     );
-    const s = pl.shots[pl.shots.length - 1];
     if (this.pointer && look.lamp > 0)
       l.push({ at: [...this.pointer, 60], range: 120, color: c('#ffe2c0'), k: look.lamp * 1.6, air: 0.3 });
-    if (s) l.push({ at: [s.x, G + s.y, 58], range: 80, color: c('#59e6ff'), k: 1.7, air: 0.38 });
+    for (const [x, y, range, k, air] of shotLights(pl))
+      l.push({ at: [x, G + y, 58], range, color: c('#59e6ff'), k, air });
     this.marks.clear();
     preview(look.attack, this.time, this.marks, b, [pl.x, G + pl.y], G);
     const m = this.marks;

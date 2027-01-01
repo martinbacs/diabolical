@@ -37,15 +37,7 @@ const r = new Renderer(
   HERO,
 );
 w.onShred = (s: any) => r.shred(s, w.time);
-w.onHit = (x: number, y: number, cold?: number) =>
-  r.splash(
-    x,
-    y,
-    cold === 1 ? 9 : cold === 3 ? 14 : cold ? 20 : 26,
-    w.time,
-    cold === 2 ? 120 : 70,
-    cold === 4 ? 3 : cold === 3 ? 2 : !!cold,
-  );
+w.onHit = (x: number, y: number, cold?: number) => r.land(x, y, w.time, cold);
 r.resize(+(q.get('w') ?? 1280), +(q.get('h') ?? 720), 1);
 while (r.prepare(w.places, w.meshes, w.skies) < 1) await new Promise(f => setTimeout(f, 5));
 let i = 0,

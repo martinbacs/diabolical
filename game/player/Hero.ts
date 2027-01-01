@@ -117,6 +117,9 @@ export class Hero {
   falling: { r: number } | { x: [number, number]; y: [number, number] } | null = null;
   /** Thrown: he hangs limp and turns over. The level moves him; he can still shoot. */
   flung = false;
+  /** 0..1: he is firing. Rises and falls slowly, so that light which follows it stays steady through a burst. fire jumps with every shot. */
+  heat = 0;
+  private pressed = 0;
   /** Every shot of this step: which hand and weapon, and where the muzzle is. */
   fired: {
     hand: number;
@@ -398,6 +401,8 @@ export class Hero {
     this.dust = this.dust.filter(d => ((d.t += dt), (d.x += d.vx * dt), (d.vx *= 1 - 5 * dt), d.t < 0.34));
     // The rifle's flash is gone before its next shot, or the gun would never seem to move.
     this.fire = max(0, this.fire - dt * (this.weapons[this.hand]?.id === 'rifle' ? 12 : 7));
+    this.pressed = max(0, this.pressed - dt);
+    this.heat += ((this.pressed > 0 ? 1 : 0) - this.heat) * min(1, dt * (this.pressed > 0 ? 11 : 6));
     this.pull(dt, k);
     // What burst or struck in the last step is gone now. A missile that meets the ground stays one step longer, so that it can burst there.
     this.shots = this.shots.filter(s => !s.dead);
@@ -987,6 +992,7 @@ export class Hero {
   }
   private shoot(hand: number, gun: Weapon) {
     this.fire = 1;
+    this.pressed = gun.gap + 0.1;
     this.hand = hand;
     const a = (this.aim * PI) / 8,
       far = this.mark ? hypot(...this.mark) : undefined;
@@ -1098,7 +1104,7 @@ export class Hero {
       z,
       scale: SIZE,
       mirror: d,
-      glow: max(0, min(1, 0.74 + 0.16 * pulse(t) + this.fire * 0.4)),
+      glow: max(0, min(1, 0.74 + 0.16 * pulse(t) + this.heat * 0.16)),
     });
     if (this.state === 'dead')
       return [one(clip('death', [0.12, 0.3, 0.46, 0.62, 1, 1.16].filter(q => this.since > q).length))];
@@ -1197,19 +1203,34 @@ export class Hero {
       m: V = [ox + this.x + mx, G + this.y + my, 60],
       ux = cos(a) * d,
       uy = sin(a);
-    if (this.fire > 0.35 && this.state === 'free' && !this.falling) {
-      const k = this.fire;
-      r.part([m[0] - ux * 3, m[1] - uy * 3, 62], 2.6 * k, [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62], 0.3, 6, 0, 1);
-      for (const s of [1, -1])
-        r.part(
-          [m[0] - ux * 2, m[1] - uy * 2, 61],
-          1.3 * k,
-          [m[0] + (ux * 3 - uy * 6 * s) * k, m[1] + (uy * 3 + ux * 6 * s) * k, 61],
-          0.2,
-          6,
-          0,
-          1,
-        );
+    // What fires fast keeps one small flame at its mouth that only shivers. A flash with every shot would make the whole picture blink.
+    if (
+      (this.weapons[this.hand]?.id === 'missile' ? this.fire > 0.35 : this.pressed > 0.04) &&
+      this.state === 'free' &&
+      !this.falling
+    ) {
+      const big = this.weapons[this.hand]?.id === 'missile',
+        k = big ? this.fire : 0.45 + 0.2 * this.fire;
+      r.part(
+        [m[0] - ux * 3, m[1] - uy * 3, 62],
+        2.6 * k,
+        [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62],
+        0.3,
+        6,
+        0,
+        big ? 1 : 0.78,
+      );
+      if (big)
+        for (const s of [1, -1])
+          r.part(
+            [m[0] - ux * 2, m[1] - uy * 2, 61],
+            1.3 * k,
+            [m[0] + (ux * 3 - uy * 6 * s) * k, m[1] + (uy * 3 + ux * 6 * s) * k, 61],
+            0.2,
+            6,
+            0,
+            1,
+          );
     }
     if (this.state === 'free' && !this.falling && !this.blink)
       drawLoaded(r, this.weapons[this.hand] ?? this.weapons[0], m, ux, uy, (this.breathing += 0.016));

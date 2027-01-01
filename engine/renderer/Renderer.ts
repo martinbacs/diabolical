@@ -4,7 +4,7 @@ import { createGL, Program, Target, type GL } from './gl';
 import { Carvings, type Sculpture } from './Carvings';
 import { Deep, type Scene } from './Deep';
 import { Sprites, type Sheet, type Sprite } from './Sprites';
-import { DEFAULTS, type Look } from './settings';
+import { type Look } from './settings';
 import { Timer } from './Timer';
 import { PickedPass, type Picked } from './Picked';
 import { Air, type Stir } from './Air';
@@ -221,6 +221,8 @@ export interface Frame {
   shake?: [number, number];
   /** The whole picture changes for a moment, see game/omens.ts. */
   omen?: Omen;
+  /** A scene plays and nothing can hurt him: what burns may glow as strongly as it likes. */
+  grand?: boolean;
   /** Sees a flat scene from another side. Move lights and marks with swing(). */
   orbit?: Orbit;
   /** Something outside a flat room closes over its window. k: 0 nothing, 1 all of it; tilt in radians; squeeze 0..1. */
@@ -305,6 +307,8 @@ const HUES: Record<string, number> = {
 const WHOLE = Array<number>(10).fill(0),
   NO_QUICK = [0, 0, 1, 0],
   FLAT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** How strongly things glow in the nuke and the great moments, whatever it is set to while he fights. */
+const GRAND = 0.8;
 const FX = ['none', '-', '--', 'halftone', 'contour', 'mirror'];
 
 // Pulls a colour towards a chosen one while keeping its brightness.
@@ -641,10 +645,19 @@ export class Renderer {
   private bits: Bits | null = null;
   /** The look asks for pieces instead of sparks. */
   private shreds = false;
+  /** 0..1: a great moment plays, in which nothing can hurt him. */
+  private grand = 0;
+  private graded = 0;
   private from = 0;
   /** Something breaks: with that look, pieces of its own picture fly. */
   shred(s: Shred, time: number) {
     if (this.shreds && this.bits) this.bits.add(s, time);
+  }
+  /** Something landed here. 1: one of his shots, a few weak sparks, since it happens twelve times a second. 2: on a weak spot. 3: the giant's blood. 4: dust. Nothing: fire. */
+  land(x: number, y: number, time: number, cold?: number) {
+    const [n, power] =
+      cold === 1 ? [4, 55] : cold === 2 ? [8, 95] : cold === 3 ? [14, 70] : cold === 4 ? [20, 70] : [18, 70];
+    this.splash(x, y, n, time, power, cold === 4 ? 3 : cold === 3 ? 2 : !!cold);
   }
   splash(
     x: number,
@@ -738,6 +751,9 @@ export class Renderer {
     const D = Math.min(s.detailRes, 1080) * q;
     gl.disable(gl.BLEND);
     this.shreds = s.shreds > 0 && !f.scene && !f.fabric;
+    this.grand += ((f.omen || f.grand ? 1 : 0) - this.grand) * Math.min(1, Math.max(0, f.time - this.graded) * 5);
+    this.graded = f.time;
+    const grand = Math.max(this.grand, f.nuke ? Math.min(1, Math.max(f.nuke.draw, f.nuke.after)) : 0);
     if (this.shreds) {
       const b = (this.bits ??= new Bits(gl));
       if (b.program.ready(this.parallel) && t.comp.w > 2) {
@@ -1461,7 +1477,14 @@ export class Renderer {
       h /= 2;
       const d = this.down[i].size(...L(h));
       d.bind();
-      p.down.use({ uC: src.tex[0], uP: t.dust.tex[0], uPx: [1 / d.w, 1 / d.h], uFirst: i ? 0 : 1, uKnee: 0.32 });
+      p.down.use({
+        uC: src.tex[0],
+        uP: t.dust.tex[0],
+        uPx: [1 / d.w, 1 / d.h],
+        uFirst: i ? 0 : 1,
+        uKnee: 0.32,
+        uMost: 2.6 + 3.4 * grand,
+      });
       tri();
       src = d;
     }
@@ -1500,11 +1523,7 @@ export class Renderer {
       uP: t.dust.tex[0],
       uRes: full,
       uT: T,
-      uGlow:
-        (s.glow +
-          Math.max(0, DEFAULTS.glow - s.glow) * (f.nuke ? Math.min(1, Math.max(f.nuke.draw, f.nuke.after)) : 0)) *
-        light *
-        light,
+      uGlow: (s.glow + Math.max(0, GRAND - s.glow) * grand) * light * light,
       uCA: s.aberr,
       uGrain: s.grain,
       uVig: s.vignette,

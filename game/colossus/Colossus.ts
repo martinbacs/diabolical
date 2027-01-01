@@ -6,7 +6,7 @@ import { Arsenal, type Field } from '../Arsenal';
 import { Clear, missed } from '../clear';
 import { Face } from './Face';
 import { NUKE, nuked } from '../weapons';
-import { bombLook, drawKit, kitLights } from '../player/shots';
+import { bombLook, drawKit, kitLights, shotLights } from '../player/shots';
 import type { Look } from '../../engine/renderer/settings';
 import type { World } from '../../engine/core/Stage';
 import type { Sprite } from '../../engine/renderer/Sprites';
@@ -156,6 +156,9 @@ export class Colossus implements World {
   private dark = 1;
   private hurt = 0;
   private jolt = 0;
+  /** What he shoots at glows a little as long as he hits it, instead of flaring up with every shot. */
+  private stung = 0;
+  private sore = 0;
   private born = 0;
   private flat = 0;
   readonly camera = new Camera();
@@ -295,6 +298,9 @@ export class Colossus implements World {
   /** It stands up now, and the fight waits. */
   get rising() {
     return this.scene === 'crown' && this.tall !== null && this.tall < Stands.DONE;
+  }
+  get grand() {
+    return this.rising || !['climb', 'crown', 'fall', 'chest'].includes(this.scene);
   }
   /** Where sound is heard from. */
   get ear() {
@@ -780,6 +786,8 @@ export class Colossus implements World {
     h.prey = this.prey();
     h.update(dt, e === 'won' || e === 'blast' || e === 'cast' ? {} : keys, Math.max(half, 300), this.time);
     this.hurt = Math.max(0, this.hurt - dt * 3);
+    this.stung = Math.max(0, this.stung - dt);
+    this.sore += ((this.stung > 0 ? 0.11 : 0) - this.sore) * Math.min(1, dt * 8);
     this.clear.step(dt);
     this.hush += (+(e === 'climb' && this.yard.foes.length > 0) * 0.5 - this.hush) * Math.min(1, dt * 1.5);
     this.jolt *= 1 - 6 * dt;
@@ -1333,7 +1341,7 @@ export class Colossus implements World {
     if (k === 'giantRoar') this.jolt = 7;
     if (k === 'haloBreak') this.jolt = 12;
     if (k === 'gullet') this.jolt = 3;
-    if (k === 'hit' && this.fight) this.hurt = Math.max(this.hurt, 0.2);
+    if (k === 'hit' && this.fight) this.stung = 0.15;
   }
 
   /** What a nail leaves where it drags: dust and smoke, and now and then a spark. */
@@ -1440,18 +1448,17 @@ export class Colossus implements World {
         s.z *= Math.min(1.4, q.k);
         s.angle = (s.angle ?? 0) + cam.lean(sp) + (tipping === null ? 0 : Tip.tumble(tipping, this.still));
       }
-      const eye = this.show(g.slit[0] + h.dir * 9, g.slit[1]),
-        shot = h.shots[h.shots.length - 1];
+      const eye = this.show(g.slit[0] + h.dir * 9, g.slit[1]);
       l.splice(3, 0, {
         at: [eye.x, eye.y, 66],
         range: Math.max(30, (62 + 40 * this.clear.near) * k0),
         color: c('#59e6ff'),
-        k: (0.8 + h.fire * 1.5 + 5 * this.clear.near ** 2) * (k0 < 0.2 ? 2.4 : 1),
+        k: (0.8 + h.heat * 0.55 + 5 * this.clear.near ** 2) * (k0 < 0.2 ? 2.4 : 1),
         air: k0 < 0.2 ? 1.2 : 0.18,
       });
-      if (shot) {
-        const q = this.show(shot.x, shot.y);
-        l.splice(4, 0, { at: [q.x, q.y, 58], range: 80 * Math.max(0.5, k0), color: c('#59e6ff'), k: 1.6, air: 0.35 });
+      for (const [x, y, range, k, air] of shotLights(h)) {
+        const q = this.show(x, y);
+        l.splice(4, 0, { at: [q.x, q.y, 58], range: range * Math.max(0.5, k0), color: c('#59e6ff'), k, air });
       }
     }
     const j = this.still ? 0 : this.jolt,
@@ -1484,7 +1491,7 @@ export class Colossus implements World {
       sprites,
       lights: l,
       colours: { ...C, win },
-      hurt: Math.min(1, this.hurt),
+      hurt: Math.min(1, Math.max(this.hurt, this.sore)),
       beat: 0,
       focus: [focus.x, focus.y],
       calm: 0.12,
@@ -2128,7 +2135,7 @@ export class Colossus implements World {
       { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.7 + 4.5 * f.heat, air: 0.08 + 0.6 * f.heat },
       { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: 0.0001 },
       { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: 0.0001 },
-      { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: 0.05 },
+      { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.heat * 0.4, air: 0.05 },
     );
     // The nearest thing that must be shot open burns: the light shows where.
     const q = Down.shut(f);

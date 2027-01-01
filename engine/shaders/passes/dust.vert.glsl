@@ -43,8 +43,8 @@ void main() {
         : b1.w > 1.5
           ? uBlood * (0.12 + 1.9 * step(0.5, fract(b1.y * 7.0)))
           : b1.w > 0.5
-            ? mix(vec3(0.08, 0.6, 0.85), vec3(0.55, 0.95, 1.0), fract(b1.y * 7.0)) * 1.1
-            : uCols[int(b1.z)] * 2.0;
+            ? mix(vec3(0.08, 0.6, 0.85), vec3(0.55, 0.95, 1.0), fract(b1.y * 7.0)) * 0.7
+            : uCols[int(b1.z)] * 1.4;
   }
   vC = vec4(c * a, a);
   gl_Position = vec4((p - uView.xy) / uView.zw, 0, 1);

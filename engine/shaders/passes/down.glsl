@@ -2,7 +2,7 @@ in vec2 uv;
 out vec4 o;
 uniform sampler2D uC, uP;
 uniform vec2 uPx;
-uniform float uFirst, uKnee;
+uniform float uFirst, uKnee, uMost; /* uMost: nothing glows more than this, however bright it burns */
 vec3 s(vec2 d) {
   vec3 c = texture(uC, uv + d * uPx).rgb;
   if (uFirst > 0.5) {
@@ -10,7 +10,7 @@ vec3 s(vec2 d) {
     c = c * (1.0 - p.a) + p.rgb;
     float l = max(c.r, max(c.g, c.b));
     c *= smoothstep(uKnee, uKnee + 0.8, l);
-    c = min(c, 6.0);
+    c = min(c, uMost);
   }
   return c;
 }

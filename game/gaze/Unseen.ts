@@ -430,7 +430,7 @@ export class Unseen implements World {
     drawKit(this.kit, this.limbs, m, h.shots, 0, 0, t);
     const sprites = h.sprites(t, 0, 0),
       q0 = this.see(h.x + h.dir * 9, h.y + 32);
-    l.push({ at: [q0.x, q0.y, 66], range: 62, color: lin('#59e6ff'), k: 0.8 + h.fire * 1.5, air: 0.18 });
+    l.push({ at: [q0.x, q0.y, 66], range: 62, color: lin('#59e6ff'), k: 0.8 + h.heat * 0.55, air: 0.18 });
     void g;
     for (const [x, y, range, k, air] of kitLights(this.kit, h)) light(x, y, 60, range, lin('#59e6ff'), k, air);
     // The look itself is a pale light.

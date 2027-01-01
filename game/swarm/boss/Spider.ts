@@ -375,7 +375,7 @@ export class Spider {
   hurt(n: number) {
     if (!this.solid || this.shut || this.hp <= 0) return;
     this.hp -= n * (this.open ? TURN.open : 1);
-    this.flash = 1;
+    this.flash = max(this.flash, 0.5);
     if (this.spared) this.hp = max(0.5, this.hp);
     if (this.hp > 0) return;
     this.hp = 0;
@@ -402,7 +402,7 @@ export class Spider {
   private slay(y: Young, n: number) {
     if (y.hp <= 0) return;
     y.hp -= n;
-    y.flash = 1;
+    y.flash = max(y.flash, 0.5);
     if (y.hp > 0) return;
     this.say('youngDie', y.x, y.z);
     if (y.tied && this.act === 'stomp' && ++this.ripped >= STOMP.need) {
@@ -483,7 +483,7 @@ export class Spider {
   step(dt: number, p: Prey, H: Horde) {
     this.spared = p.dead;
     this.t += dt;
-    this.flash = max(0, this.flash - dt * 9);
+    this.flash = max(0, this.flash - dt * 5);
     const live = !p.dead;
     for (const s of p.shots) {
       if (s.dead) continue;
@@ -747,7 +747,7 @@ export class Spider {
   private brood(dt: number, p: Prey) {
     for (const y of this.young) {
       y.t += dt;
-      y.flash = max(0, y.flash - dt * 9);
+      y.flash = max(0, y.flash - dt * 5);
       const X = p.x - y.x,
         Z = p.z - y.z,
         d = hypot(X, Z) || 1,

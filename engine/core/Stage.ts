@@ -52,6 +52,8 @@ export interface World {
   onShred?: (s: Shred) => void;
   step(dt: number, keys: Keys, half: number): void;
   frame(look: Look, half: number): Frame;
+  /** A scene plays and nothing can hurt him. */
+  readonly grand?: boolean;
   /** Every place this world visits. Without it, the one the look names. */
   places?: string[];
   /** Files of the 3D scenery it needs. */
@@ -196,15 +198,7 @@ export class Stage {
     this.buttons = 0;
     this.taps = {};
     world.onShred = s => this.renderer.shred(s, world.time);
-    world.onHit = (x, y, cold) =>
-      this.renderer.splash(
-        x,
-        y,
-        cold === 1 ? 9 : cold === 3 ? 14 : cold ? 20 : 26,
-        world.time,
-        cold === 2 ? 120 : 70,
-        cold === 4 ? 3 : cold === 3 ? 2 : !!cold,
-      );
+    world.onHit = (x, y, cold) => this.renderer.land(x, y, world.time, cold);
   }
   start() {
     this.raf = requestAnimationFrame(this.tick);
@@ -317,7 +311,9 @@ export class Stage {
     )
       return;
     this.drawn = now;
-    r.render(this.world.frame(look, r.base[2]), look, this.quality);
+    const frame = this.world.frame(look, r.base[2]);
+    frame.grand = this.world.grand;
+    r.render(frame, look, this.quality);
     if (r.alive !== this.aired) {
       this.aired = r.alive;
       if (r.alive) {

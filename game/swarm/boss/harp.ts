@@ -163,7 +163,7 @@ export class Harp {
     const r = this.rays[i];
     if (!this.open(i)) return false;
     r.hp -= n;
-    r.flash = 1;
+    r.flash = max(r.flash, 0.5);
     if (r.hp > 0) return false;
     r.cut = 0;
     r.tied = 0;
@@ -213,7 +213,7 @@ export class Harp {
     this.beats = b;
     this.bitten -= dt;
     for (const r of this.rays) {
-      r.flash = max(0, r.flash - dt * 9);
+      r.flash = max(0, r.flash - dt * 5);
       if (r.cut !== null) r.cut += dt;
     }
     for (const n of SCORE) {

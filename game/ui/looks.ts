@@ -23,11 +23,11 @@ export const LOOKS: { name: string; says: string; look: Look }[] = [
     says: 'Everything far away steps back',
     look: { ...STEADY, settle: 1, settleNear: 0.4, back: 0.9 },
   },
-  { name: 'Dried blood', says: 'Strong colour only where it matters', look: { ...STEADY, hold: 1, glow: 0.6 } },
+  { name: 'Dried blood', says: 'Strong colour only where it matters', look: { ...STEADY, hold: 1, glow: 0.48 } },
   {
     name: 'All together',
     says: 'Steady, quiet and dark',
-    look: { ...STEADY, settle: 1, settleNear: 0.4, back: 0.8, hold: 0.85, glow: 0.65 },
+    look: { ...STEADY, settle: 1, settleNear: 0.4, back: 0.8, hold: 0.85, glow: 0.5 },
   },
 ];
 const KEY = 'diabolical-picture';

@@ -3,6 +3,7 @@ import { DROPS, NUKE, type Gun, type Shot, type Weapon } from '../weapons';
 import type { Arsenal } from '../Arsenal';
 import type { Marks } from '../Marks';
 import type { Limbs, V } from './Limbs';
+import type { Hero } from './Hero';
 const { sin, cos, PI, hypot, min, max } = Math;
 const DARK = 1,
   BONE = 3,
@@ -18,9 +19,9 @@ export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
     id = s.gun?.id ?? 'rifle';
   // The rifle's are thin and hard, so that a whole row of them stays a row. The cone's are short splinters.
   if (id === 'rifle') {
-    r.part([X, Y, 52], 1.25, [X - x * 10, Y - y * 10, 50], 0.2, LIGHT, 0, 1);
+    r.part([X, Y, 52], 1.25, [X - x * 10, Y - y * 10, 50], 0.2, LIGHT, 0, 0.84);
   } else if (id === 'fan') {
-    r.part([X + x * 1.5, Y + y * 1.5, 52], 1.35, [X - x * 4.5, Y - y * 4.5, 51], 0.5, LIGHT, 0, 1);
+    r.part([X + x * 1.5, Y + y * 1.5, 52], 1.35, [X - x * 4.5, Y - y * 4.5, 51], 0.5, LIGHT, 0, 0.8);
   } else if (id === 'missile') rocket(r, X, Y, x, y, 0.62, s.t);
   else if (s.tail) {
     // Short puffs of exhaust stay behind on the way it came, so that its turns can be seen. They stand still and never join up: a line that wags makes it an animal.
@@ -35,7 +36,7 @@ export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
 }
 /** A rocket: pointed nose, straight body with a band of his light, fins and a hard flame. k: size. The seeker's is the small one. */
 function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number, t: number) {
-  const f = 0.7 + 0.3 * sin(t * 70),
+  const f = 0.8 + 0.2 * sin(t * 26),
     at = (a: number, b: number, z = 52): V => [X + (x * a - y * b) * k, Y + (y * a + x * b) * k, z],
     w = 2.3 * k;
   r.part(at(-7, 0), w, at(4, 0), w, DARK);
@@ -185,6 +186,21 @@ export function drawKit(k: Arsenal, r: Limbs, m: Marks, shots: Shot[], ox: numbe
   for (const d of k.drops)
     drawThing(r, m, d.what, ox + d.x, G + d.y, t + d.x, !d.stays && d.t > DROPS.lies - 3 ? 0 : 1);
 }
+/** The light his shots throw on the place: x, y, reach, strength, haze. What fires fast lights the air before his gun evenly as long as he fires: a light that rode along with the newest shot would jump back to him twelve times a second. A missile carries its own, and hands it over to the next one. */
+export function shotLights(h: Hero): [number, number, number, number, number][] {
+  const rides = h.shots.filter(s => s.gun?.id === 'missile' && !s.dead).slice(-2),
+    came = (t: number) => min(1, t / 0.14),
+    young = rides[rides.length - 1];
+  if (young)
+    return rides.map(s => {
+      const k = s === young ? came(s.t) : 1 - came(young.t);
+      return [s.x, s.y, 80, 1.7 * k, 0.34 * k];
+    });
+  if (h.heat < 0.02) return [];
+  const a = (h.aim * PI) / 8,
+    far = 40;
+  return [[h.x + cos(a) * h.dir * far, h.y + 24 + sin(a) * far, 84, 1.05 * h.heat, 0.11 * h.heat]];
+}
 /** The lights of all that, the strongest first: x, y, reach, strength, haze. */
 export function kitLights(k: Arsenal, h: { x: number; y: number }): [number, number, number, number, number][] {
   const o: [number, number, number, number, number][] = [];
@@ -196,7 +212,7 @@ export function kitLights(k: Arsenal, h: { x: number; y: number }): [number, num
         : [k.at[0], k.at[1], 90 + n.radius, 7 * n.after, 0.35 * n.after],
     );
   }
-  for (const b of k.bursts) o.push([b.x, b.y, 110, 5 * (1 - b.t / 0.32), 0.5]);
+  for (const b of k.bursts) o.push([b.x, b.y, 110, 3.6 * (1 - b.t / 0.32), 0.4]);
   const d = [...k.drops].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
   if (d) o.push([d.x, d.y + 16, 58, 1.9, 0.35]);
   return o;

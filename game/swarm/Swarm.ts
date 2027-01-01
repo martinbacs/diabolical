@@ -324,6 +324,9 @@ export class Swarm implements World {
   get finished() {
     return this.ending > FINALE;
   }
+  get grand() {
+    return this.ending > 0;
+  }
   get ear() {
     return this.x;
   }
@@ -1506,7 +1509,7 @@ export class Swarm implements World {
       put = (x: number, y: number, z: number, range: number, color: number[], k: number, air: number) => {
         if (l.length < 8) l.push({ at: [foot.x + x * K, foot.y + y * K, z], range: range * K, color, k, air });
       };
-    put(h.dir * 8, h.y + 34, 60, 90, ice, 2.6 + h.fire, 0.05);
+    put(h.dir * 8, h.y + 34, 60, 90, ice, 2.6 + 0.35 * h.heat, 0.05);
     put(-40, h.y + 90, 50, 200, lin('#b8a8ff'), 1.5, 0.02);
     for (const [x, y, range, k, air] of kitLights(kit, h)) put(x, y, 60, range, ice, k, air * 0.4);
     const d = this.limbs.data;

@@ -696,7 +696,7 @@ export class Horde {
     if (!bare(f)) harm *= REAP.shut;
     if (gaping(f)) harm *= PACK.torn;
     f.hp -= f.daze > 0 ? harm * DAZE.twice : spent(f) ? harm * CHARGE.open : harm;
-    f.flash = 1;
+    f.flash = max(f.flash, 0.5);
     if (f.state === 'under') this.wake(f, 0, true);
     if (f.hp <= 0) this.kill(f, link);
   }
@@ -833,7 +833,7 @@ export class Horde {
     if (live) for (const k of knots) this.pour(k, dt, p);
     for (const f of [...this.foes]) {
       if (f.hp <= 0) continue;
-      f.flash = max(0, f.flash - dt * 7);
+      f.flash = max(0, f.flash - dt * 4.5);
       f.t += dt;
       if (f.state === 'up') f.daze = max(0, f.daze - dt);
       const X = p.x - f.x,
