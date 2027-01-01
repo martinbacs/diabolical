@@ -2,22 +2,7 @@
 import type { Mesh, Scene } from '../../engine/renderer/Deep';
 import type { Light } from '../../engine/renderer/Renderer';
 import { EYES, HALO_Y, RING, TILE, TILES } from './shape';
-import {
-  HEAD,
-  SHOULDER,
-  T,
-  add,
-  cross,
-  onArm,
-  onHalo,
-  sub,
-  unit,
-  wrist,
-  type Camera,
-  type Pose,
-  type Spot,
-  type V3,
-} from './space';
+import { HEAD, T, add, cross, onHalo, sub, unit, wrist, type Camera, type Pose, type Spot, type V3 } from './space';
 export const FILES = Object.fromEntries(
   Object.entries(
     import.meta.glob<string>('../../assets/colossus/*.bin', { eager: true, query: '?url', import: 'default' }),

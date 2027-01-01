@@ -2,9 +2,9 @@
 import type { Mesh, Scene } from '../../engine/renderer/Deep';
 import { place } from '../colossus/giant';
 import { Camera, T as TAN, type V3 } from '../colossus/space';
-import { BIKE, HALF, LEGS, OPENS, TIP, gape, hole, own, put, sight, type Flight } from './Flight';
+import { HALF, OPENS, gape, hole, put, sight, type Flight } from './Flight';
 import { ease } from '../combat';
-const { sin, cos, max, min, floor, PI, abs } = Math;
+const { sin, cos, max, floor, PI, abs } = Math;
 export const FILES = Object.fromEntries(
   Object.entries(
     import.meta.glob<string>('../../assets/flight/*.bin', { eager: true, query: '?url', import: 'default' }),

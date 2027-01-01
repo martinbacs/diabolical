@@ -203,7 +203,6 @@ export function watcher(
   // Its two masks.
   const A = WORN[max(0, P - 1)],
     B = WORN[P],
-    both = acts('face').find(a => a.both),
     hang = [0, 1, 2, 3, 4].map(i => mix(A[i], B[i], P ? go : 1));
   for (const i of [0, 1]) {
     const s = i ? 1 : -1,

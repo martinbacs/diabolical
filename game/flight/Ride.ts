@@ -11,9 +11,9 @@ import { THEMES, lin } from '../levels/themes';
 import { Marks } from '../Marks';
 import { Hero, type Keys } from '../player/Hero';
 import { Limbs } from '../player/Limbs';
-import { BIKE, HALF, LEGS, TIP, begin, lives, own, step, type Flight } from './Flight';
+import { BIKE, HALF, TIP, begin, lives, own, step, type Flight } from './Flight';
 import { FILES, camera, rider, shaft, star, type Lean } from './draw';
-const { sin, cos, PI, abs, hypot, max, min, atan2 } = Math;
+const { sin, cos, PI, hypot, max, min, atan2 } = Math;
 /** Rules to stage. */
 const K = 108 / HALF;
 const near = (a: number, b: number, k: number) => a + atan2(sin(b - a), cos(b - a)) * k;

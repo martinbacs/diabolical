@@ -159,13 +159,6 @@ export class Cloth {
       s[c] += much * e * e * Math.cos(K * d * r + turn);
     });
   }
-  private hill(x: number, z: number, r: number, high: number, sharp = 2) {
-    const a = this.aim;
-    this.stamp(x, z, r, (d, c) => {
-      const h = high * (1 - d) ** sharp * (1 + d);
-      if (h > a[c]) a[c] = h;
-    });
-  }
   step(x: number, z: number, w: Under) {
     this.shift(x, z);
     const { u, v, aim, h, torn, rose, data } = this,

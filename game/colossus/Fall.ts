@@ -1,7 +1,7 @@
 // The long fall down its throat, as rules only. x, y: a point in the opening he falls through, 0,0 in the middle. z: how far below him.
 // The throat does all of it itself, no creatures. What has a hole is steered through, and the hole is never in the middle; what has none is shot open;
 // ribs stab out of the wall, and burning veins turn across the way. Nothing flies at him: the user found that out of place. Who stays still is hit (tests/throat.test.ts).
-import { LEVELS, ease, harm, type Event, type Level } from '../combat';
+import { ease, harm, type Event, type Level } from '../combat';
 import { OVER, stabbed, winding, type Gate } from './throat';
 import { gulpAt } from './shape';
 import { WEAPONS } from '../weapons';

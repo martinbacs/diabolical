@@ -2,7 +2,7 @@
 // Layer upon layer: one kind of creature, then the blood gap with nobody there, then a stretch that is only creatures, and when all is quiet the hand, once.
 // It raises its arm under him, where the waves add one kind at a time and the hand comes back between them and then among them. At last it ploughs its own flesh open to catch him, in two turns.
 import { missed } from '../clear';
-import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
+import { LEVELS, clamp, ease, harm, touches, type Level, type Target } from '../combat';
 import type { Spawn } from '../zone/level';
 import { hatch, live, type Yard } from '../enemies/Brood';
 import { CLAW, CLAWS, RINGS, WOUNDS } from './shape';

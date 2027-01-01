@@ -9,8 +9,7 @@ import { TILE } from './shape';
 import { stand } from './Stalker';
 import type { Blood } from '../Blood';
 import * as Turns from './Turns';
-const { sin, cos, atan2, acos, hypot, min, max, abs, exp } = Math;
-type P = [number, number];
+const { sin, cos, min, max, abs } = Math;
 
 /** Where its face is: how far round the halo, how high, how near, and how it is turned. */
 interface Look {

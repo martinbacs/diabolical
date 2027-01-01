@@ -24,7 +24,6 @@ import {
   sin,
   smin,
   step,
-  type Blend,
   type P,
   type Shape,
 } from '../colossus/kit.ts';

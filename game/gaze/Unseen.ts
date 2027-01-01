@@ -731,8 +731,7 @@ export class Unseen implements World {
     const s = song(c, LEVELS[this.level].warn),
       t = this.time,
       X = CHOIR.x,
-      dead = c.over > 0,
-      drop = dead ? 260 * c.over * c.over : 0;
+      dead = c.over > 0;
     {
       meshes.push(
         ...choir({

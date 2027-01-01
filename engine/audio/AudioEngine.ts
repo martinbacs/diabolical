@@ -326,8 +326,7 @@ export class AudioEngine {
     if (!n) return;
     const i = n.song.sections.findIndex(q => bar >= q.from && bar < q.to);
     if (i < 0) return;
-    const t = this.ctx.currentTime + 0.03,
-      one = 240 / n.song.bpm;
+    const t = this.ctx.currentTime + 0.03;
     this.fade(n, t, 0.02);
     this.begin(n.id, n.song, n.parts, t, bar, i === 0 ? Math.min(1, n.song.sections.length - 1) : i);
   }

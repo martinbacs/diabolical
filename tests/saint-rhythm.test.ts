@@ -1,10 +1,10 @@
 // The Saint's bars: several parts of him at once, always on the beat, always with a way through, and never safe by mashing.
 import { expect, it } from 'vitest';
 import { Hero, type Keys } from '../game/player/Hero';
-import { BEAT, PART, PHASES, WARN, begin, step, type Fight } from '../game/bosses/SaintFight';
+import { BEAT, PART, PHASES, begin, step, type Fight } from '../game/bosses/SaintFight';
 import { copy, target } from './bot';
 import { LEVELS, type Level } from '../game/combat';
-import { solve } from './saint.solve';
+
 const DT = 1 / 60,
   hero = (x: number) => {
     const h = new Hero();
