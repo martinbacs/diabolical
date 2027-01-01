@@ -401,14 +401,14 @@ function body(
     change = f.change ?? -1,
     tip = Tip.at(f),
     old = tip !== null ? tip < Tip.AT.blow : turn !== null && turn < Turns.SWAP.drink,
-    pain = change >= 0 && turn !== null ? Turns.throes(turn, f.phase > 0) : null,
+    pain = change >= 0 && turn !== null ? Turns.throes(turn) : null,
     form = f.phase + +(change >= 0 && !old),
     second = form > 0,
     last = form > 1,
     shake = torn * 9 * sin(time * 71) + (pain && !old ? 7 * sin(time * 67) * (1 - ease((change - 1) / 0.4)) : 0),
     T: V3 = [sin(u0), -cos(u0), 0],
     U: V3 = [cos(u0), sin(u0), 0],
-    o: V3 = add([X, Y, -26 + (pain?.near ?? 0)], T, shake);
+    o: V3 = add([X, Y, -26], T, shake);
   if (tip !== null) {
     const dead = Tip.limp(tip);
     m.yaw *= 1 - dead;
@@ -422,7 +422,7 @@ function body(
     }
   }
   if (pain) {
-    /* drawn together, its head down; then it roars in his face */ const k = old && !f.phase ? 0 : 1;
+    /* drawn together, its head down; then it roars in his face */ const k = old ? 0 : 1;
     m.jaw = k;
     m.eyes = k;
     m.pitch = k ? -0.25 : 0.35;
@@ -470,20 +470,7 @@ function body(
       dim: 1.25,
       ...more,
     });
-  if (pain?.gap && old)
-    for (const half of [-1, 1]) {
-      const w = [
-        [cos(0.42 * half * pain.gap), -sin(0.42 * half * pain.gap), 0],
-        [sin(0.42 * half * pain.gap), cos(0.42 * half * pain.gap), 0],
-        [0, 0, 1],
-      ] as V3[];
-      out.push({
-        ...whole(FORMS[1], [half * 30 * pain.gap, -10 * pain.gap, 0]),
-        model: place(at([half * 30 * pain.gap, -10 * pain.gap, 0]), ...(w.map(v => turn2(v)) as [V3, V3, V3]), S),
-        half,
-      });
-    }
-  else out.push(whole(FORMS[min(2, form)], [0, 0, 0]));
+  out.push(whole(FORMS[min(2, form)], [0, 0, 0]));
   // The blow has split its old skull: the halves fly off what was under it.
   if (tip !== null && tip >= Tip.AT.blow && tip < Tip.AT.blow + 1.1)
     for (const half of [-1, 1]) {
@@ -925,9 +912,9 @@ export function bleeding(
   }
 }
 /** The light in there: its face from below, a cold rim from above, and a little of its violet everywhere. */
-export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0): Light[] {
+export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0, still = false): Light[] {
   const tip = Tip.at(f),
-    out = f ? (f.phase > 1 ? 1 : tip !== null ? ease((tip - Tip.AT.blow) / 0.2) : 0) : 0;
+    out = f ? (f.phase > 1 ? 1 : tip !== null ? Tip.shone(tip, still) : 0) : 0;
   const at: V3 = f ? ([...Heart.plane(f.x, f.y), 60] as V3) : [0, 0, 60],
     p = cam.see(at),
     mad = f ? f.phase / 2 : 0,
@@ -972,9 +959,9 @@ export function glowing(cam: Camera, f: Heart.Fight | null, torn = 0): Light[] {
   ];
 }
 /** Once the giant has fallen, the black sun shines in through the torn wall and throws hard shadows. win: where it stands in the picture. */
-export function sunlit(f: Heart.Fight, out: Blaze[], win: { x: number; y: number }, close: number) {
+export function sunlit(f: Heart.Fight, out: Blaze[], win: { x: number; y: number }, close: number, still: boolean) {
   const tip = Tip.at(f),
-    k = f.phase > 1 ? 1 : tip !== null ? ease((tip - Tip.AT.blow) / 0.25) : 0;
+    k = f.phase > 1 ? 1 : tip !== null ? Tip.shone(tip, still) : 0;
   if (k > 0 && abs(win.x) < 400)
     out.push({
       x: win.x,

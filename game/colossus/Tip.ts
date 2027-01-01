@@ -38,6 +38,8 @@ export const turned = (t: number) =>
 export const limp = (t: number) => ease((t - AT.beats[1] - 0.35) / 0.9) * (1 - ease((t - AT.wakes) / 0.25));
 /** How much is weightless, 0..1. */
 export const afloat = (t: number) => ease((t - AT.lean) / 1) * (1 - ease((t - AT.blow) / 0.12));
+/** How much of the black sun's light has come in, 0..1. Without flashes for whoever asked for less motion. */
+export const shone = (t: number, still: boolean) => ease((t - AT.blow) / (still ? 1.4 : 0.22));
 const shot = (half: number, x = 0, y = 0): Shot => ({
   half,
   x,
@@ -112,7 +114,7 @@ export function blood(from: number, t: number): Mesh[] {
     const size = (big ? 0.62 + 0.5 * h(7) : 0.07 + 0.3 * h(7) ** 2) * ease(u / 0.5),
       wob = 0.16 * sin(u * (3.2 - 1.6 * h(8)) + i) * exp(-u * 0.25),
       pull = 1 + 0.9 * ease(1 - u / 0.8) + 0.8 * min(1, fall * 3),
-      b = g + PI / 2 + (1 - ease(u / 0.6)) * 0 + u * 0.3 * (h(9) - 0.5),
+      b = g + PI / 2 + u * 0.3 * (h(9) - 0.5),
       X: V3 = [cos(b), sin(b), 0],
       Y: V3 = [-sin(b), cos(b), 0];
     out.push({

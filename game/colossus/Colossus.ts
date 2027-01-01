@@ -71,7 +71,6 @@ const HALT: Record<string, number> = {
   blind: 16,
   bare: 16,
   drink: 16,
-  throb: 16,
   giantDie: 24,
   heartDie: 26,
   nukeLand: NUKE.hold,
@@ -172,6 +171,8 @@ export class Colossus implements World {
   private straight = new Depths.Straight();
   private held = true;
   private thrown = 0;
+  /** Which x `air` stands for: between the heart's forms it follows him from where he stood, and from the moment he leaves the ground that is 0. */
+  private base = 0;
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
   private marks = new Marks(700);
@@ -413,6 +414,7 @@ export class Colossus implements World {
     this.scene = scene;
     this.since = 0;
     this.air = null;
+    this.base = 0;
     h.shots = [];
     h.flung = false;
     h.falling = null;
@@ -498,7 +500,7 @@ export class Colossus implements World {
     h.rise(0, 0);
     h.grounded = true;
     this.kit.lay(34, 0);
-    this.camS = 0;
+    this.camS = this.thrown = 0;
     this.shot = Depths.SHOT;
     this.look();
   }
@@ -542,7 +544,7 @@ export class Colossus implements World {
               this.scene === 'blast' ||
               this.scene === 'cast'
             ? this.air
-              ? { ...this.air, p: add(this.air.p, this.air.t, s) }
+              ? { ...this.air, p: add(this.air.p, this.air.t, s - this.base) }
               : this.spot
             : HOLE;
   }
@@ -967,6 +969,7 @@ export class Colossus implements World {
         this.jolt = 7;
       }
     }
+    this.base = f.change === null || h.x === 0 ? 0 : this.thrown;
     if (f.won && (this.wait += dt) > 2.4) {
       this.wait = 0;
       this.burst();
@@ -974,14 +977,15 @@ export class Colossus implements World {
   }
   /** The giant falls with him inside, see Tip.ts. */
   private tip(f: Heart.Fight, was: number | null, keys: Keys) {
+    let t0 = was ?? -1;
     const h = this.hero,
-      t0 = was ?? -1,
       now = (at: number) => t0 < at && f.change! >= at;
     if (was === null) {
       this.thrown = h.x;
       this.held = true;
     }
-    if (keys.jump && !this.held && f.change! > 0.6 && f.change! < Tip.AT.blow - 0.02) f.change = Tip.AT.blow - 0.02;
+    if (keys.jump && !this.held && f.change! > 0.6 && f.change! < Tip.AT.blow - 0.02)
+      t0 = f.change = Tip.AT.blow - 0.02;
     this.held = !!keys.jump;
     const t = f.change!;
     h.shots = [];
@@ -993,7 +997,7 @@ export class Colossus implements World {
         this.jolt = at < 1 ? 8 : 4;
         this.say('pump', h.x);
       }
-    if (now(Tip.AT.lean)) this.say('giantWake', h.x);
+    if (now(Tip.AT.lean)) this.say('giantFall', h.x);
     if (t > Tip.AT.lean && t < Tip.AT.loose) this.jolt = Math.max(this.jolt, 1.4 * ease((t - Tip.AT.lean) / 0.3));
     if (t >= Tip.AT.loose && t < Tip.AT.blow) {
       h.flung = true;
@@ -1002,11 +1006,10 @@ export class Colossus implements World {
     if (now(Tip.AT.blow)) {
       h.flung = false;
       h.rise(0, 0);
+      h.safe = 0; // Nothing can hurt him, so he doesn't flicker.
       h.grounded = true;
       this.jolt = 26;
-      this.say('blast', 0);
-      this.say('caulTear', 0);
-      this.say('landHalo', 0);
+      this.say('giantCrash', 0);
     }
     if (t >= Tip.AT.blow) h.x = h.y = 0;
     if (now(Tip.AT.wakes)) this.say('eyeOpen', 0);
@@ -1247,7 +1250,7 @@ export class Colossus implements World {
       const p = this.show(e.x, e.y);
       if (p.k > 0.3) for (let i = 0; i < 3; i++) this.onHit(p.x + i * 5 - 5, p.y, 1);
     }
-    if (k === 'heartRoar' || k === 'drink' || k === 'throb' || k === 'blind' || k === 'bare') this.jolt = 9;
+    if (k === 'heartRoar' || k === 'drink' || k === 'blind' || k === 'bare') this.jolt = 9;
     if (k === 'jaws') {
       this.jolt = 14;
       for (let i = -4; i <= 4; i++) puff(e.x + i * 14, 4);
@@ -1490,7 +1493,7 @@ export class Colossus implements World {
     if (D !== null && q) {
       const p = this.camera.see([...Heart.plane(q.x, q.y), 0]);
       return {
-        omen: { kind: 'drink', at: [p.x, p.y], hot: [1.5, 0.2, 0.12], ...Turns.drink(D, q.phase > 0, p.k, this.still) },
+        omen: { kind: 'drink', at: [p.x, p.y], hot: [1.5, 0.2, 0.12], ...Turns.drink(D, p.k, this.still) },
       };
     }
     return o.dress(he, hot, this.still);
@@ -1966,7 +1969,7 @@ export class Colossus implements World {
       h = this.hero,
       t = this.time,
       torn = f?.won ? ease(this.wait / 2.2) : 0;
-    l.push(...Depths.glowing(this.camera, f, torn));
+    l.push(...Depths.glowing(this.camera, f, torn, this.still));
     meshes.push(
       ...Depths.chest(f, t, h.x, torn, f ? -1 : this.air!.p[2], this.clear, this.omen.at('drink'), this.thrown),
     );
@@ -1979,6 +1982,7 @@ export class Colossus implements World {
         this.blaze,
         this.camera.see(add(this.camera.eye, this.sky(), 1e5)),
         Math.min(1, Depths.SHOT.half / this.shot.half),
+        this.still,
       );
     if (f && f.change === null && !torn)
       Depths.burning(f, h.x, this.blaze, (x, y) => this.show(x, y), this.still ? 0.9 : flick);

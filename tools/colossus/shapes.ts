@@ -2156,6 +2156,7 @@ for (const [name, cell] of Object.entries({
   gullet: 17,
   halo: 5.6,
   chest: 18,
+  breach: 18,
   flank: 32,
   fiend: 8,
   maw: 7,

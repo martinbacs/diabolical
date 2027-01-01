@@ -3,7 +3,7 @@
 //   blind  (head)   Its eye bursts. It goes dark, because the eye was what looked at him; then its fire breaks out of the hole as a shaft it can't shut, and finds him. Its own hand closes over it: that hand is the next phase.
 //   bare   (head)   Its face burns off from that hole until only horn and teeth are left. It rises in front of the black sun, and the one eye it still has opens: the eye it bows down to him from now on.
 //   drink  (heart)  It lives on what its vessels bring. Beaten, it drinks the whole room dark until its flesh glows, and beats once: that beat throws him across.
-//   throb  (heart)  Now only its beat keeps it going, and it is only seen while it beats: nearer each time, its skull further apart. The third beat throws him.
+//   The heart's second change is the fall of the giant: Tip.ts.
 import { clamp, ease } from '../combat';
 import type { Omen } from '../../engine/renderer/Renderer';
 const { sin, cos, exp, max, min, atan2 } = Math;
@@ -13,8 +13,6 @@ const hit = (t: number, at: number, down: number) => (t < at ? 0 : min(1, (t - a
 export const BLIND = 0.8,
   BARE = 1.3,
   DRINK = 0.95;
-/** The beats of its second change. Never more than three in a second: quicker ones would flicker, which can make people ill. */
-export const BEATS = [0.1, 0.52, DRINK, 1.75, 2.5];
 /** Seconds after the last hit the head of each change is another: it swaps in the dark, or in the blow. */
 export const SWAP = { blind: 0.12, bare: 0, drink: DRINK };
 type Shape = Pick<Omen, 'k' | 'm'>;
@@ -55,69 +53,35 @@ export function bare(t: number, still: boolean, size = 0): Shape {
     m: [t > 1.6 ? 1 : 0, size],
   };
 }
-/** How large the heart is, how far its skull has come apart, how near it is, and how it is turned. */
-export function throes(t: number, second: boolean): { size: number; gap: number; near: number; roll: number } {
-  if (!second) {
-    const k = ease(t / (DRINK - 0.1));
-    return {
-      size: t < DRINK ? 1 - 0.2 * k + 0.02 * sin(t * 63) * k : 1 + 0.3 * exp(-(t - DRINK) * 9) * cos((t - DRINK) * 20),
-      gap: 0,
-      near: 0,
-      roll: t < DRINK ? 0.05 * sin(t * 51) * k : 0,
-    };
-  }
-  let n = -1;
-  for (const b of BEATS.slice(0, 3)) if (t >= b) n++;
-  const u = n < 0 ? 0 : t - BEATS[n],
-    q = [0.12, 0.85, 1][max(0, n)];
+/** How large the heart is and how it is turned while it drinks. */
+export function throes(t: number): { size: number; roll: number } {
+  const k = ease(t / (DRINK - 0.1));
   return {
-    size: 1 + 0.16 * exp(-u * 8),
-    gap: q * (0.8 + 0.2 * ease(u / 0.05)),
-    near: [10, 95, 30][max(0, n)],
-    roll: [0.1, -0.26, 0][max(0, n)],
+    size: t < DRINK ? 1 - 0.2 * k + 0.02 * sin(t * 63) * k : 1 + 0.3 * exp(-(t - DRINK) * 9) * cos((t - DRINK) * 20),
+    roll: t < DRINK ? 0.05 * sin(t * 51) * k : 0,
   };
 }
 /** k: units of the stage per unit there. */
-export function drink(t: number, second: boolean, k: number, still: boolean): Shape {
+export function drink(t: number, k: number, still: boolean): Shape {
   const u = t - DRINK,
     end = 1 - ease((t - 2.5) / 0.7);
-  // Without flashes: it dims, glows slowly, and the glow fades again while he flies. Its second change beats too slowly to be more than a swell.
+  // Without flashes: it dims, glows slowly, and the glow fades again while he flies.
   if (still) {
     const glow = 0.5 * ease((t - 0.2) / 1) * end;
     return { k: [0.8 * ease(t / 0.5) * (1 - ease((t - 1.1) / 1.6)), glow, -1, 1], m: [0, 0, k, glow * 0.8] };
   }
-  if (!second)
-    return {
-      k: [
-        u < 0 ? ease(t / (DRINK - 0.12)) : 1 - 0.55 * ease(u / 0.5) - 0.45 * ease((u - 0.9) / 1),
-        u < 0 ? 1.1 * ease((t - 0.25) / 0.6) : 1.15 * exp(-u * 3.2) + 0.25 * end,
-        u < 0 ? -1 : 760 * u * (0.6 + 0.3 * u),
-        0,
-      ],
-      m: [
-        u < 0 ? ease((t - 0.05) / 0.3) : 0,
-        1.5 * exp(-u * 0.9),
-        k,
-        u < 0 ? 0.1 * ease((t - 0.4) / 0.4) : 1.35 * exp(-u * 3) + 0.12 * end,
-      ],
-    };
-  // Later beats follow him while he flies.
-  let n = -1;
-  for (const b of BEATS) if (t >= b) n++;
-  const v = n < 0 ? 0 : t - BEATS[n],
-    big = n === 2 ? 1.25 : n > 2 ? 0.8 : 0.9;
   return {
     k: [
-      u < 0 ? ease(t / 0.07) : 1 - 0.4 * ease(u / 0.6) - 0.6 * ease((t - 2.4) / 0.7),
-      n < 0 ? 0 : big * 0.8 * exp(-v * 5.5) + (u > 0 ? 0.2 * end : 0),
-      n < 0 ? -1 : 760 * v * (0.6 + 0.3 * v),
+      u < 0 ? ease(t / (DRINK - 0.12)) : 1 - 0.55 * ease(u / 0.5) - 0.45 * ease((u - 0.9) / 1),
+      u < 0 ? 1.1 * ease((t - 0.25) / 0.6) : 1.15 * exp(-u * 3.2) + 0.25 * end,
+      u < 0 ? -1 : 760 * u * (0.6 + 0.3 * u),
       0,
     ],
     m: [
-      0,
-      n < 0 ? 0 : big * exp(-v * (n < 2 ? 7 : 1.6)) * (n < 2 ? 0.6 : 1),
+      u < 0 ? ease((t - 0.05) / 0.3) : 0,
+      1.5 * exp(-u * 0.9),
       k,
-      n < 0 ? 0 : big * 1.2 * exp(-v * (n < 2 ? 9 : 3.4)) + 0.1 * end * +(u > 0),
+      u < 0 ? 0.1 * ease((t - 0.4) / 0.4) : 1.35 * exp(-u * 3) + 0.12 * end,
     ],
   };
 }
