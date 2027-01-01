@@ -314,7 +314,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** Out of the field and at him: a slap of air with a tooth in it. */
   leap: { takes: 3, level: -22.5, soft: 0.45, make: v => highpass(warm(all(0.26, [bone(0.72 + v * 0.08, v + 2010), 0.9], [air(0.24, path([0, 420], [0.1, 1050 + v * 90], [0.24, 480]), 0.8, swell(0.24, 1.3), v + 2013), 2.4]), 3), 80) },
   /** The small ones, a hundred times: a knuckle crushed, and a breath of the wave it goes back to. Nothing low in it. */
-  gnawDie: { takes: 5, level: -20, soft: 0.45, make: v => highpass(warm(all(0.34, [crunch(0.13, 18, 980 + (v * 2 % 5) * 110, v + 2016, 1.5), 1.4], [bone(0.5 + (v * 3 % 5) * 0.06, v + 2022), 0.9], [thump(86 + (v * 2 % 5) * 7, 0.035, 90), 0.8], [lowpass(air(0.3, path([0, 800], [0.3, 260]), 0.7, fall(0.07, 0.03), v + 2028), 1100), 1.4, 0.02]), 4), 76) },
+  gnawDie: { takes: 5, level: -17, soft: 0.45, make: v => highpass(warm(all(0.34, [crunch(0.13, 18, 980 + (v * 2 % 5) * 110, v + 2016, 1.5), 1.4], [bone(0.5 + (v * 3 % 5) * 0.06, v + 2022), 0.9], [thump(86 + (v * 2 % 5) * 7, 0.035, 90), 0.8], [lowpass(air(0.3, path([0, 800], [0.3, 260]), 0.7, fall(0.07, 0.03), v + 2028), 1100), 1.4, 0.02]), 4), 76) },
   /** A great many of them under the floor at once, coming closer: a deep wave with knuckles in it. */
   flood: { takes: 2, level: -18, soft: 0.5, make: v => lowpass(all(1.9, [hum(1.8, [72, 76.5, 109 + v * 4], swell(1.8, 1.2)), 1.5], [crunch(1.7, 150, 900 + v * 90, v + 2034, 0.75), 0.9, 0.05], [lowpass(air(1.8, path([0, 240], [1.2, 560], [1.8, 300]), 0.6, swell(1.8, 1.4), v + 2036), 1000), 1.6]), 2300) },
   /** The big one, still a wave: it heaves past under his feet, twice. */
