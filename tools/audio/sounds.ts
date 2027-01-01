@@ -429,13 +429,14 @@ export const SOUNDS: Record<string, Sound> = {
               0.12,
               [air(0.11, 480 + k * 40, 0.7, t => min(1, t / 0.0025) * exp(-t / d), v + 51), 2.2],
               [air(0.11, 1050 + k * 70, 0.8, t => min(1, t / 0.0015) * exp(-t / (d * 0.7)), v + 151), 1.9],
+              [air(0.05, 2900 + k * 130, 0.6, t => min(1, t / 0.0008) * exp(-t / 0.007), v + 251), 1.5],
               [thump(88 + k * 5, 0.024, 45), 0.24],
             ),
             2.5,
           ),
-          2300,
+          t => 2300 + 5200 * exp(-t / 0.014),
         ),
-        3000,
+        t => 3000 + 5000 * exp(-t / 0.014),
       );
     },
   },
@@ -4055,7 +4056,7 @@ export const SOUNDS: Record<string, Sound> = {
   flame: {
     takes: 5,
     level: -26,
-    soft: 0.45,
+    soft: 0.85,
     make: v =>
       lowpass(
         all(
@@ -7888,6 +7889,36 @@ const calm = (b: Mono): Mono => {
   for (let i = 0; i < o.length; i++) o[i] = dark[i] + (o[i] - dark[i]) * 0.65;
   return o;
 };
+/** What he shoots with, what he hits and what dies of it has to be told apart from the music at once, and the music fills everything above 2000 Hz. So their blows keep their edge, and only what comes after a blow is dulled: how much of the top there is at the blow, where 1 is all of it. */
+const EDGE: [RegExp, number][] = [
+  [/^(hit|bone|clotHit)$/, 1.15],
+  [/^(rocketBoom|rocket|blocked)$/, 0.8],
+  // Not the great ones: they are loud, long and alone, and would be sharp.
+  [/^(scatter|seekerHit|lungHurt|(clot|blister|moon)Pop|tickBurst|(gnaw|young|crawl|hunter|stilt|ram)Die)$/, 1.3],
+];
+/** Lets the top of a sound through for a moment wherever it is struck: where it jumps up to near its loudest. */
+const struckAt = (b: Mono): Mono => {
+  const o = new Float32Array(b.length),
+    up = 1 - exp(-1 / (0.002 * SR)),
+    trail = 1 - exp(-1 / (0.05 * SR)),
+    gone = exp(-1 / (0.035 * SR));
+  let fast = 0,
+    slow = 0,
+    most = 0,
+    last = -SR,
+    open = 0;
+  const level = b.map(x => (fast += (x * x - fast) * up));
+  for (const x of level) most = max(most, x);
+  for (let i = 0; i < b.length; i++) {
+    if (level[i] > most * 0.45 && level[i] > slow * 4 && i - last > 0.09 * SR) last = i;
+    slow += (level[i] - slow) * trail;
+    open = i - last < 0.004 * SR ? 1 : open * gone;
+    o[i] = open;
+  }
+  // The edge belongs to the front of the blow, which has begun a little before it is this loud.
+  const early = floor(0.003 * SR);
+  return o.map((_, i) => o[min(o.length - 1, i + early)]);
+};
 /** One finished file: trimmed, faded, levelled. */
 export function makeSound(name: string, take: number): Mono {
   if (RECORDED[name]) return finish(RECORDED[name](take), ease(SOUNDS[name]).level);
@@ -7896,6 +7927,8 @@ export function makeSound(name: string, take: number): Mono {
     { level, soft } = ease(s),
     r = random(take * 101 + name.length * 17 + name.charCodeAt(0));
   let b = s.make(take, r);
+  const edge = EDGE.find(([who]) => who.test(name))?.[1] ?? 0,
+    at = edge ? struckAt(b) : mono(b.length / SR + 0.01);
   if (smooth) b = calm(b);
   smooth = false;
   if (s.moves) {
@@ -7905,7 +7938,7 @@ export function makeSound(name: string, take: number): Mono {
   b = highpass(b, s.lean ? 66 : s.deep ? (level < s.level ? 50 : 32) : 48);
   if (soft) {
     const low = lowpass(b, 1500);
-    for (let i = 0; i < b.length; i++) b[i] = low[i] + (b[i] - low[i]) * soft;
+    for (let i = 0; i < b.length; i++) b[i] = low[i] + (b[i] - low[i]) * (soft + max(0, edge - soft) * at[i]);
   }
   const under = lowpass(b, s.deep ? 70 : 105);
   for (let i = 0; i < b.length; i++) b[i] -= under[i] * (s.deep ? (level < s.level ? 0.8 : 0.55) : 0.72);
