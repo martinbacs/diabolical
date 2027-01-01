@@ -4,6 +4,7 @@
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO, vW, vN, vON;
 in float vAO, vTooth;
+in vec2 vTense;
 flat in int vM;
 uniform sampler2D uHA, uHB, uHC;
 uniform mat3 uCamera;
@@ -312,6 +313,15 @@ void surface() {
     al *= 1.0 - 0.96 * dark;
     ao *= 1.0 - dark;
     gl *= 1.0 - dark;
+  }
+  if (vTense.x + vTense.y > 0.01) {
+    /* Stretched over the muscle the skin turns pale, and the blood pressed along under it shines through its folds. */
+    float k = vTense.x * vTense.x;
+    al = mix(al, al * 1.9 + vec3(0.3, 0.15, 0.1), k);
+    al *= 1.0 - 0.75 * vTense.y * (1.0 - k);
+    ao = mix(ao, 1.0, 0.4 * k);
+    float seam = smoothstep(0.75, 0.25, vAO) * vTense.x;
+    if (seam * 0.9 > em) em = seam * 0.9, fl = 0.0;
   }
   n = normalize(n + on * 1.05);
   vec3 e = n * uCamera;
