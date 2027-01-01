@@ -14,6 +14,8 @@ vec3 gloom(vec2 p){return unseenAir(p);}
 vec3 burn(vec4 g0,vec3 al,vec4 g2,float gloss,float open,vec2 p){return unseenLight(g0,al,g2,gloss,p);}
 #elif defined(SHAFT)
 #include "shaft.glsl"
+#elif defined(CHOSEN)
+#include "chosen.glsl"
 #elif defined(THROAT)
 // Inside him there is no sun: only what glows at the bottom, a sick green nothing else in the game has.
 const vec3 BILE=vec3(1.05,.27,.03);
