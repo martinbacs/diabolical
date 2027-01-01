@@ -1,6 +1,6 @@
 // A carved mesh in a real 3D place. uBend.x: 0 stiff, 1 the bent arm (start, length, angle), 2 the ring (radius), 3 the winding throat (how far down).
 layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(location=2) in vec2 aM;
-uniform mat4 uModel,uPV;uniform vec3 uLo,uSize,uEye;uniform vec4 uBend;
+uniform mat4 uModel,uPV;uniform vec3 uLo,uSize,uEye;uniform vec4 uBend,uVein,uVeinB;uniform float uSway;
 out vec3 vO,vW,vN,vON;out float vAO,vTooth;flat out int vM;
 #ifdef GHOST
 // Not settled: the shape breathes in slow standing waves, stands in several places at once, and on its way to being real it is first hewn in rough blocks.
@@ -14,6 +14,8 @@ void main(){
  if(uBend.x==1.&&p.x>uBend.y){float l=min(p.x-uBend.y,uBend.z),a=uBend.w*l/uBend.z,o=max(0.,p.x-uBend.y-uBend.z);vec2 c=abs(a)<1e-3?vec2(l,l*a*.5):l*vec2(sin(a),1.-cos(a))/a;float cs=cos(a),sn=sin(a);p.xy=vec2(uBend.y,0)+c+vec2(cs,sn)*o+vec2(-sn,cs)*p.y;n.xy=mat2(cs,sn,-sn,cs)*n.xy;}
  // The hand spreads its fingers and they grow thin towards the claw: y how far apart, z how thin.
  if(uBend.x==4.){float f=(floor(clamp(p.x/132.+2.,0.,3.))-1.5)*132.,k=mix(uBend.z,uBend.y,smoothstep(20.,-150.,p.z));p.x=f*uBend.y+(p.x-f)*k;n.x/=k;n=normalize(n);}
+ // A vessel that lives: what it is pumping swells it on the way, and it sags and winds between its two fixed ends.
+ if(uVein.z>0.){float a=(p.x-uVein.x)/uVein.z,b=(p.x-uVein.y)/uVein.z,s=sin(3.14159*clamp(p.x/1000.,0.,1.));p.yz*=1.+uVein.w*(exp(-a*a)+exp(-b*b));p.y+=s*uVeinB.x;p.yz+=s*uVeinB.y*vec2(sin(p.x*.0105+uSway+uVeinB.z),cos(p.x*.0083+uSway*.8+uVeinB.z*2.));}
  vec4 w=uModel*vec4(p,1);vec3 m=normalize(mat3(uModel)*n);
  if(uBend.x==2.){float a=w.x/uBend.y,R=uBend.y+w.z,s=sin(a),c=cos(a);w.xyz=vec3(s*R,w.y,c*R)+vec3(uBend.z,0.,uBend.w);m=vec3(c*m.x+s*m.z,m.y,c*m.z-s*m.x);}
  if(uBend.x==3.){float t=uBend.y;vec2 a=wind(t),b=(wind(t+1.)-a);float d=-w.z;w.xy+=wind(t+d)-a-b*d;}
