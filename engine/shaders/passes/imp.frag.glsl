@@ -52,7 +52,7 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
   float cr=abs(m.x+sin(m.y*1.3)*.8)-.35;lay(max(max(cr,-(m.y-2.)),m.y-8.),vec3(.05));}
  else if(k==8){// One of the herd, from finished poses (tools/herd). C.x: which way it looks. C.z: the blade, -1 over its head, 1 in the ground. C.w: it leads them.
   float w=C.z,n=w<-.02?(C.y>.999&&w>-.6?12.:8.+floor(min(.999,-w)*4.)):w>.7?14.:C.y>.999?13.:w>.35?14.:w>.05?15.:floor(fract(run)*8.);vec2 at=vec2((q.x*C.x+50.)*.01,1.-(q.y+14.)*.01);
-  if(at.x>.004&&at.x<.996&&at.y>.004&&at.y<.996){vec2 uv=(vec2(mod(n,4.),floor(n*.25))+at)*.125;uv.x+=.5*step(.5,C.w);float lod=clamp(log2(px/.625),0.,2.);vec4 t=textureLod(uHerd,uv,lod);float m=textureLod(uHerd,uv+vec2(0.,.5),lod).r;
+  if(at.x>.004&&at.x<.996&&at.y>.004&&at.y<.996){vec2 uv=(vec2(mod(n,4.),floor(n*.25))+at)*.125;uv.x+=.5*step(.5,C.w);float lod=clamp(log2(px/.39),0.,2.);vec4 t=textureLod(uHerd,uv,lod);float m=textureLod(uHerd,uv+vec2(0.,.5),lod).r;
    col=t.rgb/max(t.a,.01)*mix(.72,1.,fract(A.w*7.3));col=mix(col,uRose*2.1,smoothstep(.15,.6,m)*hot);cov=mix(smoothstep(.25,.75,t.a),step(.5,t.a),CRISP);}}
  else{
   // A crown of long ribs bent round a light that never holds still. The more it is hurt the wider they stand apart.
