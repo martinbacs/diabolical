@@ -13,10 +13,13 @@
     "giant": "node tools/colossus/build.ts",
     "gaze": "node tools/gaze/build.ts",
     "spider": "node tools/spider/build.ts",
-    "flight": "node tools/flight/build.ts"
+    "flight": "node tools/flight/build.ts",
+    "format": "node tools/format/format.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "prettier": "3.10.3",
+    "prettier-plugin-glsl": "0.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

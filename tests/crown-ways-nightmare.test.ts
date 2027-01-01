@@ -1,1 +1,2 @@
-import { ways } from './crown.ways'; ways('nightmare');
+import { ways } from './crown.ways';
+ways('nightmare');
