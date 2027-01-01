@@ -10,7 +10,7 @@ const POURS = ['warnSpew', 'jet'];
 export const EFFECTS = {
   shot: { voices: 5, gap: 0.05 }, jump: { voices: 2 }, land: { voices: 2 }, step: { voices: 3, gap: 0.09 }, hurt: { voices: 1, duck: 0.5 }, death: { voices: 1, duck: 0.65 }, last: { voices: 1 }, blind: { voices: 1, duck: 0.75, hold: 1.2 }, bare: { voices: 1, duck: 0.75, hold: 1.6 }, drink: { voices: 1, duck: 0.75, hold: 1.3, stops: POURS }, throb: { voices: 1, duck: 0.75, hold: 1.5, stops: POURS }, kindle: { voices: 1, duck: 0.4 }, split: { voices: 1, duck: 0.75, hold: 1.2 }, respawn: { voices: 1, stops: POURS }, pickup: { voices: 2 }, dash: { voices: 1 }, winded: { voices: 1 }, clawThrow: { voices: 1 }, clawBite: { voices: 1, stops: ['clawThrow'] }, clawMiss: { voices: 1, stops: ['clawThrow'] }, clawLeave: { voices: 1 },
   hit: { voices: 4, gap: 0.045 }, bone: { voices: 4, gap: 0.045 }, blocked: { voices: 3, gap: 0.06 },
-  enemyWake: { voices: 3, gap: 0.08 }, scrabble: { voices: 2, gap: 0.2 }, enemyDive: { voices: 3 }, enemyOpen: { voices: 3 }, enemyShot: { voices: 4 }, enemyDie: { voices: 4 }, cocoon: { voices: 2 }, vent: { voices: 3, gap: 0.06 }, lung: { voices: 2, gap: 0.06 }, lungThrow: { voices: 2, gap: 0.06 }, lungHurt: { voices: 2, gap: 0.1 }, lungCough: { voices: 2, gap: 0.08 }, lungCrushed: { voices: 2, gap: 0.06 }, checkpoint: { voices: 1 }, gate: { voices: 1, duck: 0.4 },
+  enemyWake: { voices: 3, gap: 0.08 }, scrabble: { voices: 2, gap: 0.2 }, enemyDive: { voices: 3 }, enemyOpen: { voices: 3 }, enemyShot: { voices: 4 }, enemyDie: { voices: 4, gap: 0.05 }, cocoon: { voices: 2 }, vent: { voices: 3, gap: 0.06 }, lung: { voices: 2, gap: 0.06 }, lungThrow: { voices: 2, gap: 0.06 }, lungHurt: { voices: 2, gap: 0.1 }, lungCough: { voices: 2, gap: 0.08 }, lungCrushed: { voices: 2, gap: 0.06 }, checkpoint: { voices: 1 }, gate: { voices: 1, duck: 0.4 },
   warn: { voices: 2, gap: 0.12 }, warnSpit: { voices: 2, gap: 0.12 }, warnAlms: { voices: 2, gap: 0.12 }, warnHand: { voices: 2, gap: 0.12 }, warnSweep: { voices: 1 }, warnLitany: { voices: 1 }, warnBite: { voices: 1, duck: 0.35 }, warnToll: { voices: 1 }, warnTide: { voices: 1 }, tide: { voices: 1, duck: 0.35 }, warnOffering: { voices: 1 }, weight: { voices: 2, duck: 0.65 }, spit: { voices: 4 }, spark: { voices: 4 }, coal: { voices: 4 }, coalLand: { voices: 4 }, slam: { voices: 2, duck: 0.4 }, ring: { voices: 2, duck: 0.25 }, bite: { voices: 1, duck: 0.5 }, skullFire: { voices: 1, duck: 0.45 }, break: { voices: 1, duck: 0.6 }, bossDie: { voices: 1, duck: 0.8 }, slump: { voices: 1, duck: 0.6, hold: 0.5 },
   grab: { voices: 2, gap: 0.05 }, climb: { voices: 2, gap: 0.09 }, slip: { voices: 1 }, giantWake: { voices: 1, duck: 0.7 }, giantHeart: { voices: 2 }, giantGroan: { voices: 2, gap: 0.2 }, giantRoar: { voices: 1, duck: 0.6 }, giantDie: { voices: 1, duck: 0.8 },
   handRise: { voices: 2, gap: 0.12 }, handSlap: { voices: 2, duck: 0.5 }, rubble: { voices: 3, gap: 0.1 }, worldTurn: { voices: 1, duck: 0.4 }, halo: { voices: 2, gap: 0.12 }, throatFall: { voices: 2 }, swallow: { voices: 1, duck: 0.5 },
@@ -35,6 +35,7 @@ export const EFFECTS = {
   spiderGather: { voices: 3, steady: true }, spiderLock: { voices: 1, duck: 0.85, hold: 1.3, steady: true }, spiderSnap: { voices: 2, duck: 0.9, hold: 0.6 }, spiderRage: { voices: 1, duck: 0.6, hold: 1.3 },
   holeTake: { voices: 4, gap: 0.05 }, holeFall: { voices: 1, duck: 0.97, hold: 1.5, stops: ['death', 'holeTake'] }, holeHum: { voices: 1, loop: [1.5, 4.5, 60] },
   wail: { voices: 1, duck: 0.75, hold: 2.8 }, jesters: { voices: 1, duck: 0.6, hold: 2.8 }, hurled: { voices: 1, duck: 0.85, hold: 0.6, stops: ['wail', 'jesters'] }, dimensions: { voices: 1, duck: 0.6, hold: 6 },
+  herd: { voices: 2, gap: 0.5 }, cowDraw: { voices: 3, gap: 0.09 }, cowChop: { voices: 3, gap: 0.05 }, cowDie: { voices: 4, gap: 0.06 }, kingCome: { voices: 1, duck: 0.5, hold: 0.8 }, kingDraw: { voices: 2, gap: 0.1 }, kingChop: { voices: 2, duck: 0.3 }, kingDie: { voices: 1, duck: 0.5, hold: 0.6 },
   select: { voices: 2, centre: true }, confirm: { voices: 1, centre: true }, won: { voices: 1, centre: true, bus: 'music' }, lost: { voices: 1, centre: true, bus: 'music' },
 } satisfies Record<string, Omit<Effect, 'urls'>>;
 export type SoundName = keyof typeof EFFECTS;
@@ -44,6 +45,9 @@ export const takes = (name: string) => Object.keys(files).filter(f => new RegExp
 
 /** Loudness of each bus before the player's own settings. */
 const DESK: Record<Bus, number> = { music: 0.49, effects: 1, ambience: 0.4 };
+/** How loud each layer of the song is: on the empty road, with something to fight there, and everywhere else. */
+export const MIX = { calm: { bass: 1, tune: 0.45, drums: 0 }, fight: { bass: 1, tune: 0.6, drums: 0.9 }, all: { bass: 1, tune: 1, drums: 1 } };
+/** Milliseconds the drums stay after the last creature. */ const LINGERS = 5000;
 const KEY = 'diabolical-sound';
 export interface Volumes { master: number; music: number; effects: number; mute: boolean }
 
@@ -65,15 +69,19 @@ export class GameAudio {
   view(x: number, half: number) { if (this.engine) { this.engine.view.x = x; this.engine.view.half = half; } }
   /** Unknown names are ignored, so the simulation may emit events that make no sound. */
   play(kind: string, x?: number, level = 1) { return this.engine?.play(kind, x, level) ?? false; }
-  /** The road's track, the bosses', the third zone's, or none. For now they are one tune at three speeds, so it runs on when they change. */
+  /** The road's track, the bosses', act 3's, or none. They are one song at three speeds, so it runs on when they change. */
   music(name: TrackName | null, fade = 0.6) { this.song = name; if (name) void this.start(name, fade); else void this.engine?.music(null, null, fade); }
   /** A silence in the game. The music runs on unheard, and `music` brings it back. */
   rest(fade = 0.6) { this.song = null; this.engine?.rest(fade); }
-  private start(name: TrackName, fade: number) { const t: { name: string; bpm: number; sections: { name: string; from: number; to: number }[]; unseen?: string } = TRACKS[name]; return this.engine?.music(name, { url: file(name), bpm: t.bpm, tune: t.name, sections: t.sections, blurred: t.unseen && file(t.unseen) }, fade); }
-  /** Once per drawn frame in the third zone: how firmly something is being looked at, 0 to 1. The music snaps sharp and blurs again slowly. */
+  private start(name: TrackName, fade: number) { const t = TRACKS[name]; this.mix(); return this.engine?.music(name, { layers: Object.fromEntries(t.layers.map(l => [l, file(l)])), bpm: t.bpm, made: t.made, tune: t.name, sections: t.sections, veiled: name === 'gates' }, fade); }
+  private hot = false; private cool = 0; private blend = '';
+  /** Once per drawn frame: is there something near that he can fight? On the road the drums come with it, and stay a while after it is gone. Elsewhere the whole song always plays. */
+  heat(on: boolean) { const t = performance.now(); if (on) this.cool = t + LINGERS; const hot = t < this.cool; if (hot !== this.hot) { this.hot = hot; this.mix(); } }
+  private mix() { const m = this.song !== 'zone' ? 'all' : this.hot ? 'fight' : 'calm'; if (m === this.blend || !this.song || !this.engine) return; this.blend = m; this.engine.blend(MIX[m]); }
+  /** Once per drawn frame in act 3: how firmly something is being looked at, 0 to 1. The music snaps sharp and blurs again slowly. */
   gaze(v: number) { this.engine?.focus(v); }
   /** Fetches a track early so it can start at once. */
-  prepare(name: TrackName) { const t = TRACKS[name]; if ('unseen' in t) void this.engine?.load(file(t.unseen)); return this.engine?.load(file(name)); }
+  prepare(name: TrackName) { return Promise.all(TRACKS[name].layers.map(l => this.engine?.load(file(l)))).then(b => b.find(Boolean)); }
   /** Boss phase 0, 1 or 2. A track with a section for each gets there at the next bar line; one without plays on. */
   phase(n: number) { this.engine?.section(n + 1); }
   /** How far the music is into the beat being heard, 0 to 1. Null when none is playing. */

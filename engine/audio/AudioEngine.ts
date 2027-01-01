@@ -3,9 +3,11 @@
 import { findTick, nextBar, place, position, type Section } from './timing';
 
 export type Bus = 'music' | 'effects' | 'ambience';
-export interface Song { url: string; bpm: number; sections: Section[]; /** Songs with the same tune have the same bars at another speed. One takes over from the other where it is, at a bar line. */ tune?: string; /** The same track out of focus, bar for bar. Heard while focus is 0. */ blurred?: string }
+export interface Song { /** Files that are heard on top of each other, bar for bar the same length. */ layers: Record<string, string>; bpm: number; /** The speed the files were made at. At another bpm they are played faster or slower, and so a little higher or deeper. */ made?: number; sections: Section[]; /** Songs with the same tune have the same bars at another speed. One takes over from the other where it is, at a bar line. */ tune?: string; /** It can go out of focus, as if heard through a wall: while focus is 0. */ veiled?: boolean }
 export interface Effect { urls: string[]; /** Seconds before the same sound may start again. */ gap?: number; /** How many may overlap. */ voices?: number; /** Keeps its exact pitch, because the pitch tells something. */ steady?: boolean; /** Sounds that start over with their first take, so that two lists can be heard in the same order. */ again?: string[]; /** How far the music steps back, 0 to 1. */ duck?: number; /** Seconds it stays back. Left out, it follows the length of the sound. */ hold?: number; /** Plays in the middle whatever its place. */ centre?: boolean; bus?: Bus; /** Repeats from the second to the first of these seconds until another sound stops it, or at most this long: [from, to, longest]. */ loop?: [number, number, number]; /** Sounds that end when this one begins. */ stops?: string[] }
-interface Playing { id: string; song: Song; buffer: AudioBuffer; source: AudioBufferSourceNode; gain: GainNode; began: number; offset: number; section: number; /** The blurred twin, and the gains of sharp and blurred. */ twin?: { buffer: AudioBuffer; source: AudioBufferSourceNode; sharp: GainNode; soft: GainNode } }
+interface Playing { id: string; song: Song; parts: { name: string; buffer: AudioBuffer; source: AudioBufferSourceNode; gain: GainNode }[]; gain: GainNode; veil: BiquadFilterNode | null; began: number; offset: number; section: number }
+
+/** Hertz: where a song that is out of focus is cut off, and one that is sharp. */ const BLUR = 420, CLEAR = 20000;
 
 export class AudioEngine {
   readonly ctx: AudioContext; private buses: Record<Bus, GainNode>; private master: GainNode; private ducker: GainNode; private calm: GainNode; private hushed = false; private veil: BiquadFilterNode; readonly meter: AnalyserNode;
@@ -69,10 +71,10 @@ export class AudioEngine {
   /** Starts a song from its first section, which leads into the second and repeats that. Null stops the music. */
   async music(id: string | null, song: Song | null, fade = 0.6) {
     const ticket = ++this.wanted; if (!song || !id) { this.drop(fade); return; } this.level(1, fade); if (this.now?.id === id) return;
-    const [buffer, blurred] = await Promise.all([this.load(song.url), song.blurred ? this.load(song.blurred) : null]); if (!buffer || ticket !== this.wanted) return;
-    const n = this.now; if (n && song.tune && n.song.tune === song.tune) { const one = 240 / n.song.bpm, q = n.song.sections[n.section], t = nextBar(this.ctx.currentTime, n.began, one), at = Math.round(position(t - n.began, n.offset, q.from * one, q.to * one) / one); this.fade(n, t + 0.004, 0.008); this.begin(id, song, buffer, t, at >= q.to ? q.from : at, n.section, blurred); return; }
+    const files = (await Promise.all(Object.entries(song.layers).map(async ([name, url]) => ({ name, buffer: await this.load(url) })))).filter((p): p is { name: string; buffer: AudioBuffer } => !!p.buffer); if (!files.length || ticket !== this.wanted) return;
+    const n = this.now; if (n && song.tune && n.song.tune === song.tune) { const one = 240 / n.song.bpm, q = n.song.sections[n.section], t = nextBar(this.ctx.currentTime, n.began, one), at = Math.round(position(t - n.began, n.offset, q.from * one, q.to * one) / one); this.fade(n, t + 0.004, 0.008); this.begin(id, song, files, t, at >= q.to ? q.from : at, n.section); return; }
     this.drop(fade);
-    this.begin(id, song, buffer, this.ctx.currentTime + 0.05, 0, Math.min(1, song.sections.length - 1), blurred);
+    this.begin(id, song, files, this.ctx.currentTime + 0.05, 0, Math.min(1, song.sections.length - 1));
   }
   /** Silence, with the song running on underneath. The next call of `music` brings it back where it would have been. */
   rest(fade = 0.6) { this.level(0, fade); }
@@ -82,26 +84,34 @@ export class AudioEngine {
   /** Moves to another section of the song at the next bar line. Returns the time it happens. */
   section(index: number): number {
     const n = this.now; if (!n || !n.song.sections[index] || index === n.section) return this.ctx.currentTime;
-    const t = nextBar(this.ctx.currentTime, n.began, 240 / n.song.bpm); this.fade(n, t, 0.006); this.begin(n.id, n.song, n.buffer, t, n.song.sections[index].from, index, n.twin?.buffer); return t;
+    const t = nextBar(this.ctx.currentTime, n.began, 240 / n.song.bpm); this.fade(n, t, 0.006); this.begin(n.id, n.song, n.parts, t, n.song.sections[index].from, index); return t;
   }
   /** Jumps to a bar at once, for listening and testing. */
-  jump(bar: number) { const n = this.now; if (!n) return; const i = n.song.sections.findIndex(q => bar >= q.from && bar < q.to); if (i < 0) return; const t = this.ctx.currentTime + 0.03, one = 240 / n.song.bpm; this.fade(n, t, 0.02); this.begin(n.id, n.song, n.buffer, t, bar, i === 0 ? Math.min(1, n.song.sections.length - 1) : i, n.twin?.buffer); }
+  jump(bar: number) { const n = this.now; if (!n) return; const i = n.song.sections.findIndex(q => bar >= q.from && bar < q.to); if (i < 0) return; const t = this.ctx.currentTime + 0.03, one = 240 / n.song.bpm; this.fade(n, t, 0.02); this.begin(n.id, n.song, n.parts, t, bar, i === 0 ? Math.min(1, n.song.sections.length - 1) : i); }
   /** What is playing: song, section and bar. */
-  where() { const n = this.now; if (!n) return null; const bar = 240 / n.song.bpm, s = n.song.sections[n.section], p = position(Math.max(0, this.ctx.currentTime - n.began), n.offset, s.from * bar, s.to * bar) / bar; return { id: n.id, bar: p, section: n.song.sections.findIndex(q => p >= q.from && p < q.to) }; }
-  private begin(id: string, song: Song, buffer: AudioBuffer, t: number, fromBar: number, section: number, blurred?: AudioBuffer | null) {
-    const bar = 240 / song.bpm, gain = (to: AudioNode, v = 1) => { const g = this.ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, g = gain(this.still), loop = song.sections[section]; if (fromBar !== loop.from) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.003); }
-    const run = (b: AudioBuffer, to: AudioNode) => { const s = this.ctx.createBufferSource(), start = findTick(b.getChannelData(0), b.sampleRate) + this.leadIn; s.buffer = b; s.loop = true; s.loopStart = start + loop.from * bar; s.loopEnd = start + loop.to * bar; s.connect(to); s.start(t, start + fromBar * bar); return s; };
-    const sharp = blurred ? gain(g, Math.sin(this.look * Math.PI / 2)) : null, source = run(buffer, sharp ?? g), soft = blurred ? gain(g, Math.cos(this.look * Math.PI / 2)) : null;
-    this.now = { id, song, buffer, source, gain: g, began: t, offset: fromBar * bar, section, twin: blurred && sharp && soft ? { buffer: blurred, source: run(blurred, soft), sharp, soft } : undefined };
+  where() { const n = this.now; if (!n) return null; const bar = 240 / n.song.bpm, s = n.song.sections[n.section], p = position(Math.max(0, this.ctx.currentTime - (this.ctx.outputLatency || 0) - n.began), n.offset, s.from * bar, s.to * bar) / bar; return { id: n.id, bar: p, section: n.song.sections.findIndex(q => p >= q.from && p < q.to) }; }
+  private begin(id: string, song: Song, files: { name: string; buffer: AudioBuffer }[], t: number, fromBar: number, section: number) {
+    const c = this.ctx, bar = 240 / song.bpm, pace = song.bpm / (song.made ?? song.bpm), long = bar * pace, g = c.createGain(), loop = song.sections[section]; if (fromBar !== loop.from) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.003); }
+    let veil: BiquadFilterNode | null = null; if (song.veiled) { veil = c.createBiquadFilter(); veil.type = 'lowpass'; veil.frequency.value = CLEAR * (BLUR / CLEAR) ** (1 - this.look); g.connect(veil); veil.connect(this.still); } else g.connect(this.still);
+    const parts = files.map(({ name, buffer }) => {
+      const s = c.createBufferSource(), v = c.createGain(), start = findTick(buffer.getChannelData(0), buffer.sampleRate) + this.leadIn; v.gain.value = this.blended[name] ?? 1; v.connect(g); s.buffer = buffer; s.playbackRate.value = pace; s.loop = true; s.loopStart = start + loop.from * long; s.loopEnd = start + loop.to * long; s.connect(v); s.start(t, start + fromBar * long); return { name, buffer, source: s, gain: v };
+    });
+    this.now = { id, song, parts, gain: g, veil, began: t, offset: fromBar * bar, section };
+  }
+  private blended: Record<string, number> = {};
+  /** How loud each layer of the song is, 1 when it isn't named. What grows comes in on the next beat, what shrinks leaves slowly. */
+  blend(levels: Record<string, number>) {
+    const was = this.blended, n = this.now; this.blended = { ...levels }; if (!n) return; const now = this.ctx.currentTime, t = nextBar(now, n.began, 60 / n.song.bpm, 0.02);
+    for (const p of n.parts) { const to = levels[p.name] ?? 1, from = was[p.name] ?? 1; if (to === from) continue; p.gain.gain.cancelScheduledValues(now); p.gain.gain.setTargetAtTime(to, Math.max(now, t - 0.012), to > from ? 0.004 : 0.9); }
   }
   private look = 0;
-  /** 1 plays the sharp version of a song that has two, 0 the blurred one. Sharp comes at once and leaves slowly. */
+  /** For a song that can go out of focus: 1 is sharp, 0 is blurred. Sharp comes at once and leaves slowly. */
   focus(v: number) {
-    const to = Math.min(1, Math.max(0, v)), n = this.now?.twin; if (Math.abs(to - this.look) < 0.01 && to !== 0 && to !== 1 || to === this.look) return; const pace = to > this.look ? 0.03 : 0.3; this.look = to; if (!n) return;
-    const t = this.ctx.currentTime; for (const [g, x] of [[n.sharp, Math.sin(to * Math.PI / 2)], [n.soft, Math.cos(to * Math.PI / 2)]] as const) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(x, t, pace); }
+    const to = Math.min(1, Math.max(0, v)); if (Math.abs(to - this.look) < 0.01 && to !== 0 && to !== 1 || to === this.look) return; const pace = to > this.look ? 0.03 : 0.3; this.look = to; const f = this.now?.veil?.frequency; if (!f) return;
+    f.cancelScheduledValues(this.ctx.currentTime); f.setTargetAtTime(CLEAR * (BLUR / CLEAR) ** (1 - to), this.ctx.currentTime, pace);
   }
   /** Seconds from the hidden tick to bar 0. Set by whoever knows how the files were made. */ leadIn = 0.2;
-  private fade(n: Playing, end: number, len: number) { const g = n.gain.gain, from = Math.max(this.ctx.currentTime, end - len); g.setValueAtTime(1, from); g.linearRampToValueAtTime(0, end); n.source.stop(end + 0.02); n.twin?.source.stop(end + 0.02); n.source.onended = () => n.gain.disconnect(); }
+  private fade(n: Playing, end: number, len: number) { const g = n.gain.gain, from = Math.max(this.ctx.currentTime, end - len); g.setValueAtTime(1, from); g.linearRampToValueAtTime(0, end); for (const p of n.parts) p.source.stop(end + 0.02); n.parts[0].source.onended = () => { n.gain.disconnect(); n.veil?.disconnect(); }; }
   private drop(len: number) { if (this.now) this.fade(this.now, this.ctx.currentTime + Math.max(0.02, len), Math.max(0.02, len)); this.now = null; }
 
   /** A quiet bed that repeats for ever, or null for none. */

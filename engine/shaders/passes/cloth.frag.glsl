@@ -1,9 +1,25 @@
 #include "../common/noise.glsl"
+#include "../common/tender.glsl"
 // The field is not drawn. What is drawn is the light that comes through it: bent where it moves, gathered into soft threads where it is folded, and nothing at all where it is at rest.
 in vec2 vP,vQ;out vec4 o;uniform sampler2D uStill,uLens,uFlow;uniform float uT;uniform vec4 uHero,uAt,uBurst,uFeet[4],uStrand[4],uTaut[4];uniform float uLeak,uEmber,uHush;uniform vec2 uSize;uniform vec3 uRose,uBack;uniform vec2 uRest;
 #include "../common/noise.glsl"
 #include "./hers.glsl"
-uniform vec3 uEye;
+uniform vec3 uEye;uniform vec4 uLane;/* the middle of her web, how much of it is there, how wide it is */uniform vec4 uRay[16];/* x cos a - z sin a = c; how tight, under 0 how slack it hangs since it was cut; how hard it burns */uniform vec4 uKnot[16];/* where, how open, under 0 it is gone; how hurt */
+// Her harp: two fans of strands that burn like lasers. Each begins as a hair of light, swells while it is drawn tight and flares when it snaps. Light and harm have one shape (Harp.light): where no light falls he is safe. When it snaps it also whips up, higher than he could jump.
+const vec3 HOT=vec3(1.,.90,.92);float hash1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 harp(vec2 P){vec2 q=P-uLane.xy;vec3 c=vec3(0.);float px=max(fwidth(q.x),fwidth(q.y)),e=length(q)*(1.+.11*abs(cos(4.*atan(q.y,q.x))))-uLane.w,in1=smoothstep(3.,-1.,e);
+ if(e<4.)for(int n=0;n<16;n++){vec4 R=uRay[n];float a=cos(R.x),b=sin(R.x),off=q.x*a-q.y*b-R.y,u=q.x*b+q.y*a,k=max(R.z,0.),x=k*k,id=float(n);
+  if(R.z<0.){/* cut: it falls slack and goes out */float g=-R.z,l=abs(off-g*9.*sin(u*.045+id*2.3)*(.6+.4*sin(u*.11+id)));c+=uRose*.22*(1.-g)*exp(-l*l/(px*px+.3));continue;}
+  float l=abs(off-(1.-.6*k)*3.5*min(1.,k*9.)*sin(u*.05+id*1.7)*sin(uT*47.+id*2.1)*step(R.w,.01));if(l>46.)continue;
+  float w=max(.45+.9*x+1.3*R.w,px*.75),r=mix(3.+11.*k,16.5,R.w),flow=.9+.1*sin(u*.09-uT*19.+id*2.);
+  c+=(uRose*(exp(-l*l/(r*r))*(.07*smoothstep(0.,.06,k)+.40*x+.66*R.w)+exp(-l/(r*.28))*(.10*k+.35*x+.6*R.w))+mix(uRose,HOT,.35+.65*max(x,R.w))*exp(-l*l/(w*w))*(.045+.13*smoothstep(0.,.06,k)+1.1*x+2.1*R.w))*flow;
+  if(R.w>0.)for(int j=1;j<3;j++){vec2 o=mix(P,uEye.xz,float(j)*9./uEye.y)-uLane.xy;float d=o.x*a-o.y*b-R.y;c+=mix(uRose,HOT,.4)*R.w*exp(-d*d/max(1.2,px*px))*(.55-.18*float(j));}}
+ c*=in1;/* Its edge burns all the time, and beyond it everything does. */float y=max(e,0.);c+=uRose*(.16*exp(-y/20.)+.005)*smoothstep(-1.5,1.5,e)+uRose*.26*exp(-e*e/20.)+HOT*.50*exp(-e*e/max(.45,px*px));
+ // Its knots: brown, wet, tied flesh. Shut they are small and dark; open they swell and beat, and a shot goes in.
+ vec2 g=(floor(P/.8)+.5)*.8;if(e<20.)for(int n=0;n<16;n++){vec4 K=uKnot[n];if(K.z<0.)continue;vec2 m=(g-K.xy)/vec2(1.,1.12);float id=float(n),d=length(m);if(d>14.)continue;float an=atan(m.y,m.x),r=mix(4.,10.4+.7*sin(uT*9.+id),K.z)*(1.+.05*sin(an*4.+id*1.9)+.06*sin(an*7.-id*3.1));if(d>r)continue;
+  vec3 N=vec3(m/r,sqrt(max(0.,1.-d*d/(r*r))));vec4 w=cords(N*1.9+id*3.7,uT);float L=clamp(dot(normalize(N+w.xyz*vec3(5.,5.,0.)),normalize(vec3(-.45,-.65,.6))),0.,1.);L=floor(L*5.+.5)/5.;
+  vec3 t=flesh(w.w,hash1(vec2(id,3.)))*mix(vec3(.17,.12,.12),vec3(.95,.30,.34)*(.18+1.15*L),K.z)*(.25+.75*N.z);t+=vec3(.75,.55,.45)*.30*K.z*step(.95,L)*step(.6,w.w);c=mix(t,vec3(1.3),K.w*.8);}
+ return c*uLane.z;}
 // Her web in black space: one huge web near enough to be read, two more far below, all of silk that is nearly out. It is brighter where it runs square to the light, and a slow pulse goes out along it from the middle.
 vec3 blood(vec2 P,float e,vec2 bend){vec3 c=vec3(0.);for(int i=0;i<3;i++){float D=float[3](6.,170.,520.)[i],z=(uEye.y+D)/uEye.y,S=float[3](1.,2.3,4.6)[i],fi=float(i);vec2 p=uEye.xz+(P+bend-uEye.xz)*z;float T0=since(p)-D/300.,k=uWeb.z>0.?smoothstep(.7,3.,T0):0.;if(k<=0.)continue;
   float px=max(fwidth(p.x),fwidth(p.y)),far=float[3](1.,.30,.12)[i];vec2 hub=uWeb.xy+float[3](0.,150.,-330.)[i]*vec2(1.,-.7),to,way;float d=strand((p-hub)/S,fi+1.,to,way)*S,r=length(p-hub);
@@ -35,4 +51,5 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  // The strands of its web. They tremble before they tear.
  for(int i=0;i<4;i++){vec4 A=uStrand[i],Q=uTaut[i];if(Q.x<=0.)continue;vec2 D=A.zw-A.xy;float L=max(length(D),1.);D/=L;vec2 q=vP-A.xy;float u=dot(q,D),s=q.x*D.y-q.y*D.x,in1=smoothstep(0.,12.,u)*smoothstep(L,L-12.,u),b=Q.z*sin(u*.11-uT*46.)*sin(3.14159*clamp(u/L,0.,1.)),d=abs(s-b*(1.-Q.y)),w=max(.7,fwidth(s)*.8);
   c+=in1*Q.x*(mix(vec3(.88,.80,.76)*.75,vec3(1.,.86,.88),Q.y)*w/(d*d/w+w)+uRose*(.05*exp(-d/7.)*(1.-Q.y)+Q.y*(1.1*smoothstep(10.,4.,d)+.5*exp(-d/10.)))+vec3(1.,.8,.84)*Q.y*smoothstep(5.,1.,d));}
+ if(uLane.z>0.)c=c*(1.-.90*uLane.z)+harp(vP);
  o=vec4(c*edge,1.);}

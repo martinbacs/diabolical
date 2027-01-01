@@ -64,10 +64,12 @@ const gulpLow: Shape = (x, y, z, r) => {
   const s = abs(z); r.add(ell(x - 4, y + 3, z, 11.8, 7.6, 8.6), SINEW); r.cut(-y - .2, .6); r.cut(ell(x - 8, y - .6, z, 10, 6.4, 6.6), .8); for (let i = 0; i < 2; i++) { const u = 1 + i * 6.4; r.add(max(abs(hypot((y + 2.6) * 1.05, z) - 8.6 + .5 * i) - .9, abs(x - u + .3 * y) - 1.3, y + .3) * .75, TOOTH, .4); }
   for (let i = 0; i < 5; i++) { const a = i * .42 + .2, u = 5 + 10.6 * cos(a), w = 7.8 * sin(a); r.add(cone(x, y, s, [u, -1.2, w], [u + .6, i % 2 ? 4 : 6.8, w * .92], 1.8, .1), TOOTH, .4); } r.add(cone(x, y, z, [-3, -6, 0], [-2, -11, 0], 3.4, 2.4), CABLE, 1.4); rough(r, x, y, z, .4, .4);
 };
+/** What it feeds: a gullet that lies between the jaws and sags out under them as a belly. Hinge at the origin. Nothing of it is bone, so this is where it can be hurt. */
+const gut: Shape = (x, y, z, r) => { r.add(ell(x - 4, y + .6, z, 9.6, 5, 7), SINEW); r.add(ell(x - 4.5, y + 7.5, z, 10.6, 8.6, 11.6), SINEW, 3); rough(r, x, y, z, .35, .9); };
 
 export const VERMIN: Record<string, Part> = {
   'p-eye': box(eye, [-2, -2, -3], [2, 2, 3], .45), 'p-bone': box(bone, [-3, -12, -3], [3, 2, 3], .55), 'p-hand': box(hand, [-3, -12, -4.4], [4.4, 1.6, 5], .5),
   'p-skull': box(skull, [-7, -5, -6], [10, 13, 6], .5), 'p-snout': box(snout, [-7, -5.4, -6], [18.4, 10, 6], .55), 'p-jaw': box(jaw, [-2.4, -3.4, -4.6], [9, 4.2, 4.6], .5), 'p-horn': box(horn, [-9.4, -3.6, -2.6], [3.8, 18.4, 2.6], .5), 'p-curl': box(curl, [-12, -14.6, -3], [8.6, 5.4, 9], .6),
   'p-ribs': box(ribs, [-10.6, -3.6, -7.6], [6.6, 21.6, 7.6], .58), 'p-rag': box(rag, [-7.4, -19, -2.4], [5.4, 1.6, 2.4], .5), 'p-wing': box(wing, [-23, -3, -2.6], [9.6, 30, 2.6], .6), 'p-spike': box(spike, [-16, -10, -7], [8, 64, 7], .85),
-  'p-monstrance': box(monstrance, [-6, -19, -16.4], [6.4, 16.4, 16.4], .7), 'p-vert': box(vert, [-6.4, -2, -4], [7.6, 12, 4], .62), 'p-shell': box(shell, [-23, -7, -14], [23, 34, 14], .9), 'p-gulp-up': box(gulpUp, [-22, -9, -12], [20, 22, 12], .8), 'p-gulp-low': box(gulpLow, [-11, -14.6, -11.4], [18.6, 7.4, 11.4], .75),
+  'p-monstrance': box(monstrance, [-6, -19, -16.4], [6.4, 16.4, 16.4], .7), 'p-vert': box(vert, [-6.4, -2, -4], [7.6, 12, 4], .62), 'p-shell': box(shell, [-23, -7, -14], [23, 34, 14], .9), 'p-gulp-up': box(gulpUp, [-22, -9, -12], [20, 22, 12], .8), 'p-gulp-low': box(gulpLow, [-11, -14.6, -11.4], [18.6, 7.4, 11.4], .75), 'p-gut': box(gut, [-9, -18, -13], [17, 8, 13], .8),
 };

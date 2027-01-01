@@ -1,0 +1,35 @@
+// What the field becomes in each part of the hunt. A rule for every theme: where the nearest line of it is, and the points slide there. 1 eyes that open and look at him, 2 a choir: its tones sort the points into figures, 3 burnt ground that still smoulders in its cracks, 4 a mouth: ring after ring of teeth.
+uniform vec4 uOld,uNew;/* which theme, where it began x, z, seconds since */uniform sampler2D uWorn;/* what has been trodden down */uniform vec4 uTune;/* the figure of the music: which, which before, seconds since it changed, how hard it was struck just now */uniform float uBeat;/* hoofbeats: how hard the ground jumps just now */
+struct Form{vec2 to;/* to the nearest line */float on;/* how surely a point belongs to it */float lift;float blade;/* how tall it stands up */vec2 lean;vec3 tint;};
+void nearer(inout float best,inout vec2 to,float d,vec2 t){if(d<best){best=d;to=t;}}
+void arc(vec2 q,float r,inout float best,inout vec2 to){float L=length(q)+.01;nearer(best,to,abs(L-r),q/L*(r-L));}
+// Their lids. The great one among them is drawn by itself, in great.vert.glsl.
+float shut1(float t,float at,float hold){return smoothstep(at-.11,at,t)*(1.-smoothstep(at+hold,at+hold+.26,t));}
+float lids(float t,float seed){return 1.-shut1(mod(t+seed*9.,7.+4.*seed),3.,.05);}
+Form eyes(vec2 p,float t,float T,vec2 hero){/* t: since it came to this point, T: since it began, so that a lid closes as one */const vec2 CELL=vec2(560.,350.);vec2 g=p/CELL;float row=floor(g.y+.5);g.x+=.5*mod(row,2.);float col=floor(g.x+.5);if(row==0.&&col==0.)return Form(vec2(0.),0.,0.,0.,vec2(0.),vec3(1.));vec2 id=vec2(col,row),mid=vec2(col-.5*mod(row,2.),row)*CELL;float seed=h21(id+3.7),big=.60+.35*seed;mid+=(vec2(h21(id+9.1),h21(id+5.3))-.5)*50.;
+ vec2 q=(p-mid)/big,look=hero-mid;float L=length(look)+.01;look=look/L*min(80.,L*.5)*vec2(1.,.5);float late=1.3*seed,open=smoothstep(.5+late,1.5+late,t)*lids(T-late,seed),a=172.,u=q.x/a,lid=(1.-u*u),b=mix(3.,86.,open);
+ float best=1e5;vec2 to=vec2(0.);if(abs(u)<1.){float e=b*lid*(q.y<0.?-1.:.82);nearer(best,to,abs(q.y-e),vec2(0.,e-q.y));
+  // Folds of skin round it, each looser than the one before.
+  for(int i=1;i<4;i++){float f=float(i),y=(q.y<0.?-1.:.82)*(b*lid+sqrt(lid)*(13.*f+5.*vn(vec2(q.x*.03,f+seed*9.)))*(.35+.65*open));if(h21(vec2(floor(q.x/58.),f+seed))>.22*f)nearer(best,to,abs(q.y-y)+1.+f,vec2(0.,y-q.y));}}
+ vec2 w=q-look;float r=length(w),in1=b*lid-abs(q.y)*(q.y<0.?1.:1.22);if(abs(u)<1.&&in1>2.){arc(w,64.,best,to);vec2 s=w/vec2(.30,1.);float S=length(s);if(S<44.&&S>30.)nearer(best,to,abs(S-37.)*.5,(s/S*37.-s)*vec2(.30,1.));if(r<62.&&S>38.){float n=34.,an=atan(w.y,w.x)/6.2831853*n,c=floor(an+.5)/n*6.2831853;vec2 dir=vec2(cos(c),sin(c));float own=h11(floor(an+.5)+seed*50.);if(r>22.+14.*own&&r<46.+18.*own)nearer(best,to,abs(w.x*dir.y-w.y*dir.x)+1.,dir*dot(w,dir)-w);}if(S<34.)best=1e4;}
+ Form f;f.on=smoothstep(8.,2.,best)*(abs(u)<1.&&r<66.?1.15:.9);f.to=to*big;f.lift=(abs(u)<1.?5.*open*max(0.,1.-r/70.):0.);f.blade=0.;f.lean=vec2(0.);f.tint=vec3(.86,.78,.60);return f;}
+float tone2(vec2 q,vec2 n,out vec2 g){vec2 a=q*n.x,b=q*n.y;g=vec2(-n.x*sin(a.x)*cos(b.y)+n.y*sin(b.x)*cos(a.y),-n.y*cos(a.x)*sin(b.y)+n.x*cos(b.x)*sin(a.y));return cos(a.x)*cos(b.y)-cos(b.x)*cos(a.y);}
+// Eight figures, one for every two bars of the tune. Where the plate stands still, the points come to rest.
+vec2 note(float i){return i<1.?vec2(1.,2.):i<2.?vec2(1.,3.):i<3.?vec2(2.,3.):i<4.?vec2(1.,4.):i<5.?vec2(3.,4.):i<6.?vec2(2.,5.):i<7.?vec2(1.,5.):vec2(3.,5.);}
+vec2 still(vec2 q,vec2 n){vec2 g,s=vec2(0.);for(int k=0;k<3;k++){float v=tone2(q+s,n,g);s-=clamp(v/(dot(g,g)+.06),-.5,.5)*g;}return s;}
+Form choir(vec2 p){const float L=.0165;vec2 q=p*L,n=note(uTune.x),g,s=still(q,n);float k=smoothstep(0.,.42,uTune.z),hit=uTune.w;if(k<1.)s=mix(still(q,note(uTune.y)),s,k);
+ Form f;f.to=s/L;f.on=smoothstep(40.,8.,length(f.to))*(.80+.75*hit);/* a blow shakes the plate, and the lines tremble */f.to+=hit*3.2*vec2(sin(uT*61.+p.y),cos(uT*57.+p.x))+(1.-k)*k*26.*vec2(sin(p.y*.2),cos(p.x*.2));float v=tone2(q,n,g);f.lift=v*v*hit*7.;f.blade=0.;f.lean=vec2(0.);f.tint=vec3(.62,.54,.95)*(1.+.5*hit);return f;}
+// Burnt ground. It has cracked into plates, and deep in the cracks it still smoulders, here more, there less, as if something breathed on it. Where somebody treads, it wakes for a moment. Now and then an ember lets go and drifts off, low.
+Form herd(vec2 p,float t){vec2 g=p/92.,c=floor(g),a=vec2(0.),b=vec2(0.);float d1=9.,d2=9.;for(int i=0;i<9;i++){vec2 o=c+vec2(i%3-1,i/3-1),q=o+.5+.78*(vec2(h21(o+3.1),h21(o+8.7))-.5)-g;float d=dot(q,q);if(d<d1){d2=d1;b=a;d1=d;a=q;}else if(d<d2){d2=d;b=q;}}
+ vec2 w=b-a;float L=length(w)+.001;w/=L;float e=dot((a+b)*.5,w)*92.,low=texture(uWorn,clamp((p/uAt.z-uAt.xy)/uSize,.004,.996)).r,breath=.5+.5*sin(uNew.w*.55+vn(p*.006)*9.),hot=smoothstep(.35,.8,vn(p*.011+2.))*(.35+.65*breath),own=h21(floor(p/3.)+.5);
+ Form f;f.to=w*e+(vec2(h21(p+1.),h21(p+2.))-.5)*3.;f.on=smoothstep(11.,2.,e)*(.28+.75*hot+.7*min(1.,low*1.4)*own)*smoothstep(.2,1.8,t);f.blade=0.;f.lean=vec2(0.);f.lift=uBeat*6.*own;f.tint=mix(vec3(.34,.13,.09),vec3(1.,.42,.16),clamp(hot+low*.5,0.,1.));
+ if(own>.982&&t>1.5){float k=fract(uNew.w*(.16+.12*h21(p+9.))+h21(p+6.));f.to=vec2(sin(k*7.+own*99.)*9.+k*16.,-k*12.);f.lift=k*34.;f.on=1.1*sin(k*3.14159)*sin(k*3.14159);f.tint=vec3(1.,.48,.18);}return f;}
+Form maw(vec2 p,float t){float r=length(p)+.01,an=atan(p.y,p.x),shut=smoothstep(.4,2.8,t);float best=1e5,tip=0.,edge=0.;vec2 to=vec2(0.),o=p/r;float j0=floor((r-60.)/118.+.5);for(float j=max(0.,j0-1.);j<=j0+1.;j++){float R=70.+j*118.,n=floor(R*6.2831853/58.),turn=(mod(j,2.)<.5?1.:-1.)*(1.1*exp(-t*1.1))+j*1.7,s=(an+turn)/6.2831853*n,c=fract(s)-.5,own=h21(vec2(floor(s),j)),len=(62.+46.*own)*shut;
+  // A tooth stands in its ring and bends towards the middle. Some are broken, some are missing. They are made of points all through, brighter towards the tip.
+  float W=R*6.2831853/n,y=R-r,h=clamp(y/max(len,1.),0.,1.),x=c*W-(own-.5)*16.*h*h,half1=(1.-h*.95)*W*.34;if(own<.10||y<-5.||y>len+6.)continue;float d=max(abs(x)-half1,0.)+max(-y,0.)+max(y-len,0.);if(d<best){best=d;vec2 T=vec2(-o.y,o.x);to=T*(clamp(x,-half1,half1)-x);tip=h;edge=smoothstep(half1*.35,half1,abs(x));}}
+ Form f;f.to=to;f.on=smoothstep(7.,1.,best)*(.24+.95*tip+1.0*edge)*1.25;f.lift=min(1.,f.on)*(3.+13.*tip)*shut;f.blade=0.;f.lean=vec2(0.);f.tint=vec3(.80,.50,.34);return f;}
+Form none(){return Form(vec2(0.),0.,0.,0.,vec2(0.),vec3(1.));}
+
+Form theme(vec4 k,float T,vec2 p,vec2 hero){vec2 q=p-k.yz;float t=k.w;Form f=none();if(k.x<.5||t<=0.)return f;if(k.x<1.5)f=eyes(q,t,T,hero-k.yz);else if(k.x<2.5)f=choir(q);else if(k.x<3.5)f=herd(p,t);else f=maw(q,t);return f;}
+// What begins runs out over the field from where he stood, and what was there before gives way to it.
+Form become(vec2 p,vec2 hero){float s=uNew.w-length(p-uNew.yz)/230.,k=uNew.w<0.?0.:smoothstep(0.,1.3,s);vec4 n=uNew;n.w=max(0.,s);Form a=none(),b=none();if(k<1.)a=theme(uOld,uOld.w,p,hero);if(k>0.)b=theme(n,uNew.w,p,hero);return Form(mix(a.to,b.to,k),mix(a.on,b.on,k),mix(a.lift,b.lift,k),mix(a.blade,b.blade,k),mix(a.lean,b.lean,k),mix(a.tint,b.tint,k));}

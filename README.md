@@ -94,6 +94,10 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 
 `npm test` checks what matters when numbers change: every attack of the Saint can be dodged on every difficulty from 21 places in the room, reacting after 0.3 seconds; every bar has a way through, on Normal without a slide or dash; mashing the dash does not survive; and a simple test player can finish the run on Normal.
 
+**T in the Saint's hall** switches between the old picture and a test, the living air (`engine/renderer/Air.ts`): smoke that flows, and light from everything that shines, which travels through the smoke, round corners and back off the walls. It is off by default, changes nothing in the fight, and switches itself off on a machine that can't keep up. The grids have the same size on every screen. What burns there (his heart, a hot hand or skull, the fires) also lights the finished picture and throws shadows (`blaze.glsl`, `blazecast.glsl`), while the old light steps back.
+
+**Y in act 1** switches to another test, pieces instead of sparks (`engine/renderer/Bits.ts`): what is hit loses pixels of its own picture, and a creature that dies breaks into them. Off by default.
+
 ## The second zone
 
 The way there: when the Saint is dead, something outside closes round his hall. The hall breaks into slabs (`engine/renderer/shards.ts`: any picture can be broken like this, with `Frame.shards`) and the hero is thrown out into the second zone without a cut: `game/bosses/Fist.ts`, then `game/colossus/Cast.ts`. `tests/pages/way-out.html` plays it by hand. Every zone ends with a scene of its own after its boss.
@@ -121,7 +125,9 @@ He carries two at most and starts with the rifle alone. Enemies on the road some
 - The rifle is a machine gun: many small shots, all of them where he aims, good everywhere. The scattergun fires a cone that reaches across the picture, wide when he aims close by and narrow when he aims far away: for swarms, weak against bosses. The flamethrower is the strongest and reaches the least. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
 - A nuke clears the small enemies on the screen and takes 15 % of a boss phase, but never ends one. He has one at the start and carries three at most.
 - **Every number is in `game/weapons.ts`.** `game/Arsenal.ts` is what he carries, what lies around and the bomb; each zone owns one and tells it what a blast or a nuke hits there. `game/player/shots.ts` draws it all, `engine/shaders/passes/nuke.glsl` is the ring, `game/ui/arms.ts` the corner of the picture.
-- Bosses are timed for one rifle, which does 9 a second. If its rate changes, its `power` has to change with it. Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.
+- A weapon's `power` only compares it with the others. `MIGHT` multiplies every shot and burst: three times on the road, twice in a boss fight, so a rifle does 27 a second to what walks the road and 18 to a boss. Bosses are timed for one rifle; if its rate changes, its `power` has to change with it.
+- Most of what walks the road dies in two to four rifle shots. Now and then comes one that takes two or three seconds of nothing else, and there is a reason to go for it first: the matron (act 1) keeps bearing husks that die with her, the glutton (act 2) drags what stands near into its death if it is killed with its mouth open, and a ram's death (act 3) clears the field round it. Where they can be hurt they are brown, raw flesh, like the bosses. `tests/tanks.test.ts` holds the numbers.
+- Shots carry their own `power` and `wide`; a rule that takes a shot's damage asks `harm(h, shot)` in `game/combat.ts`.
 - In admin mode either hand can be given any weapon, and nukes can be endless.
 
 ## Admin mode
@@ -166,9 +172,9 @@ It covers the host element, frees its graphics memory when it ends, and never bl
 | `assets/carvings` | Finished sculptures, made by `tools/bake` |
 | `tools/visual-laboratory` | The laboratory: `state.ts` (values, undo, mutate, text), `presets.ts`, `main.ts` (page) |
 | `engine/audio` | The sound system: buses, voices, places, music that changes on a bar line |
-| `game/audio` | Which sounds and tracks exist, and their rules. `tracks.json` is written by the render |
+| `game/audio` | Which sounds and tracks exist, and their rules. `tracks.json` is the music's timing, written by `combat.py` |
 | `assets/audio` | Finished music and sounds, made by `tools/audio` |
-| `tools/audio` | The synthesiser, the scores and the sound recipes. Development only, never shipped |
+| `tools/audio` | The synthesiser, the sound recipes and the tool that prepares the music. Development only, never shipped |
 | `tools/listening-room` | The page `/sound.html`: every track and sound on a button |
 | `tests` | Automatic tests, and test pages for the browser |
 
@@ -184,11 +190,16 @@ Creatures and architecture are 3D shapes carved once, in development, into norma
 
 ## Sound
 
-All music and effects are original and made by code in `tools/audio`: oscillators, ladder filters, drums and effects written from scratch, in plain TypeScript. For now one tune, "Two Gates" in `gates.ts`, plays through the whole game: at 100 beats a minute in the third zone, 108 on the road (`zone.ts`) and 114 for the bosses (`boss.ts`). Those speeds are also the clock of the lungs and of every boss attack, so a new track either keeps its speed or changes the fights. To swap a track, replace that file (or its mp3 and its entry in `tracks.json`). Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A boss track may have the sections `intro` and `phase1` to `phase3`, which follow the fight.
+Nearly all effects are original and made by code in `tools/audio`: oscillators, ladder filters and effects written from scratch, in plain TypeScript.
+
+The music is one song, "Combat Ready", which the user made with Suno. It was made on Suno's free plan, so it may only be used while the game earns nothing: replace it before any sale or advertising. `tools/audio/combat.py` turns its ten parts (not in the repository, 250 MB) into three layers, `bass`, `drums` and `tune`, which the game plays on top of each other. On the empty road there is only bass and a little tune, the drums come in on the beat when there is something to fight, and bosses and act 3 get everything (`MIX` in `GameAudio.ts`).
+
+The same files play at three speeds: 108 beats a minute on the road, 114 for the bosses, where they have their own pitch, and 100 in act 3, a little deeper. Those speeds (`bpm` in `tracks.json`) are also the clock of the lungs and of every boss attack, so a new song either keeps them or changes the fights. Tracks with the same name are the same tune: the game goes from one to the other at a bar line, without starting over. A track may have a section for each boss phase after its intro; `phase` goes there.
 
 ```
-npm run audio              # makes everything again, about two minutes, needs Node 22.18 and ffmpeg
-npm run audio -- zone      # only what you name: zone, boss, gates, ambience, sounds, or one sound such as shot
+npm run audio              # makes every effect again, needs Node 22.18 and ffmpeg
+npm run audio -- shot      # only what you name: ambience, sounds, or one sound such as shot
+python3 tools/audio/combat.py <folder>   # the music, from its parts
 ```
 
 `/sound.html` is the listening room. Its fight button plays shots, hits and attacks over the music, to judge the balance.
@@ -203,12 +214,15 @@ audio.play('shot', x);           // the names are in game/audio/GameAudio.ts
 audio.music('zone');             // or 'boss', or null for silence
 audio.rest();                    // a silence; the music runs on underneath until the next audio.music
 audio.phase(1);                  // boss phase 0, 1 or 2, for a track that has a section for each
-audio.gaze(1);                   // third zone, every drawn frame: 1 while he looks at something, 0 when not
+audio.heat(true);                // every drawn frame: is there something to fight? Brings in the drums on the road
+audio.gaze(1);                   // act 3, every drawn frame: 1 for sharp music, 0 for blurred
 ```
 
-- The third zone's track, `gates.ts`, exists twice, bar for bar the same: sharp, and blurred as if nobody were looking. The engine plays both and fades between them with `gaze`.
+- In act 3 the song sounds as if through a wall until the fight begins: a filter that `gaze` opens.
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
-- Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts` and every instrument one in its track, measured in LUFS.
+- Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts`, measured in LUFS, and the music is set to -13.4 LUFS.
+- Monsters are made `smooth` (`sounds.ts`): the same recipes with their noise left in, but the bass can't tear the noise, and `calm` takes out the fastest flutter. His own steps and guns, the nuke, the places and the menus are listed in `AS_THEY_WERE` and keep their grit. Never swap the noise in a crack for short clean tones: it turns into water.
+- The small monster's death and act 3's cattle are real CC0 recordings, slowed down (`recorded.ts`; origins in `recordings/SOURCES.md`).
 - What lands harder than -16 is eased when it is made (`ease` in `sounds.ts`): a third of the excess comes off, half its edge above 1500 Hz, and most of what lies under 50 Hz. What repeats fast is `lean`: nothing under about 60 Hz. The nuke is marked `keep` and stays as made.
 - Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.

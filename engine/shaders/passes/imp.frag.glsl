@@ -1,6 +1,6 @@
 // kind 0 gnaw, 1 stilt, 2 ram, 3 bolt, 4 a point of light, 5 shadow, 6 a great eye, 7 knot. Pale bone, black flesh, and rose only where and when it can hurt.
 // B.z: how settled it is. 1 is a body; below that it is still points of the field.
-in vec2 p;flat in vec4 A,B,C;out vec4 o;uniform vec3 uRose;uniform float uT,uCell;uniform vec2 uGrid,uRes;/* his grid: cells across and up, for the whole picture. One point for each of them, or they look finer than he is. */const float CRISP=.4;/* how far an edge is whole cells */
+in vec2 p;flat in vec4 A,B,C;out vec4 o;uniform sampler2D uHerd,uDots;uniform vec3 uRose;uniform float uT,uCell;uniform vec2 uGrid,uRes;/* his grid: cells across and up, for the whole picture. One point for each of them, or they look finer than he is. */const float CRISP=.4;/* how far an edge is whole cells */
 float ell(vec2 q,vec2 r){return (length(q/r)-1.)*min(r.x,r.y);}
 float bone(vec2 q,vec2 a,vec2 b,float r,float s){vec2 d=b-a;float h=clamp(dot(q-a,d)/dot(d,d),0.,1.);return length(q-a-d*h)-mix(r,s,h);}
 vec3 col;float cov;float px;
@@ -15,9 +15,33 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  if(k==6){vec2 w=q;float d=length(w),e=B.x;vec2 q=vec2(w.x,w.y/max(.08,e));float lid=length(q)-2.2;vec3 c=uRose*(exp(-d*d*.35)*1.6+exp(-d*1.1)*.35)*e;c+=vec3(1.,.8,.85)*smoothstep(.3,-.6,lid)*1.2*e;c*=1.-.92*smoothstep(.55,.35,abs(w.x)*1.6)*smoothstep(.2,-.4,lid);o=vec4(c*smoothstep(5.,3.5,d),0.);return;}
  if(k==4){float d=length(q*vec2(.55,1.6));o=vec4(mix(vec3(.9,.92,1.),uRose,hot)*smoothstep(1.5,.2,d)*B.x,0.);return;}
  if(k==3){float d=ell(q,vec2(7.,2.9)),e=ell(q-vec2(2.,0.),vec2(3.6,1.5));vec3 c=uRose*exp(-max(d,0.)*.6)*.5;c=mix(c,uRose*1.9,clamp(.5-d/px,0.,1.));c=mix(c,vec3(1.,.9,.93)*1.6,clamp(.5-e/px,0.,1.));float s=clamp(.5-d/px,0.,1.);o=vec4(c*smoothstep(7.,3.5,abs(q.y))*smoothstep(11.,7.,abs(q.x)),s);return;}
- float tall=k==0?22.:k==1?42.:k==2?30.:44.,loose=1.-rise;
+ if(k>=9){// What the field makes of itself. A body nobody can see, and the field's own points hung on it. B: where it is in its drift, how far it strikes, how much of it is there, light of a hit. C: which way it looks, how hot, how far it has fallen apart.
+  bool few=k==9||k==13;float Z=k==14?84.:few?56.:104.,g=px*(k==14?1.:k==9?1.3:k==10?1.5:few?2.35:2.7),high=k==14?42.:k==9?30.:k==10?78.:few?38.:72.,n=B.y<=0.?floor(fract(run)*8.):B.y<.999?8.+floor(B.y*4.):12.+mod(floor(run*8.),4.);vec2 P=p,c=floor(vec2(P.x/g+.5*mod(floor(P.y/g),2.),P.y/g));vec2 mid=vec2((c.x+.5-.5*mod(c.y,2.))*g,(c.y+.5)*g);
+  float h=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453),hc=fract(sin(c.x*91.7)*43758.5453),fall=C.z*C.z*high*(.7+1.1*hc),front=rise*1.35-.18*h;
+  #define AT(v) ((vec2(mod(n,4.)+float((k-9)&1)*4.,floor(n*.25)+float((k-9)>>1)*4.)+vec2(((v).x*C.x+Z*.5)/Z,1.-((v).y+Z*.13)/Z))*vec2(.125,1./12.))
+  #define IN(v) (abs((v).x)<Z*.49&&(v).y>-Z*.12&&(v).y<Z*.86)
+  vec2 m=mid+vec2(0.,fall),b=P;vec4 t=IN(m)?textureLod(uDots,AT(m),0.):vec4(0.),s0=IN(b)?textureLod(uDots,AT(b),0.):vec4(0.);float up=clamp(mid.y/high,0.,1.),there=step(up,front),part=floor(t.g*4.+.5),l=t.r,d=length(P-mid)/px;
+  float solid=step(.5,s0.a)*smoothstep(0.,.12,front-clamp(P.y/high,0.,1.))*(1.-smoothstep(0.,.25,C.z));// Towards the ground there is less and less of it, until it is the field again.
+  float hem=smoothstep(-.05,.5,up+.22*h);if(k==12)hem=max(hem,.75);if(k==9)hem=1.;if(k==10)hem=smoothstep(-.28,.30,up+.25*(h-.5)+.05*sin(uT*3.+mid.x*.3));vec3 c0=vec3(.0035,.0035,.006),pc=vec3(.60,.66,.88)*(.04+1.5*l*l*l)*mix(.35,1.,hem)*(k==12?.55+.25*sin(mid.x*.55+mid.y*.3)*sin(mid.y*.8):1.);float R=mix(.34,1.02,smoothstep(.1,.8,l)),lit=step(.5,t.a)*there*step(h*.8,hem);solid*=smoothstep(.0,.5,clamp(P.y/high,0.,1.)+(k==12||k==9?.5:0.))*(k==10?.55:1.);
+  if(part==2.&&k==12)lit=0.;if(part==2.&&k==10){pc=mix(vec3(.50,.42,.95),vec3(1.,.93,1.),l*fract(h*7.+uT*1.7))*1.15;}else if(part==2.&&k<12){pc=uRose*1.7;lit*=step(.02,hot)*step(h,hot*.9);R=.8;}if(part==3.){pc=mix(pc*1.3+.05,uRose*2.2,hot);R=.95;}if(part==4.){pc=vec3(.80,.95,1.)*(1.5+.9*sin(run*37.7))*(k==10?.16+1.25*C.w:1.);R=1.05;/* C.w: how open the light in its chest lies */}
+  if(k==10&&part==1.){float w=fract(sin(dot(c+vec2(0.,-floor(uT*5.+h*.3)),vec2(39.34,11.13)))*24634.63);// The field's points go on drifting up inside it.
+   pc+=vec3(.55,.62,.9)*smoothstep(.955,.99,w)*.9;R=max(R,.8*step(.96,w));}
+  if(k==9&&part!=3.)pc*=C.w*mix(.22,1.15,smoothstep(.05,.75,up));
+  if(k==14){// The hunter: black as glass. The field's points run along its nerves, and rose is what it opens. Four looks at every cell, or the thin light along its edges breaks into crumbs.
+   float sum=0.,on=0.;for(int i=0;i<4;i++){vec2 e=m+(vec2(float(i&1),float(i>>1))-.5)*g*.55;vec4 u=IN(e)?textureLod(uDots,AT(e),0.):vec4(0.);if(u.a>.5){sum+=u.r;on+=1.;if(t.a<.5)t=u;}}l=sum/max(on,1.);t.a=step(1.5,on);part=floor(t.g*4.+.5);
+   solid=t.a*step(h*.25,front)*(1.-smoothstep(0.,.25,C.z));c0=vec3(.0030,.0016,.0016);R=1.1;lit=step(.5,t.a)*there;
+   // Its light is the mouth's own: dried blood in the dark of it, rust along the edge that looks up. Only the edge is clear, the rest is nearly nothing.
+   vec3 blood=vec3(.052,.011,.010),rust=vec3(.52,.225,.135);float own=.82+.36*fract(C.w*7.3);vec2 over=m+vec2(-.3*C.x,1.)*g;float edge=1.-step(.5,textureLod(uDots,AT(over),0.).a);
+   pc=blood*(.06+.9*floor(pow(l,1.6)*6.+.5)/6.)+rust*.42*smoothstep(.74,1.,l);if(part==1.)pc=max(pc,rust*edge*(.30+.55*l))*own*(1.+.9*smoothstep(.72,.96,fract(t.b*2.2-run*1.5)));
+   // Before it goes, the edge turns to the colour of what will hurt; then the blade and the wound have it alone. Afterwards the wound still glimmers, and that is where to shoot.
+   float wound=max(hot,.34*step(.5,B.y));if(part==1.&&B.y<.5)pc=mix(pc,uRose*1.25*(edge*.8+l*.35),hot*.8);if(part==3.)pc=mix(pc*.9+rust*.12,uRose*(1.1+1.3*l),hot);if(part==4.)pc=mix(uRose*2.4,vec3(1.,.72,.78)*2.2,step(.62,fract(h*5.+uT*3.))*hot)*wound;
+  }
+  // What is still on its way climbs out of the ground towards its place.
+  if(there<.5&&rise>.01&&C.z<.01){float w=fract(sin(dot(vec2(c.x,c.y-floor(uT*22.)),vec2(39.34,11.13)))*24634.63);lit=step(.80,w)*step(.5,t.a)*step(up,front+.5);pc=vec3(.55,.58,.72)*.35;R=.6;}
+  pc+=(k==14?vec3(1.,.52,.34)*(.10+.9*l):vec3(.8,.9,1.))*B.w*.8*step(.5,t.a);float a=lit*clamp(R+.5-d,0.,1.)*(1.-.6*C.z);o=vec4(c0*solid*.93*(1.-a)+pc*a,max(solid*.93,a));if(o.a<.01)discard;return;}
+ float tall=k==0?22.:k==1?42.:k==2?30.:k==8?60.:44.,loose=1.-rise;
  // Not settled yet: it is put together out of points of the field. They climb from the ground up, grow, and close into a body; coming apart goes the other way.
- float grain=k==2||k==7?3.1:2.5,dots=1.;if(loose>.01){vec2 P=q,cell=floor(P/grain);float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),up=clamp(P.y/tall,0.,1.),here=smoothstep(0.,.22,rise*1.30-up*.72-h*.30);vec2 mid=(cell+.5)*grain;mid.y-=(1.-here)*3.;
+ float grain=k==2||k>=7?3.1:2.5,dots=1.;if(loose>.01){vec2 P=q,cell=floor(P/grain);float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),up=clamp(P.y/tall,0.,1.),here=smoothstep(0.,.22,rise*1.30-up*.72-h*.30);vec2 mid=(cell+.5)*grain;mid.y-=(1.-here)*3.;
   float R=grain*mix(.20,.80,smoothstep(.35,1.,rise))*here,d=length(P-mid);dots=whole(d-R)*here;dots=mix(dots,1.,smoothstep(.16,.0,loose));if(loose>.34)q=(cell+.5)*grain;}
  float s=abs(q.x),sg=q.x<0.?-1.:1.;vec3 dark=vec3(.034,.014,.020);
  if(k==0){float up=C.z,st=sin(run*6.283+(sg>0.?0.:3.14159)),bob=abs(cos(run*6.283))*1.3;q.y/=1.-.26*act*(1.-up);q.y-=bob*.4;s=abs(q.x);vec2 z=vec2(s,q.y);
@@ -33,16 +57,23 @@ void main(){int k=int(A.w+.5);col=vec3(0);cov=0.;px=max(uCell/A.z,.05);
  else if(k==1){float sw=sin(run*6.283)*1.6;for(int i=0;i<3;i++){float f=float(i)-1.;vec2 kn=vec2(f*8.5+sw*(f==0.?-1.:1.),17.),ft=vec2(f*7.+sw*(.6+f),0.);body(bone(q,vec2(f*1.5,25.),kn,1.35,1.),pale(.40));body(bone(q,kn,ft,1.,.4),pale(.5));}
   body(ell(q-vec2(0.,26.),vec2(4.2,4.6)),dark*1.4);vec2 m=q-vec2(0.,34.-act*1.);float ms=abs(m.x);body(bone(vec2(ms,m.y),vec2(2.4,5.),vec2(7.4,13.5),1.2,.15),pale(.5));body(max(ell(m,vec2(4.7+act*1.6,8.8)),-m.y-6.5+ms*.8),pale(.58+.04*m.y-.05*m.x));lay(ell(m+vec2(0.,1.2),vec2(.9+act*3.1,5.2)),mix(vec3(.006),uRose*1.5,hot));lay(max(abs(m.y-4.4-.7*(ms-2.4-act))-.55,abs(ms-2.4-act)-1.1),vec3(.004));
   for(int i=0;i<3;i++){float y=2.4-2.6*float(i);lay(bone(vec2(ms,m.y),vec2(1.+act*3.,y),vec2(.4+act*1.6,y-.5),.55,.15),pale(.9));}}
- else if(k==2){float low=act*2.5,gal=abs(sin(run*6.283))*2.;vec2 c=q-vec2(0.,gal*.6);s=abs(c.x);body(ell(c-vec2(0.,17.-low*.4),vec2(17.,12.)),dark*1.25);for(int i=0;i<3;i++){float f=float(i);lay(bone(vec2(s,c.y),vec2(2.+f*5.,27.-f*2.6),vec2(3.6+f*5.6,33.-f*4.),1.,.2),pale(.45));}
+ else if(k==2){float low=act*2.5,gal=abs(sin(run*6.283))*2.;vec2 c=q-vec2(0.,gal*.6);s=abs(c.x);body(ell(c-vec2(0.,17.-low*.4),vec2(17.,12.)),dark*1.25);
+  // Its back is raw, brown and knotted between the spines, and when it has charged it bursts wide open: aim there.
+  {float w=C.w;vec2 e=c-vec2(0.,22.+w*1.5-low*.4);float f=ell(e,vec2(6.5+w*6.5,4.6+w*3.2)),kn=abs(sin(e.x*.62+1.5*sin(e.y*.55+.7)))*.6+.4*abs(sin(e.y*.8-e.x*.35));kn=floor(kn*4.+.5)/4.;body(f,mix(vec3(.022,.008,.006),vec3(.20,.082,.042),kn)*(.8+.35*w));}
+  for(int i=0;i<3;i++){float f=float(i);lay(bone(vec2(s,c.y),vec2(2.+f*5.,27.-f*2.6),vec2(3.6+f*5.6,33.-f*4.),1.,.2),pale(.45));}
   for(int i=0;i<2;i++){float f=float(i);vec2 h=vec2(9.5+f*4.,-.0+max(0.,sin(run*6.283+f*2.6+sg))*3.);body(bone(vec2(s,q.y),vec2(10.+f*3.,10.),h,2.6,1.7),dark*2.);}
   vec2 m=c-vec2(0.,11.-low);float ms=abs(m.x);vec2 b=vec2(ms,m.y);body(bone(b,vec2(7.,6.4),vec2(17.5,9.6),3.1,2.5),pale(.46));body(bone(b,vec2(17.5,9.6),vec2(22.,-.5),2.5,1.6),pale(.54));body(bone(b,vec2(22.,-.5),vec2(16.5,-9.5),1.6,.2),pale(.68));for(int i=0;i<4;i++){float f=float(i);lay(bone(b,vec2(9.5+f*2.6,3.8+f*.9),vec2(8.8+f*2.7,9.4+f*.8),.35,.3),vec3(.05));}body(max(max(m.y-8.4-.12*ms,-m.y-10.),ms*.9-4.6-.42*(m.y+4.)),pale(.60+.035*m.y-.02*m.x));
   lay(max(abs(m.y-2.6-.55*(ms-4.6))-1.5,abs(ms-4.7)-2.7),vec3(.003));lay(max(abs(m.y-2.6-.55*(ms-4.6))-.6,abs(ms-4.4)-1.5),mix(vec3(.3,.31,.35),uRose*2.5,hot));lay(ell(vec2(ms-1.7,m.y+5.6),vec2(1.,1.5)),mix(vec3(.01),uRose,hot));
   float cr=abs(m.x+sin(m.y*1.3)*.8)-.35;lay(max(max(cr,-(m.y-2.)),m.y-8.),vec3(.05));}
+ else if(k==8){// One of the herd, from finished poses (tools/herd). C.x: which way it looks. C.z: the blade, -1 over its head, 1 in the ground. C.w: it leads them.
+  float w=C.z,n=w<-.02?(C.y>.999&&w>-.6?12.:8.+floor(min(.999,-w)*4.)):w>.7?14.:C.y>.999?13.:w>.35?14.:w>.05?15.:floor(fract(run)*8.);vec2 at=vec2((q.x*C.x+50.)*.01,1.-(q.y+14.)*.01);
+  if(at.x>.004&&at.x<.996&&at.y>.004&&at.y<.996){vec2 uv=(vec2(mod(n,4.),floor(n*.25))+at)*.125;uv.x+=.5*step(.5,C.w);float lod=clamp(log2(px/.39)-.7,0.,2.);vec4 t=textureLod(uHerd,uv,lod);float m=textureLod(uHerd,uv+vec2(0.,.5),lod).r;
+   col=t.rgb/max(t.a,.01)*mix(.85,1.,fract(A.w*7.3));col=col*1.45+vec3(.010,.009,.011);{/* A few clear steps of light, as on him, not a smooth photograph. */float L=sqrt(max(.0004,dot(col,vec3(.3,.59,.11)))),S=(floor(L*7.)+.55)/7.;S=L<.07?L:S;col*=S*S/(L*L);}col=mix(col,uRose*2.1,smoothstep(.15,.6,m)*hot);cov=mix(smoothstep(.25,.75,t.a),step(.5,t.a),CRISP);}}
  else{
   // A crown of long ribs bent round a light that never holds still. The more it is hurt the wider they stand apart.
   float open=act*3.5;for(int i=0;i<4;i++){float f=float(i),w=sin(run*6.283+f*1.7)*.7;vec2 a=vec2(3.+f*3.4,0.),b=vec2(9.+f*4.4+open+w,13.-f*2.2),c=vec2(6.4+f*3.6+open*1.4+w,29.-f*5.);vec2 z=vec2(s,q.y);float back=f*.05;body(bone(z,a,b,2.3-f*.2,1.8-f*.2),pale(.34+back));body(bone(z,b,c,1.8-f*.2,1.2-f*.1),pale(.50+back));body(bone(z,c,c+vec2(-4.4+f*.5,8.-f),1.2-f*.1,.15),pale(.72));}
   vec2 m=q-vec2(0.,14.);float d=length(m*vec2(1.,.8)),ring=.5+.5*cos(d*2.1+run*37.7);lay(d-6.4-act*1.5,vec3(.004));vec3 light=vec3(.72,.86,1.)*(ring*1.25*exp(-d*.16)+1.5*exp(-d*d*.16));lay(d-5.4-act*1.5,light);lay(ell(m,vec2(1.05+.35*sin(run*12.566),6.4)),vec3(.004,.0,.002));
  }
- float hs=fract(sin(dot(floor(q*1.4),vec2(12.9898,78.233)))*43758.5453);if(max(col.r-col.g,0.)<.12&&(k!=7||length(q-vec2(0.,14.))>7.5))col*=(.80+.28*hs)*mix(.5,1.,smoothstep(0.,tall*.6,q.y));
- col=mix(col,vec3(.95,.97,1.),B.w*.5*step(.02,cov));if(cov<.01)discard;
+ float hs=fract(sin(dot(floor(q*1.4),vec2(12.9898,78.233)))*43758.5453);if(k!=8&&max(col.r-col.g,0.)<.12&&(k!=7||length(q-vec2(0.,14.))>7.5))col*=(.80+.28*hs)*mix(.5,1.,smoothstep(0.,tall*.6,q.y));
+ if(k==8)col*=1.+1.5*B.w;else col=mix(col,vec3(.95,.97,1.),B.w*.5*step(.02,cov));if(cov<.01)discard;
  if(loose>.01){float l=dot(col,vec3(.3,.6,.1)),w=smoothstep(.05,.45,loose);col=mix(col,vec3(.62,.65,.72)*(.16+.75*l),w);cov*=dots;o=vec4(col*cov,cov*mix(1.,.55,w));}else o=vec4(col*cov,cov);}
