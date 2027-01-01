@@ -118,6 +118,15 @@ Choose "The shaft" under WIP on the start screen. It is a trial of a way to play
 - The rules are in `game/flight/Flight.ts` and know nothing of pictures; `draw.ts` shows them and `Ride.ts` is the zone. `tools/flight` carves the shapes: `npm run flight`, or `npm run flight -- bike`.
 - `tests/flyer.ts` is a test player. `tests/flight.test.ts` holds it to this: every stretch can be flown, and none without the button. `/tests/pages/flight.html?leg=1` plays by hand with `go(3, 'bot')` and `draw()`.
 
+## The chosen, a first look at act 4
+
+Choose "The chosen" under WIP on the start screen. Something in another world has picked him for its game, and runs the same short level over and over. Sounds and music are borrowed for now.
+
+- **The number at the top is what holds him.** Coins, kills and the post at the end all make it larger. Shots at it make it smaller, and what falls off it pays it back if he touches it. The first two times it flees and can't be emptied. The third time it fights, and can. At nothing the level falls apart, and there is a way out.
+- **Three times through,** each more rotten (`rot` 0 to 1): the same bricks, hills and clouds turn into what they were all along. Creatures learn something new each time. Where he died, he gets up again on a cord.
+- The rules are in `game/chosen/`: `level.ts` is the map, `Strung.ts` and `Reach.ts` the creatures, `Chosen.ts` the zone, and `draw.ts` shows them. `engine/renderer/Picked.ts` draws the tiles, each of which works out its own relief in `thing.frag.glsl`; `pickedover.glsl` is the eyelid and the broken glass, `outside.glsl` the last scene.
+- `tests/picked.ts` is a test player and `tests/chosen.test.ts` what it is held to. `/tests/pages/chosen.html?run=2` plays by hand with `go(3, { right: true })`, `at(1300)` and `draw()`; `start(2, { scene: 'out' })` begins at the end.
+
 ## Weapons
 
 He carries two at most and starts with the rifle alone. Enemies on the road sometimes leave another, and one waits before each boss. An empty hand takes a weapon by itself; with both hands full nothing changes until R is pressed. Dying takes everything but the rifle.
