@@ -20,7 +20,7 @@ const VOICES: [string, number][] = [['zombie5', 0.62], ['zombie3', 0.58], ['roar
 export const creature = (sec: number, pitch: number, seed: number, level: (t: number) => number): Mono => {
   const b = mono(sec); let t = 0;
   for (let k = seed; t < sec; k++) { const [name, rate] = VOICES[k % VOICES.length], one = tape(name, rate * max(0.72, min(1.35, (pitch / 48) ** 0.4)), 0, sec - t + 0.1, t ? 0.25 : 0.02, 0.35); layer(b, one, 1, t); t += max(0.3, one.length / SR - 0.4); }
-  for (let i = 0; i < b.length; i++) b[i] *= level(i / SR); return hp(lp(b, 1800), 62);
+  for (let i = 0; i < b.length; i++) b[i] *= level(i / SR); return hp(hp(lp(b, 1800), 85), 85);
 };
 /** Small bodies: a heavy punch and a dying voice. */
 const die = (v: number) => room(lp(all(1, [tape(`impactPunch_heavy_${v}`, 0.8, 0, 0.6, 0.002, 0.3), 1], [tape(['zombie5', 'zombie3', 'zombie5'][v], [0.62, 0.58, 0.52][v], 0, 0.85, 0.03, 0.45), 0.42, 0.03]), 1900), 0.25, 1, 0.4, 1000);
