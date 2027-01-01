@@ -2,6 +2,8 @@
 // The powers below are the weapons against each other. MIGHT makes all of them stronger: twelve rifle shots a second of three quarters are 9, and so 27 a second on what walks the road and 18 on a boss.
 /** What every shot and every burst is multiplied by: on the road, where things have to die, and in a boss fight. The user's own numbers. */
 export const MIGHT = { mobs: 3, bosses: 2 };
+/** What is left of a shot's power when he rolls with a weapon in each hand. They cover everything round him and aim at nothing, so whoever stands and aims does more. */
+export const ROLL = 0.7;
 export type Gun = 'rifle' | 'fan' | 'flame' | 'missile' | 'seeker';
 /** What a hand can hold. gap: seconds between shots. power: what one shot does. */
 export interface Weapon {
@@ -129,6 +131,8 @@ export interface Shot {
   power?: number;
   /** how far beside a target it still counts */
   wide?: number;
+  /** Fired from the roll: it goes its own way, not to the pointer. */
+  stray?: boolean;
   /** how much it turned in this step, radians */
   turned?: number;
   /** what it is after */

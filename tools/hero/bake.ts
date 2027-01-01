@@ -77,7 +77,7 @@ async function run() {
         put(1, [trim(c.col[s * 4], 4), trim(c.col[s * 4 + 1], 4), trim(c.col[s * 4 + 2], 4)]);
         put(2, [trim(c.col[s * 4 + 3], 8), trim(c.mis[s * 2], 6), trim(c.mis[s * 2 + 1], 6)]);
       }
-    return [b.u, b.v, b.w, b.h, c.x + b.a * TEXEL, c.y + b.b * TEXEL, ...c.hip, ...c.muzzle].map(n => +n.toFixed(2));
+    return [b.u, b.v, b.w, b.h, c.x + b.a * TEXEL, c.y + b.b * TEXEL, ...c.hip, ...c.muzzle, ...(c.other ?? [])].map(n => +n.toFixed(2));
   });
   const cv = new OffscreenCanvas(WIDTH * 3, H);
   cv.getContext('2d')!.putImageData(img, 0, 0);
