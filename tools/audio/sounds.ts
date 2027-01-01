@@ -417,7 +417,7 @@ export const SOUNDS: Record<string, Sound> = {
    *  Most of it lies between 300 and 1700 Hz: lower down the song's bass swallows it, higher up it would hurt. */
   shot: {
     takes: 5,
-    level: -20.5,
+    level: -18.7,
     lean: true,
     make: v => {
       const k = (v * 2) % 5,
@@ -4122,7 +4122,7 @@ export const SOUNDS: Record<string, Sound> = {
   /** Nine at once: a flat, dull burst with bone splinters flying off it. */
   scatter: {
     takes: 2,
-    level: -16.5,
+    level: -16,
     soft: 0.25,
     make: v =>
       lowpass(

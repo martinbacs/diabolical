@@ -32,7 +32,7 @@ export interface Weapon {
 }
 export const WEAPONS: Record<Gun, Weapon> = {
   /** A machine gun: small shots, close together, all of them where he aims. Good everywhere, best nowhere but in precision. 9 a second. */
-  rifle: { id: 'rifle', name: 'Rifle', gap: 5 / 60, speed: 400, power: 0.75, sound: 'shot', hush: 0.75 },
+  rifle: { id: 'rifle', name: 'Rifle', gap: 5 / 60, speed: 400, power: 0.75, sound: 'shot', hush: 0.6 },
   /** A cone that reaches across the picture, wide when he aims close by and narrow when he aims far away. Each shot does little, so it is for many weak things at once. Of what stands alone most of it goes past, and a boss is too big to mind splinters. */
   fan: {
     id: 'fan',
@@ -45,7 +45,7 @@ export const WEAPONS: Record<Gun, Weapon> = {
     tight: [0.07, 0.45],
     boss: 0.36,
     sound: 'scatter',
-    hush: 0.8,
+    hush: 0.7,
   },
   /** Brutal, and only close by: 12 a second within 105. */
   flame: {
