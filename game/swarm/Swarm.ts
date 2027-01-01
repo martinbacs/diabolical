@@ -217,6 +217,8 @@ export class Swarm implements World {
   private motes: Mote[] = [];
   /** What moves the field and is over in a moment. Only for the eye. */
   private stirs: (Stir & { t: number })[] = [];
+  /** Not before then does a falling body stop the picture again. */
+  private thud = 0;
   /** The hole he fell into, and for how long. */
   private fell: { s: Spire; t: number } | null = null;
   /** Seconds he has stood in its mouth. */
@@ -1139,6 +1141,11 @@ export class Swarm implements World {
       burst(2);
       /* They die by the hundred: one of them shakes neither the field nor the picture. */ if (this.horde.chain === 14)
         this.halt.hold(3);
+    }
+    /* A heavy one that falls stops everything for a blink, so that the hand feels it. Seldom enough that he never stutters. */
+    if ((k === 'cowDie' || k === 'hunterDie') && this.time > this.thud) {
+      this.thud = this.time + 0.5;
+      this.halt.hold(2);
     }
     if (k === 'ramDie') {
       burst(46, 190);

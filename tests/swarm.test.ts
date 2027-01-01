@@ -900,3 +900,35 @@ it('the nuke burns the eye, it blinks once more, and she breaks out of it: where
   old.step(1 / 60, {}, 192);
   expect(old.spider!.birth).toBe(null);
 });
+it('a shot that kills throws the body into those behind it, flies on with what is left, and leaves those before it alone', () => {
+  const h = new Horde('normal', 1);
+  h.clock = -99;
+  const up = (kind: 'shade' | 'cow', x: number, z: number) => {
+    const f = h.add(kind, x, z);
+    f.state = 'up';
+    return f;
+  };
+  const first = up('shade', 60, 0),
+    behind = up('cow', 84, 4),
+    before = up('cow', 30, 30),
+    shot = { x: 56, y: 0, vx: 400, vy: 0, power: 2.25, dead: false } as any;
+  h.step(DT, him({ shots: [shot] }), true);
+  expect(first.hp).toBeLessThanOrEqual(0);
+  expect(first.blow![0]).toBeGreaterThan(100);
+  expect(shot.dead).toBe(false);
+  expect(shot.power).toBeCloseTo(2.25 - KINDS.shade.hp);
+  expect(behind.vx).toBeGreaterThan(40);
+  expect(behind.act).toBe('rest');
+  expect(before.act).toBe('walk');
+  expect(before.vx).toBeLessThan(20);
+});
+it('every part is crowded within seconds, and one rifle is enough for what it sends', () => {
+  const rifle = 2.25;
+  expect(Math.ceil(KINDS.shade.hp / rifle)).toBe(1);
+  expect(Math.ceil(KINDS.cow.hp / rifle)).toBe(2);
+  expect(Math.ceil(KINDS.hunter.hp / rifle)).toBe(4);
+  for (const q of PARTS) {
+    const soon = q.waves.filter(w => w.at < 8).reduce((n, w) => n + w.n, 0);
+    expect(soon, q.name).toBeGreaterThanOrEqual(q.small === 'hunter' ? 12 : 30);
+  }
+});
