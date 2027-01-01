@@ -29,20 +29,33 @@ float shape(vec2 p, float px, float T) {
     // a drop in flight: a torn clod with a short blunt back, and crumbs that have come off it. Never a round head on a thread
     vec2 d = rot(b.x) * q / r;
     float back = max(0.0, -d.x),
-      L = 1.15 + 0.75 * b.y;
+      L = 0.7 + 0.5 * b.y;
     if (b.z < 0.5) {
-      vec2 e = d;
-      e += (vec2(vn(d * 1.7 + s * 31.0), vn(d * 1.7 + s * 57.0 + 9.0)) - 0.5) * 0.75;
-      h = 1.0 - length(vec2(e.x > 0.0 ? e.x : e.x / L, e.y * (1.0 + 0.35 * back)));
+      vec2 e =
+        d +
+        (vec2(vn(d * 1.5 + s * 31.0 + T * 0.7), vn(d * 1.5 + s * 57.0 + 9.0 - T * 0.7)) - 0.5) *
+          (r > px * 14.0
+            ? 0.7
+            : 0.45);
+      // Lumps that are being pulled apart: a broad lopsided front, and behind it what has nearly let go.
+      h = lump(e, vec2(0.12, 0.0), 0.86);
+      for (int i = 0; i < 4; i++) {
+        float j = float(i),
+          w = h11(j + s * 50.0) - 0.5;
+        h = join(h, lump(e, vec2(0.3 - 0.52 * j * L * 0.8, w * (1.35 - 0.18 * j)), 0.62 - 0.1 * j), 0.2);
+      }
       for (int i = 0; i < 3; i++) {
         float j = float(i),
-          t = fract(T * 2.2 + j * 0.37 + s * 7.0);
+          t = fract(T * 1.7 + j * 0.37 + s * 7.0);
         h = max(
           h,
-          lump(d, vec2(-1.0 - 1.5 * t * b.y - 0.3 * j, (h11(j + s * 50.0) - 0.5) * 1.5), 0.3 * (1.0 - t) + 0.08)
+          min(
+            lump(d, vec2(-1.3 - 1.7 * t * b.y - 0.3 * j, (h11(j + s * 70.0) - 0.5) * 1.5), 0.3 * (1.0 - t) + 0.05),
+            0.17
+          )
         );
       }
-      h *= 0.62 * min(thin, 1.6);
+      h *= 0.8 * min(thin, 1.6);
     } else {
       // one of the dead: a skull, upright, its jaw torn open, and the shroud it is dragged out of, as wide as itself and in rags
       vec2 e = q / r;
@@ -92,37 +105,64 @@ float shape(vec2 p, float px, float T) {
     float w = 0.015 + 0.1 * swell;
     if (h > 0.4 && split < w * 0.7) h = split < w * 0.3 && swell > 0.7 ? 0.1 : 0.36 - 0.1 * swell;
   } else if (k == 2) {
-    // what pours out of its mouth: a rope of slime with lumps going down it, and threads beside it
+    // what pours out of its mouth: it bursts forth level and falls in a bow, a torn sheet between thick cords with lumps going down them
     vec2 d = b.xy - c;
-    float L = max(length(d), 0.01);
-    d /= L;
-    float x = dot(q, d),
-      y = dot(q, vec2(-d.y, d.x)),
-      u = max(0.0, x / L);
+    float L = max(length(d), 0.01),
+      fall = b.z > 0.9 && d.y < -8.0 ? 1.0 : 0.0,
+      u;
+    vec2 way;
+    if (fall > 0.5) {
+      // The further down, the steeper.
+      u = clamp(q.y / d.y, 0.0, 1.0);
+      float out_ = pow(u + 0.02, 0.6);
+      way = normalize(vec2(d.x * 0.6 * out_ / (u + 0.02), d.y));
+      vec2 at = vec2(d.x * out_, d.y * u);
+      q = vec2(u * L + dot(q - at, way), dot(q - at, vec2(-way.y, way.x)));
+    } else {
+      d /= L;
+      q = vec2(dot(q, d), dot(q, vec2(-d.y, d.x)));
+      u = clamp(q.x / L, 0.0, 1.0);
+    }
+    float x = q.x,
+      y = q.y;
     if (x < -r * 0.5 || x > L + r * 0.4) return -1.0;
-    y += (vn(vec2(x * 0.03 - T * 3.0, s * 9.0)) - 0.5) * r * 1.1 * min(1.0, u * 4.0);
+    if (fall > 0.5) y /= sqrt(clamp(u * 7.0 + 0.05 * sin(T * 30.0), 0.02, 1.0)); // it narrows into the mouth it comes from
+    y += (vn(vec2(x * 0.03 - T * 3.0, s * 9.0)) - 0.5) * r * 0.9 * min(1.0, u * 4.0);
     float lumps = vn(vec2(x * 0.055 - T * 7.0, s * 13.0)),
-      R = r * (0.25 + 0.45 * smoothstep(0.0, 0.3, u) + 0.75 * lumps * max(b.z, 0.0) * min(1.0, u * 5.0) + 0.4 * u * u);
+      R = r * (0.3 + 0.4 * smoothstep(0.0, 0.3, u) + 0.7 * lumps * max(b.z, 0.0) * min(1.0, u * 5.0) + 0.35 * u * u);
     h = (1.0 - abs(y) / R) * 1.15;
     for (int i = 0; i < 3; i++) {
       float j = float(i) - 1.0,
-        Y = y - r * (1.15 * j + 0.35 * sin(x * 0.03 - T * 5.0 + j * 3.0 + s * 9.0)),
-        R2 = r * 0.2 * (0.3 + vn(vec2(x * 0.09 - T * 9.0, j * 7.0 + s * 5.0))) * max(b.z, 0.0);
-      h = max(h, (1.0 - abs(Y) / max(R2, 0.2)) * 0.6);
+        Y = y - r * (0.95 * j + 0.3 * sin(x * 0.05 - T * 5.0 + j * 3.0 + s * 9.0)) * (0.5 + 0.7 * u),
+        R2 = r * 0.5 * (0.2 + vn(vec2(x * 0.11 - T * 9.0, j * 7.0 + s * 5.0))) * max(b.z, 0.0);
+      h = join(h, (1.0 - abs(Y) / max(R2, 0.2)) * 0.7, 0.12);
     }
-    h = min(h, (x + r * 0.5) / r + 0.05);
+    h -= max(b.z, 0.0) * 0.9 * smoothstep(0.62, 0.8, vn(vec2(x * 0.07 - T * 8.0, y * 0.35 + s * 4.0))) * u; // holes torn in it
+    h = min(h, min((x + r * 0.5) / r + 0.05, (L + r * 0.4 - x) / r + 0.4 * vn(vec2(y * 0.5, T * 9.0))));
   } else if (k == 3) {
-    // a wave of it running along the ground: steep in front, its lip hanging over
+    // a wave of it running along the ground: a heap of lumps that rolls over itself, its front undercut, its lip breaking into clods
     float H = b.x,
       u = q.x * b.y / r,
-      y = q.y / H;
-    y += (vn(vec2(q.x * 0.12 - T * 4.0 * b.y, s * 7.0)) - 0.5) * 0.16;
-    float top = u > 0.0 ? 1.0 - pow(max(0.0, u) / 0.95, 2.2) : exp(u * 1.15) * (0.86 + 0.14 * cos(u * 5.0 + T * 7.0));
-    h = (top - y) * 0.75;
-    h = max(h, lump(vec2(u, y), vec2(0.55, 0.86 + 0.05 * sin(T * 11.0)), 0.42) * 0.9);
-    h -= 0.8 * smoothstep(0.46, 0.2, length(vec2((u - 0.78) * 1.1, (y - 0.42) * 1.15)));
-    if (q.y < -2.0 - 3.0 * vn(vec2(q.x * 0.4, s * 8.0))) return -1.0;
-  } else if (k == 4) {
+      y = q.y / H,
+      roll = T * 5.5;
+    vec2 e =
+      vec2(u, y) +
+      (vec2(vn(vec2(u * 1.6 + roll, y * 2.0 + s * 7.0)), vn(vec2(u * 2.0 + roll, y * 1.6 + 5.0))) - 0.5) * 0.26;
+    // One swell, highest at its crest, and hollow in front from its foot to its lip.
+    float top = e.x > 0.6 ? 1.0 - pow((e.x - 0.6) / 0.95, 2.0) : exp((e.x - 0.6) * 0.8),
+      hollow = (e.y - 0.38) * 1.9;
+    h = min((top - e.y) * 0.8, (0.78 + (e.y > 0.38 ? 0.5 : 0.26) * min(hollow * hollow, 1.0) - e.x) * 0.9);
+    for (int i = 0; i < 4; i++) {
+      float j = float(i),
+        t = fract(T * 1.6 + j * 0.27 + s * 3.0);
+      h = max(
+        h,
+        lump(vec2(u, y * H / r), vec2(1.15 + 0.9 * t, (0.8 + 0.5 * t - 1.5 * t * t) * H / r), 0.15 * (1.0 - t) + 0.04) *
+          0.3
+      );
+    }
+    h = min(h, (q.y + 2.0 + 2.5 * vn(vec2(q.x * 0.25, s * 8.0))) / 7.0) - 0.9 * smoothstep(-1.3, -2.5, u);
+  } else if (k == 4 || k == 8) {
     // a tile of it. Tiles fit together: everything goes by the place along the road, b.y, in halves of a tile. It hangs over the front edge in threads
     s = 0.37;
     float at = q.x / r;
@@ -132,10 +172,28 @@ float shape(vec2 p, float px, float T) {
     float top =
         H * 0.9 + min(H, 26.0) * (0.14 * sin(w * 1.1 - T * 5.0) + 0.42 * (vn(vec2(w * 1.25 - T * 2.2, 3.0)) - 0.5)),
       thread = pow(vn(vec2(w * 3.1, 8.0)), 2.0) * (17.0 + 5.0 * sin(T * 2.0 + w * 4.0)) + 2.5;
+    if (k == 8) thread = 1.5 + 3.0 * vn(vec2(w * 0.9, 4.0)); // on flat ground it ends in lobes, not in threads
+    thread *= smoothstep(0.0, 4.0, H);
     h = min((top - q.y) / 9.0, (q.y + thread) / 5.0);
     if (H < 0.3) h = -1.0;
     h += 0.12 * (vn(vec2(w * 5.0 - T * 3.0, q.y * 0.2)) - 0.5);
     if (h > 0.4 && abs(fract((q.y + 4.0 * vn(vec2(w * 1.6 - T, 5.0))) * 0.075 - T * 0.5) - 0.5) < 0.035) h = 0.3;
+  } else if (k == 7) {
+    // where a clot has burst. It bursts in a crown, sinks into a low heap and crusts over from its edge. b.x: how much of its time has gone, b.y: how high it can burn him
+    float t = b.x,
+      wide = r * (0.55 + 0.45 * smoothstep(0.0, 0.14, t)),
+      u = q.x / wide,
+      H = b.y * (1.0 - 0.62 * t) * (0.7 + 0.5 * vn(vec2(q.x * 0.22 + s * 40.0, 2.0)));
+    u += (vn(vec2(q.y * 0.3 + s * 9.0, 1.0)) - 0.5) * 0.3;
+    float top = H * (1.0 - pow(abs(u), 2.6)) + 1.2 * sin(q.x * 0.5 + s * 30.0 + T * 3.0) * (1.0 - t),
+      foot = 1.0 + 4.0 * sqrt(max(0.0, 1.0 - u * u)) * (0.6 + 0.7 * vn(vec2(q.x * 0.3, s * 20.0)));
+    h = min(min((top - q.y) / 7.0, (q.y + foot) / 5.0), (1.0 - abs(u)) * 1.8);
+    for (int i = 0; i < 7; i++) {
+      float j = float(i) - 3.0,
+        v = t * (2.4 + h11(j + s * 20.0));
+      vec2 e = vec2(j * r * 0.42 * (0.35 + v), b.y * (0.4 + (3.9 - 0.35 * abs(j)) * v - 4.6 * v * v));
+      if (e.y > 0.0) h = join(h, lump(q, e, 3.4 * (1.0 - 0.6 * v) * (0.7 + 0.6 * h11(j * 3.0 + s))) * 0.6, 0.12);
+    }
   } else {
     // it shoots up out of the deep: a column that thins, with a heavy torn head
     float H = b.x,
@@ -186,7 +244,31 @@ void paint() {
     return;
   }
   float h = shape(p, px, T);
-  vec4 f = blood(h, g, b.w, T);
+  vec4 f = vec4(0);
+  if (h >= 0.0) {
+    // Its relief, from how the depth changes, and the crust that goes with it wherever it goes.
+    float e = px * 1.5;
+    vec2 slope = vec2(shape(p - vec2(e, 0), px, T) - h, shape(p - vec2(0, e), px, T) - h) / e,
+      w = (p - a.yz) / px;
+    float wide = a.w / px,
+      cold = 0.55;
+    if (k == 0) {
+      w = rot(b.x) * w;
+      cold = b.z > 0.5 ? 0.0 : 0.8;
+    } else if (k == 2) {
+      w = rot(atan(b.y - a.z, b.x - a.y)) * w - vec2(T * 130.0, 0);
+      cold = 0.3;
+    } else if (k == 3) {
+      w = vec2(w.x * 0.7 - T * 40.0 * b.y, w.y);
+      cold = 0.5;
+    } else if (k == 4 || k == 8) {
+      w = vec2(b.y * a.w / px + w.x - T * 6.0, w.y);
+      wide = 24.0;
+      cold = k == 8 ? 0.75 : 0.5;
+    } else if (k == 5) w.y -= T * 90.0;
+    else if (k == 7) cold = 0.25 + 0.7 * b.x;
+    f = blood(h, slope * min(a.w, 14.0), w, b.w, T, cold * smoothstep(3.0, 9.0, wide));
+  }
   bool calm = k == 1 && b.y > 1.5; // a lump that is not danger: 2 can be shot apart, the same raw flesh as wherever a boss can be hurt (common/tender.glsl); 3 is only flesh, dark. Neither burns
   if (calm && f.a > 0.0) {
     float l = dot(f.rgb, vec3(0.4));
@@ -214,22 +296,25 @@ void paint() {
       return;
     }
     vec2 up = k == 0 ? -vec2(cos(b.x), sin(b.x)) * b.y + vec2(0, 0.55) : vec2(0, 1);
-    float len = k == 0 ? a.w * 2.2 : k == 2 ? a.w * 1.1 : k == 4 ? 17.0 : k == 3 ? 15.0 : a.w * 0.9 + 6.0;
-    len = clamp(len, 5.0, 24.0) * heat;
-    vec2 n = (p - a.yz + vec2(k == 4 ? b.y * a.w : 0.0, 0)) / len; // along the road for tiles, so that they fit together
+    float len = k == 0 ? a.w * 2.2 : k == 2 ? a.w * 1.1 : k == 4 || k == 8 ? 15.0 : k == 3 ? 15.0 : a.w * 0.9 + 6.0;
+    if (k == 7) len = 13.0 * (1.0 - 0.6 * b.x);
+    len = clamp(len, 4.0, 24.0) * heat;
+    vec2 n = (p - a.yz + vec2(k == 4 || k == 8 ? b.y * a.w : 0.0, 0)) / len; // along the road for tiles, so that they fit together
     float t = T * 2.4,
-      tongue = vn(vec2(n.x * 3.6 + b.w * 31.0 * float(k != 4), n.y * 1.1 - t)),
+      tongue = vn(vec2(n.x * 3.6 + b.w * 31.0 * float(k != 4 && k != 8), n.y * 1.1 - t)),
       tip = vn(vec2(n.x * 5.0 + 9.0, n.y * 2.2 - t * 1.7));
     float lift = 1.15 * pow(clamp(tongue * 0.8 + tip * 0.45 - 0.18, 0.0, 1.0), 1.6),
-      sway = (vn(vec2(n.y * 1.7 - t, b.w * 9.0 + n.x * 0.6)) - 0.5) * (k == 4 ? 0.0 : 0.5);
+      sway = (vn(vec2(n.y * 1.7 - t, b.w * 9.0 + n.x * 0.6)) - 0.5) * (k == 4 || k == 8 ? 0.0 : 0.5);
     if (k == 3) lift *= smoothstep(-2.3, -0.9, (p.x - a.y) * b.y / a.w); // it dies out along the back of the wave
     // How far the flame reaches over the outline here: look down it by as much as it stands up, and half as much for what is thin.
     vec2 d = (up * lift + vec2(sway * lift, 0)) * len;
     float h1 = max(shape(p - d, px, T), shape(p - d * 0.5, px, T) * 0.6);
     if (h1 <= 0.0) discard;
-    float q = h1 * (k == 4 ? 9.0 : k == 3 ? b.x / 0.75 : a.w) / len + (bayer(g) - 0.5) * 0.16;
-    vec3 c = q > 0.5 ? vec3(1.35, 0.62, 0.1) : q > 0.24 ? vec3(0.95, 0.2, 0.02) : vec3(0.55, 0.06, 0.008);
-    float al = q > 0.5 ? 0.9 : q > 0.24 ? 0.75 : 0.55;
+    float q = h1 * (k == 4 || k == 8 || k == 7 ? 9.0 : k == 3 ? b.x / 0.75 : a.w) / len + (bayer(g) - 0.5) * 0.16;
+    q = clamp(q, 0.0, 1.0);
+    vec3 c = mix(vec3(0.34, 0.03, 0.006), vec3(0.95, 0.2, 0.02), smoothstep(0.08, 0.42, q));
+    c = mix(c, vec3(1.3, 0.58, 0.1), smoothstep(0.5, 0.95, q));
+    float al = 0.28 + 0.55 * smoothstep(0.05, 0.7, q);
     o = vec4(c * al, al * 0.8);
     return;
   }

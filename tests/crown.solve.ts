@@ -1,6 +1,6 @@
 // Searches for a way through the bars of the fight at the head with the real hero, keeping many different futures alive at once.
 import { Hero, type Keys } from '../game/player/Hero';
-import { begin, step, EDGE, PHASES, BEAT, floorAt, type Fight } from '../game/colossus/CrownFight';
+import { begin, step, EDGE, PHASES, BEAT, floorAt, carry, type Fight } from '../game/colossus/CrownFight';
 import { copy, target } from './bot';
 import type { Level } from '../game/combat';
 const DT = 1 / 60,
@@ -16,6 +16,7 @@ export const both = (f: Fight, h: Hero, t: ReturnType<typeof target>, k: Keys) =
   h.floor = x => floorAt(f, x);
   h.update(DT, k, 305, f.t);
   step(f, t, DT);
+  carry(f, h);
 };
 /** As structuredClone, twenty times as fast. */
 const each = <T extends object>(a: T[]) => a.map(o => ({ ...o }));

@@ -145,3 +145,15 @@ The user's note: the road threw everything at him at once. Now each thing is met
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
 
 **The raised arm, after the user's play on 2027-01-01.** Nothing hard straight after a scene: nobody comes before the picture is back and he has stood still a moment (`ARENA.still`). The rope comes alone, the two cantors one after the other when he has its beat (`late`). Everyone who walks or flies comes in from outside the picture. Who dies after the arm has risen finds it risen (`Climb.again`), so no scene is seen twice; only the first try shows it.
+
+## The head's last form drags the halo (trial, 2027-01-01)
+
+The user: the turning platform should come back after the giant has stood up, as the hardest part, not too crazy; the bites make it hard by themselves.
+
+- Attack `turn` in `CrownFight.ts`: a whole hand reaches over from behind, hooks in and drags the halo two pieces in 4.5 beats, about 72 a second against his run of 105. Only at set beats, never all the time. It does not hurt and is not a target.
+- It lands at the far edge: towards its mouth. It lands in the middle: away from it, and what was bitten comes back.
+- Everything goes along: he (`carry`, only when he stands), stuck fingers, waves, burning blood, a weapon that lies there. In the air the ground passes under him.
+- `gone` counts pieces all round the halo; `missing(f, lane)` says whether there is ground in a lane now. Two pieces just outside broke when it stood up (`TORN`). Never two holes side by side, never more than three in reach.
+- `tests/crown-ways-*` find a way through every bar on all levels without the dash on Normal.
+
+The molten blood has crust and relief since the same day: `blood()` in `common/blood.glsl` takes the slope of the shape, and its pattern moves with the thing itself. `Blood.burst` is a clot that has landed.

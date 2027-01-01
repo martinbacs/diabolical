@@ -5,7 +5,7 @@ import { ease } from '../combat';
 import * as Crown from './CrownFight';
 import * as Giant from './giant';
 import { add, onHalo, type V3 } from './space';
-import { TILE } from './shape';
+import { TILE, TILES } from './shape';
 import { stand } from './Stalker';
 import type { Blood } from '../Blood';
 import * as Turns from './Turns';
@@ -32,7 +32,7 @@ const PITS: [V3, number, number][] = [
   [[0, 215, 312], Math.PI / 2, 1.16],
 ];
 export class Face {
-  private chunks: { i: number; t: number; dir: number }[] = [];
+  private chunks: { x: number; t: number; dir: number }[] = [];
   private was: boolean[] = [];
   private phase = -1;
   /** The eye that has burst, or -1. */
@@ -43,7 +43,8 @@ export class Face {
     if (this.phase < 0 ? f.phase > 0 : f.phase > 0 && this.phase === 0) this.burst = f.side < 0 ? 1 : 0;
     this.phase = f.phase;
     f.gone.forEach((g, i) => {
-      if (g && this.was[i] === false) this.chunks.push({ i, t: 0, dir: f.side });
+      if (g && this.was[i] === false)
+        this.chunks.push({ x: Crown.middle((i + f.shift + TILES * 9) % TILES), t: 0, dir: f.side });
     });
     this.was = [...f.gone];
     for (const c of this.chunks) c.t += dt;
@@ -379,15 +380,7 @@ export class Face {
     for (const c of this.chunks)
       out.push({
         mesh: 'halo',
-        model: stand(
-          c.i * TILE - 3 * TILE + TILE / 2,
-          -26 - 330 * c.t * c.t,
-          20 + 30 * c.t,
-          c.t * 0.9 * c.dir,
-          1,
-          0.8,
-          -TILE * 0.4,
-        ),
+        model: stand(c.x, -26 - 330 * c.t * c.t, 20 + 30 * c.t, c.t * 0.9 * c.dir, 1, 0.8, -TILE * 0.4),
         tile: 120,
       });
     return out;
