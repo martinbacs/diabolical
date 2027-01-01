@@ -931,11 +931,12 @@ export class Colossus implements World {
     if (f.phase === 1 && phase === 0) this.omen.start('blind');
     if (f.phase === 2 && phase === 1) this.raise();
     for (const e of f.events)
-      this.events.push({
-        ...e,
-        kind:
-          e.kind === 'break' && f.phase !== phase ? (f.phase === 1 ? 'blind' : 'stands') : (NAMES[e.kind] ?? e.kind),
-      });
+      if (e.kind !== 'phase' || !this.rising)
+        this.events.push({
+          ...e,
+          kind:
+            e.kind === 'break' && f.phase !== phase ? (f.phase === 1 ? 'blind' : 'stands') : (NAMES[e.kind] ?? e.kind),
+        });
     if (f.phase !== phase) this.health = this.max;
     if (!f.won) this.pit((x: number) => Crown.firm(f, x));
     if (f.won && (this.wait = f.won && this.since > 0 ? this.wait + dt : 0) > 1.5) {
@@ -960,6 +961,8 @@ export class Colossus implements World {
   /** It stands up. He can do nothing but watch, or press jump to have it over. Returns what he may still do. */
   private stand(dt: number, keys: Keys): Keys {
     this.tall! += dt;
+    /* the last form is named once it is beside him */ if (!this.rising)
+      this.events.push({ kind: 'phase', x: 2, y: 0 });
     if (keys.jump && !this.held && this.tall! > 0.5 && this.tall! < Stands.SKIPPED) {
       this.tall = Stands.SKIPPED;
       this.dark = 1;

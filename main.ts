@@ -397,7 +397,7 @@ function each() {
   hud.classList.toggle(
     'away',
     (run instanceof Run && (!!run.last || !!run.grasp)) ||
-      (run instanceof Colossus && run.scene === 'cast') ||
+      (run instanceof Colossus && (run.scene === 'cast' || run.rising)) ||
       (run instanceof Chosen && run.ending),
   );
   arms.show(run.kit, run.hero);
