@@ -24,7 +24,7 @@ void main(){vec4 m=texture(uStill,vQ),l=texture(uLens,vQ);vec2 g=l.xy;float bend
  // The softer pictures: what nothing stands on steps back, and bright threads give up some of their light.
  c*=1.-uRest.x*.35*(1.-near)-uRest.y*.15;
  // The ridge: a wall of clear glass. Its flanks throw the light aside, and the one colour that hurts burns in its edge.
- float up=smoothstep(.5,20.,m.x),r=clamp(m.z,0.,1.),face=max(0.,dot(n,normalize(vec3(-uBack.x,.55,-uBack.z)))),turn=1.-n.y;
+ float up=smoothstep(7.,20.,m.x),r=clamp(m.z,0.,1.),face=max(0.,dot(n,normalize(vec3(-uBack.x,.55,-uBack.z)))),turn=1.-n.y;
  float flank=up*smoothstep(.02,.22,turn);c*=1.+1.6*flank;c+=(vec3(.040,.042,.052)*(.25+face*face)+vec3(.20,.24,.38)*pow(key,5.))*flank+uRose*.16*up*up*up;
  c=mix(c,c*.5+uRose*(.10+.45*r),smoothstep(.04,.5,r)*.9);c+=uRose*.95*smoothstep(.34,.80,r)+vec3(1.,.80,.84)*smoothstep(.52,1.,r)*.7;
  // One great light under the skin, when a form breaks out of another. Everything between it and the eye is black against it.
