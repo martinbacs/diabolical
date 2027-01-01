@@ -1,7 +1,7 @@
 // The long fall down its throat, as rules only. x, y: a point in the opening he falls through, 0,0 in the middle. z: how far below him.
 // The throat does all of it itself, no creatures. What has a hole is steered through, and the hole is never in the middle; what has none is shot open;
-// ribs stab out of the wall, burning veins turn across the way, and others spit at the place where he is. Who stays still is hit (tests/throat.test.ts).
-import { LEVELS, ease, harm, type Event, type Level } from '../combat'; import { OVER, SPIT, spat, stabbed, winding, type Gate } from './throat'; import { gulpAt } from './shape'; import { WEAPONS } from '../weapons';
+// ribs stab out of the wall, and burning veins turn across the way. Nothing flies at him: the user found that out of place. Who stays still is hit (tests/throat.test.ts).
+import { LEVELS, ease, harm, type Event, type Level } from '../combat'; import { OVER, stabbed, winding, type Gate } from './throat'; import { gulpAt } from './shape'; import { WEAPONS } from '../weapons';
 /** How far from the middle he may steer. */ export const ROOM = 138; export const LONG = 46;
 /** Units a second at the top, and how much of it he gains: a plunge that never stops getting faster. 700 to 1360 was too fast to play and 320 to 430 felt like floating. What he meets is set in seconds (COURSE), so the speed takes no time from him. */
 const FAST = 620, GAIN = 2.6; /** How far he has fallen after so many seconds. */ export const travel = (t: number) => FAST * t + GAIN * t * t, speed = (t: number) => FAST + 2 * GAIN * t; /** When he is that far down. */ export const when = (at: number) => (Math.sqrt(FAST * FAST + 4 * GAIN * at) - FAST) / (2 * GAIN);
@@ -15,13 +15,12 @@ const TURN = Math.PI / 2, g = (at: number, kind: Gate['kind'], turns = 0, more: 
 /** Clots of its blood on their cords, circling the way down: shoot a hole in the ring, or steer through where it is open. */ const clots = (at: number, n: number, r: number, spin: number, middle = false) => g(at, 'clots', 0, { spin, parts: [...Array.from({ length: n }, (_, i) => ({ x: r * Math.cos(i / n * 2 * Math.PI), y: r * Math.sin(i / n * 2 * Math.PI), hp: 2 * RIFLE, pain: 0 })), ...(middle ? [{ x: 0, y: 0, hp: 2 * RIFLE, pain: 0 }] : [])] });
 /** Burning veins on both sides of the wall whose jets meet and cut the way in two. */ const gush = (at: number, turns: number, spin: number) => g(at, 'gush', turns, { spin });
 /** Ribs that stab out one after another, each from another side. */ const ribs = (at: number, apart: number, ...turns: number[]) => turns.map((n, i) => g(at + i * apart, 'rib', n));
-/** Veins that spit one after another at where he is then. */ const spits = (at: number, apart: number, ...turns: number[]) => turns.map((n, i) => g(at + i * apart, 'spit', n));
-/** How wide they are for his body. */ export const WIDE = { rib: 25, tip: 92, gush: 22, spit: 30 };
+/** How wide they are for his body. */ export const WIDE = { rib: 25, tip: 92, gush: 22 };
 /** Seconds, and what he has to pass. A gulp leaves a hole beside the middle, a flap less than one half. Each new thing comes alone first, then they begin to turn, then they come close together. */
 const COURSE: Gate[] = [
-  g(3.4, 'gulp', 0), g(5.8, 'gulp', 2.4), g(7.9, 'flap', .5), caul(10.2, [[40, 52]]), ...ribs(12.5, 1.1, 0, 1), clots(16, 3, 74, .35, true), ...spits(18.2, .75, .3, 2.2, 1.2),
+  g(3.4, 'gulp', 0), g(5.8, 'gulp', 2.4), g(7.9, 'flap', .5), caul(10.2, [[40, 52]]), ...ribs(12.5, 1.1, 0, 1), clots(16, 3, 74, .35, true), g(18.2, 'gulp', 1.5), g(20, 'rib', 2),
   clench(21.6, 0), g(23.1, 'gulp', 1, { spin: .6 }), gush(25, .5, .7), caul(27.3, [[-70, 30], [70, -30]], .35), ...ribs(28.6, .7, 3, 1, 2), g(31.6, 'flap', 1, { spin: .6 }),
-  ...spits(33.2, .6, 0, 2, 1, 3), clots(36.4, 6, 92, .6, true), gush(37.7, 1.3, -.9), g(39, 'gulp', 3, { spin: -.8 }), caul(40.9, [[0, 82], [-74, -44], [74, -44]], -.4), ...ribs(41.9, .55, .5, 2.5, 1.5), ...spits(43.8, .5, 2, 0), gush(45.2, 0, 1.2),
+  g(33.4, 'gulp', 2.5, { spin: .7 }), ...ribs(34.4, .7, 1, 2), clots(36.4, 6, 92, .6, true), gush(37.7, 1.3, -.9), g(39, 'gulp', 3, { spin: -.8 }), caul(40.9, [[0, 82], [-74, -44], [74, -44]], -.4), ...ribs(41.9, .55, .5, 2.5, 1.5), g(44.1, 'flap', 2, { spin: -.7 }), gush(45.2, 0, 1.2),
 ];
 /** It flies in a straight line through the air, from his muzzle to the spot he pointed at, and stays on that spot however the throat bends. x, y: where it left from. z: how far below him it is. at: how far down the spot is, u, v: where in the throat, part: which knot or tooth. fx, fy: how much it spreads. dx, dy: its slope once it is past. */
 export interface Dart { x: number; y: number; z: number; at: number; u: number; v: number; part?: number; fx: number; fy: number; dx?: number; dy?: number; /** what it does, in rifle shots */ power?: number; /** how deep it gets */ reach?: number; gone?: boolean }
@@ -33,7 +32,6 @@ const alive = (q: Gate) => !!q.parts?.some(p => p.hp > 0);
 /** From the picture's axes to the gate's own. */ const own = (q: Gate, x: number, y: number): [number, number] => { const c = Math.cos(q.angle), s = Math.sin(q.angle); return [x * c + y * s, y * c - x * s]; };
 /** Is this point of a gate solid? */
 export function solid(q: Gate, x: number, y: number): boolean {
-  if (q.kind === 'spit') { const [a, b] = spat(q); return Math.hypot(x - a, y - b) < WIDE.spit; }
   const [u, v] = own(q, x, y); if (q.kind === 'gulp') return Math.hypot(...gulpAt(u, v)) > 84; if (q.kind === 'flap') return v < OVER - 7; if (q.kind === 'rib') return Math.abs(u) < WIDE.rib && v < -165 + (WIDE.tip + 165) * stabbed(q.lead ?? 0); if (q.kind === 'gush') return Math.abs(v) < WIDE.gush; if (q.kind === 'caul') return alive(q); if (q.kind === 'clots') return q.parts!.some(p => p.hp > 0 && Math.hypot(u - p.x, v - p.y) < CLOT);
   return q.parts!.some(p => p.hp > 0 && Math.abs(u - p.x) < FANG / 2 - 3);
 }
@@ -47,7 +45,7 @@ export function where(f: Fall, d: Dart, z = d.z): [number, number] {
 export interface Spot { at: number; u: number; v: number; part?: number; /** Nothing is there: the shot just flies on. */ free?: boolean }
 /** What lies under the pointer. px(z): the point it covers so far below him, seen from him. A knot or tooth close to it, otherwise the first wall it covers, otherwise a point far down. */
 export function pointed(f: Fall, px: (z: number) => [number, number]): Spot {
-  const now = travel(f.t); for (const q of f.gates) { const z = q.at - now; if (z < 40 || q.at > travel(f.t + SIGHT)) continue; const [a, b] = winding(now, z), [X, Y] = px(z), x = X - a, y = Y - b; let best: Spot | null = null, top = 52; for (const [mx, my, , i] of marks(q, x, y)) { const d = Math.hypot(mx - x, my - y); if (d < top) { top = d; best = { at: q.at, u: mx, v: my, part: i }; } } if (best) return best; if (q.kind !== 'spit' && q.kind !== 'gush' && solid(q, x, y)) return { at: q.at, u: x, v: y }; }
+  const now = travel(f.t); for (const q of f.gates) { const z = q.at - now; if (z < 40 || q.at > travel(f.t + SIGHT)) continue; const [a, b] = winding(now, z), [X, Y] = px(z), x = X - a, y = Y - b; let best: Spot | null = null, top = 52; for (const [mx, my, , i] of marks(q, x, y)) { const d = Math.hypot(mx - x, my - y); if (d < top) { top = d; best = { at: q.at, u: mx, v: my, part: i }; } } if (best) return best; if (q.kind !== 'gush' && solid(q, x, y)) return { at: q.at, u: x, v: y }; }
   const z = 2400, [a, b] = winding(now, z), [X, Y] = px(z); return { at: now + z, u: X - a, v: Y - b, free: true };
 }
 /** Without a pointer, and for what finds its own way: the nearest thing that has to be shot. */
@@ -59,7 +57,7 @@ export function step(f: Fall, h: { x: number; y: number; vx: number; vy: number;
   f.events = []; if (f.done) return; const say = (kind: string, x = 0, y = 0) => f.events.push({ kind, x, y }), was = travel(f.t); f.t += dt; if ((f.rush -= dt) <= 0) { f.rush = 4; say('throatFall'); }
   const now = travel(f.t), rush = (now - was) / dt; f.heat = ease((f.t - LONG + 9) / 9);
   for (const q of f.gates) {
-    q.lead = when(q.at) - f.t; turnTo(q, f.t); if (q.kind === 'spit' && !q.aim && q.lead < SPIT.air) { q.aim = [h.x, h.y]; say('vesselSpit', ...spat(q)); } if (q.kind === 'rib' && !q.torn && stabbed(q.lead) > 0) { q.torn = 1e-3; say('spear'); } for (const p of q.parts ?? []) p.pain = Math.max(0, p.pain - dt * 7); if (q.torn !== undefined) q.torn += dt;
+    q.lead = when(q.at) - f.t; turnTo(q, f.t); if (q.kind === 'rib' && !q.torn && stabbed(q.lead) > 0) { q.torn = 1e-3; say('spear'); } for (const p of q.parts ?? []) p.pain = Math.max(0, p.pain - dt * 7); if (q.torn !== undefined) q.torn += dt;
     if (q.at <= now && q.at > was) { f.passed++; say('gullet', h.x, h.y); if (solid(q, h.x, h.y)) { h.blow(h.x, WHAT[q.kind]);
       // He goes through it all the same, and leaves a hole.
       if (q.kind === 'caul') { for (const p of q.parts!) p.hp = 0; q.torn = 0; say('caulTear'); } if (q.kind === 'clots') { const [u, v] = own(q, h.x, h.y); for (const p of q.parts!) if (Math.hypot(u - p.x, v - p.y) < CLOT) p.hp = 0; say('knotBurst', h.x, h.y); } if (q.kind === 'clench') { const [u] = own(q, h.x, h.y); for (const p of q.parts!) if (p.hp > 0 && Math.abs(p.x - u) < FANG / 2 + 6) p.hp = 0; say('fangBreak', h.x, h.y); } } }
@@ -70,9 +68,9 @@ export function step(f: Fall, h: { x: number; y: number; vx: number; vy: number;
     d.z += DART * dt; if (d.dx === undefined && d.z > d.at - now) { const z = Math.max(60, d.at - now), [X, Y] = where(f, d, z); d.dx = (X - d.x) / z; d.dy = (Y - d.y) / z; }
     for (const q of f.gates) {
       const z = q.at - now; if (d.gone || z < a - rush * dt || z > d.z) continue; const [x, y] = where(f, d, Math.max(0, z)), [wx, wy] = winding(now, z), X = x - wx, Y = y - wy, m = marks(q, X, Y).filter(([mx, my, r]) => Math.hypot(X - mx, Y - my) < r + z * .006).sort((p, r) => Math.hypot(X - p[0], Y - p[1]) - Math.hypot(X - r[0], Y - r[1]))[0];
-      if (m) { const p = q.parts![m[3]]; d.gone = true; p.pain = 1; p.hp -= harm(h, d); if (p.hp > 0) say(q.kind === 'clench' ? 'bone' : 'hit', X, Y); else if (q.kind === 'clench') say('fangBreak', X, Y); else { say('knotBurst', X, Y); if (!alive(q) && q.kind === 'caul') { q.torn = 0; say('caulTear'); } } } else if (q.kind !== 'spit' && q.kind !== 'gush' && solid(q, X, Y)) { d.gone = true; say('blocked', X, Y); }
+      if (m) { const p = q.parts![m[3]]; d.gone = true; p.pain = 1; p.hp -= harm(h, d); if (p.hp > 0) say(q.kind === 'clench' ? 'bone' : 'hit', X, Y); else if (q.kind === 'clench') say('fangBreak', X, Y); else { say('knotBurst', X, Y); if (!alive(q) && q.kind === 'caul') { q.torn = 0; say('caulTear'); } } } else if (q.kind !== 'gush' && solid(q, X, Y)) { d.gone = true; say('blocked', X, Y); }
     } if (d.z > d.reach!) d.gone = true;
   }
   f.darts = f.darts.filter(d => !d.gone); if (f.t >= LONG) { f.done = true; say('swallow'); }
 }
-/** What admin mode calls a hit. */ export const WHAT: Record<Gate['kind'], string> = { flap: 'Wall of the throat', caul: 'Skin across the throat', clench: 'Clenched teeth', clots: 'Hanging clot', gulp: 'Wall of the throat', rib: 'Stabbing rib', gush: 'Burning veins', spit: 'Spat from a vein' };
+/** What admin mode calls a hit. */ export const WHAT: Record<Gate['kind'], string> = { flap: 'Wall of the throat', caul: 'Skin across the throat', clench: 'Clenched teeth', clots: 'Hanging clot', gulp: 'Wall of the throat', rib: 'Stabbing rib', gush: 'Burning veins' };
