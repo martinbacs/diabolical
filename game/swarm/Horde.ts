@@ -9,6 +9,8 @@ import type { Shot } from '../weapons';
 const { hypot, max, min, abs, floor, sin, cos, atan2, PI, imul } = Math;
 export type Kind = 'gnaw' | 'stilt' | 'ram' | 'knot' | 'cow' | 'king' | 'shade' | 'reaper' | 'hunter';
 export interface Foe {
+  /** A hole took it: nothing of it is left to lie about. */
+  lost?: boolean;
   id: number;
   kind: Kind;
   x: number;
@@ -619,6 +621,7 @@ export class Horde {
   }
   /** It falls in. That sends out no ring: a hole gives nothing back. */
   private swallow(f: Foe) {
+    f.lost = true;
     f.hp = 0;
     this.kills++;
     this.fallen.push(f);
@@ -753,7 +756,7 @@ export class Horde {
     if (!bare(f)) harm *= REAP.shut;
     if (gaping(f)) harm *= PACK.torn;
     f.hp -= f.daze > 0 ? harm * DAZE.twice : spent(f) ? harm * CHARGE.open : harm;
-    f.flash = 1;
+    f.flash = max(f.flash, 0.5);
     if (f.state === 'under') this.wake(f, 0, true);
     if (f.hp <= 0) this.kill(f, link);
   }
@@ -922,7 +925,7 @@ export class Horde {
     if (live) for (const k of knots) this.pour(k, dt, p);
     for (const f of [...this.foes]) {
       if (f.hp <= 0) continue;
-      f.flash = max(0, f.flash - dt * 7);
+      f.flash = max(0, f.flash - dt * 4.5);
       f.t += dt;
       if (f.state === 'up') f.daze = max(0, f.daze - dt);
       const X = p.x - f.x,

@@ -6,7 +6,7 @@ uniform sampler2D uA, uB, uC;
 uniform vec4 uView, uBox, uPose;
 uniform vec2 uRes;
 uniform float uMirror, uT, uZ, uGrid, uInner, uWarp, uDisp, uFlail, uKeen, uChar, uHue;
-uniform vec2 uLip;
+uniform vec2 uLip, uFell;
 uniform vec4 uQuick;
 #include "../common/wounds.glsl"
 layout(location = 0) out vec4 o0;
@@ -29,6 +29,7 @@ float here(vec2 S) {
     : step(0.5, textureLod(uA, s, 0.0).a);
 }
 void main() {
+  if (uView.y + (gl_FragCoord.y / uRes.y * 2.0 - 1.0) * uView.w < uFell.y) discard;
   vec2 cell = floor(gl_FragCoord.xy / uRes * vec2(uGrid * uRes.x / uRes.y, uGrid)),
     d = (cell + 0.5) / vec2(uGrid * uRes.x / uRes.y, uGrid) * uRes - gl_FragCoord.xy;
   vec2 S = L + dFdx(L) * d.x + dFdy(L) * d.y;
@@ -135,6 +136,10 @@ void main() {
       o2.x = 0.3 + 0.42 * up;
       o2.w = 1.0;
     }
+  }
+  if (uFell.x > 0.0) {
+    o1.rgb *= 1.0 - 0.25 * uFell.x;
+    o2.x *= 1.0 - uFell.x;
   }
   if (uHue > 0.0) o2.z = uHue / 8.0;
 }
