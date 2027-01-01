@@ -45,6 +45,7 @@ export const SOUND: Record<string, string> = {
   handNear: 'warnHand',
   beckon: 'bone',
   handGone: 'clawLeave',
+  feint: 'clawMiss',
   over: 'close',
   pressed: 'vesselSpit',
   palmFall: 'handSlap',
@@ -803,7 +804,7 @@ export class Ascent implements World {
     const waves = r.waves.filter(v => v.t > 0),
       swell = (i: number) => waves[i]?.y ?? 1e5,
       high = WAVE.high * ease((waves[0]?.t ?? 0) / 0.2),
-      lift = (y: number) => high * waves.reduce((a, v) => a + Math.exp(-(((y - v.y) / 24) ** 2)), 0);
+      lift = (y: number) => high * waves.reduce((a, v) => a + Math.exp(-(((y - v.y) / 11) ** 2)), 0);
     const own = (mesh: string, x: number, y: number, z = 0, a = 0, k = 1, more: Partial<Mesh> = {}, turn = 0): Mesh => {
       const c = cos(a) * k,
         s = sin(a) * k,

@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { Ascent } from '../game/colossus/ascent/Ascent';
 import { NAIL, POUR, WAVE } from '../game/colossus/ascent/rules';
-import { Flank, LANCE, TAUNT, tip } from '../game/colossus/ascent/Flank';
+import { FEINT, Flank, LANCE, OFF, REAL, TAUNT, feint, tip } from '../game/colossus/ascent/Flank';
 import { RESTS, ROWS, SIDE_RESTS, TOP } from '../game/colossus/ascent/shape';
 import type { Keys } from '../game/player/Hero';
 import { dodger } from './dodger';
@@ -181,24 +181,80 @@ test('the stab is avoided by climbing or sinking once it is drawn back, without 
     expect(w.health).toBe(w.max);
   }
 });
-test('the taunt: who waits is safe and is given the way, who sprints is hit, who stops in time is not', () => {
-  const waits = onSide('taunt'),
-    heard = go(waits, TAUNT.come + TAUNT.lure + 0.3);
-  expect(heard).toContain('beckon');
-  expect(heard).toContain('handGone');
-  const from = waits.hero.y,
-    free = go(waits, TAUNT.leave - 0.3, { up: true, sprint: true });
-  expect(free).not.toContain('hurt');
-  expect(waits.hero.y - from).toBeGreaterThan(95);
-  expect(go(onSide('taunt'), 4, { up: true, sprint: true })).toContain('hurt');
+test('the taunt: no feint ever touches him, and the stab that is meant hits whoever still hangs there', () => {
+  for (let taunts = 1; taunts < 6; taunts++) {
+    const w = onSide('taunt', taunts),
+      n = w.flank!.run,
+      heard = go(w, TAUNT.come + TAUNT.lure + n * FEINT.every + REAL.warn - 0.1);
+    expect(heard.filter(k => k === 'feint').length).toBe(n);
+    expect(heard).not.toContain('hurt');
+    expect(w.flank!.claws.length).toBe(1);
+    expect(go(w, 0.5)).toContain('hurt');
+  }
+  /* The point stops well outside everything that is drawn of him. */
+  let near = 1e9;
+  for (let u = 0; u < FEINT.every; u += 1 / 240) near = Math.min(near, feint(u));
+  expect(near - OFF).toBeGreaterThan(30);
+});
+test('the taunt: who moves once the finger is drawn far back is safe, and then the way is free', () => {
+  for (const way of [{ up: true }, { down: true }] as Keys[])
+    for (const late of [0, 0.15, 0.25]) {
+      const w = onSide('taunt');
+      let free = 0;
+      const heard = go(w, 7, () => {
+        const f = w.flank!,
+          n = f.claws[0];
+        if (f.fled >= 0 && f.fled < TAUNT.leave - 0.1) {
+          free++;
+          return { up: true, sprint: true };
+        }
+        return n && !n.struck && n.t > n.warn - n.lock + late ? way : {};
+      });
+      expect(heard, `${JSON.stringify(way)} ${late}`).not.toContain('hurt');
+      expect(heard).toContain('handGone');
+      expect(free).toBeGreaterThan(90);
+    }
+});
+test('the taunt: who sprints early is hit, who stops in time is not', () => {
+  expect(go(onSide('taunt'), 3, { up: true, sprint: true })).toContain('hurt');
   const w = onSide('taunt');
   let since = 0;
-  const stops = go(w, 4, () => {
+  const stops = go(w, 3, () => {
     if (w.flank!.claws.length) since++;
     return since > 15 ? {} : { up: true };
   });
   expect(stops).toContain('nailIn');
   expect(stops).not.toContain('hurt');
+});
+test('between two muscles there is room for all of him and as much again', () => {
+  const w = new Ascent('normal', { rest: 3 }),
+    r = w.rules as any;
+  r.stage = 9;
+  r.wait = 1e9;
+  r.waves = [0, 1].map(i => ({ y: w.hero.y + 22 + WAVE.from, t: -i * WAVE.apart, spent: false }));
+  go(w, WAVE.apart + 0.3);
+  const [a, b] = w.rules.waves,
+    /* from his soles to the top of his head, hanging */
+    tall = 46;
+  expect(b.y - a.y - 2 * WAVE.r).toBeGreaterThan(tall * 2.5);
+});
+test('both muscles of a pair can be leapt, one after the other', () => {
+  const w = new Ascent('normal', { rest: 3 }),
+    r = w.rules as any,
+    at = WAVE.from / WAVE.speed;
+  r.stage = 9;
+  r.wait = 1e9;
+  r.waves = [0, 1].map(i => ({ y: w.hero.y + 22 + WAVE.from, t: -i * WAVE.apart, spent: false }));
+  const jumps = [0, 0];
+  const heard = go(w, 4, () => {
+    const v = w.rules.waves.find(v => !v.spent && v.t > 0),
+      d = v ? v.y - w.hero.y - 22 : 1e9;
+    if (d < 34 && d > -12) jumps[w.rules.waves.indexOf(v!)]++;
+    return { jump: d < 34 && d > -12 };
+  });
+  expect(at).toBeGreaterThan(1);
+  expect(heard).not.toContain('hurt');
+  expect(w.hero.on).toBe('wall');
 });
 test('the first taunt only frightens', () => {
   const heard = go(onSide('taunt', 0), 3, { up: true, sprint: true });

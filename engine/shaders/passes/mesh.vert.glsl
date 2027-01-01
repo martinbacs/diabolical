@@ -8,8 +8,8 @@ uniform vec4 uBend, uVein, uVeinB;
 uniform float uSway;
 out vec3 vO, vW, vN, vON;
 out float vAO, vTooth;
-// A muscle tenses under the skin here: how much, and how much it shades what lies below it.
-out vec2 vTense;
+// A muscle tenses under the skin here: how far along it from the crest of each of the two, and how much of the skin takes part.
+out vec3 vTense;
 flat out int vM;
 #ifdef GHOST
 // Not settled: the shape breathes in slow standing waves, stands in several places at once, and on its way to being real it is first hewn in rough blocks.
@@ -60,18 +60,15 @@ void main() {
     n.x /= k;
     n = normalize(n);
   }
-  vTense = vec2(0);
-  // A muscle tenses under the skin and rolls along it. Only the side he climbs rises, its edges stay.
+  vTense = vec3(0);
+  // A muscle tenses under the skin and rolls along it, a narrow ridge. Only the side he climbs rises, its edges stay.
   if (uBend.x == 5.0) {
-    vec2 d = (p.y - uBend.yz) / vec2(24.0),
+    vec2 d = (p.y - uBend.yz) / vec2(11.0),
       e = exp(-d * d);
     float k = uBend.w * smoothstep(-120.0, -10.0, p.z);
     p.z += k * (e.x + e.y);
-    d += 1.9;
-    float deep = smoothstep(-60.0, -10.0, p.z) * smoothstep(0.0, 20.0, uBend.w);
-    vTense = vec2(e.x + e.y, exp(-d.x * d.x) + exp(-d.y * d.y)) * deep;
-    d -= 1.9;
-    n = normalize(vec3(n.x, n.y + n.z * k * dot(e, 2.0 * d) / 24.0, n.z));
+    vTense = vec3(vO.y - uBend.yz, smoothstep(-60.0, -10.0, vO.z) * smoothstep(0.0, 1.0, uBend.w));
+    n = normalize(vec3(n.x, n.y + n.z * k * dot(e, 2.0 * d) / 11.0, n.z));
   }
   // A vessel that lives: what it is pumping swells it on the way, and it sags and winds between its two fixed ends.
   if (uVein.z > 0.0) {
