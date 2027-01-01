@@ -1,6 +1,7 @@
 #include "./field.glsl"
 // The eye that sends the hordes. It opens in the pauses, drawn in a closer net of points that stand still and only carry more or less light. It is nobody's eye in particular: a heavy lid that presses down, thorns, ash, a ragged black pupil. What is red in it is deep and dull, never the rose of what can hurt.
 uniform vec4 uGaze;/* x, z, how big, how much of it is seen */uniform vec4 uLid;/* how far it is open, what looks out of it: 0 itself, 1 a crawler, 2 a skull, 3 teeth, 4 the split head, 5 all of them, 6 her, for how long, how furious it is 0..1 */uniform vec4 uGlance;/* where it looks, x and z, how far the pupil is drawn together, how far it is torn open */
+uniform float uAway;/* seconds since it burst */uniform vec3 uGrip[8];/* her feet on its rim: x, z, how hard */
 out vec2 vS;out vec3 vC;const float S=2.6;const vec3 ASH=vec3(.74,.72,.80),DEEP=vec3(.62,.030,.022),EMBER=vec3(1.,.36,.16);
 float seg(vec2 p,vec2 a,vec2 b,float ra,float rb){vec2 q=p-a,d=b-a;float h=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*h)-mix(ra,rb,h);}
 // Light along the edge of a dark body: its rim towards the top left is caught, the far one barely.
@@ -28,25 +29,25 @@ vec4 split(vec2 p,float t){float o=smoothstep(.55,.85,t)*(1.+.06*sin(t*13.));vec
 // 5: every one it has left, out of the dark and outwards.
 vec4 all5(vec2 p,float t){float r=length(p)+.01,an=atan(p.y,p.x),n=8.,row=log(r+4.)*1.4-t*1.1,id=floor(row),turn=.5*mod(id,2.)+.13*id,s=an/6.2831853*n+turn,own=h21(vec2(mod(floor(s),n),id)),big=(r+4.)*.0042;vec3 c=DEEP*1.3*exp(-r*r/700.);vec2 q=vec2((fract(s)-.5)*6.2831853/n*r,(fract(row)-.5)*(r+4.)/1.4)/big;
  if(own>.16){vec4 k=crawler(q+vec2(0.,8.),.8+fract(t*.5+own)*.2);c+=k.rgb*(.45+.6*own)*smoothstep(26.,70.,r);}return vec4(c,-1.);}
-// 6: what has been behind it from the start, drawn together as small as it can be.
-vec4 her(vec2 p,float t){vec2 m=vec2(abs(p.x),p.y);float b=sin(t*5.)*1.2,d=min(length((p-vec2(0.,-22.))/vec2(1.05,1.25))-22.-b,length((p-vec2(0.,16.))/vec2(1.,1.1))-14.);for(int i=0;i<4;i++){float f=float(i);vec2 h=vec2(9.,8.+f*5.),k=vec2(27.+5.*sin(f*1.7),-50.+f*26.-b),e=vec2(7.+f*3.5,-34.+f*27.);d=min(d,min(seg(m,h,k,4.,3.2),seg(m,k,e,3.2,.6)));}
- float e1=max(abs(p.x)-2.2*smoothstep(.4,.8,t),abs(p.y-26.)-8.);return vec4(ASH*(rimmed(d,5.)*.62)+DEEP*.6*step(0.,d)*smoothstep(60.,5.,d)+mix(EMBER,vec3(1.,.85,.75),.5)*1.3*smoothstep(1.5,-1.,e1)*smoothstep(.35,.6,t),d);}
+// 6: what has been behind it from the start. Only the tips of what is folded up in there, feeling along the edge, and one slit that burns.
+vec4 her(vec2 p,float t){vec2 m=vec2(abs(p.x),p.y);float d=1e3,come=smoothstep(.20,.42,t);for(int i=0;i<4;i++){float f=float(i),w=sin(t*13.+f*2.+(p.x<0.?1.7:0.))*2.5;vec2 a=vec2(36.,-46.+f*23.),k=vec2(20.-3.*come,-50.+f*23.+w),e=vec2(mix(18.,6.5,come),-34.+f*22.+w*1.4);d=min(d,min(seg(m,a,k,4.6,3.6),seg(m,k,e,3.6,.5)));}
+ float e1=max(abs(p.x)-3.,abs(p.y-4.)-15.*(1.-p.x*p.x*.06));return vec4(ASH*(rimmed(d,4.)*.50+.10*step(d,0.))+mix(EMBER,vec3(1.,.85,.75),.55)*1.4*smoothstep(2.5,-1.5,e1)*smoothstep(.28,.38,t)+DEEP*.5*exp(-dot(p-vec2(0.,4.),p-vec2(0.,4.))*.004)*come,d);}
 // The ball itself.
-vec3 ball(vec2 q,float rage,float t){vec2 w=q-uGlance.xy;float r=length(w*vec2(1.,.94)),an=atan(w.y,w.x);const float R=94.;
+vec3 ball(vec2 q,float rage,float t){vec2 w=q-uGlance.xy;/* what is torn apart is pushed aside */float gap=40.*uGlance.w*max(0.,1.-w.y*w.y/6084.);if(gap>0.&&abs(w.x)>gap)w.x-=sign(w.x)*gap*exp(-(abs(w.x)-gap)*.022)*.8;float r=length(w*vec2(1.,.94)),an=atan(w.y,w.x);const float R=94.;
  float n1=abs(vn(q*.024+vn(q*.05)*1.6)-.5),n2=abs(vn(q*.055+7.)-.5),near=smoothstep(250.,80.,length(q)),vein=max(smoothstep(.045+.03*rage,0.,n1),.7*smoothstep(.05,0.,n2)*rage)*smoothstep(R*.9,R*1.5,r)*(.25+.75*rage)*(1.-.3*near);
  vec3 c=ASH*(.20-.0005*length(q))*(.7+.5*vn(q*.03+2.))*(1.-.45*rage);c=mix(c,DEEP*(.55+.35*sin(t*5.-length(q)*.03)),vein);
  // It has cracked, like something that has been hit too often.
  float ck=abs(vn(q*.018+21.)-.5+.10*(vn(q*.09)-.5));c=mix(c,vec3(0.),smoothstep(.030*rage,.016*rage,ck)*smoothstep(.15,.5,rage)*step(R,r));
  if(r<R+3.){float k=r/R,f=vn(vec2(an*15.,k*2.2-t*.45)),g=vn(vec2(an*34.+5.,k*3.-t*.8)),fi=smoothstep(.36,.80,f*.55+g*.5);c=mix(DEEP*1.25,ASH*.80,smoothstep(.42,.86,k))*(.10+1.05*fi*fi)*smoothstep(1.,.90,k);c+=ASH*.55*smoothstep(.05,0.,abs(k-.985));
   // The pupil: a torn black gap that stands upright and draws together when it is angry. Far down in it something glows.
-  float y=w.y/74.,wide=uGlance.z*(1.-y*y)*(1.+.9*(vn(vec2(w.y*.16,w.x<0.?3.:8.))-.5));if(abs(y)<1.){float e=abs(w.x)-wide;c*=smoothstep(0.,14.,e);c+=mix(DEEP,EMBER,.16)*.95*exp(-max(e,0.)*.16)*step(0.,e+1.)+DEEP*.50*step(e,-3.)*exp(-dot(w,w)*.0016)*(.7+.3*sin(t*3.));}}
+  float y=w.y/78.,wide=uGlance.z*(1.-y*y)*(1.+.9*(1.-smoothstep(0.,.1,uGlance.w))*(vn(vec2(w.y*.16,w.x<0.?3.:8.))-.5));if(abs(y)<1.){float e=abs(w.x)-wide;c*=smoothstep(0.,14.,e);c+=mix(DEEP,EMBER,.16)*.95*exp(-max(e,0.)*.16)*step(0.,e+1.)+DEEP*.50*step(e,-3.)*exp(-dot(w,w)*.0016)*(.7+.3*sin(t*3.));}}
  return c;}
 void main(){int W=int(620./S),H=int(390./S);vec2 g=vec2(gl_InstanceID%W,gl_InstanceID/W),home=(floor((uGaze.xy/uGaze.z-vec2(310.,205.))/S)+g+.5)*S*uGaze.z,q=home/uGaze.z-uGaze.xy/uGaze.z;float open=uLid.x,rage=uLid.w,t=uLid.z,T=uT;
  const float A=262.;float u=q.x/A,slant=q.y+30.*u-16.*u*u*u-30.*smoothstep(-.72,-1.,u),l0=max(0.,1.-u*u);
  // The upper lid lies flat and is pressed down in the middle, as if it frowned; the lower one hangs deep.
  float up=-84.*pow(l0,.85)*(1.+.42*u)*open-3.,lo=92.*pow(l0,1.35)*(1.-.22*u)*mix(.16,1.,open)*min(1.,open*1.4+.1)+2.*sin(u*9.)*open+12.*l0*(1.-open)*.5;up=mix(lo-2.,up,min(1.,open*3.));
  vec3 c=vec3(0.);float lift=0.,inside=abs(u)<1.?min(slant-up,lo-slant):-1e3;
- if(inside>0.){int who=int(uLid.y+.5);vec2 f=q-vec2(uGlance.x*.25,6.);vec4 k=vec4(0.);if(who==0)c=ball(q,rage,T);else{k=who==1?crawler(f,t):who==2?skull(f,t):who==3?teeth(f,t):who==4?split(f,t):who==5?all5(f,t):her(f,t);c=k.xyz;/* behind it there is no ball any more, only depth, and a dull red far down */if(who<3||who==4)c+=DEEP*.34*step(0.,k.w)*exp(-dot(f,f)/9000.)*(.45+.8*vn(f*.030+vec2(0.,t*.8)));}
+ if(inside>0.){int who=int(uLid.y+.5);vec2 f=q-vec2(uGlance.x*.25,6.);vec4 k=vec4(0.);if(who==0)c=ball(q,rage,T);else if(who==6){c=ball(q,rage,T);vec2 w=q-uGlance.xy;float y=w.y/78.,e=abs(w.x)-uGlance.z*(1.-y*y);if(e<0.&&abs(y)<1.){k=her(w*vec2(1.,1.)+vec2(0.,4.),t);c=k.xyz*smoothstep(0.,-5.,e)*smoothstep(.06,.01,uGlance.w);}}else{k=who==1?crawler(f,t):who==2?skull(f,t):who==3?teeth(f,t):who==4?split(f,t):who==5?all5(f,t):her(f,t);c=k.xyz;/* behind it there is no ball any more, only depth, and a dull red far down */if(who<3||who==4)c+=DEEP*.34*step(0.,k.w)*exp(-dot(f,f)/9000.)*(.45+.8*vn(f*.030+vec2(0.,t*.8)));}
   c*=smoothstep(0.,30.,slant-up+6.)*smoothstep(-3.,9.,lo-slant);lift=8.*exp(-dot(q,q)/9000.)*open;}
  // The lids: a hard lit edge, folds that hang behind each other, and thorns.
  float eu=abs(slant-up),el=abs(slant-lo),edge=max(smoothstep(4.2,0.,eu),.72*smoothstep(3.4,0.,el))*step(abs(u),1.)*smoothstep(0.,.10,1.-abs(u));c=max(c,ASH*edge*.72);
@@ -56,6 +57,8 @@ void main(){int W=int(620./S),H=int(390./S);vec2 g=vec2(gl_InstanceID%W,gl_Insta
    // It weeps something dark when it has been beaten.
    float x=q.x/17.,id=floor(x),own=h11(id+31.),run=fract(T*(.16+.15*own)+own*7.);if(own<rage*.55&&abs(fract(x+.10*sin(under*.11+own*9.))-.5)<.09&&l0>.15)c=max(c,DEEP*.42*smoothstep(run*60.+1.,run*60.-9.,under)*smoothstep(1.,.6,run));}}
  if(abs(u)<1.){if(eu<S)home.y+=(up-slant)*uGaze.z;else if(el<S)home.y+=(lo-slant)*uGaze.z;}
+ float hold=0.;for(int i=0;i<8;i++){vec2 z=home-uGrip[i].xy;float a=uGrip[i].z*exp(-dot(z,z)/420.);hold+=a;}lift+=-7.*hold;c*=1.-.55*min(1.,hold);
+ if(uAway>0.){vec2 z=q/(length(q)+1.);float o1=h21(g+3.),o2=h21(g+8.);home+=z*(1.-exp(-uAway*3.5))*(70.+190.*o1)*exp(-dot(q,q)/42000.);lift+=(60.+90.*o2)*uAway*(1.-uAway*1.1)*exp(-dot(q,q)/26000.);c=mix(c,c*vec3(1.3,.5,.4),min(1.,uAway*4.));}
  float light=max(c.r,max(c.g,c.b));vec2 p=home;float gone;vec4 m=ride(p,gone);m.y+=lift;float low;vec2 off=part(m.xz,low);m.xz+=off;
  float size=(.72+.72*sqrt(min(light,1.)))*uGaze.z;vec2 s=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.;vec4 o=uPV*vec4(m.xyz,1.),x=uPV*vec4(m.x+size,m.y,m.z,1.);float px=max((x.x-o.x)/o.w,2.2/uRes.x);if(light<.012||uGaze.w<.01)px=0.;
  gl_Position=o;gl_Position.xy+=s*px*vec2(1.,uRes.x/uRes.y)*o.w;vS=s;vC=c*uGaze.w*(1.-gone)*uCalm;}
