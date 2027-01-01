@@ -6,7 +6,7 @@
 import { LEVELS, type Event, type Level } from '../../combat'; import type { Crest, Horde, Prey } from '../Horde';
 const { hypot, max, min, sin, cos, atan2 } = Math;
 export type Act = 'come' | 'watch' | 'dart' | 'stab' | 'sink' | 'rise' | 'turn' | 'stomp' | 'reel' | 'rage' | 'hide' | 'lunge' | 'change' | 'dead';
-/** Timed with one rifle, 9 a second. */ export const PHASES = [{ name: 'What It Has Done', hp: 190 }, { name: 'What It Does', hp: 170 }, { name: 'What It Will Do', hp: 225 }];
+/** Timed with one rifle, 18 a second, see MIGHT in weapons.ts. */ export const PHASES = [{ name: 'What It Has Done', hp: 190 }, { name: 'What It Does', hp: 170 }, { name: 'What It Will Do', hp: 225 }];
 /** Seconds and units. set: so long before a blow its place is settled, and he can leave it. */
 export const DART = { wind: .5, set: .2, speed: 440, past: 82, r: 17, ahead: 20 }, STAB = { beat: .5, wind: .62, set: .27, r: 11, high: 34, reach: 96, stays: .3 }, DIVE = { sinks: .45, swims: 1.25, set: .42, speed: 300, r: 27, hurts: .15, lands: .36 }, TURN = { far: 290, holds: .4, quiet: 40, every: .17, open: 1.7 }, HOLE = { comes: .4, hurts: .16, goes: .35, r: 11, most: 9 };
 /** It spins while it stamps, so its waves become arms that wind out over the whole field. rears: before it begins. lasts: seconds of it; halfway it stops and spins the other way. arms: so many, with the gaps between them as wide. spin: radians a second; near it he can walk round with a gap, far out the arms come too fast for that and he has to jump every one. speed: of the waves, out to everywhere. half, high: how thick, how tall. born: seconds from one of its young to the next. need: so many of them killed while it stamps tear it open. */
