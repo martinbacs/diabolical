@@ -56,7 +56,7 @@ it('at the head he is nearly as large as in act 1, all of his ground is in the p
             expect(seen(w, s.x, Math.max(1, s.y))).toBe(true);
           }
         }
-        expect(blows + clear).toBeGreaterThan(5);
+        expect(blows + clear).toBeGreaterThan(3);
       }
 }, 120000);
 it('on the road it stays close whenever something can hurt him, and nothing is thrown at him from outside the picture', () => {

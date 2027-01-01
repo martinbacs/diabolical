@@ -205,13 +205,18 @@ export function drag(s: number, up: number, dir: number, out = 0): Mesh[] {
     limb(a, c, 0.6),
   ];
 }
-export const halo = (gone: (i: number) => boolean, drop: (i: number) => number = () => 0): Mesh[] => {
+export const halo = (
+  gone: (i: number) => boolean,
+  drop: (i: number) => number = () => 0,
+  /** how far it has been dragged round */
+  turn = 0,
+): Mesh[] => {
   const out: Mesh[] = [];
   for (let i = 0; i < TILES; i++)
     if (!gone(i))
       out.push({
         mesh: 'halo',
-        model: place([i * TILE, HEAD[1] + HALO_Y - drop(i), 0]),
+        model: place([i * TILE + turn, HEAD[1] + HALO_Y - drop(i), 0]),
         bend: [2, RING, HEAD[0], HEAD[2]],
         tile: 120,
       });

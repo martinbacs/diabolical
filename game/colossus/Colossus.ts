@@ -76,6 +76,8 @@ const HALT: Record<string, number> = {
   heartDie: 26,
   nukeLand: NUKE.hold,
 };
+/** How large its hand is when it drags the halo round. */
+const HOOK = 0.38;
 /** The giant's hand with its fingers spread and thin, as wide as what they hurt. */
 const spread = (hand: Mesh[]) => {
   hand[0].bend = [4, 1.2, 0.62, 0];
@@ -917,6 +919,12 @@ export class Colossus implements World {
       f.wound = w && this.seen(w);
     }
     Crown.step(f, this.target, dt);
+    Crown.carry(f, h);
+    if (f.slide) {
+      for (const d of this.kit.drops)
+        if (d.y < 14 && Crown.floorAt(f, d.x) === 0) d.x = clamp(d.x + f.slide, -Crown.EDGE, Crown.EDGE);
+      this.jolt = Math.max(this.jolt, 0.5);
+    }
     this.face.step(f, dt);
     if (f.phase === 1 && phase === 0) this.omen.start('blind');
     if (f.phase === 2 && phase === 1) this.raise();
@@ -1864,19 +1872,35 @@ export class Colossus implements World {
       t = this.time,
       sick = lin(THEMES.giant.blood!),
       g = this.gore,
-      away = (i: number) => Crown.GAPS.includes(i) || f.gone.some((q, n) => q && Crown.piece(n) === i);
+      away = (i: number) => Crown.GAPS.includes(i) || f.gone[(i + Crown.LANES / 2) % TILES];
     this.turnFace();
-    meshes.push(...Giant.halo(away));
+    meshes.push(...Giant.halo(away, undefined, f.turn));
+    // The hand that drags the halo round. It reaches over from behind, so that it never hides him, and it does not hurt him.
+    for (const a of f.attacks)
+      if (a.kind === 'turn') {
+        const u = a.t - a.warn,
+          T = Crown.TURN.beats * Crown.BEAT,
+          come = ease(a.t / (a.warn - 0.12)),
+          grip = ease((u + 0.12) / 0.12) * (1 - ease((u - T) / 0.15)),
+          off = ease((u - T) / 0.5),
+          away = 1 - come + off;
+        meshes.push(
+          ...spread(
+            Giant.slap(this.at(a.x), 30 - 34 * grip - 260 * away, 42 + 200 * away, 0.5, a.dir < 0, false, HOOK),
+          ),
+        );
+      }
     const was = new Set(l),
       body = this.face.draw(f, this.clear, g, f.won ? this.wait : 0);
     meshes.push(...body);
     // Where it has bitten, blood drips from both broken ends.
-    f.gone.forEach((q, i) => {
-      if (q)
+    f.gone.forEach((q, n) => {
+      const i = ((((n + f.turn / TILE + 26) % TILES) + TILES) % TILES) - 26;
+      if (q && Math.abs(Crown.middle(i)) < 300)
         for (const e of [-1, 1])
-          for (let n = 0; n < 2; n++) {
-            const u = (t * 0.8 + n * 0.5 + i * 0.3 + e * 0.13) % 1;
-            g.drop(Crown.middle(i) + e * (TILE / 2 + 1), -14 - 150 * u * u, 0, -60 - 200 * u, 3.2, i * 4 + n * 2 + e);
+          for (let d = 0; d < 2; d++) {
+            const u = (t * 0.8 + d * 0.5 + n * 0.3 + e * 0.13) % 1;
+            g.drop(Crown.middle(i) + e * (TILE / 2 + 1), -14 - 150 * u * u, 0, -60 - 200 * u, 3.2, n * 4 + d * 2 + e);
           }
     });
     // Cold light from in front: on its face, and on what goes for him.
@@ -1924,14 +1948,16 @@ export class Colossus implements World {
         -3,
         x => {
           const d = (w.x - x) * w.dir;
-          return (d < 0 ? 15 + 1.5 * d : 21 * Math.max(0, 1 - d / 92) ** 1.4 - (6 * d) / 92) * k;
+          return (d < 6 ? 0 : 21 * Math.max(0, 1 - d / 92) ** 1.4 - (6 * d) / 92) * k;
         },
         6,
+        true,
       );
       g.wave(w.x - w.dir * 16, -4, 20, 27 * k, w.dir, w.id);
       const q = this.show(w.x, 12);
       if (l.length < 7) l.push({ at: [q.x, q.y, 62], range: 80, color: sick, k: 1.7 * flick, air: 0.2 });
-      if (w.t < 0.5) g.stream(m[0], m[1], S * Crown.EDGE, 6, 13 * (1 - w.t * 1.6), 1, 3);
+      /* It falls out of its mouth into the wave. */ if (w.t < 0.55)
+        g.stream(m[0], m[1] - 10, w.x, 8, 15 * (1 - w.t * 1.5), 1, 3);
     }
     for (const s of f.spits) g.drop(s.x, s.y, s.vx, s.vy, Crown.SPIT.r + 2, s.id);
     // What it presses out of its eye: a jet at the hole, clots with their shadows where they will land, and the fire they leave.
@@ -1947,13 +1973,7 @@ export class Colossus implements World {
     for (const b of f.burns) {
       const k = 1 - b.t / Crown.CLUTCH.burn,
         w = Crown.CLUTCH.land + 4;
-      g.pool(
-        b.x - w,
-        b.x + w,
-        -3,
-        x => 13 * Math.sqrt(Math.max(0, 1 - ((x - b.x) / w) ** 2)) * Math.min(1, k * 1.6),
-        5,
-      );
+      g.burst(b.x, -2, w, 13, 1 - k, b.x);
       if (l.length < 7) {
         const q = this.show(b.x, 8);
         l.push({ at: [q.x, q.y, 62], range: 70, color: sick, k: 1.4 * k * flick, air: 0.1 });
@@ -1977,7 +1997,8 @@ export class Colossus implements World {
       });
     if (this.scene === 'throw') meshes.push(...Giant.halo(i => Crown.GAPS.includes(i)));
     else {
-      const mine = ((((this.flat / TILE) | 0) % TILES) + TILES) % TILES,
+      const turn = this.fight?.turn ?? 0,
+        mine = ((Math.floor((this.flat - turn) / TILE) % TILES) + TILES) % TILES,
         bitten = this.fight?.gone.flatMap((q, i) => (q ? [Crown.piece(i)] : [])) ?? [];
       meshes.push(
         ...Giant.halo(
@@ -1987,6 +2008,7 @@ export class Colossus implements World {
               u = Math.max(0, t - Math.max(0.95, 0) + (far > 0 ? Math.min(0.85, 0.035 * far) : 0));
             return 900 * u * u;
           },
+          turn,
         ),
       );
     }
@@ -2127,5 +2149,8 @@ const NAMES: Record<string, string> = {
   letGo: 'rubble',
   cross: 'giantGroan',
   warnClutch: 'handRise',
+  warnTurn: 'handRise',
+  dragOn: 'handScrape',
+  dragOff: 'rubble',
   spurt: 'retch',
 };

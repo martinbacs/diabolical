@@ -32,13 +32,13 @@ export class Blood {
   wave(x: number, floor: number, half: number, high: number, dir: number, seed = 0) {
     this.add(3, x, floor, half, high, dir, 0, (seed * 0.618) % 1);
   }
-  /** Blood lying or running from x0 to x1, in tiles that follow a bent road. high: its surface at a place; whatever rises there lifts it. */
-  pool(x0: number, x1: number, floor: number, high: (x: number) => number, half = 13) {
+  /** Blood lying or running from x0 to x1, in tiles that follow a bent road. high: its surface at a place; whatever rises there lifts it. flat: it lies on whole ground and ends in lobes, otherwise it hangs over an edge in threads. */
+  pool(x0: number, x1: number, floor: number, high: (x: number) => number, half = 13, flat = false) {
     for (let i = Math.floor(x0 / half / 2); i * half * 2 < x1; i++) {
       const x = (i + 0.5) * half * 2,
         a = high(x - half),
         b = high(x + half);
-      if (Math.max(a, b) > 0.3) this.add(4, x, floor, half, a, (i * 2) % 4096, 0, b);
+      if (Math.max(a, b) > 0.3) this.add(flat ? 8 : 4, x, floor, half, a, (i * 2) % 4096, 0, b);
     }
   }
   /** Where nails have dragged through the skin, from x0 to x1: a faint glow in thin lines that cools and goes out. It does not hurt. fresh: 1 if the newest end is x0, -1 if it is x1. */
@@ -48,6 +48,10 @@ export class Blood {
         k = Math.min(1, Math.max(0, fresh > 0 ? (x1 - x) / (x1 - x0) : (x - x0) / (x1 - x0)));
       if (k > 0.03) this.add(6, x, 0, half, k, (i * 2) % 4096);
     }
+  }
+  /** A clot that has burst on the ground. age: 0 now, 1 burnt out. high: how high it burns him. */
+  burst(x: number, floor: number, half: number, high: number, age: number, seed = 0) {
+    this.add(7, x, floor, half, age, high, 0, (seed * 0.618) % 1);
   }
   /** It shoots up. */
   spout(x: number, floor: number, half: number, high: number, seed = 0) {
@@ -73,8 +77,9 @@ export function flattenBlood(
     } else if (kind === 0) a[i + 4] += l;
     else {
       a[i + 6] = l;
-      if (kind >= 3) a[i + 4] *= q.k;
-      if (kind === 4) a[i + 7] *= q.k;
+      if (kind === 7) a[i + 5] *= q.k;
+      else if (kind >= 3) a[i + 4] *= q.k;
+      if (kind === 4 || kind === 8) a[i + 7] *= q.k;
     }
     a[i + 1] = q.x;
     a[i + 2] = q.y;
