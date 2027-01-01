@@ -40,7 +40,7 @@ function each() {
     if (e.kind === 'clawKey') say('E throws the claw', 4); if (e.kind === 'checkpoint') say('The candle takes your name'); if (e.kind === 'phase') say(run.boss!.phase); if (e.kind === 'bossRise') say(run.boss!.name, 3.4); if (e.kind === 'clear') say('The road opens'); } run.heard.length = 0;
   hud.classList.toggle('away', run instanceof Run && (!!run.last || !!run.grasp) || run instanceof Colossus && run.scene === 'cast');
   arms.show(run.kit, run.hero); run.kit.endless = admin.on && admin.nukes;
-  const b = run.boss, k = `${run.health}/${run.max}/${b?.share}/${b?.phase}`; if (k !== shown) {
+  const b = run.boss ?? (run instanceof Swarm ? run.progress : null), k = `${run.health}/${run.max}/${b?.share}/${b?.phase}`; if (k !== shown) {
     shown = k; const life = $('life'); while (life.children.length < run.max) life.append(document.createElement('i')); while (life.children.length > run.max) life.lastChild!.remove(); [...life.children].forEach((c, i) => c.classList.toggle('gone', i >= run.health)); life.classList.toggle('last', run.health === 1 && run.max > 1); life.setAttribute('aria-label', `${Math.max(0, run.health)} of ${run.max} hits left`);
     $('boss').hidden = !b; if (b) { $('boss-name').textContent = `${b.name}: ${b.phase}`; ($('boss-bar').firstElementChild as HTMLElement).style.width = `${b.share * 100}%`; }
   }
