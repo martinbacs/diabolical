@@ -37,7 +37,7 @@ export function solve(q: Pose) {
   const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * .4, -5.8], still = put(piv, gm, [(q.reach ?? 3.4) - up * 1.2 - dn * 2.2, q.twin ? -3 : -1.4, 0]), g = put(still, gm, [q.twin === 'far' ? 0 : -q.kick, 0, 0]);
   const far = put(still, gm, [TWIN[0] - (q.twin === 'far' ? q.kick : 0), TWIN[1], 11]);
   const sN = put(chest, cm, [-.4, 3.1, -6]), sF = put(chest, cm, [-.4, 3.1, 6]);
-  const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-.4, -1.3, -.2]), wF = q.handF ? put(chest, cm, q.handF) : q.twin ? put(far, gm, [-.4, -1.3, .2]) : put(g, gm, [9.4, -1.5, .2]);
+  const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-.4, -1.3, -.2]), wF = q.handF ? put(chest, cm, q.handF) : q.twin ? put(far, gm, [-.4, -1.3, .2]) : put(g, gm, [6, -1.5, .2]);
   const eN = joint(sN, wN, 7.6, 7.6, [-.75, -.75, -.35]), eF = joint(sF, wF, 8.4, 8.4, [.1, -1, .2]);
   all.push([3, g], [12, sN], [13, eN.mid], [14, eN.end], [15, sF], [16, eF.mid], [17, eF.end]);
   // Umbilical: from the heart cage, under the arm, into the chamber.
@@ -48,5 +48,5 @@ export function solve(q: Pose) {
   const tm = (m: V[]) => spin ? m.map(([x, y, z]) => [x * cos(spin) - y * sin(spin), x * sin(spin) + y * cos(spin), z] as V) : m;
   mat(0, tm(pm)); mat(3, tm(cm)); mat(6, tm(hm)); mat(9, tm(gm)); set(25, [q.beat, q.open, q.gun ? q.twin ? 2 : 1 : 0, q.out ?? 0]);
   const at = (o: V, l: V) => { const v = turn(put(o, gm, l)); if (q.view) { const [r, u] = q.view, y = v[1] - 24; return [v[0] * r[0] + y * r[1] + v[2] * r[2], v[0] * u[0] + y * u[1] + v[2] * u[2] + 24] as [number, number]; } return [v[0], v[1]] as [number, number]; };
-  return { J, M, muzzle: at(g, [21, 1.9, 0]) };
+  return { J, M, muzzle: at(g, [15.2, 1.9, 0]) };
 }
