@@ -1,7 +1,7 @@
 #include "../common/noise.glsl"
 #include "./hers.glsl"
 // The quantum field: an even lattice of faint points in black space. What is in here says where a point of it is now.
-uniform sampler2D uStill,uLens,uFlow;uniform mat4 uPV;uniform vec4 uAt,uHero,uHole[8],uMood,uRing;uniform vec3 uMid;uniform vec2 uSize,uRes;uniform float uT,uCalm,uLull;/* uLull, 0..1: how far the field holds still, because others are to be looked at now */
+uniform sampler2D uStill,uLens,uFlow;uniform mat4 uPV;uniform vec4 uAt,uHero,uHole[8],uMood,uRing;uniform vec3 uMid;uniform vec4 uKick[4];uniform float uBreath;/* the music: where a kick went off, seconds since, how hard; and how far the long waves are drawn in or out by the bass */uniform vec2 uSize,uRes;uniform float uT,uCalm,uLull;/* uLull, 0..1: how far the field holds still, because others are to be looked at now */
 // uMood, each 0..1: a tide runs through it; something huge moves beneath it; it winds to and fro as a storm; it is drawn in towards him. uMid: where that is, and how far the waves have come. uRing: a ring that runs out when a wave of them begins: x, z, seconds, how strong.
 const float STEP=14.;
 void wave(float way,float k,float v,float s,float a,vec2 p,inout vec2 d,inout float h){vec2 q=vec2(cos(way),sin(way));float f=dot(p,q)*k-uMid.z*v+s;d+=q*cos(f)*a;h+=sin(f)*a;}
@@ -22,6 +22,8 @@ vec4 ride(vec2 p,out float gone){vec2 u=(p/uAt.z-uAt.xy)/uSize,c=min(u,1.-u),v=c
 uniform vec4 uStep[18];
 vec2 part(vec2 p,out float low){vec2 a=vec2(0.);low=0.;for(int i=0;i<18;i++){vec4 s=uStep[i];if(s.w<=0.)continue;vec2 d=p-s.xy;float r2=dot(d,d),k=s.w*smoothstep(0.,.16,s.z)*exp(-s.z*1.7);a+=d/(sqrt(r2)+5.)*exp(-r2/680.)*k;low+=exp(-r2/420.)*k;}
  float L=length(a);low=1.-exp(-low*.8);return a*(13.*(1.-exp(-L*.75))/(L+.001));}
+// Each kick goes through the field once, like through the skin of a drum: a low, broad lift that runs outwards and is gone. It moves the points and gives no light, so nothing flickers, and it is never half as high as a ridge, far broader and without colour, so nobody jumps it.
+float dance(vec2 p,out vec2 away){float h=0.;away=vec2(0.);for(int i=0;i<4;i++){vec4 k=uKick[i];if(k.w<=0.)continue;vec2 z=p-k.xy;float r=length(z)+.01,o=r-k.z*330.;o/=o>0.?30.:78.;float a=k.w*exp(-o*o)*smoothstep(0.,.10,k.z)*exp(-r/300.)*smoothstep(1.5,.9,k.z);h+=a;away+=z/(r+12.)*a*-o;}return h;}
 float dim(vec2 q){float d=length(q-uHero.xy);return .30+.70*exp(-d*d/62000.);}
 // Grey, and after her blow the dark red of her web.
 vec3 tone(float l,float hot,float warm){return mix(mix(vec3(.62,.65,.72),vec3(.92,.94,1.),clamp(l*2.,0.,1.)),mix(vec3(.46,.030,.040),vec3(.80,.24,.24),clamp(hot,0.,1.)),warm)*l*mix(1.,1.5,warm);}
