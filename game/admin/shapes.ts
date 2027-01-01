@@ -6,7 +6,8 @@ import { Ascent } from '../colossus/ascent/Ascent';
 import { Hold } from '../colossus/hold/Hold';
 import { BLOW, RUN, SHAKE } from '../colossus/hold/rules';
 import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
-import { HALF } from '../colossus/ascent/shape';
+import { LANCE } from '../colossus/ascent/Flank';
+import { HALF, ROUND } from '../colossus/ascent/shape';
 import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
 import { out as reached, spine } from '../chosen/Reach';
@@ -455,6 +456,10 @@ function picked(w: Chosen): Shape[] {
 function climbing(w: Ascent): Shape[] {
   if (w.scene !== 'climb') return [];
   const r = w.rules;
+  if (w.flank)
+    return w.flank.claws
+      .filter(n => n.t - n.warn < LANCE.hurts && n.torn < 0)
+      .map(n => ball('Claw from the side', w.hero.on ? w.hero.x : -ROUND - 17, n.y, LANCE.r, { coming: n.t < n.warn }));
   return [
     ...r.nails.flatMap(n => {
       const u = n.t - n.warn;

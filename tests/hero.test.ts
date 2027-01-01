@@ -346,27 +346,77 @@ it('fires each weapon with its own button, and both twice as fast', () => {
   expect(h.twin).toBe(false);
   expect(h.vx).toBeGreaterThan(90);
 });
-it('goes straight up and down with both weapons, and can still dash away', () => {
-  const h = new Hero();
-  h.weapons = [WEAPONS.rifle, WEAPONS.rifle];
-  h.bounds = [-1e4, 1e4];
-  const both = { strike: true, strike2: true };
-  let top = 0;
-  play(10, () => both, h);
-  const x = h.x;
-  for (let i = 0; i < 60; i++) {
-    play(1, () => ({ ...both, right: true, jump: i < 30 }), h);
-    top = Math.max(top, h.y);
+it('rolls through a jump with both weapons, which fire away from each other all the way round', () => {
+  for (const above of [false, true]) {
+    const h = new Hero();
+    h.weapons = [WEAPONS.rifle, WEAPONS.rifle];
+    h.bounds = [-1e4, 1e4];
+    h.above = above;
+    const both = { strike: true, strike2: true, aim: [90, 0] as [number, number] },
+      ways = new Set<number>();
+    let top = 0,
+      far = 0,
+      frames = new Set<number>();
+    play(10, () => both, h);
+    const x = h.x;
+    for (let i = 0; i < 60; i++) {
+      const old = new Set(h.shots);
+      play(1, () => ({ ...both, right: true, jump: i < 30 }), h);
+      top = Math.max(top, h.y);
+      const fresh = h.shots.filter(s => !old.has(s) && s.stray);
+      if (h.grounded) continue;
+      far = h.x - x;
+      if (fresh.length) {
+        expect(fresh.length).toBe(2);
+        expect(fresh[0].vx).toBeCloseTo(-fresh[1].vx);
+        expect(fresh[0].vy).toBeCloseTo(-fresh[1].vy);
+        for (const s of fresh) ways.add(Math.floor(((Math.atan2(s.vy, s.vx) / Math.PI + 1) * 4) % 8));
+      }
+      const s = h.sprites(0, 0),
+        [at, n] = HERO.clips[above ? 'whirl' : 'wheel'];
+      if (s.length === 1 && s[0].frame >= at && s[0].frame < at + n) frames.add(s[0].frame);
+    }
+    expect(top).toBeGreaterThan(60);
+    expect(far).toBeGreaterThan(50);
+    expect(ways.size).toBe(8);
+    expect(frames.size).toBe(16);
+    play(40, () => ({ ...both, right: true }), h);
+    expect(h.grounded).toBe(true);
+    expect(h.vx).toBe(0);
+    h.shots = [];
+    play(20, () => both, h);
+    expect(h.shots.length).toBeGreaterThan(4);
+    expect(h.shots.every(s => !s.stray && s.vx > 300)).toBe(true);
+    play(20, () => ({ ...both, right: true, jump: true }), h);
+    play(4, () => ({ ...both, left: true, dash: true }), h);
+    expect(h.state).toBe('dash');
+    expect(h.vx).toBeLessThan(-300);
   }
-  expect(top).toBeGreaterThan(60);
-  expect(h.x).toBe(x);
-  play(20, () => ({ right: true, jump: true }), h);
-  play(12, () => ({ ...both, right: true }), h);
-  expect(h.grounded).toBe(false);
-  expect(h.vx).toBe(0);
-  play(4, () => ({ ...both, left: true, dash: true }), h);
-  expect(h.state).toBe('dash');
-  expect(h.vx).toBeLessThan(-300);
+});
+it('stands for a moment between two sprays where the field is seen from above, and nowhere else', () => {
+  const rest = (above: boolean, both: boolean) => {
+    const h = new Hero();
+    h.weapons = [WEAPONS.rifle, WEAPONS.rifle];
+    h.above = above;
+    let down = 0,
+      least = 99,
+      jumps = 0;
+    for (let i = 0; i < 400; i++) {
+      const spray = both || !h.grounded;
+      play(1, () => ({ strike: true, strike2: spray, jump: i % 2 === 0 || h.vy > 0, aim: [90, 0] }), h);
+      if (h.grounded) down++;
+      else {
+        if (down && jumps++) least = Math.min(least, down);
+        down = 0;
+      }
+    }
+    expect(jumps).toBeGreaterThan(3);
+    return least / 60;
+  };
+  expect(rest(true, true)).toBeGreaterThan(0.22);
+  expect(rest(true, true)).toBeLessThan(0.3);
+  expect(rest(true, false)).toBeLessThan(0.1);
+  expect(rest(false, true)).toBeLessThan(0.1);
 });
 it('sends both shots through the point he aims at', () => {
   for (const aim of [

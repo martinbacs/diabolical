@@ -2,7 +2,8 @@
 import { expect, test } from 'vitest';
 import { Ascent } from '../game/colossus/ascent/Ascent';
 import { NAIL, POUR, WAVE } from '../game/colossus/ascent/rules';
-import { RESTS, ROWS, TOP } from '../game/colossus/ascent/shape';
+import { Flank, LANCE, TAUNT, tip } from '../game/colossus/ascent/Flank';
+import { RESTS, ROWS, SIDE_RESTS, TOP } from '../game/colossus/ascent/shape';
 import type { Keys } from '../game/player/Hero';
 import { dodger } from './dodger';
 const LEVELS = ['normal', 'hard', 'nightmare'] as const;
@@ -18,7 +19,7 @@ const go = (w: Ascent, s: number, keys: Keys | ((i: number) => Keys) = {}) => {
 test('a player who reads the hand reaches the top, on every difficulty', () => {
   for (const level of LEVELS) {
     const w = new Ascent(level);
-    for (let i = 0; i < 150 * 60 && !w.ending; i++) w.step(1 / 60, dodger(w, i), 192);
+    for (let i = 0; i < 240 * 60 && !w.ending; i++) w.step(1 / 60, dodger(w, i), 192);
     expect(w.ending).toBe(true);
     expect(w.deaths).toBeLessThan(level === 'normal' ? 1 : 3);
   }
@@ -136,4 +137,81 @@ test('he catches hold again after a leap, and dying never shows the film again',
   expect(v.scene).toBe('climb');
   expect(v.health).toBe(v.max);
   expect(v.hero.y).toBeLessThan(TOP);
+});
+
+const onSide = (act: 'lance' | 'saw' | 'taunt', taunts = 1) => {
+  const w = new Ascent('normal', { rest: RESTS.length }),
+    f = w.flank as any;
+  w.hero.y = 1480;
+  f.stage = 9;
+  f.wait = 1e9;
+  f.taunts = taunts;
+  go(w, 0.3);
+  f.act = act;
+  f.begin({ y: w.hero.y });
+  /* one claw at a time */
+  if (act === 'lance') f.claws.length = 1;
+  return w;
+};
+test('the arm turns under him once, and after it nothing comes for a while', () => {
+  const w = new Ascent('normal', { rest: RESTS.length - 1 });
+  w.hero.y = TOP - 2;
+  go(w, 0.1, { up: true });
+  expect(w.scene).toBe('twist');
+  const heard = go(w, 8);
+  expect(w.scene).toBe('climb');
+  expect(w.flank).toBeTruthy();
+  expect(heard).not.toContain('hurt');
+  w.health = 1;
+  (w as any).lose('test');
+  go(w, 2);
+  expect(w.scene).toBe('climb');
+  expect(w.checkpoint).toBe(RESTS.length);
+  expect(w.hero.y).toBeGreaterThan(TOP);
+});
+test('on the side, hanging still is punished by the stab and by the row', () => {
+  for (const act of ['lance', 'saw'] as const) expect(go(onSide(act), 6)).toContain('hurt');
+  for (let i = 1; i < SIDE_RESTS.length; i++)
+    expect(go(new Ascent('normal', { rest: RESTS.length + i }), 22)).toContain('hurt');
+});
+test('the stab is avoided by climbing or sinking once it is drawn back, without running', () => {
+  for (const way of [{ up: true }, { down: true }] as Keys[]) {
+    const w = onSide('lance');
+    go(w, 3, () => (w.flank!.claws[0]?.t - w.flank!.claws[0]?.warn >= -LANCE.lock + 0.1 ? way : {}));
+    expect(w.health).toBe(w.max);
+  }
+});
+test('the taunt: who waits is safe and is given the way, who sprints is hit, who stops in time is not', () => {
+  const waits = onSide('taunt'),
+    heard = go(waits, TAUNT.come + TAUNT.lure + 0.3);
+  expect(heard).toContain('beckon');
+  expect(heard).toContain('handGone');
+  const from = waits.hero.y,
+    free = go(waits, TAUNT.leave - 0.3, { up: true, sprint: true });
+  expect(free).not.toContain('hurt');
+  expect(waits.hero.y - from).toBeGreaterThan(95);
+  expect(go(onSide('taunt'), 4, { up: true, sprint: true })).toContain('hurt');
+  const w = onSide('taunt');
+  let since = 0;
+  const stops = go(w, 4, () => {
+    if (w.flank!.claws.length) since++;
+    return since > 15 ? {} : { up: true };
+  });
+  expect(stops).toContain('nailIn');
+  expect(stops).not.toContain('hurt');
+});
+test('the first taunt only frightens', () => {
+  const heard = go(onSide('taunt', 0), 3, { up: true, sprint: true });
+  expect(heard).toContain('nailIn');
+  expect(heard).not.toContain('hurt');
+});
+test('a claw on the side never jumps', () => {
+  const f = onSide('lance').flank as Flank,
+    n = f.claws[0];
+  let was = tip(n);
+  for (; n.t < n.warn + n.stuck + LANCE.lift; n.t += 1 / 60) {
+    const at = tip(n);
+    expect(Math.abs(at - was)).toBeLessThan(75);
+    was = at;
+  }
 });

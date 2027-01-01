@@ -181,6 +181,7 @@ vec2 head(vec3 p) {
 }
 vec2 gun(vec3 p, int o) {
   vec3 q = loc(p, o, 9);
+  if (o == 3 && J[25].z > 2.5) q.xz = -q.xz; // back to back with the other one
   float bd = rbox(q - vec3(3.5, 1, 0), vec3(13.5, 4.5, 3), 1.0);
   if (bd > 2.5) return vec2(bd, 5);
   float open = J[25].y;

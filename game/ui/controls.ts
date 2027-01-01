@@ -12,7 +12,7 @@ const SHOOT: Row[] = [
   ['Mouse', 'Aim'],
   ['Left\u00a0click', 'Fire'],
   ['Right\u00a0click', 'Fire the second weapon'],
-  ['Both', 'Stand still and fire both'],
+  ['Both', 'Stand and fire both, or jump and spray'],
 ];
 const KEYS: Part = {
   name: 'Without a mouse',
