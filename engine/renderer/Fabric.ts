@@ -540,7 +540,7 @@ export class Weaver {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.bindVertexArray(this.quad);
-        this.over.use({ uLit: lit, uH0: hero, uMuch: 0.6 });
+        this.over.use({ uLit: lit, uH0: hero, uMuch: 0.75 });
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
     }
