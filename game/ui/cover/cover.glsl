@@ -7,7 +7,7 @@ uniform vec2 uLook;
 uniform float uT, uWoke, uGo, uFire;
 const vec2 S = vec2(1920, 1080);
 const vec2 MUZZLE = vec2(1512, 522);
-const float BLOW = 1.15;
+const float BLOW = 5.2; // as in Cover.ts
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -114,23 +114,26 @@ void main() {
   float w = uWoke,
     t = uT,
     go = uGo > 0.0 ? smoothstep(0.0, 0.5, uGo) : 0.0;
-  // Dark before the press. His lights come first, then the lava, and the first shot lights the rest.
+  // Before the press only his lights. They go out, its eyes slowly begin to glow in the black, the name burns into being, the picture comes up out of the dark, and the first shot lights it fully.
   float his =
       w < 0.0
-        ? 0.42
-        : mix(0.42, 1.0, smoothstep(0.0, 0.35, w) * (w > 0.4 ? 1.0 : 0.7 + 0.3 * step(0.25, fract(w * 9.0)))),
+        ? 0.36
+        : w < 2.0
+          ? 0.36 * smoothstep(0.5, 0.0, w)
+          : smoothstep(3.3, 3.6, w) * (w > 3.9 ? 1.0 : 0.6 + 0.4 * step(0.3, fract(w * 8.0))),
     lit =
       w < 0.0
-        ? 0.045
-        : mix(0.045, 1.0, smoothstep(BLOW, BLOW + 0.12, w)) *
-        (1.0 + 0.7 * exp(-max(0.0, w - BLOW) * 4.0) * step(BLOW, w)),
-    eyes = w < 0.0 ? 0.0 : smoothstep(BLOW - 0.45, BLOW, w);
-  float fire = uFire * (0.86 + 0.3 * noise(vec2(t * 17.0, 2)));
+        ? 0.02
+        : 0.02 * smoothstep(0.5, 0.0, w) +
+        0.6 * pow(smoothstep(2.9, BLOW + 0.3, w), 1.6) +
+        0.4 * smoothstep(BLOW, BLOW + 0.12, w) +
+        0.45 * exp(-max(0.0, w - BLOW) * 3.0) * step(BLOW, w),
+    eyes = w < 0.0 ? 0.0 : pow(smoothstep(0.35, 2.9, w), 1.7);
+  float fire = uFire * (0.9 + 0.2 * noise(vec2(t * 13.0, 2)));
   vec2 p = vec2(uv.x, 1.0 - uv.y) * S,
     shift = uLook * vec2(11, 6) + vec2(7.0 * sin(t * 0.21), 4.0 * sin(t * 0.17 + 1.0));
   // A little closer than the picture, so that it can slide; on Start the camera goes for the muzzle.
   p = (p - vec2(1100, 520)) / (1.025 + 0.16 * go * go) + vec2(1100, 520);
-  p += fire * vec2(1.6, -0.8) * (noise(vec2(t * 23.0, 9)) - 0.5) * 2.0;
 
   vec3 c = plate(p, shift, lit, eyes);
   // bats, far off, past the moon
@@ -159,18 +162,36 @@ void main() {
   vec2 tp = (p - shift * 0.35 - vec2(34, 84)) / 0.757;
   float ts = 1.0;
   vec4 n = cutout(uTitle, tp);
-  float shade = cutout(uTitle, tp - vec2(-8, 22)).a;
-  c *= 1.0 - 0.6 * shade;
+  // It burns into being: from many small places the fire eats outwards, and the iron behind it is white hot, then red, then cold.
+  float burn = (max(w, 0.0) - 2.1) / 1.9 - (fbm(tp * 0.011) * 1.1 + 0.35 * (noise(tp * 0.07) - 0.5) - 0.1);
+  float there = w < 0.0 ? 0.0 : smoothstep(0.0, 0.05, burn),
+    ember = there * exp(-max(burn, 0.0) * 3.4);
+  c *= 1.0 - 0.6 * cutout(uTitle, tp - vec2(-8, 22)).a * there;
+  if (w > 1.9 && w < 6.5) {
+    float lick = fbm(vec2(tp.x * 0.022, tp.y * 0.013 + t * 3.1)),
+      sway = 16.0 * (noise(vec2(tp.y * 0.03 + t * 3.0, tp.x * 0.01)) - 0.5);
+    float f = 0.0;
+    for (int i = 1; i <= 7; i++) {
+      float k = float(i);
+      f = max(f, cutout(uTitle, tp + vec2(sway * k * 0.28, 7.5 * k)).a * (1.1 - 0.14 * k));
+    }
+    f *= smoothstep(0.34, 0.72, lick) * smoothstep(-0.12, 0.1, burn) * exp(-max(burn - 0.15, 0.0) * 2.6);
+    c += vec3(1.5, 0.42, 0.05) * f + vec3(0.7, 0.55, 0.15) * f * f;
+  }
+  n *= there;
   if (n.a > 0.0) {
     float heat = smoothstep(0.2, 0.62, n.r / max(n.a, 0.02) - n.b / max(n.a, 0.02) * 1.15);
     float along = tp.x / 1380.0;
-    float on = w < 0.0 ? 0.0 : smoothstep(0.0, 0.25, w - 0.25 - 0.7 * abs(along - 0.5) * 2.0 * 0.9);
     // it wells up slowly, and every stretch has its own pulse
     float pulse =
       0.72 + 0.4 * sin(t * 1.15 - along * 7.0) * 0.5 + 0.55 * (fbm(vec2(tp.x * 0.012, tp.y * 0.012 + t * 0.35)) - 0.3);
-    vec3 iron = n.rgb * mix(0.24, 1.0, max(smoothstep(BLOW, BLOW + 0.1, w), on * 0.35));
+    vec3 iron = n.rgb * mix(0.4, 1.0, smoothstep(3.2, BLOW, w));
     vec3 lava = n.rgb * vec3(1.15, 1.05, 1.0) * pulse * 1.35;
-    vec3 x = mix(iron, lava * on, heat);
+    vec3 x = mix(iron, lava, heat);
+    x +=
+      n.a *
+      (0.25 + 1.4 * dot(n.rgb, vec3(0.4))) *
+      (vec3(1.3, 0.36, 0.05) * ember + vec3(0.9, 0.8, 0.5) * ember * ember * ember);
     // a glint runs along its edges now and then
     float run = fract(t / 6.5 - 0.35) * 2.6 - 0.6,
       band = exp(-pow((along + tp.y * 0.00035 - run) * 15.0, 2.0));
@@ -183,7 +204,7 @@ void main() {
   float up = smoothstep(900.0, 420.0, p.y);
   // His feet stay on the rock, his shoulders are nearer.
   vec2 h = p + shift * 0.3 * up;
-  h += vec2(-0.6, 2.6) * up * sin(t * 1.25) + vec2(3.0, 0.6) * up * fire * (0.5 + noise(vec2(t * 23.0, 4)));
+  h += vec2(-0.6, 2.6) * up * sin(t * 1.25) + vec2(1.5, 0.3) * up * fire * (0.8 + 0.4 * noise(vec2(t * 13.0, 4)));
   vec4 r = cutout(uHero, h - vec2(800, 255));
   float cyan = smoothstep(0.06, 0.4, min(r.g, r.b) - r.r),
     warm = smoothstep(0.02, 0.3, r.r - r.b);
@@ -198,7 +219,7 @@ void main() {
     (1.0 - fire) * (1.0 - cyan) * exp(-pow(length(h - MUZZLE) / 70.0, 2.0))
   );
   // before the press a thin light still shows his shape
-  him += r.rgb * vec3(0.1, 0.16, 0.2) * (1.0 - min(lit, 1.0));
+  him += r.rgb * vec3(0.1, 0.16, 0.2) * (w < 0.0 ? 1.0 : smoothstep(0.5, 0.0, w));
   c = c * (1.0 - r.a) + him;
 
   // the flash itself
@@ -208,7 +229,7 @@ void main() {
     MUZZLE;
   c += cutout(uFlash, fp - vec2(1470, 400)).rgb * fire * 1.1;
 
-  c += embers(p, shift) * mix(0.0, 1.0, smoothstep(0.3, 1.6, w)) * (0.45 + 0.55 * smoothstep(300.0, 1000.0, p.x));
+  c += embers(p, shift) * mix(0.0, 1.0, smoothstep(2.0, 4.0, w)) * (0.45 + 0.55 * smoothstep(300.0, 1000.0, p.x));
   // corners fall away
   vec2 v = (uv - 0.5) * vec2(1.75, 1.5);
   c *= 1.0 - 0.5 * smoothstep(0.62, 1.25, length(v));

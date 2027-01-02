@@ -17,7 +17,7 @@ export const STILLS = { asleep: file('asleep'), awake: file('awake') };
 export const W = 960,
   H = 540;
 /** Seconds after the first press: his first shot lights everything. */
-export const BLOW = 1.15;
+export const BLOW = 5.2;
 export interface Moment {
   /** seconds */
   t: number;
