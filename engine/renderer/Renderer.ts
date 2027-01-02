@@ -133,6 +133,8 @@ export interface Well {
   k: number;
   ring: number;
 }
+const STILL = new Float32Array(24),
+  NONE = [0, 0, 1, 0];
 export interface Frame {
   /** The level he was picked for, made of tiles: see Picked.ts. */
   picked?: Picked;
@@ -165,7 +167,8 @@ export interface Frame {
   pieces: Piece[];
   limbs: { data: Float32Array; n: number };
   sprites: Sprite[];
-  marks: { data: Float32Array; n: number; cap: number };
+  /** face: see game/Marks.ts. */
+  marks: { data: Float32Array; n: number; cap: number; face: Float32Array };
   /** The giant's blood, see game/Blood.ts. */
   blood?: { data: Float32Array; n: number };
   lights: Light[];
@@ -193,7 +196,11 @@ export interface Frame {
     near: string;
     segs: Float32Array;
     n: number;
+    /** What moves in the two places behind it: six times x, y, radius, how much; see road.glsl. */
+    stir?: Float32Array;
   };
+  /** A face in the smoke far behind a flat place: x, y, half its height, how much of it is there. */
+  ghost?: number[];
   /** A real 3D place instead of a room or a road. */
   scene?: Scene;
   /** Which sculpture is the room, when it is not the one prepared last. */
@@ -770,6 +777,7 @@ export class Renderer {
         uSeg: road.segs,
         uSegs: road.n,
         uX: road.x,
+        uStir: road.stir ?? STILL,
         uT: T,
         uGrid: s.worldRes,
         uInner: s.inner,
@@ -975,7 +983,7 @@ export class Renderer {
           gl.bindVertexArray(this.markV);
           gl.bindBuffer(gl.ARRAY_BUFFER, this.markB);
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.marks.data, 0, Math.min(f.marks.n, 256) * 8);
-          p.mark.use({ uH0: null, uView: v, uRes: res, uFire: C.fire, uT: T, uGrid: res[1] });
+          p.mark.use({ uH0: null, uView: v, uRes: res, uFire: C.fire, uT: T, uGrid: res[1], uFace: f.marks.face });
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.marks.n, 256));
           gl.disable(gl.BLEND);
           gl.bindVertexArray(this.quad);
@@ -1061,6 +1069,7 @@ export class Renderer {
       uBeat: f.beat,
       uCalm: f.calm ?? s.calm,
       uQuiet: f.quiet ?? 0,
+      uGhost: f.ghost ?? NONE,
       uCasts: new Float32Array(16).map((_, i) => f.casts?.[i] ?? 0),
       uAlong: along,
       uOpen: f.open ?? 0,
@@ -1212,7 +1221,15 @@ export class Renderer {
       gl.bindVertexArray(this.markV);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.markB);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.marks.data, 0, Math.min(f.marks.n, 256) * 8);
-      p.mark.use({ uH0: H.tex[0], uView: view, uRes: t.comp.res, uFire: C.fire, uT: T, uGrid: s.playerRes });
+      p.mark.use({
+        uH0: H.tex[0],
+        uView: view,
+        uRes: t.comp.res,
+        uFire: C.fire,
+        uT: T,
+        uGrid: s.playerRes,
+        uFace: f.marks.face,
+      });
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.marks.n, 256));
       gl.disable(gl.BLEND);
       gl.bindVertexArray(this.quad);

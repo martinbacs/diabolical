@@ -15,6 +15,8 @@ export const BROOD: Record<string, Sculpture> = {
   stalk: small(3, [0, 0.5, 1.3, 0.85], 220),
   petal: small(4, [0.15, 0.5, 0.65, 0.65], 170),
   cocoon: small(5, [0, -0.95, 0.65, 1.3], 260),
+  /** The matron's ribs: what a husk would be if it had ever been fed. */
+  hulk: small(7, [0.02, 0.1, 1.45, 0.95], 220),
   /** Half of a breathing lung in the road; see game/zone/lungs.ts. */
   lobe: small(6, [0.62, 0.5, 0.85, 0.85], 240),
   thigh: { program: 'boss', piece: 3, box: [0, -0.7, 0.75, 1.1], range: [-1, 1], zScale: 12, lines: 130 },

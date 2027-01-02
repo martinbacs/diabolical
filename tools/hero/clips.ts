@@ -149,6 +149,27 @@ const limp = (i: number): Pose => {
     view: look(90 * D + f, 0.5 * s, f),
   });
 };
+/** On the wall, turned out from it. f: where he is in his climb, 0 to a whole turn. */
+const hangs = (f: number, o: Partial<Pose>): Pose => {
+  const u = sin(f),
+    c = cos(f);
+  return P({
+    hip: [4.4 - 0.5 * c * c, 18.4 + 0.5 * u * u],
+    pelYaw: (-146 - 7 * u) * D,
+    pelLean: 6 * D,
+    chestYaw: (-76 + 5 * u) * D,
+    lean: (6 - 2 * u) * D,
+    headYaw: -24 * D,
+    headTilt: -4 * D,
+    handF: [5.5, 8 + 5 * u, 13],
+    footN: [-4.6 + 0.9 * max(0, c), 7.4 - 5.2 * u, 118 * D],
+    footF: [-4.6 + 0.9 * max(0, -c), 7.4 + 5.2 * u, 118 * D],
+    bendN: 146 * D,
+    bendF: 146 * D,
+    reach: 5.6,
+    ...o,
+  });
+};
 export const CLIPS: Record<string, Clip> = {
   stand: { part: 'legs', poses: [0, 0.25, 0.55, 0.25].map(d => P({ hip: [0, 20.6 - d] })) },
   run: { part: 'legs', poses: run },
@@ -205,6 +226,34 @@ export const CLIPS: Record<string, Clip> = {
       });
     }),
   },
+  // The same seen from the side: the wall is in front of him, his far arm and both feet are on it, and his near arm is free to aim behind him.
+  scale: {
+    part: 'ball',
+    poses: Array.from({ length: 8 }, (_, i) => {
+      const f = (i / 8) * 2 * PI,
+        u = sin(f),
+        c = cos(f);
+      return P({
+        hip: [-4.6 + 0.5 * c * c, 18.4 + 0.5 * u * u],
+        pelYaw: (16 + 7 * u) * D,
+        pelLean: -6 * D,
+        chestYaw: (12 - 9 * u) * D,
+        lean: (-9 + 3 * u) * D,
+        headYaw: 10 * D,
+        headTilt: 17 * D,
+        gun: false,
+        handF: [9.2, 10.5 + 5.4 * u, 3.4],
+        footN: [4.6 - 0.9 * max(0, c), 7.4 - 5.2 * u, 62 * D],
+        footF: [4.6 - 0.9 * max(0, -c), 7.4 + 5.2 * u, 62 * D],
+        bendN: 34 * D,
+        bendF: 34 * D,
+      });
+    }),
+  },
+  // And how he hangs there while he aims out into the air, which is ahead of him in these: his feet and his far hand stay on the wall behind, his back opens to us and his near shoulder swings round, so that the rifle has room.
+  scaleOut: { part: 'ball', poses: Array.from({ length: 16 }, (_, i) => hangs((i / 16) * 2 * PI, { gun: false })) },
+  armOut: { part: 'arm', poses: AIMS.map(aim => hangs(0, { aim })) },
+  armOutFire: { part: 'arm', poses: AIMS.map(aim => hangs(0, { aim, kick: 1.9, open: 1, beat: 1 })) },
   hang: {
     part: 'ball',
     poses: Array.from({ length: 8 }, (_, i) => {

@@ -24,7 +24,7 @@ export class Blood {
   clot(x: number, y: number, r: number, swell: number, sits: boolean | 'wound' | 'flesh', seed = 0) {
     this.add(1, x, y, r, swell, sits === 'wound' ? 2 : sits === 'flesh' ? 3 : sits ? 1 : 0, 0, (seed * 0.618) % 1);
   }
-  /** Pouring from one point to another. rough: 0 a thread, 1 full of lumps. */
+  /** Pouring from one point to another. rough: 0 a thread, 1 full of lumps; below 0 a thread that has cooled, -1 quite dark. */
   stream(x0: number, y0: number, x1: number, y1: number, r: number, rough = 1, seed = 0) {
     this.add(2, x0, y0, r, x1, y1, rough, (seed * 0.618) % 1);
   }

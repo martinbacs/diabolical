@@ -19,6 +19,8 @@ export interface Mesh {
     lit: number;
   };
   mesh: string;
+  /** The dead in its skin that move just now, at most six: see dead.glsl. */
+  dead?: { at: Float32Array; clench: Float32Array };
   model: ArrayLike<number>;
   bend?: [number, number, number, number];
   heat?: [number, number, number, number];
@@ -37,6 +39,8 @@ export interface Mesh {
   own?: number;
   /** How hot its bones burn, for the part of a small creature that hurts right now. */
   glow?: number;
+  /** The giant's claw: a charred shell with embers in its cracks, how hot; over 1 it is the wet sac in it instead, and how full of light; and from where to where along x its nail goes from stained to clean. */
+  char?: number[];
   /** 1: it is where he is and can hurt: calm surface, pale nails, a cold edge. */
   keen?: number;
   /** 1: part of the boss, for what happens to him between his phases. */
@@ -200,12 +204,13 @@ export function parcels(count: number, most = 5000): number[] {
 }
 const NONE = new Float32Array(16),
   OFF = [0, 0, 0, 0],
+  ASLEEP = { at: new Float32Array(24), clench: new Float32Array(6) },
   WHOLE = new Float32Array(12),
   NO = [0, 1, 0];
 /** A copy of a mesh for far away has this after its name. */
 const FAR = '-far';
 /** How many lines of the picture's grid a face of the far copy may span: stiff, arm, ring, throat. The ring's far side is behind the head, and the haze of the throat hides more. */
-const ROUGH = [1.3, 1.3, 2.2, 4, 1.3];
+const ROUGH = [1.3, 1.3, 2.2, 4, 1.3, 1.3];
 export class Deep {
   private mesh: Program;
   private ghost: Program | null = null;
@@ -446,12 +451,15 @@ export class Deep {
           uGlow: m.glow ?? 0,
           uKeen: m.keen ?? 0,
           uBoss: m.boss ?? 0,
+          uChar: m.char ?? OFF,
           uNeat: look.neat ?? 0,
           uCut: m.cut ?? OFF,
           uVein: m.vein ? [...m.vein.lumps, m.vein.wide, m.vein.swell] : OFF,
           uVeinB: m.vein ? [m.vein.sag, m.vein.writhe, m.vein.phase, m.vein.lit] : OFF,
           uSway: T * 1.7,
           uHalf: m.half ?? 0,
+          uDead: (m.dead ?? ASLEEP).at,
+          uClench: (m.dead ?? ASLEEP).clench,
           uQuick: m.quick ? [...m.quick.at.flat(), ...Array((3 - m.quick.at.length) * 4).fill(0)] : WHOLE,
           uCold: m.quick ? [m.quick.cold, m.quick.cord, m.quick.red ?? 0] : NO,
           uCast: s.casts?.at ?? NONE,

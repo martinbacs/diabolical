@@ -14,6 +14,8 @@ import { THEMES, lin } from './levels/themes';
 import { Limbs } from './player/Limbs';
 import { Hero, SHOULDER, type Keys } from './player/Hero';
 import { Marks } from './Marks';
+import { visage } from './zone/visage';
+import { Haunt } from './zone/haunt';
 import { Halt } from './halt';
 import { BLOW, Omen } from './omens';
 import { Clear, missed } from './clear';
@@ -21,8 +23,7 @@ import { FAIR, type Cheats } from './admin/cheats';
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level';
 import { BEARER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
-import { arm, drawFoe, putter } from './enemies/draw';
-import { drawRing } from './player/claw';
+import { arm, drawFoe, heat, putter } from './enemies/draw';
 import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
 import * as Saint from './bosses/SaintFight';
@@ -88,7 +89,7 @@ export class Run implements World {
   private events: Event[] = [];
   private yard: Yard;
   private coming = [...Zone.SPAWNS];
-  private ambush: { at: number; wave: number; pause: number } | null = null;
+  private ambush: { at: number; wave: number; pause: number; into: number; later: Zone.Spawn[] } | null = null;
   private fought = 0;
   private rain = 0;
   coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = [];
@@ -134,12 +135,12 @@ export class Run implements World {
   private fist: [number, number] | null = null;
   /** lungs whose birds have come */
   private flown = new Set<number>();
+  /** The birds over the furnace have been sent: -1 not yet, otherwise in which of its breaths the last one. */
+  private flock = -1;
   /** birds still up in the dark */
   private due: { at: number; foe: Foe }[] = [];
   /** seconds since something last struck him */
   private knocked = 9;
-  /** how long he has stood before the first ring without throwing his claw */
-  private puzzled = 0;
   private awake = Lungs.rest();
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
@@ -295,7 +296,7 @@ export class Run implements World {
     y.foes = [];
     y.bolts = [];
     this.coming = Zone.SPAWNS.filter(s => s.x > x + 60);
-    h.hooks = Zone.RINGS;
+    h.hooks = null;
     h.floor = (a, b) => Zone.floorAt(a, b, this.time);
     h.shots = [];
     h.rise(x, 0);
@@ -328,6 +329,7 @@ export class Run implements World {
     this.struck = 0;
     this.fist = null;
     this.flown.clear();
+    this.flock = -1;
     this.due = [];
     if (this.slam?.nth !== undefined) this.slam = null;
   }
@@ -346,7 +348,7 @@ export class Run implements World {
     this.health = this.max;
     this.rise = again ? 0.7 : 0;
     h.floor = () => 0;
-    h.hooks = Saint.RINGS;
+    h.hooks = null;
     h.shots = [];
     h.rise(-150, 0);
     h.grounded = true;
@@ -591,21 +593,26 @@ export class Run implements World {
         (this.chase >= 0 && h.x < Zone.CHASE.at.at(-1)! ? 84 /* he has to see what comes to meet him */ : h.dir * 26);
     this.cam += (clamp(goal, Zone.START + 152, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
     this.coming = this.coming.filter(s => {
-      if (s.x > see) return true;
-      spawn(s);
+      if (Math.max(s.x, s.out ?? s.x) > see) return true;
+      spawn(s.behind ? { ...s, x: this.cam - 214 } : s);
       return false;
     });
     const next = Zone.AMBUSHES[this.fought];
     if (!this.ambush && next && h.x > next.x - 70 && !this.dying) {
-      this.ambush = { at: this.fought, wave: 0, pause: 0.7 };
+      this.ambush = { at: this.fought, wave: 0, pause: 0.7, into: 0, later: [] };
       this.say('warn', next.x);
     }
     if (this.ambush) {
-      const a = this.ambush;
-      if (!y.foes.some(f => f.x > this.cam - 260 && f.x < this.cam + 260) && (a.pause -= dt) <= 0) {
+      const a = this.ambush,
+        here = y.foes.filter(f => f.x > this.cam - 260 && f.x < this.cam + 260).length;
+      a.into += dt;
+      if (!here && a.later.length) a.into = Math.max(a.into, a.later[0].late!);
+      while (a.later.length && a.into >= a.later[0].late! && y.foes.length < Zone.CROWD) spawn(a.later.shift()!);
+      if (!a.later.length && here <= (next.left[a.wave] ?? 0) && (a.pause -= dt) <= 0) {
         const wave = next.waves[a.wave++];
-        a.pause = 0.8;
-        if (wave) wave.forEach(spawn);
+        a.pause = 0.5;
+        a.into = 0;
+        if (wave) a.later = wave.map(s => ({ ...s, late: s.late ?? 0 })).sort((p, q) => p.late - q.late);
         else {
           this.ambush = null;
           this.fought++;
@@ -701,6 +708,22 @@ export class Run implements World {
             foe: flier(this.born++, x + f.ahead, b.low, x - 20, x + (f.level ? f.ahead : 125), f.speed),
           });
       }
+    {
+      const Q = Zone.FLOCK,
+        within = ([a, b]: number[]) => h.grounded && h.y > 20 && h.x > a && h.x < b,
+        breath = Math.floor((this.time - Q.again) / Zone.FURNACE.every),
+        send = (late: number) =>
+          this.due.push({
+            at: this.time + late,
+            foe: flier(this.born++, this.cam + Q.ahead, Q.low, Zone.FURNACE.a - 60, this.cam + Q.ahead, Q.speed),
+          });
+      if (this.flock < 0 ? within(Q.on) : this.flock < breath && within(Q.top)) {
+        if (this.flock < 0) Q.late.forEach(send);
+        else send(0);
+        this.flock = breath;
+        this.say('enemyDive', this.cam + 160, 100);
+      }
+    }
     this.due = this.due.filter(d => {
       if (d.at > this.time) return true;
       y.foes.push(d.foe);
@@ -717,15 +740,6 @@ export class Run implements World {
       if (Math.abs(X - h.x) < 230) {
         if (c >= at - F.swell && c - dt < at - F.swell) this.say('warnTide', X);
         if (c >= at && c - dt < at) this.say('vent', X);
-      }
-    }
-    // He can't see which key throws the claw. Whoever has stood before the first ring for a while is told that, and nothing more.
-    const first = Zone.RINGS[0].x;
-    if (this.puzzled >= 0 && h.x > first - 175 && h.x < first - 90 && h.grounded) {
-      if (h.claw) this.puzzled = -1;
-      else if ((this.puzzled += dt) > 4) {
-        this.puzzled = -1;
-        this.say('clawKey', h.x);
       }
     }
     // Along the bridge the hand comes after him. Crushed lungs stay flat until he has to start again.
@@ -960,6 +974,7 @@ export class Run implements World {
   private blaze: Blaze[] = [];
   /** How far his heart's light steps back because many shots cross the walls it lights, and when that was last worked out. */
   private hush = [0, 0];
+  private haunt = new Haunt();
   /** Blows that drive the smoke along the floor: where, when, how hard. */
   private gusts: [number, number, number][] = [];
   private airWas: Record<string, [number, number]> = {};
@@ -1073,15 +1088,10 @@ export class Run implements World {
               f.kind === 'matron'
                 ? [f.x + ox + f.dir * 24, G + f.y + 52, 62]
                 : [o[0] + ox + f.dir * 8, G + o[1] + 4, 62],
-            range: f.kind === 'bearer' ? 95 : f.kind === 'matron' ? 56 : 74,
-            color: c(f.kind === 'bearer' ? '#ffd6a0' : '#ff7a4a'),
-            k:
-              (f.kind === 'bearer' ? 4.5 : 1.7) * flick +
-              f.pain * 2 +
-              (f.mode === 'coil' || f.mode === 'lock' || f.mode === 'open' || f.mode === 'tear'
-                ? 2.4 * ease(f.t / 0.3)
-                : 0),
-            air: 0.22,
+            range: f.kind === 'bearer' ? 80 : f.kind === 'matron' ? 56 : 50 + 20 * heat(f),
+            color: c(f.kind === 'bearer' ? '#ffd6a0' : heat(f) > 0.3 ? '#ff7a4a' : '#ffe2c4'),
+            k: (f.kind === 'bearer' ? 2.2 : 0.7) * flick + f.pain * 2 + (f.kind === 'bearer' ? 1 : 1.8) * heat(f),
+            air: 0.02 + 0.03 * heat(f),
           });
       }
       for (const b of this.yard.bolts)
@@ -1094,18 +1104,6 @@ export class Run implements World {
           if (f.mode === 'lean' || f.t > 0.15)
             m.coal(f.x + ox - f.dir * (back * 9 - 3), G + f.y + BEARER.high - back * 4, 5.6 + 0.8 * back, 0, f.id);
         }
-      for (const q of Zone.RINGS)
-        if (Math.abs(q.x + ox) < 240)
-          drawRing(
-            F,
-            q.x + ox,
-            G + q.y,
-            t,
-            h.aimed === q.id ? 1 : 0,
-            h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
-            60,
-            1.6,
-          );
       // The furnace: a glow far down that climbs, and then stands over the road.
       {
         const Q = Zone.FURNACE;
@@ -1119,6 +1117,8 @@ export class Run implements World {
             if (Math.abs(x) < 215)
               m.fire(x, G - 62, 16, Math.max(8, 62 + top + 8 * Math.sin(t * 7 + i * 2.3)), i * 4.1);
           }
+          const V = visage(t);
+          if (V) m.face.set([V.x + ox, G + V.y, V.size, V.show, V.tilt, V.scream]);
           l.push({
             at: [clamp(h.x + ox, Q.a + ox, Q.b + ox), G + Math.min(0, top) - 4, 60],
             range: 150 + 60 * hot,
@@ -1589,21 +1589,6 @@ export class Run implements World {
           air: 0.7,
         });
       }
-      // Two iron rings, like the ones he hangs in himself. A torn strap lets the ring sink, and draws it up again as it knits.
-      for (const q of Saint.RINGS) {
-        const w = f.worn[q.id],
-          sag = f.torn[q.id] ? 34 * ease(w / 0.9) : 7 * w;
-        drawRing(
-          F,
-          q.x,
-          G + q.y - sag + (w > 0.6 && !f.torn[q.id] ? Math.sin(t * 55) * w : 0),
-          t,
-          h.aimed === q.id ? 1 : 0.35,
-          h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
-          52 + sag,
-          1.7,
-        );
-      }
       // His lungs lie empty on the floor, on windpipes that run up into his ribs, and follow him when he slumps, lifts himself or sinks: without him they lie on the floor. When he draws breath it runs down through them, and they fill.
       f.lungs.forEach((q, i) => {
         const u = ease(f.rise),
@@ -1750,6 +1735,7 @@ export class Run implements World {
       })),
     );
     this.loud = quiet;
+    const haunted = road ? this.haunt.at(t, this.cam, h.x, h.dir) : null;
     const out: Frame = {
       soft: h.prey.map(([x, y, r]) => [...this.place(x, y), r]),
       marks: m,
@@ -1805,7 +1791,12 @@ export class Run implements World {
               };
             }),
       shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * 0.6],
-      ...(road ? { road: { x: this.cam, far: 'choir', near: 'columns', segs: this.segs, n: segs } } : {}),
+      ...(haunted
+        ? {
+            road: { x: this.cam, far: 'choir', near: 'columns', segs: this.segs, n: segs, stir: haunted.stir },
+            ghost: haunted.ghost,
+          }
+        : {}),
     };
     return this.last
       ? this.last.dress(out)
