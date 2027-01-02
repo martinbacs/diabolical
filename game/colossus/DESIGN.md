@@ -144,7 +144,19 @@ The user's note: the road threw everything at him at once. Now each thing is met
 
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
 
-## The head: the great claw, and the halo that turns (rough version, 2027-01-02)
+## The head's last form drags the halo (trial, 2027-01-01)
+
+The user: the turning platform should come back after the giant has stood up, as the hardest part, not too crazy; the bites make it hard by themselves.
+
+- Attack `turn` in `CrownFight.ts`: a whole hand reaches over from behind, hooks in and drags the halo two pieces in 4.5 beats, about 72 a second against his run of 105. Only at set beats, never all the time. It does not hurt and is not a target.
+- It lands at the far edge: towards its mouth. It lands in the middle: away from it, and what was bitten comes back.
+- Everything goes along: he (`carry`, only when he stands), stuck fingers, waves, burning blood, a weapon that lies there. In the air the ground passes under him.
+- `gone` counts pieces all round the halo; `missing(f, lane)` says whether there is ground in a lane now. Two pieces just outside broke when it stood up (`TORN`). Never two holes side by side, never more than three in reach.
+- `tests/crown-ways-*` find a way through every bar on all levels without the dash on Normal.
+
+## The head: the great claw, and the halo that turns (trial, 2027-01-02)
+
+It lives beside today's fight until the user has picked one: `TRIAL` instead of `PHASES`, `Fight.trial`, `new Colossus(level, { crown, trial: true })`, F2 under "TRIAL, head". Whichever loses is removed, with its tests (`crown-trial*`, `crown-ways-trial-*`, or what they share).
 
 The user: away with the bite; instead a new big stab that tricks him like the claw in the climb and breaks a piece of the platform. Later the giant does something that sets the platform spinning, so that he has to jump the holes, and there is something to dodge as well.
 

@@ -65,26 +65,38 @@ export class Face {
       blow = B === null ? 0 : ease((B - Turns.BLIND) / 0.07) * (1 - ease((B - Turns.BLIND - 0.25) / 0.45)),
       slump = B === null ? 0 : ease(B / 0.5) * (1 - ease((B - Turns.BLIND) / 0.07)),
       pain = end > 0 ? 1 : max(blow, N === null || N > GONE ? 0 : ease(N / 0.2)),
+      L = f.lunge,
       /** Hurt, it bows its head, so that the eye in its forehead comes down into the picture. */
-      bow = f.phase && !(this.old && f.phase === 1) ? (f.phase === 1 ? ease(1 - f.change / 2.4) : 1) : 0,
-      home = S * (322 - 10 * bow + 24 * f.rear + 7 * f.flinch);
-    // It hangs behind the halo, so that it never hides him.
+      bow = f.phase && !(this.old && f.phase === 1) ? (1 - L) * (f.phase === 1 ? ease(1 - f.change / 2.4) : 1) : 0,
+      home = S * (322 - 10 * bow + 24 * f.rear + 7 * f.flinch),
+      chew = L > 0.9 ? sin(t * 23) * 3 : 0;
+    const mix = (a: number, b: number) => a + (b - a) * L;
+    // At home it hangs behind the halo, so that it never hides him, and only its mouth comes over the edge when it bites.
     const q: Look = {
-      s: home,
-      y: 140 - 46 * bow + 40 * f.rear + 5 * sin(t * 0.9) + pain * 6 * sin(t * 41) - 520 * sunk - 16 * slump + 10 * blow,
-      z: -140,
-      yaw: -S * (0.66 + 0.05 * sin(t * 0.7) - 0.25 * pain),
+      s: mix(home, Crown.lips(f) + S * REACH),
+      y:
+        mix(140 - 46 * bow + 40 * f.rear, 128) +
+        5 * sin(t * 0.9) +
+        chew +
+        pain * 6 * sin(t * 41) -
+        520 * sunk -
+        16 * slump +
+        10 * blow,
+      z: mix(-140, -45),
+      yaw: -S * (0.66 - 0.03 * L + 0.05 * sin(t * 0.7) - 0.25 * pain),
       pitch:
         0.15 +
         0.16 * bow -
+        0.13 * L -
         0.24 * f.rear -
         0.05 * f.flinch -
         0.3 * pain +
         0.03 * sin(t * 1.1) +
         0.2 * slump -
-        0.12 * blow,
+        0.12 * blow +
+        chew * 0.006,
       roll: -S * (0.05 * sin(t * 0.6) + 0.12 * pain * sin(t * 13)),
-      k: 0.45,
+      k: mix(0.45, 0.37),
       jaw: max(f.jaw, pain, 0.1 + 0.05 * sin(t * 0.8)),
     };
     return q;
@@ -171,7 +183,7 @@ export class Face {
   private get old() {
     return this.blind !== null && this.blind < Turns.SWAP.blind;
   }
-  /** Its great claw: the same finger, far bigger, over him, under him or beside him. Its nail burns only when it means it. */
+  /** Its great claw (in the trial): the same finger, far bigger, over him, under him or beside him. Its nail burns only when it means it. */
   private claw(f: Crown.Fight, a: Crown.Act, [x, y]: [number, number], clear: Clear): Mesh {
     const u = a.t - a.warn,
       hot = Crown.burning(a),
@@ -213,6 +225,7 @@ export class Face {
     const q = this.look(f, end),
       out: Mesh[] = [],
       t = this.t,
+      bite = f.attacks.find(a => a.kind === 'bite'),
       axis = (low = 0): [V3, V3, V3] => {
         const o = this.on(q, [0, 0, 0], low);
         return (
@@ -312,7 +325,8 @@ export class Face {
         const at: [number, number, number, number][] = [],
           ball = (p: V3, r: number) => at.push([...p, r * q.k]);
         if (f.change <= 0 && !f.won) {
-          if (f.phase === 1) ball(this.on(q, [this.burst ? 184 : -184, 44, 260]), 185);
+          if (Crown.biting(f)) ball(this.on(q, [0, -140, 300]), 120);
+          else if (f.phase === 1) ball(this.on(q, [this.burst ? 184 : -184, 44, 260]), 185);
           else {
             const e = this.which(f),
               [[x, y, z]] = PITS[e];
@@ -324,12 +338,20 @@ export class Face {
           if (m.mesh !== 'ball') m.quick = { at, cold: 0.8, cord: 21 };
         }
       }
+      if (bite) {
+        const u = bite.t - bite.warn;
+        clear.threat(u < Crown.BITE.hurts ? ease(bite.t / 0.5) : 0.35, ...head.slice(0, 4));
+        if (u < 0) clear.shade([onHalo(Crown.middle(bite.lane)).p], (230 * -u) / bite.warn, 40, ease(bite.t / 0.6));
+      }
       out.push(...head);
     }
     /* While it stands up its fingers are gone, and they come back down from above. */ const N = this.beaten,
       away = N === null ? 0 : N < GONE ? 900 * max(0, N - 0.1) ** 1.6 : 900 * (1 - ease((N - Stands.END) / 0.8));
     f.fingers.forEach((p, i) => {
-      /* In its last part there is only the great one. */ if (away > 895 || (f.phase === 2 && (N === null || N > GONE)))
+      /* In the last part of the trial there is only the great one. */ if (
+        away > 895 ||
+        (f.trial && f.phase === 2 && (N === null || N > GONE))
+      )
         return;
       const dir = i < 3 ? -1 : 1;
       if (p.cut) {
@@ -410,6 +432,8 @@ export class Face {
   }
 }
 const SKULLS = ['skull', 'skull-torn', 'skull-bare'];
+/** From the front of its mouth to the middle of its head. */
+export const REACH = 77;
 /** How much bigger its great claw is than the sculpture. */
 const BIG = 1.5;
 const DIGIT = 0.85;

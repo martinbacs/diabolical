@@ -124,8 +124,11 @@ it('names every hit of the second zone, and shows where it was', () => {
     for (const l of ['normal', 'nightmare'] as const) {
       add(watch(new Colossus(l, { crown }), 60, shuffle));
       add(watch(new Colossus(l, { crown }), 60, () => ({})));
+      if (!crown) continue;
+      add(watch(new Colossus(l, { crown, trial: true }), 60, shuffle));
+      add(watch(new Colossus(l, { crown, trial: true }), 60, () => ({})));
     }
-  add(watch(new Colossus('normal', { crown: 1 }), 60, i => ({ right: i % 110 < 45, left: i % 110 > 64 })));
+  add(watch(new Colossus('normal', { crown: 1, trial: true }), 60, i => ({ right: i % 110 < 45, left: i % 110 > 64 })));
   add(watch(new Colossus('normal', { fall: true }), 25, () => ({})));
   add(
     watch(new Colossus('hard', { fall: true }), 25, i => ({ left: i % 80 < 30, up: i % 110 < 40, right: i % 80 > 55 })),
@@ -150,6 +153,7 @@ it('names every hit of the second zone, and shows where it was', () => {
       'What it brings up',
       'Blood from its eye',
       'Burning blood',
+      'Its teeth',
       'Its great claw',
       'Blood from its mouth',
       'Its claw from below',

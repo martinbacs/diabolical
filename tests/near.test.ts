@@ -12,9 +12,9 @@ const seen = (w: Colossus, x: number, y: number) => {
 };
 it('at the head he is nearly as large as in act 1, all of his ground is in the picture, and every blow has been in it for a while', () => {
   for (const level of ['normal', 'nightmare'] as const)
-    for (const phase of [0, 1, 2])
+    for (const [phase, trial] of [[0], [1], [2], [1, true], [2, true]] as [number, boolean?][])
       for (const x of [-190, 0, 190]) {
-        const w = new Colossus(level, { crown: phase }),
+        const w = new Colossus(level, { crown: phase, trial }),
           f = w.fight!,
           me = w as unknown as In,
           since = f.fingers.map(() => 0);

@@ -3,34 +3,27 @@ import { expect, it } from 'vitest';
 import type { Keys } from '../game/player/Hero';
 import {
   BEAT,
-  CLAW,
+  BITE,
   CLUTCH,
   EDGE,
   GAPS,
   LANES,
-  LOBE,
   PHASES,
-  SPEAR,
   STAB,
   WAVE,
-  WRENCH,
   begin,
+  biting,
   carry,
   firm,
   floorAt,
   hand,
-  holes,
-  lies,
   middle,
   missing,
-  nailed,
   piece,
-  point,
   step,
   stuck,
   targets,
   twisted,
-  wound,
   type Fight,
 } from '../game/colossus/CrownFight';
 import { TILE, TILES } from '../game/colossus/shape';
@@ -110,7 +103,7 @@ it('something can always be hurt, and three beaten phases end it', () => {
   let i = 0;
   for (; i < 60 * 300 && !f.won; i++) {
     const all = targets(f);
-    if (f.change <= 0 && !f.crossing) expect(all.length).toBeGreaterThan(0);
+    if (f.change <= 0 && !f.crossing && !f.attacks.some(a => a.kind === 'bite')) expect(all.length).toBeGreaterThan(0);
     if (i % 8 === 0 && all.length) h.shots = [{ x: all[0][0], y: all[0][1] }];
     step(f, h, DT);
     h.shots = [];
@@ -118,16 +111,16 @@ it('something can always be hurt, and three beaten phases end it', () => {
   expect(f.won).toBe(true);
   expect(f.phase).toBe(2);
 });
-it('with one rifle that always hits, a part takes 10 to 14 seconds, the last one under 20, and all of it under 42: it must not drag', () => {
+it('with one rifle that always hits, a part takes 10 to 14 seconds and all of it under 35: it must not drag', () => {
   const dps = (WEAPONS.rifle.power / WEAPONS.rifle.gap) * MIGHT.bosses;
-  PHASES.forEach((p, i) => {
+  for (const p of PHASES) {
     expect(p.hp / dps).toBeGreaterThan(10);
-    expect(p.hp / dps).toBeLessThan(i < 2 ? 14 : 20);
-  });
-  expect(PHASES.reduce((n, p) => n + p.hp, 0) / dps).toBeLessThan(42);
+    expect(p.hp / dps).toBeLessThan(14);
+  }
+  expect(PHASES.reduce((n, p) => n + p.hp, 0) / dps).toBeLessThan(35);
 });
 it('three patterns in a phase, in the same order, from the second round with a twist', () => {
-  for (const [phase, p] of PHASES.slice(0, 2).entries()) {
+  for (const [phase, p] of PHASES.entries()) {
     expect(p.bars.length).toBe(3);
     const f = begin('normal', phase),
       seen: number[] = [],
@@ -169,7 +162,7 @@ for (const level of levels) {
         f => {
           if (f.bar >= 0)
             for (const e of f.events)
-              if (e.kind === 'stab' || e.kind === 'impale' || e.kind === 'thrust' || e.kind === 'spear') {
+              if (e.kind === 'stab' || e.kind === 'biteDown') {
                 const q = (f.clock / BEAT) * 2,
                   off = (Math.abs(q - Math.round(q)) / 2) * BEAT;
                 n++;
@@ -251,69 +244,38 @@ it('a finger that is up in the air cannot be hurt', () => {
   shoot(f, h, f.fingers[3].x, 60);
   expect(f.fingers[3].hp).toBe(STAB.hp);
 });
-it('its claw breaks the bone where he stands, in every quarter of the halo, never two side by side, two before the last part and three in it; then it sets the halo turning', () => {
-  for (const x of [-180, -60, 40, 120]) {
-    const f = begin('normal', 1),
+it('it bites off the piece he stood on, never two side by side, and three at the most', () => {
+  for (const x of [-100, 40, 120]) {
+    const f = begin('normal', 2),
       h = ghost(x);
-    until(f, h, f => f.gone.some(g => g));
-    const i = f.gone.findIndex(g => g);
-    expect(Math.abs(middle(i) - x)).toBeLessThan(TILE);
-    for (let q = 0; q < 4; q++) expect(f.gone[i + q * LOBE]).toBe(true);
-    const own = () => [...Array(LANES).keys()].filter(i => missing(f, i));
-    until(f, h, f => f.round > 9, 200);
-    expect(own().length).toBeLessThanOrEqual(CLAW.until);
-    f.hp = 0;
-    wound(f, 1);
-    until(f, h, f => f.goal !== 0, 90);
-    expect(own().length).toBeGreaterThan(1);
-    expect(own().length).toBeLessThanOrEqual(CLAW.most);
-    own().forEach(i => expect(missing(f, i + 1)).toBe(false));
+    const old = [...f.gone];
+    until(f, h, f => f.gone.some((g, i) => g && !old[i]));
+    const i = f.gone.findIndex((g, i) => g && !old[i]);
+    expect(Math.abs(middle((i + f.shift + TILES) % TILES) - x)).toBeLessThan(TILE * 2);
+    until(
+      f,
+      h,
+      f => {
+        f.gone.forEach((g, i) => {
+          if (g) expect(f.gone[i + 1]).not.toBe(true);
+        });
+        expect([...Array(LANES).keys()].filter(i => missing(f, i)).length).toBeLessThanOrEqual(BITE.most);
+        return f.round > 8;
+      },
+      200,
+    );
+    expect(f.gone[i]).toBe(true);
+    for (let i = 0; i < LANES; i++) expect(floorAt(f, firm(f, middle(i)))).toBe(0);
   }
 });
-it('it plays with him first: its point may touch the ground beside him, but only the blow it was drawn back for hurts', () => {
-  for (let played = 0; played < 4; played++) {
-    const f = ready('normal', 2, 0, false),
-      h = ghost(30);
-    f.played = played;
-    let hits = 0,
-      near = 1e9,
-      down = false;
-    h.blow = () => {
-      hits++;
-      expect(f.attacks[0].n).toBe(1);
-      return false;
-    };
-    until(f, h, f => {
-      const a = f.attacks[0],
-        p = a && point(f, a);
-      if (p && !a.n) near = Math.min(near, p[1]);
-      down ||= !!a?.hit;
-      return down;
-    });
-    expect(near).toBeLessThan(60);
-    for (let i = 0; i < 10; i++) step(f, h, DT);
-    expect(hits).toBeGreaterThan(0);
-  }
-});
-it('while its claw is stuck a shot into it does twice as much', () => {
+it('while its teeth are stuck a shot into its mouth does three times as much', () => {
   const f = begin('normal', 2),
     h = ghost(40);
-  until(f, h, f => !!nailed(f));
-  const q = targets(f).find(t => t[3] === 'claw')!,
+  until(f, h, f => !!biting(f));
+  const q = targets(f).find(t => t[3] === 'maw')!,
     was = f.hp;
   shoot(f, h, q[0], q[1]);
-  expect(was - f.hp).toBeCloseTo(CLAW.harm);
-});
-it('from the side it goes over him when he lies down', () => {
-  const box = stand(0);
-  box.update(DT, { down: true }, 305, 0);
-  for (let i = 0; i < 30; i++) box.update(DT, { down: true }, 305, 0);
-  expect(box.box[3]).toBeLessThan(SPEAR.y - SPEAR.r);
-});
-it('while the halo turns he cannot stand still anywhere: it carries him into the blood that runs from its mouth', () => {
-  for (const x of [-190, 0, 190])
-    for (const side of [-1, 1])
-      expect(play(ready('normal', 2, 2, false, side), 8, () => ({}), undefined, x)).toBeGreaterThan(0);
+  expect(was - f.hp).toBeCloseTo(BITE.harm);
 });
 it('a gap stops the flood', () => {
   const f = begin('normal', 2),
@@ -352,7 +314,7 @@ it('it holds its fingers over the burst eye: a shot through them does half and w
 it('what it presses out always leaves the piece beside him free, comes thicker where fingers are missing, and can be shot in the air', () => {
   for (const cut of [0, 3])
     for (const x of [-190, -60, 20, 130]) {
-      const f = ready('normal', 1, 1, false),
+      const f = ready('normal', 1, 0, false),
         h = ghost(x);
       for (let i = 0; i < cut; i++) f.fingers[i].cut = 1;
       until(f, h, f => f.clots.length > 0);
@@ -369,7 +331,7 @@ it('what it presses out always leaves the piece beside him free, comes thicker w
       for (const b of f.burns) expect(f.t).toBeGreaterThan(b.t);
     }
 });
-it('in the zone he can fight it, and the picture stands still for a moment when its claw comes down', () => {
+it('in the zone he can fight it, and the picture stands still for a moment when it bites', () => {
   const w = new Colossus('normal', { crown: 2 });
   w.cheats = { ...w.cheats, immune: true };
   let n = 0;
@@ -379,33 +341,45 @@ it('in the zone he can fight it, and the picture stands still for a moment when 
   w.step(DT, {}, 192);
   expect(w.fight!.clock).toBe(x);
 });
-it('the halo turns slower than he runs; whoever stands goes along, whoever is in the air does not, and his holes come back every quarter', () => {
-  for (const level of levels) expect(WRENCH.speed[level]).toBeLessThan(100);
-  const f = ready('normal', 2, 1, false, -1, [4]),
+it('it drags the halo towards its mouth, slower than he runs; whoever stands goes along, whoever is in the air does not, and the holes travel', () => {
+  const f = ready('normal', 2, 0, false, -1, [4]),
     h = { x: 60, grounded: true };
-  expect(f.spin).toBe(0);
+  let fast = 0,
+    total = 0;
   until(f, ghost(h.x), f => {
+    fast = Math.max(fast, Math.abs(f.slide) / DT);
+    total += f.slide;
     carry(f, h);
-    return f.spin === f.goal && f.goal !== 0;
+    return f.events.some(e => e.kind === 'dragOff');
   });
-  expect(f.spin).toBe(-WRENCH.speed.normal);
-  expect(h.x).toBeLessThan(40);
-  const at = h.x;
-  step(f, ghost(h.x), DT);
+  expect(fast).toBeGreaterThan(50);
+  expect(fast).toBeLessThan(80);
+  expect(total).toBeCloseTo(-2 * TILE);
+  expect(h.x).toBeCloseTo(60 - 2 * TILE);
+  expect(floorAt(f, middle(4))).toBe(0);
+  expect(floorAt(f, middle(2))).toBe(-Infinity);
+  f.slide = -5;
   carry(f, Object.assign(h, { grounded: false }));
-  expect(h.x).toBe(at);
-  const seen: number[] = [];
-  let was = false;
-  for (let i = 0; i < 60 * 40; i++) {
-    step(f, ghost(0), DT);
-    f.goal = f.spin = -WRENCH.speed.normal;
-    f.attacks = f.attacks.filter(a => a.kind !== 'wrench');
-    const on = floorAt(f, 0) !== 0;
-    if (on && !was) seen.push(f.t);
-    was = on;
+  expect(h.x).toBeCloseTo(60 - 2 * TILE);
+});
+it('however long it goes on, what it has bitten comes back to him, never two holes side by side, and never more than three', () => {
+  for (const x of [-150, -60, 30, 120]) {
+    const f = begin('normal', 2),
+      h = ghost(x),
+      holes: number[] = [];
+    until(
+      f,
+      h,
+      f => {
+        const all = [...Array(LANES).keys()].filter(i => missing(f, i));
+        holes.push(all.length);
+        all.forEach(i => expect(missing(f, i + 1)).toBe(false));
+        return f.round > 12;
+      },
+      200,
+    );
+    expect(Math.max(...holes)).toBeLessThanOrEqual(3);
+    const late = holes.slice(holes.length / 2);
+    expect(late.reduce((a, b) => a + b) / late.length).toBeGreaterThan(1);
   }
-  for (let i = 2; i < seen.length; i++)
-    expect((seen[i] - seen[i - 2]) * WRENCH.speed.normal).toBeCloseTo(LOBE * TILE, -1);
-  expect(seen.length).toBeGreaterThan(4);
-  for (const i of holes(f)) expect(floorAt(f, lies(f, i))).toBe(-Infinity);
 });

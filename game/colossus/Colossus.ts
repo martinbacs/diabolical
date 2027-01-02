@@ -100,6 +100,8 @@ export type Scene =
 export interface From {
   checkpoint?: number;
   crown?: number;
+  /** The fight at the head with its great claw and the turning halo, which is being tried out. */
+  trial?: boolean;
   fall?: boolean;
   heart?: number;
   seed?: number;
@@ -159,6 +161,7 @@ export class Colossus implements World {
   private hurt = 0;
   private jolt = 0;
   private born = 0;
+  private readonly trial: boolean;
   private flat = 0;
   readonly camera = new Camera();
   private shot: Shot = CLOSE;
@@ -186,6 +189,7 @@ export class Colossus implements World {
     readonly level: Level = 'normal',
     from: From = {},
   ) {
+    this.trial = !!from.trial;
     this.health = LEVELS[level].lives;
     const h = this.hero,
       me = this;
@@ -284,7 +288,7 @@ export class Colossus implements World {
     return f && this.scene === 'crown'
       ? {
           name: 'The One Who Kneels',
-          phase: f.won ? 'Sated' : Crown.PHASES[f.phase].name,
+          phase: f.won ? 'Sated' : Crown.phases(f)[f.phase].name,
           share: f.won ? 0 : f.hp / f.full,
           index: f.phase,
         }
@@ -463,7 +467,7 @@ export class Colossus implements World {
   private enter(phase: number, keep = false) {
     const h = this.hero;
     this.fresh('crown');
-    this.fight = Crown.begin(this.level, phase);
+    this.fight = Crown.begin(this.level, phase, -1, this.trial);
     this.tall = phase === 2 ? Stands.DONE : null;
     this.heard.push({ kind: 'crown', x: phase, y: 0 });
     {
@@ -924,10 +928,10 @@ export class Colossus implements World {
       for (const d of this.kit.drops)
         if (d.y < 14 && Crown.floorAt(f, d.x) === 0) {
           /* Never into its blood, where he could not fetch it. */
-          const most = Crown.EDGE - Crown.MOAT.wide - 12;
+          const most = Crown.EDGE - (f.trial ? Crown.MOAT.wide + 12 : 0);
           d.x = clamp(d.x + f.slide, f.side < 0 ? -most : -Crown.EDGE, f.side > 0 ? most : Crown.EDGE);
         }
-      this.jolt = Math.max(this.jolt, 0.25);
+      this.jolt = Math.max(this.jolt, f.trial ? 0.25 : 0.5);
     }
     this.face.step(f, dt);
     if (f.phase === 1 && phase === 0) this.omen.start('blind');
@@ -1884,14 +1888,14 @@ export class Colossus implements World {
       t = this.time,
       sick = lin(THEMES.giant.blood!),
       g = this.gore,
-      away = (i: number) => Crown.GAPS.includes(i) || f.gone[(i + Crown.LANES / 2) % TILES];
+      away = (i: number) => Crown.gaps(f).includes(i) || f.gone[(i + Crown.LANES / 2) % TILES];
     this.turnFace();
     meshes.push(...Giant.halo(away, this.crack(f), f.turn));
-    // The hand that wrenches the halo round. It reaches over from behind, so that it never hides him, and it does not hurt him.
+    // The hand that drags or wrenches the halo round. It reaches over from behind, so that it never hides him, and it does not hurt him.
     for (const a of f.attacks)
-      if (a.kind === 'wrench') {
+      if (a.kind === 'wrench' || a.kind === 'turn') {
         const u = a.t - a.warn,
-          T = Crown.WRENCH.hush * Crown.BEAT + Crown.WRENCH.haul,
+          T = a.kind === 'turn' ? Crown.TURN.beats * Crown.BEAT : Crown.WRENCH.hush * Crown.BEAT + Crown.WRENCH.haul,
           come = ease(a.t / (a.warn - 0.12)),
           grip = ease((u + 0.12) / 0.12) * (1 - ease((u - T) / 0.15)),
           off = ease((u - T) / 0.5),
@@ -2047,7 +2051,7 @@ export class Colossus implements World {
         bitten = this.fight?.gone.flatMap((q, i) => (q ? [Crown.piece(i)] : [])) ?? [];
       meshes.push(
         ...Giant.halo(
-          i => Crown.GAPS.includes(i) || bitten.includes(i),
+          i => Crown.gaps(this.fight).includes(i) || bitten.includes(i),
           i => {
             const far = Math.abs(((i - mine + TILES * 1.5) % TILES) - TILES / 2),
               u = Math.max(0, t - Math.max(0.95, 0) + (far > 0 ? Math.min(0.85, 0.035 * far) : 0));
@@ -2194,6 +2198,9 @@ const NAMES: Record<string, string> = {
   letGo: 'rubble',
   cross: 'giantGroan',
   warnClutch: 'handRise',
+  warnTurn: 'handRise',
+  dragOn: 'handScrape',
+  dragOff: 'rubble',
   warnWrench: 'handRise',
   warnImpale: 'warnSlap',
   warnThrust: 'warnSlap',
