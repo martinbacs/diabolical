@@ -244,7 +244,7 @@ audio.gaze(1);                   // act 3, every drawn frame: 1 for sharp music,
 - The simulation emits events as plain `{ kind, x }` and never touches sound.
 - Balance lives in the files. Every sound has a `level` in `tools/audio/sounds.ts`, measured in LUFS, and the music is set to -13.4 LUFS.
 - Monsters are made `smooth` (`sounds.ts`): the same recipes with their noise left in, but the bass can't tear the noise, and `calm` takes out the fastest flutter. His own steps and guns, the nuke, the places and the menus are listed in `AS_THEY_WERE` and keep their grit. Never swap the noise in a crack for short clean tones: it turns into water.
-- The small monster's death and act 3's cattle are real CC0 recordings, slowed down (`recorded.ts`; origins in `recordings/SOURCES.md`).
+- The deaths and attacks of the small monsters in acts 1 and 3, and act 3's cattle, are real CC0 recordings, slowed down (`recorded.ts`; origins in `recordings/SOURCES.md`). What he hits is made from noise that shuts right after the front of the blow (`SHUTS` in `sounds.ts`).
 - What lands harder than -16 is eased when it is made (`ease` in `sounds.ts`): a third of the excess comes off, half its edge above 1500 Hz, and most of what lies under 50 Hz. What repeats fast is `lean`: nothing under about 60 Hz. The nuke is marked `keep` and stays as made.
 - Every sound of act 3 from above plays under the name of its event. `again` in `EFFECTS` starts another sound over with its first take: so the spider's n-th dart has the pitch of its n-th future, and its order can be learned by ear.
 - Add a sound: one entry in `tools/audio/sounds.ts`, one in `EFFECTS` in `game/audio/GameAudio.ts`, then `npm run audio -- itsName`.
