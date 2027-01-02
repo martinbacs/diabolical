@@ -2,6 +2,11 @@
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { Ride } from '../flight/Ride';
+import { Ascent } from '../colossus/ascent/Ascent';
+import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
+import { REAP, STAB } from '../colossus/ascent/Flank';
+import { CLIMBER, FLYER } from '../colossus/ascent/Vermin';
+import { HALF, ROUND } from '../colossus/ascent/shape';
 import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
 import { out as reached, spine } from '../chosen/Reach';
@@ -418,8 +423,55 @@ function picked(w: Chosen): Shape[] {
       : []),
   ];
 }
-export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen;
+/** The nails where they strike, and the fire that runs out of its wounds. */
+function climbing(w: Ascent): Shape[] {
+  if (w.scene !== 'climb') return [];
+  const r = w.rules;
+  const f = w.flank;
+  if (f) {
+    const means = f.mode === 'rear' || (f.mode === 'stuck' && f.t < STAB.hurts) || f.mode === 'reap';
+    return [
+      ...(means
+        ? [
+            ball('The claw', w.hero.on ? w.hero.x : -ROUND - 17, f.y, f.mode === 'reap' ? REAP.r : STAB.r, {
+              coming: f.mode === 'rear',
+            }),
+          ]
+        : []),
+      ...f.spits.map(s => ball('Spat fire', s.x - ROUND, s.y, FLYER.r)),
+    ];
+  }
+  return [
+    ...r.climbers
+      .filter(c => c.mode !== 'off')
+      .map(c => ball('Climber', c.x, c.y, CLIMBER.r, { coming: c.mode === 'coil' })),
+    ...r.nails.flatMap(n => {
+      const u = n.t - n.warn;
+      return n.t > 0 && u < NAIL.hurts
+        ? [ball('Nail', n.x, n.y, NAIL.r, { coming: u < 0 })]
+        : n.drag >= 0 && n.drag < COMB.far && u > 0
+          ? [ball('Claws dragged down', n.x, n.y, COMB.r, { coming: u < COMB.after })]
+          : [];
+    }),
+    ...r.waves
+      .filter(v => v.t > 0 && !v.spent)
+      .map(v => ({
+        name: 'The arm shook him off',
+        by: 'body' as const,
+        area: box(-HALF, HALF, v.y - WAVE.r, v.y + WAVE.r),
+        coming: w.hero.on !== 'wall',
+      })),
+    ...r.wounds.flatMap(o => {
+      const p = r.pour(o);
+      return p
+        ? [{ name: 'Fire from a wound', by: 'body' as const, area: box(o.x - POUR.r, o.x + POUR.r, p[0], p[1] - 8) }]
+        : [];
+    }),
+  ];
+}
+export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen | Ascent;
 export function dangers(w: World): Shape[] {
+  if (w instanceof Ascent) return climbing(w);
   if (w instanceof Chosen) return picked(w);
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.dangers(w);
@@ -437,7 +489,7 @@ export function dangers(w: World): Shape[] {
 }
 /** Circles his shots hurt right now. */
 export function weak(w: World): [number, number, number][] {
-  if (w instanceof Chosen) return w.soft();
+  if (w instanceof Ascent || w instanceof Chosen) return w.soft();
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.weak(w);
   if (w instanceof Unseen) return w.room.soft();

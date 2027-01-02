@@ -308,68 +308,101 @@ const grip: Shape = (x, y, z, r) => {
 };
 
 // ---------- the slapping hand. Its fingers lie across the road along z; their undersides rest on y=0
-const claw: Shape = (x, y, z, r) => {
-  r.add(ell(x, y - 175, z + 430, 262, 118, 250) * 0.85, SINEW);
-  r.add(muscle(x, y, z, [0, 190, -560], [0, 250, -1000], 170, 150, 130, 16), SINEW, 70);
-  FINGERS.forEach((f, i) => {
-    const o = sign(f) * (abs(f) > 100 ? 1 : 0.3),
-      a: P = [f * 0.93, 190, -270],
-      b: P = [f, 205 - 10 * abs(o), -120],
-      c: P = [f, FINGER + 62, 30],
-      e: P = [f, FINGER - 14, 104];
-    r.add(muscle(x, y, z, a, b, 66, 60, 48, 9), SINEW, 30);
-    r.add(muscle(x, y, z, b, c, 46, 44, 37, 8), SINEW, 22);
-    r.add(cone(x, y, z, c, e, 37, 31), SINEW, 16);
-    for (const [p, k] of [
-      [a, 72],
-      [b, 55],
-      [c, 42],
-    ] as [P, number][]) {
-      r.add(ell(x - p[0], y - p[1] - 8, z - p[2], k, k * 0.92, k), BONE, 22);
+/** cut: which finger is missing, as he leaves the other hand at the end of the ascent; -1 for none. */
+export const slapper =
+  (cut: number): Shape =>
+  (x, y, z, r) => {
+    r.add(ell(x, y - 175, z + 430, 262, 118, 250) * 0.85, SINEW);
+    r.add(muscle(x, y, z, [0, 190, -560], [0, 250, -1000], 170, 150, 130, 16), SINEW, 70);
+    FINGERS.forEach((f, i) => {
+      const o = sign(f) * (abs(f) > 100 ? 1 : 0.3),
+        a: P = [f * 0.93, 190, -270],
+        b: P = [f, 205 - 10 * abs(o), -120],
+        c: P = [f, FINGER + 62, 30],
+        e: P = [f, FINGER - 14, 104];
+      if (i === cut) {
+        /* Snapped off above the first joint. Hollow bone stands out of it, and it burns inside. */
+        const l = 40 + 34 * ((i * 2 + 1) % 4),
+          q = hypot(x - f, y - 200),
+          an = atan2(y - 200, x - f),
+          top = z + 200 - l,
+          rag = 14 * sin(an * 3 + i * 2) + 9 * sin(an * 7 + i);
+        r.add(muscle(x, y, z, a, [f, 200, -200 + l], 66, 60, 54, 9), SINEW, 30);
+        r.add(max(abs(q - 27) - 9, top - 46 - rag * 1.6, -top - 90) * 0.7, BONE, 5);
+        for (let n = 0; n < 4; n++) {
+          const u = n * 1.7 + i,
+            at = -200 + l;
+          r.add(
+            cone(
+              x,
+              y,
+              z,
+              [f + 12 * cos(u), 200 + 12 * sin(u), at - 30],
+              [f + 26 * cos(u + 1), 200 + 26 * sin(u + 1), at + 78 + 34 * sin(u * 3)],
+              22,
+              3,
+            ),
+            FIRE,
+            12,
+          );
+        }
+        r.add(ell(x - a[0], y - a[1] - 8, z - a[2], 72, 66, 72), BONE, 22);
+        return;
+      }
+      r.add(muscle(x, y, z, a, b, 66, 60, 48, 9), SINEW, 30);
+      r.add(muscle(x, y, z, b, c, 46, 44, 37, 8), SINEW, 22);
+      r.add(cone(x, y, z, c, e, 37, 31), SINEW, 16);
+      for (const [p, k] of [
+        [a, 72],
+        [b, 55],
+        [c, 42],
+      ] as [P, number][]) {
+        r.add(ell(x - p[0], y - p[1] - 8, z - p[2], k, k * 0.92, k), BONE, 22);
+        r.add(
+          cone(x, y, z, [p[0], p[1] + k * 0.7, p[2]], [p[0] + o * 14, p[1] + k * 1.75, p[2] - 34], k * 0.26, 2),
+          BONE,
+          10,
+        );
+      }
+      r.add(cone(x, y, z, e, [f, -62, 148], 27, 2.5), TOOTH, 9);
       r.add(
-        cone(x, y, z, [p[0], p[1] + k * 0.7, p[2]], [p[0] + o * 14, p[1] + k * 1.75, p[2] - 34], k * 0.26, 2),
-        BONE,
-        10,
+        path(
+          x,
+          y,
+          z,
+          [
+            [f * 0.5, 296, -420],
+            [a[0], a[1] + 72, a[2]],
+            [b[0], b[1] + 56, b[2]],
+          ],
+          13,
+          9,
+          22,
+          0.16,
+        ),
+        CABLE,
+        8,
       );
+      if (i < 3) r.add(ell(x - f - 66, y - 196, z + 300, 62, 22, 90), SINEW, 30);
+    });
+    {
+      const a: P = [-250, 170, -480],
+        b: P = [-430, 150, -330],
+        c: P = [-470, 70, -150];
+      r.add(muscle(x, y, z, a, b, 84, 74, 58, 9), SINEW, 40);
+      r.add(muscle(x, y, z, b, c, 56, 50, 38, 8), SINEW, 24);
+      r.add(ell(x - b[0], y - b[1], z - b[2], 68, 64, 66), BONE, 24);
+      r.add(cone(x, y, z, c, [-440, -40, -70], 34, 3), TOOTH, 10);
     }
-    r.add(cone(x, y, z, e, [f, -62, 148], 27, 2.5), TOOTH, 9);
-    r.add(
-      path(
-        x,
-        y,
-        z,
-        [
-          [f * 0.5, 296, -420],
-          [a[0], a[1] + 72, a[2]],
-          [b[0], b[1] + 56, b[2]],
-        ],
-        13,
-        9,
-        22,
-        0.16,
-      ),
-      CABLE,
-      8,
-    );
-    if (i < 3) r.add(ell(x - f - 66, y - 196, z + 300, 62, 22, 90), SINEW, 30);
-  });
-  {
-    const a: P = [-250, 170, -480],
-      b: P = [-430, 150, -330],
-      c: P = [-470, 70, -150];
-    r.add(muscle(x, y, z, a, b, 84, 74, 58, 9), SINEW, 40);
-    r.add(muscle(x, y, z, b, c, 56, 50, 38, 8), SINEW, 24);
-    r.add(ell(x - b[0], y - b[1], z - b[2], 68, 64, 66), BONE, 24);
-    r.add(cone(x, y, z, c, [-440, -40, -70], 34, 3), TOOTH, 10);
-  }
-  for (let i = 0; i < 5; i++)
-    r.add(
-      cone(x, y, z, [(i - 2) * 82, 278 - 12 * abs(i - 2), -440], [(i - 2) * 96, 410 - 30 * abs(i - 2), -520], 26, 3),
-      BONE,
-      18,
-    );
-  rough(r, x, y, z, 0.025, 11, 30);
-};
+    for (let i = 0; i < 5; i++)
+      r.add(
+        cone(x, y, z, [(i - 2) * 82, 278 - 12 * abs(i - 2), -440], [(i - 2) * 96, 410 - 30 * abs(i - 2), -520], 26, 3),
+        BONE,
+        18,
+      );
+    rough(r, x, y, z, 0.025, 11, 30);
+  };
+const claw = slapper(-1);
 // ---------- the flat hand, dragged nails first. The nails end at x=0, the wrist is at -440; the halo is y=0 and its back, where he rides, is y=32 around z=0
 const drag: Shape = (x, y, z, r) => {
   const TOP = 32;

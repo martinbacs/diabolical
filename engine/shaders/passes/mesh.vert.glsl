@@ -1,4 +1,4 @@
-// A carved mesh in a real 3D place. uBend.x: 0 stiff, 1 the bent arm (start, length, angle), 2 the ring (radius), 3 the winding throat (how far down).
+// A carved mesh in a real 3D place. uBend.x: 0 stiff, 1 the bent arm (start, length, angle), 2 the ring (radius), 3 the winding throat (how far down), 5 a skin with muscle under it (where along y it swells, twice, and how high).
 layout(location = 0) in vec3 aP;
 layout(location = 1) in vec2 aN;
 layout(location = 2) in vec2 aM;
@@ -8,6 +8,8 @@ uniform vec4 uBend, uVein, uVeinB;
 uniform float uSway;
 out vec3 vO, vW, vN, vON;
 out float vAO, vTooth;
+// A muscle tenses under the skin here: how far along it from the crest of each of the two, and how much of the skin takes part.
+out vec3 vTense;
 flat out int vM;
 #ifdef GHOST
 // Not settled: the shape breathes in slow standing waves, stands in several places at once, and on its way to being real it is first hewn in rough blocks.
@@ -57,6 +59,20 @@ void main() {
     p.x = f * uBend.y + (p.x - f) * k;
     n.x /= k;
     n = normalize(n);
+  }
+  vTense = vec3(0);
+  // A muscle tenses under the skin and rolls along it, a narrow ridge. Only the side he climbs rises, its edges stay.
+  if (uBend.x == 5.0) {
+    vec2 d = (p.y - uBend.yz) / vec2(11.0),
+      e = exp(-d * d);
+    /* not one even roll but bundles that lie beside each other */
+    float k =
+      uBend.w *
+      smoothstep(-120.0, -10.0, p.z) *
+      (0.86 + 0.16 * sin(p.x * 0.085 + 1.0) + 0.1 * sin(p.x * 0.19 + uBend.y * 0.03));
+    p.z += k * (e.x + e.y);
+    vTense = vec3(vO.y - uBend.yz, smoothstep(-60.0, -10.0, vO.z) * smoothstep(0.0, 1.0, uBend.w));
+    n = normalize(vec3(n.x, n.y + n.z * k * dot(e, 2.0 * d) / 11.0, n.z));
   }
   // A vessel that lives: what it is pumping swells it on the way, and it sags and winds between its two fixed ends.
   if (uVein.z > 0.0) {
