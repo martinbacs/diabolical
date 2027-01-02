@@ -369,8 +369,9 @@ export class Ascent {
     y > LEDGE &&
     !this.plates.some(p => p.off < 0 && Math.abs(x - p.x) <= PIECE / 2 && Math.abs(y - p.y) < TALL / 2);
   /** Is a muscle rolling by right there? y: where his claws would catch hold. */
-  ridge = (y: number) =>
-    this.waves.some(v => !v.spent && v.t > 0 && Math.abs(v.y - (y - GRIP) - 22) < WAVE.r + WAVE.chest + 3);
+  ridge(y: number): boolean {
+    return this.waves.some(v => !v.spent && v.t > 0 && Math.abs(v.y - (y - GRIP) - 22) < WAVE.r + WAVE.chest + 3);
+  }
   /** A leap ends under bone: it juts out. How high he can get here, if a piece is right over him. */
   roof(x: number, y: number): number {
     for (const p of this.plates)
