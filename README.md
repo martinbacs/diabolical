@@ -59,7 +59,7 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 | Walk | A / D | Left / Right |
 | Aim | Point, any direction | Up, Down and diagonals with Left / Right |
 | Fire weapon one, weapon two | Left button, right button | X or J, B or I |
-| Fire both: he stands, or jumps straight up | Both buttons | Both keys |
+| Fire both: he stands, lies flat, or jumps straight up | Both buttons | Both keys |
 | Take the weapon at his feet, and leave the one he fired last | R | R |
 | Set off a nuke | G | G |
 | Jump | Space, K or Z | Space, K or Z |
