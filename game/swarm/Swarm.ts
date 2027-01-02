@@ -9,7 +9,7 @@ import { MOST_IMPS, type Stir } from '../../engine/renderer/Fabric';
 import { CROSS, doubles, leaves, sinks, storm, sways } from './Crossing';
 import { Slow, SLOW, dragged } from './slow';
 import { ROUNDS } from '../player/sheet';
-import { END, Gaze, SHOW } from './Gaze';
+import { DAWN, END, Gaze, SHOW, SLOWLY, lasts } from './Gaze';
 import { Camera, T as TAN, type V3 } from '../colossus/space';
 import { LEVELS, clamp, ease, type Event, type Level } from '../combat';
 import { Halt } from '../halt';
@@ -392,7 +392,8 @@ export class Swarm implements World {
     this.flooded = false;
     this.gaze.close();
     this.opened = !first;
-    if (!n && first) this.horde.clock = -3;
+    // The very first time the field is empty, and the eye takes its time. The first of them climb up as it shuts.
+    if (!n && first) this.horde.clock = 1.4 - DAWN.quiet - SLOWLY - lasts(this.horde.now.shows);
     this.spider = null;
     this.ending = 0;
     this.waves = [];
@@ -451,13 +452,17 @@ export class Swarm implements World {
   }
   /** She tears her way out through the eye. Off, she comes out of the waves, as she did before. */
   erupts = true;
+  /** Nothing has happened here yet, or it is only just coming up. */
+  private get empty() {
+    return !this.opened || this.gaze.dawns > 0;
+  }
   /** It has come to the first part, and to the flood. */
   private opened = false;
   private flooded = false;
-  private wake(shows: number[], rage: number) {
+  private wake(shows: number[], rage: number, slowly = false) {
     this.opened = true;
-    this.gaze.open(this.x, this.z, shows, rage);
-    this.jolt = max(this.jolt, 3 + 5 * rage);
+    this.gaze.open(this.x, this.z, shows, rage, slowly);
+    if (!slowly) this.jolt = max(this.jolt, 3 + 5 * rage);
   }
   private stare(dt: number) {
     this.shocks = this.shocks.filter(q => (q.t += dt) < 0.9);
@@ -467,7 +472,11 @@ export class Swarm implements World {
     else if (this.spider || this.ending) g.close();
     else if (this.horde.still >= 0 && this.erupts) g.hit(this.x, this.z);
     g.step(dt, this.x, this.z, Math.exp(-((this.bar * 4) % 1) * 5));
-    for (const e of g.events) this.say(e.kind, e.level);
+    for (const e of g.events) {
+      this.say(e.kind, e.level);
+      if (e.kind === 'eyeCrack') this.jolt = max(this.jolt, 2.5);
+    }
+    if (g.dawns && !this.still) this.jolt = max(this.jolt, 0.9 * g.dawns * (1 - g.dawns) * 4);
     g.events.length = 0;
   }
   turn(k: number) {
@@ -488,7 +497,8 @@ export class Swarm implements World {
     const [now] = this.themes,
       want = this.spider || this.ending ? 0 : this.gaze.holds ? 0 : this.horde.flood >= 0 ? 0 : this.horde.now.theme,
       T = now[3];
-    if (now[0] !== want && (this.horde.part || this.horde.flood >= 0 || this.since > 2.4)) this.turn(want);
+    if (now[0] !== want && (this.horde.part || this.horde.flood >= 0 || (this.opened && this.since > 2.4)))
+      this.turn(want);
     // The herd walks in one step, on the beat of the music, and the ground answers. In the pause it is heard from far off.
     const b = this.bar * 4,
       hit = Math.exp(-(b % 1) * 3.2),
@@ -550,7 +560,7 @@ export class Swarm implements World {
           ? 0
           : s
             ? 0.3
-            : H.crests.length
+            : H.crests.length || this.empty
               ? 0.2
               : H.clock < 0 || this.since < 3 || (H.flood >= 0 && H.flood < FLOOD.swells)
                 ? 0.85
@@ -639,7 +649,15 @@ export class Swarm implements World {
       goal = this.spider || e || H.done ? STILL : flood ? ALL : H.now.mood,
       slow = this.still ? 0.4 : 1,
       /* While there is a horde to look at, the field holds still. It plays between two parts, and in the breath before the flood. */ free =
-        this.spider || e ? 0.2 : H.clock < 0 || (flood && H.flood < FLOOD.swells) ? 1 : flood ? 0.16 : 0,
+        this.spider || e
+          ? 0.2
+          : this.empty
+            ? 0.3
+            : H.clock < 0 || (flood && H.flood < FLOOD.swells)
+              ? 1
+              : flood
+                ? 0.16
+                : 0,
       q = min(1, dt * (free === 1 ? 2.2 : 1.1));
     this.lull += (1 - free - this.lull) * q;
     this.mood = this.mood.map((m, i) => m + (goal[i] * free - m) * q);
@@ -807,7 +825,7 @@ export class Swarm implements World {
       this.ring = [this.x, this.z, 0, 1];
       this.wake(H.now.shows, H.part / H.parts.length);
     }
-    if (!this.opened && !this.checkpoint && this.since > 1.1) this.wake(H.now.shows, 0);
+    if (!this.opened && !this.checkpoint && this.since > DAWN.quiet) this.wake(H.now.shows, 0, true);
     if (H.flood >= 0 && !this.flooded) {
       this.flooded = true;
       this.wake([SHOW.all], 1);

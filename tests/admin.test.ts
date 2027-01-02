@@ -192,9 +192,9 @@ it('names every hit seen from above, of the horde and of the spider, and shows w
   const all = new Set<string>();
   for (let from = 0; from <= LAIR; from++)
     for (const way of ['poor', 'still', 'runs'] as const) {
-      const w = new Swarm('normal', 3, from);
+      const w = new Swarm('normal', from ? 3 : 2, from);
       w.blind = true;
-      watch(w, from === LAIR ? 70 : 45, i =>
+      watch(w, from === LAIR ? 70 : from ? 45 : 65, i =>
         way === 'runs' ? { right: i % 200 < 100, left: i % 200 >= 100, strike: false } : fighter(w, way),
       ).forEach((_, k) => all.add(k));
     }
