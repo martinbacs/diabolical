@@ -1,5 +1,5 @@
 """Makes the music of the start screen from parts of "Combat Ready", slowed to half its speed, and its entry in game/audio/tracks.json.
-Not in the game for now: the start screen is silent.
+Not in the game for now: the start screen has another song, see start.py.
 
     pip install numpy pedalboard      (and ffmpeg)
     python3 tools/audio/menu.py <folder with the ten parts as WAV> [speed | riff | pulse]
