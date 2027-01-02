@@ -27,7 +27,7 @@ import { reach as hand } from './Reach';
 import { scythe } from './Scythe';
 import { SNAP, remains, shot as snapShot, snapping } from './Snap';
 import { BAT, bat, flutter, type Bat } from './Bats';
-import { Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, WAVE, out, stuck } from './rules';
+import { type Nail, Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, WAVE, out, stuck } from './rules';
 import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, PACE, RESTS, ROUND, TEMPERS, TOP } from './shape';
 const { sin, cos, max, min, abs, PI } = Math;
 export const FILES: Record<string, string> = {
@@ -113,7 +113,8 @@ const SIDE_SHOT: Shot = {
 /** The twist, in seconds: it winds up, it throws itself round, he can play. */
 export const TWIST = { wind: 0.5, go: 1.15, round: 2.05, end: 3.3 };
 /** The way a nail points back to the hand: to the right, a little up and towards us. And how the finger lies. */
-const S: V3 = [0.62, 0.26, 0.74],
+const BACK: V3 = [0.36, 0.17, 0.92],
+  S: V3 = [0.62, 0.26, 0.74],
   X: V3 = (() => {
     const d = S[0] + 0.25 * S[1],
       v: V3 = [1 - S[0] * d, 0.25 - S[1] * d, -S[2] * d],
@@ -1007,7 +1008,8 @@ export class Ascent implements World {
     }
     if (k === 'hurt') puff(e.x, e.y);
     if (k === 'nailIn') {
-      this.jolt = max(this.jolt, 4);
+      /* What lands far away is not felt as much. */
+      this.jolt = max(this.jolt, Math.hypot(e.x - this.hero.x, e.y - this.hero.y - 26) > 80 ? 1.2 : 4);
       for (const a of [0, 2, 4]) puff(e.x + 9 * cos(a), e.y + 9 * sin(a), 3);
     }
     if (k === 'boneBreak') {
@@ -1045,7 +1047,8 @@ export class Ascent implements World {
           size: SIZE * 0.8,
         })
       : scythe({
-          p: add(this.on(x, y), S, up),
+          /* It is pulled out more towards us than to its side, so that its point stays over what it means to hit. */
+          p: add(this.on(x, y), BACK, up),
           lean: 0.55,
           open: 0,
           axes: [[-S[0], -S[1], -S[2]], X, [-Z[0], -Z[1], -Z[2]]],
@@ -1178,9 +1181,11 @@ export class Ascent implements World {
     }
     if (!wide && !held && !flies)
       for (const w of r.wounds) {
-        if (w.dry || (w.t > 29.8 && !w.big) || !near(w.y)) continue;
+        /* The shallow ones of its rage close soon, so that the wall he looks at stays calm. */
+        const shuts = w.shut ? 2.4 : 28;
+        if (w.dry || (w.t > shuts + 1.8 && !w.big) || !near(w.y)) continue;
         meshes.push(
-          own('pock', w.x, w.y, 7, w.id * 2.1, min(1, 0.5 + w.t * 4) * (w.big ? BIG : 1 - ease((w.t - 28) / 2)), {
+          own('pock', w.x, w.y, 7, w.id * 2.1, min(1, 0.5 + w.t * 4) * (w.big ? BIG : 1 - ease((w.t - shuts) / 2)), {
             tile: 60,
           }),
         );
@@ -1215,7 +1220,7 @@ export class Ascent implements World {
           for (const d of [-3, 0, 3])
             F.part([g.x + d, g.y + 3, 1], 0.6, [g.x + d + 6 * sin(g.a), g.y - 5 + abs(d), 1], 0.25, 7);
     // The hand.
-    const shades: [V3, number][] = [];
+    const shades: { n: Nail; near: number }[] = [];
     for (const n of r.nails) {
       if (n.t < 0) continue;
       const u = n.t - n.warn,
@@ -1225,9 +1230,9 @@ export class Ascent implements World {
         f = this.finger(n.x + shake, n.y + calm * 0.5, up + calm, n.above, n.last ? RAGE.last.size : 1),
         live = u < NAIL.hurts || (n.drag >= 0 && u > COMB.after - 0.25 && n.drag < COMB.far);
       /* Only as it is drawn back does its point begin to burn. */
-      if (live) this.clear.threat(ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + n.lock) / 0.3)), ...f);
+      if (live) this.clear.threat((n.show ? 0.3 : 1) * ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + n.lock) / 0.3)), ...f);
       meshes.push(...f);
-      if (u < 0) shades.push([this.on(n.x, n.y), up]);
+      if (u < NAIL.hurts) shades.push({ n, near: ease((u + n.lock) / 0.3) * (n.show ? 0.45 : 1) });
       if (n.drag > 0) G.stream(n.x, n.y + min(n.drag, 120), n.x, n.y + 6, 2.2, 0.2, n.i);
     }
     let claw: V3 | null = null;
@@ -1288,15 +1293,21 @@ export class Ascent implements World {
       q.z *= at.k;
     }
     if (shades.length) {
-      /* One finger alone throws the shadow of all of it, several only of their points. It lies where the nail will land. */
-      const [[p, up]] = shades,
-        k = clamp(1 - up / 330, 0, 1),
-        places =
-          shades.length > 1 || r.kind === 'comb'
-            ? shades.map(s => s[0])
-            : [0, 1, 2, 3].map(i => add(p, [1, 0.3, 0], i * (30 + 0.1 * up)));
-      this.clear.shade(places, up, NAIL.r + 7 + 8 * k, 1, [0, 0, 1]);
-      this.clear.casts!.light = 0.4;
+      /* Only what hurts throws a shadow: the point of a nail, where it will land and no wider than it strikes. While it watches him there is hardly any, and as it is drawn back the dark gathers under it and gets an edge. The rest of the hand throws none. */
+      const sure = shades.reduce((a, q) => (q.near > a.near ? q : a)),
+        dark = (q: { near: number }) => 0.16 + 0.74 * q.near,
+        at = shades.slice(-4).map(({ n, near }) => [...this.on(n.x, n.y), dark({ near })]);
+      /* A nail is longer than it is wide. */
+      if (at.length < 4) {
+        const { n } = sure;
+        at.push([...this.on(n.x + (n.above ? 0 : 9), n.y + (n.above ? 9 : 3)), 0.5 * dark(sure)]);
+      }
+      this.clear.casts = {
+        at: [...at.flat(), ...Array((4 - at.length) * 4).fill(0)],
+        reach: sure.n.r * (1.5 - 0.5 * sure.near),
+        up: [0, 0, 1],
+        light: 0.15 + 0.45 * sure.near,
+      };
     }
     this.clear.dim(meshes, ['sleeve', 'scute-a', 'scute-b', 'scute-c', 'scute-x', 'pock', 'socket']);
     // Light: the sun's from behind, a pale one from in front so that skin and bone can be told apart, and the hand's own.
@@ -1330,7 +1341,7 @@ export class Ascent implements World {
         at: [q.x, q.y, 150],
         range: 340,
         color: lin('#ffdcc4'),
-        k: 1.6 * dusk,
+        k: 2.3 * dusk,
         air: 0.005,
       });
       const n = r.nails.find(n => n.t > 0 && n.t - n.warn < NAIL.hurts);

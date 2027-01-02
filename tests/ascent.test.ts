@@ -374,7 +374,7 @@ test('what a bat spits hits whoever hangs still and misses whoever climbs on', (
 test('its rage ends with the wound that turns the arm, and a new try begins right before it', () => {
   const w = new Ascent('normal', { rest: RESTS.length - 1 });
   w.health = 999;
-  const heard = go(w, 22, i =>
+  const heard = go(w, 30, i =>
     w.scene === 'climb' && i % 90 < 45 ? { left: true } : w.scene === 'climb' ? { right: true } : {},
   );
   expect(heard.filter(k => k === 'rage').length).toBe(2);
@@ -452,4 +452,59 @@ test('both muscles of a pair can be leapt, one after the other', () => {
   expect(at).toBeGreaterThan(1);
   expect(heard).not.toContain('hurt');
   expect(w.hero.on).toBe('wall');
+});
+/** Someone who sees a claw that is meant for him a third of a second late, and then steps aside. climbs: he goes up and shoots at the bone in between. */
+const late = (w: Ascent, climbs: boolean) => {
+  const seen = new Set<unknown>();
+  let dir = 1;
+  return (): Keys => {
+    const h = w.hero,
+      r = w.rules,
+      v = r.waves.find(v => !v.spent && v.t > 0),
+      d = v ? v.y - h.y - 22 : 1e9,
+      k: Keys = { jump: d < 26 && d > -14, ...(climbs ? { up: true, aim: [0, 60], strike: true } : { sprint: true }) },
+      n = r.nails.find(n => !n.struck && n.t - n.warn > 0.35 - n.lock && Math.hypot(n.x - h.x, n.y - h.y - 26) < 42);
+    if (!n || w.scene !== 'climb') return k;
+    if (!seen.has(n)) dir = h.x > 70 ? -1 : h.x < -70 ? 1 : seen.size % 3 ? 1 : -1;
+    seen.add(n);
+    return { ...k, [dir > 0 ? 'right' : 'left']: true };
+  };
+};
+test('in its rage a person who sees late gets through unhurt, and whoever does not watch is hit', () => {
+  const hits = (x: number, way: (w: Ascent) => (i: number) => Keys) => {
+    const w = new Ascent('normal', { rest: RESTS.length - 1 }),
+      f = way(w);
+    w.health = 999;
+    w.hero.x = x;
+    for (let i = 0; i < 32 * 60 && w.scene === 'climb'; i++) w.step(1 / 60, f(i), 192);
+    expect(w.scene).toBe('twist');
+    return 999 - w.health;
+  };
+  for (const x of [-90, -40, 0, 50, 100]) {
+    expect(
+      hits(x, w => late(w, false)),
+      `${x}`,
+    ).toBe(0);
+    expect(
+      hits(x, w => late(w, true)),
+      `climbing ${x}`,
+    ).toBe(0);
+    expect(hits(x, () => () => ({}))).toBeGreaterThan(4);
+    expect(hits(x, () => () => ({ up: true }))).toBeGreaterThan(1);
+  }
+});
+test('in its rage only one stab at a time is meant for him, and the others land far away', () => {
+  const w = new Ascent('normal', { rest: RESTS.length - 1 });
+  w.health = 999;
+  const at = new Map<unknown, number>();
+  go(w, 17, i => {
+    for (const n of w.rules.nails)
+      if (n.struck && n.wild && !at.has(n)) {
+        at.set(n, i);
+        if (n.show) expect(Math.hypot(n.x - w.hero.x, n.y - w.hero.y - 26)).toBeGreaterThan(60);
+      }
+    return {};
+  });
+  const meant = [...at].filter(([n]) => !(n as { show: boolean }).show).map(([, i]) => i);
+  for (let i = 1; i < meant.length; i++) expect(meant[i] - meant[i - 1]).toBeGreaterThan(44);
 });
