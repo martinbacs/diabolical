@@ -1164,7 +1164,7 @@ export class Horde {
           quiet: SPEW.from,
           theirs: true,
         });
-        this.say('spitLand', b.x, b.z);
+        this.say('spitLand', b.x, b.z, 0.6);
         continue;
       }
       {
@@ -1267,7 +1267,7 @@ export class Horde {
           if (!this.fits(s)) continue;
           this.heaves.push({ x: p.x + x, z: p.z + z, t: 0 });
           this.due.push(this.age + s);
-          this.say('heave', p.x + x, p.z + z);
+          this.say('heave', p.x + x, p.z + z, 0.7);
           return true;
         }
         return false;

@@ -56,6 +56,12 @@ const CLOTH_SOUND: Record<string, string> = {
   spiderProwl: 'spiderTurn',
   spiderFeint: 'spiderDraw',
   eyeOpen: 'greatOpen',
+  /* Borrowed until they have their own. */
+  hunterDive: 'ramUnder',
+  hunterSwell: 'hunterDraw',
+  hunterBurst: 'ramWake',
+  spitLand: 'ramCrash',
+  heave: 'knotWake',
 };
 type Zone = Run | Colossus | Unseen | Swarm | Ride | Chosen | Ascent | Hold;
 /** Files each zone needs besides its own place's, so that they can load while the intro plays. */
