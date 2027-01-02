@@ -38,7 +38,8 @@ export function drawBat(f: Bat, t: number, level: Level, out: Piece[], wall: num
         piece,
         x: p[0],
         y: p[1],
-        angle: way > 0 ? a : PI - a,
+        /* Turned over first, then turned. */
+        angle: way * a,
         z,
         mirror: way,
         scale: k * S,
@@ -64,7 +65,7 @@ export function drawBat(f: Bat, t: number, level: Level, out: Piece[], wall: num
       piece,
       x: p[0],
       y: p[1],
-      angle: way > 0 ? a + PI : -a,
+      angle: way * (a + PI),
       z,
       mirror: -way,
       scale: k * S,
