@@ -501,3 +501,26 @@ describe('the nuke', () => {
     expect(kills).toBeGreaterThan(0);
   });
 });
+describe('the barrel', () => {
+  it('is where every shot comes from, at every angle, near and far, standing, running and in the air', () => {
+    for (const keys of [{}, { right: true }, { right: true, sprint: true }, { jump: true }] as Keys[])
+      for (const far of [30, 45, 70, 150])
+        for (let deg = -90; deg <= 90; deg += 5)
+          for (const side of [1, -1]) {
+            const h = new Hero() as any,
+              a = (deg * PI) / 180,
+              aim: [number, number] = [side * Math.cos(a) * far, Math.sin(a) * far];
+            h.x = 0;
+            h.bounds = [-1e5, 1e5];
+            for (let i = 0; i < 24; i++) h.update(D, { ...keys, aim }, 192, i * D);
+            h.update(D, { ...keys, aim, strike: true }, 192, 1);
+            const s = h.shots[0],
+              m = h.muzzle(h.shown),
+              b = (Math.round(h.shown) * PI) / 8,
+              X = s.x - s.vx * s.t - h.x - m[0],
+              Y = s.y - s.vy * s.t - h.y - m[1],
+              where = `${JSON.stringify(keys)} ${deg} ${side} ${far}`;
+            expect(Math.abs(X * Math.sin(b) - Y * Math.cos(b) * h.dir), where).toBeLessThan(2.6);
+          }
+  });
+});

@@ -73,16 +73,16 @@ export const WEAPONS: Record<Gun, Weapon> = {
     blast: [34, 1.6],
     sound: 'rocket',
   },
-  /** Finds its own way, and does the least: 6.8 a second. */
+  /** Finds its own way, and does the least: 7.1 a second, in many small ones. */
   seeker: {
     id: 'seeker',
     name: 'Seeker',
-    gap: 0.19,
-    speed: 215,
-    power: 1.3,
-    life: 2.2,
+    gap: 8 / 60,
+    speed: 265,
+    power: 0.95,
+    life: 1.8,
     wide: [2, 2],
-    turn: 6,
+    turn: 7.4,
     sound: 'seeker',
   },
 };

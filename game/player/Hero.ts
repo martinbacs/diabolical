@@ -31,7 +31,7 @@ export interface Keys {
 export const SHOULDER = 24;
 export type { Shot, Weapon };
 /** World units per sculpture unit. He stands 40 tall. */
-const /** An aim nearer to his shoulder than this is right at the gun. */ CLOSE = 42,
+const /** How far from his shoulder a shot is in line with his aim at the latest. */ MEET = 90,
   SIZE = 1.05,
   STRIDE = 50,
   RUN = 105,
@@ -1024,22 +1024,20 @@ export class Hero {
     let [mx, my] = this.muzzle(),
       ux = cos(a) * this.dir,
       uy = sin(a);
-    // From the muzzle through the very point aimed at. What is so close that the gun nearly reaches it is shot along the line from his shoulder, and from in front of it.
+    // Always out of the gun as it is drawn, and through the very point aimed at. A point closer than MEET is too near for that: the shot would leave the barrel askew. There it meets the line from his shoulder through the point a little further out, and so still passes right by it.
     if (far && !this.prone) {
-      if (far > CLOSE) {
-        const X = this.mark![0] - mx,
-          Y = this.mark![1] + SHOULDER - my,
-          L = hypot(X, Y);
-        ux = X / L;
-        uy = Y / L;
-      } else {
-        [ux, uy] = this.mark!.map(v => v / far);
-        const r = max(6, min(far - 10, hypot(mx, my - SHOULDER)));
-        if (!this.falling) {
-          mx = ux * r;
-          my = SHOULDER + uy * r;
-        }
-      }
+      const [px, py] = this.mark!.map(v => (v / far) * max(far, MEET)),
+        X = px - mx,
+        Y = py + SHOULDER - my,
+        L = hypot(X, Y);
+      ux = X / L;
+      uy = Y / L;
+      // What the barrel reaches past is shot from further back in the barrel, and from its near edge.
+      const back = this.falling ? 0 : max(0, mx * ux + (my - SHOULDER) * uy - max(0, far - 10)),
+        beside = ux * (this.mark![1] + SHOULDER - my) - uy * (this.mark![0] - mx),
+        edge = back ? max(-2, min(2, beside)) : 0;
+      mx -= ux * back + uy * edge;
+      my -= uy * back - ux * edge;
     }
     this.fired.push({ hand, gun, x: this.x + mx, y: this.y + my });
     if (this.falling) return;
