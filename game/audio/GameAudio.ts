@@ -349,9 +349,9 @@ export const takes = (name: string) =>
 const DESK: Record<Bus, number> = { music: 0.49, effects: 1, ambience: 0.4 };
 /** How loud each layer of the song is: on the empty road, with something to fight there, and everywhere else. */
 export const MIX = {
-  calm: { bass: 1, tune: 0.45, drums: 0, menu: 0.5 },
-  fight: { bass: 1, tune: 0.6, drums: 0.9, menu: 0.5 },
-  all: { bass: 1, tune: 1, drums: 1, menu: 0.5 },
+  calm: { bass: 1, tune: 0.45, drums: 0 },
+  fight: { bass: 1, tune: 0.6, drums: 0.9 },
+  all: { bass: 1, tune: 1, drums: 1 },
 };
 /** Milliseconds the drums stay after the last creature. */
 const LINGERS = 5000;

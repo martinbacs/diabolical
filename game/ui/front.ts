@@ -12,8 +12,6 @@ export interface FrontOptions<P extends Place> {
   choose: (p: P) => void;
   /** The first press: sound may begin. Again when a start has failed and he is back. */
   wake: () => void;
-  /** How much of the song's drum there is right now, 0..1. */
-  kick: () => number;
   /** A sound of the menu. */
   play: (kind: 'select' | 'confirm') => void;
   controls: () => void;
@@ -61,7 +59,7 @@ export class Front<P extends Place> {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute(
       'aria-label',
-      'Diabolical. A black robot with a rifle stands on a hill of skulls. Behind it rise a horned giant with three eyes and a spider with blades for legs.',
+      'Diabolical. A black robot with cyan lights stands on a dark hill and fires its rifle. Behind it a huge demon with burning eyes bares its teeth under a red moon.',
     );
     frame.style.backgroundImage = `url("${STILLS.asleep}")`;
     press.type = 'button';
@@ -253,7 +251,7 @@ export class Front<P extends Place> {
   private size() {
     const r = this.frame.getBoundingClientRect(),
       k = Math.min(2, devicePixelRatio || 1),
-      // Never more dots than a full HD picture has: it has only 540 lines of its own.
+      // Never more dots than a full HD picture has: the paint has no more.
       w = Math.min(1920, Math.max(W, Math.round(r.width * k))),
       h = Math.round((w * H) / W);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -261,19 +259,15 @@ export class Front<P extends Place> {
       this.canvas.height = h;
     }
   }
-  private drum = 0;
   private frameNow = (now: number) => {
     const c = this.cover;
     if (!c) return;
     if (!document.hidden) {
       this.size();
-      const k = this.o.kick();
-      this.drum = Math.max(k, this.drum * 0.88);
       for (const i of [0, 1] as const) this.look[i] += (this.to[i] - this.look[i]) * 0.05;
       c.draw({
         t: (now - this.woke) / 1000,
         woke: (now - this.woke) / 1000,
-        kick: this.drum,
         look: this.look,
         go: this.gone ? (now - this.gone) / 1000 : 0,
       });

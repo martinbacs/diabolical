@@ -153,9 +153,11 @@ For testing. **F2** turns it on and off while playing. Nothing on the page menti
 
 ## The start screen
 
-`game/ui/front.ts` is the menu and `game/ui/cover` the living picture behind it. Before the first press of a key or button only a finished still is shown: no graphics card and no sound. The press opens the giant's eyes, lets the sun break out and starts the boss song, held down as it is while paused. It opens up when the game begins, and the picture frees its graphics memory first. With reduced motion, without WebGL, or after a visit that ended in a crash, two stills (`asleep`, `awake`) stand in for it.
+`game/ui/front.ts` is the menu and `game/ui/cover` the living picture behind it. Before the first press of a key or button only a dark still is shown: no graphics card and no sound. The press lights the lava in the name, then the demon's eyes, and his first shot lights the rest. The menu has no music for now. The song strikes out of silence when the game begins (`GameAudio.strike`), and the picture frees its graphics memory first. With reduced motion, without WebGL, or after a visit that ended in a crash, two stills (`asleep`, `awake`) stand in for it.
 
-The figures are the game's own: the hero, act 2's giant and act 3's spider, turned into pictures with their shape (`assets/cover`), so that one small shader can light them anew. After changing one, bake it again on the dev server with for example `/tools/cover/index.html?run=hero`, and then `?run=stills`. `/tests/pages/cover.html` shows a single moment. The letters of the menu are Press Start 2P (SIL Open Font License, `assets/fonts`).
+The picture and the name are paintings (`tools/cover/source`). `python3 tools/cover/cut.py` cuts them into what moves (`assets/cover`): the hero, the muzzle flash, the name, the picture behind them, and a map of what drifts, how near it is and where the eyes are. `cover.glsl` bends and lights these. After a change, make the stills again with `sh tools/cover/stills.sh <address of the dev server>`. `/tests/pages/cover.html` shows a single moment. The letters of the menu are Press Start 2P (SIL Open Font License, `assets/fonts`).
+
+`tools/audio/menu.py` still makes the three slow versions of menu music from the song's parts, if it is ever to have some.
 
 ## The studio intros
 

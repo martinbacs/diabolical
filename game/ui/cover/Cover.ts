@@ -9,22 +9,20 @@ const files = import.meta.glob<string>('../../../assets/cover/*.webp', {
   query: '?url',
   import: 'default',
 });
-const LAYERS = ['jaw', 'giant', 'eyes', 'spider', 'hill', 'hero', 'title'].flatMap(n => [n, `${n}-mask`]);
+const LAYERS = ['plate', 'map', 'hero', 'flash', 'title', 'bat'];
 const file = (n: string) => files[`../../../assets/cover/${n}.webp`];
-/** Before the first press: dark, he and the name. And once it has all woken up. */
+/** Before the first press: dark, only his lights. And once it has all woken up. */
 export const STILLS = { asleep: file('asleep'), awake: file('awake') };
-/** Its own pixels. */
+/** The smallest picture it draws. It follows the screen up to twice that, which is all the paint there is. */
 export const W = 960,
   H = 540;
-/** Seconds after the first press: the sun breaks out. */
+/** Seconds after the first press: his first shot lights everything. */
 export const BLOW = 1.15;
 export interface Moment {
   /** seconds */
   t: number;
   /** seconds since the first press, under 0 before it */
   woke: number;
-  /** the song's drum, 0..1 */
-  kick?: number;
   /** seconds since the game was started */
   go?: number;
   /** where the pointer is, -1..1 */
@@ -33,7 +31,7 @@ export interface Moment {
 export class Cover {
   private gl: GL;
   private p: Record<'cover' | 'glow' | 'finish', Program>;
-  /** By the names the shader gives them: uHero and uHeroM. */
+  /** By the names the shader gives them: uHero. */
   private skins: Record<string, WebGLTexture> = {};
   private full: Target;
   private half: Target[];
@@ -50,8 +48,18 @@ export class Cover {
       finish: new Program(gl, 'cover finish', finishF),
     };
     this.vao = gl.createVertexArray()!;
-    this.full = new Target(gl, [half]).size(W, H);
+    this.full = new Target(gl, [half]);
     this.half = [0, 1].map(() => new Target(gl, [half]).size(W / 4, H / 4));
+    this.size();
+  }
+  private was = '';
+  /** The picture is drawn at the size of the canvas. */
+  private size() {
+    const { gl, canvas } = this,
+      is = `${canvas.width} ${canvas.height}`;
+    if (is === this.was) return;
+    this.was = is;
+    this.full.size(canvas.width, canvas.height);
     for (const t of [this.full, ...this.half]) {
       gl.bindTexture(gl.TEXTURE_2D, t.tex[0]);
       for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR);
@@ -65,8 +73,11 @@ export class Cover {
     const { gl } = this;
     await Promise.all(
       LAYERS.map(async n => {
-        const img = await createImageBitmap(await (await load(file(n))).blob(), { colorSpaceConversion: 'none' });
-        const t = (this.skins[`u${n[0].toUpperCase()}${n.slice(1).replace('-mask', 'M')}`] = gl.createTexture()!);
+        const img = await createImageBitmap(await (await load(file(n))).blob(), {
+          colorSpaceConversion: 'none',
+          premultiplyAlpha: 'premultiply',
+        });
+        const t = (this.skins[`u${n[0].toUpperCase()}${n.slice(1)}`] = gl.createTexture()!);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, t);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -80,7 +91,11 @@ export class Cover {
   draw(m: Moment) {
     const { gl, p } = this,
       all = () => gl.drawArrays(gl.TRIANGLES, 0, 3),
-      woke = m.woke;
+      woke = m.woke,
+      // Long bursts with a rest between them, and never a strobe: it swells, flickers softly and dies away.
+      b = woke < BLOW ? 9 : (woke - BLOW) % 7.5,
+      fire = Math.min(1, b / 0.05) * Math.min(1, Math.max(0, (3.4 - b) / 0.35));
+    this.size();
     gl.bindVertexArray(this.vao);
     gl.disable(gl.BLEND);
     this.full.bind();
@@ -89,13 +104,8 @@ export class Cover {
       uLook: m.look ?? [0, 0],
       uT: m.t,
       uWoke: woke,
-      uKick: m.kick ?? 0,
       uGo: m.go ?? 0,
-      // Its jaw falls open as the light comes, and then it breathes.
-      uGape:
-        woke < 0
-          ? 0
-          : (1 - (1 - Math.min(1, Math.max(0, (woke - BLOW) / 0.5))) ** 3) * (0.9 + 0.1 * Math.sin(m.t * 0.8)),
+      uFire: m.go ? 1 : fire,
     });
     all();
     const px = 4 / W,
@@ -114,7 +124,7 @@ export class Cover {
       out: [number, number] = [canvas.width, canvas.height];
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, ...out);
-    p.finish.use({ uA: this.full.tex[0], uB: this.half[1].tex[0], uRes: [W, H], uOut: out });
+    p.finish.use({ uA: this.full.tex[0], uB: this.half[1].tex[0], uOut: out });
     all();
   }
   /** Gives everything back to the graphics card. The last picture is lost with it. */

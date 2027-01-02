@@ -11,7 +11,7 @@
 .front-menu { position: absolute; left: 4.4cqw; top: 51cqh; width: 36cqw; font-size: max(10px, 1.67cqw); line-height: 1; animation: front-in .35s steps(5) backwards; }
 @keyframes front-in { from { opacity: 0; transform: translateX(-2cqw); } }
 .front-page > * { position: relative; padding: 1.35cqh 0 1.35cqh 2.8cqw; white-space: nowrap; color: #a8988c; text-shadow: 0 .25cqw 0 #000, 0 0 1cqw #000; }
-/* Long lists sit closer together and stay clear of the skulls. */
+/* Long lists sit closer together and stay on the dark side. */
 .front-page[aria-label='Levels'] > *, .front-page[aria-label='In progress'] > *, .front-page[aria-label='Options'] > * { font-size: max(10px, 1.4cqw); padding-block: 1.05cqh !important; }
 .front-page > .back { margin-top: .6cqh; color: #7d6d68; }
 .front-page > :focus, .front-page > :focus-within { outline: none; color: #fff1dc; }
