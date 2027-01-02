@@ -80,6 +80,22 @@ for i in range(1, inv):
 body = blur(b.astype(np.float32), .9)
 near = blur(cv2.dilate(b, el(61)).astype(np.float32), 9)[..., None]; t = np.clip(t - .012, 0, 1) * np.maximum(near, body[..., None])
 ta = np.maximum(body, t.max(2)); t = t / np.maximum(ta, 1e-3)[..., None]
+# and when the fire gets to each point of it: from the brightest cracks outwards through the iron, here fast and there slow
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
+small = lambda a: cv2.resize(a, (690, 196), interpolation=cv2.INTER_AREA)
+ib = small(body); lava = small(np.clip((t[..., 2] - t[..., 0] * 1.15 - .45) / .3, 0, 1) * body); lava = blur(lava, 2)
+rg = np.random.default_rng(11); fn = lambda s, k: blur(rg.standard_normal((196, 690)).astype(np.float32), s) * s * k
+slow = np.exp(np.clip(fn(14, 2.2) + fn(5, 1.6) + fn(2, 1.2), -1.3, 1.3)) * np.where(ib > .3, 1, 7)
+pk = (lava == cv2.dilate(lava, el(61))) & (lava > .25); seeds = np.argwhere(pk); print(len(seeds), 'cracks take fire')
+ix = np.arange(196 * 690).reshape(196, 690); R, C, V = [], [], []
+for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1), (1, 2), (2, 1), (1, -2), (2, -1)):
+  a = np.s_[0:196 - dy, max(0, -dx):690 - max(0, dx)]; b2 = np.s_[dy:196, max(0, dx):690 - max(0, -dx)]
+  R.append(ix[a].ravel()); C.append(ix[b2].ravel()); V.append(((slow[a] + slow[b2]) / 2 * np.hypot(dx, dy)).ravel())
+gr_ = coo_matrix((np.concatenate(V), (np.concatenate(R), np.concatenate(C))), shape=(ix.size, ix.size)).tocsr()
+di = dijkstra(gr_, directed=False, indices=[ix[y, x] for y, x in seeds]); di = (di + rg.uniform(0, 26, len(seeds))[:, None]).min(0).reshape(196, 690).astype(np.float32)
+top = np.quantile(di[ib > .5], .995); arrive = blur(np.clip(di / top, 0, 1) ** .9, 1.2)
+Image.fromarray(u8(arrive)).save(out + 'burn.webp', lossless=True, method=6)
 # 5. a bat from the first picture, to fly far off
 B = [(468,262),(520,250),(560,258),(584,278),(592,275),(604,278),(612,262),(625,240),(650,215),(684,201),(668,225),(655,242),(645,262),(618,285),(635,305),(630,312),(612,302),(618,330),(610,350),(600,328),(588,338),(582,318),(588,300),(570,325),(556,322),(562,300),(545,295),(530,298),(525,280),(508,285),(500,272)]
 bm = np.zeros(first.shape[:2], np.float32); cv2.fillPoly(bm, [np.array(B, np.int32)], 1); bm = blur(bm, .8)

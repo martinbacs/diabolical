@@ -1,5 +1,5 @@
 // The start screen: the cover (game/ui/cover), and a menu on its dark side. Everything sleeps until the first press of a key or button; only then may there be sound, and only then is the graphics card used.
-import { BLOW, Cover, H, STILLS, W } from './cover/Cover';
+import { BLOW, Cover, H, STILL, W } from './cover/Cover';
 import './front.css';
 export interface Place {
   name: string;
@@ -61,7 +61,6 @@ export class Front<P extends Place> {
       'aria-label',
       'Diabolical. A black robot with cyan lights stands on a dark hill and fires its rifle. Behind it a huge demon with burning eyes bares its teeth under a red moon.',
     );
-    frame.style.backgroundImage = `url("${STILLS.asleep}")`;
     press.type = 'button';
     go.id = 'start';
     light.id = 'start-light';
@@ -203,8 +202,7 @@ export class Front<P extends Place> {
     this.press.hidden = true;
     this.o.wake();
     const finished = () => {
-      // The dark one lies under it, so that it never goes black while this one comes.
-      this.frame.style.backgroundImage = `url("${STILLS.awake}"), url("${STILLS.asleep}")`;
+      this.frame.style.backgroundImage = `url("${STILL}")`;
       this.canvas.hidden = true;
       this.opened();
     };

@@ -8,7 +8,7 @@ const cover = new Cover(c);
 await cover.ready();
 Object.assign(window, {
   draw: (m = {}) => {
-    cover.draw({ t: 3, woke: 3, ...m });
+    cover.draw({ t: 3, woke: 3, exact: true, ...m });
     return c.toDataURL('image/png');
   },
 });
