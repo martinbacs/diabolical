@@ -1,7 +1,7 @@
 // Under the cloth, as a World: seen from above, he runs in every direction. Moves him and the camera, and draws; the rules of the horde are in Horde.ts, the cloth in Cloth.ts.
 import { Arsenal, type Field, type Thing } from '../Arsenal';
-import { GUNS, loosen, NUKE, seek, type Shot as Pulse } from '../weapons';
-import { bombLook, drawKit, kitLights } from '../player/shots';
+import { FINDS, loosen, NUKE, ripen, seek, type Shot as Pulse } from '../weapons';
+import { bombLook, blaze, blazeLights, drawKit, glow, kitLights } from '../player/shots';
 import type { World } from '../../engine/core/Stage';
 import type { Look } from '../../engine/renderer/settings';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
@@ -366,7 +366,7 @@ export class Swarm implements World {
       this.horde.done = true;
       this.summon(this.deaths ? COMES[1] : COMES[0], min(n - LAIR, PHASES.length - 1));
       if (!this.kit.drops.length && !this.hero.weapons[1])
-        this.kit.leave(GUNS[Math.floor(this.chance() * GUNS.length)], this.x - 34, this.z + 6);
+        this.kit.leave(FINDS[Math.floor(this.chance() * FINDS.length)], this.x - 34, this.z + 6);
     } else this.supply();
     this.look();
   }
@@ -571,7 +571,7 @@ export class Swarm implements World {
   /** At the start of a part a weapon he doesn't hold lies near him; before the storm a nuke as well. */
   private supply() {
     const has = (g: string) => this.hero.weapons.some(q => q?.id === g),
-      free = GUNS.filter(g => !has(g)),
+      free = FINDS.filter(g => !has(g)),
       put = (w: Thing, a: number) => {
         const q = { x: this.x + cos(a) * 52, z: this.z + sin(a) * 40 };
         this.horde.clear(q, 14);
@@ -953,10 +953,7 @@ export class Swarm implements World {
       h.shots.forEach(loosen); // small things come from everywhere here: each shot of a cone must fell one, however near
       h.shots.forEach((s, i) => {
         const v = hypot(s.vx, s.vy) * 1.15,
-          b =
-            a +
-            atan2(sin(turn[i] - mid), cos(turn[i] - mid)) +
-            (s.gun?.id === 'flame' ? 0.08 * sin(this.time * 31) : 0),
+          b = a + atan2(sin(turn[i] - mid), cos(turn[i] - mid)),
           g = clamp(s.y - h.y, 8, 40);
         this.shots.push({
           ...s,
@@ -968,8 +965,9 @@ export class Swarm implements World {
           high: g,
         } as Pulse);
       });
-      this.kick[0] -= cos(a) * 0.9;
-      this.kick[1] -= sin(a) * 0.7;
+      const kick = min(1, h.shots[0].gun!.gap * 12); // what fires faster pushes less each time
+      this.kick[0] -= cos(a) * 0.9 * kick;
+      this.kick[1] -= sin(a) * 0.7 * kick;
       h.shots = [];
     }
   }
@@ -1049,8 +1047,10 @@ export class Swarm implements World {
     for (const b of this.horde.bolts) put(b.x, b.z, b.vx * 0.6, b.vz * 0.6, 9);
     return [...this.stirs, ...o].slice(0, 32);
   }
+  private blaze = blaze();
   private fly(dt: number) {
     const prey = this.hero.prey;
+    glow(this.blaze, this.shots, this.x, this.z, dt);
     this.shots = this.shots.filter(s => !s.dead);
     for (const s of this.shots) {
       const g = s.gun as (Pulse['gun'] & object) | undefined,
@@ -1073,8 +1073,7 @@ export class Swarm implements World {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       q.high += (TARGET - q.high) * min(1, dt * 9);
-      if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1));
-      if (g?.life && s.t > g.life) s.dead = s.burst = true;
+      ripen(s, dt);
     }
     this.shots = this.shots.filter(s => !(s.dead && s.burst) && abs(s.x - this.x) < 320 && abs(s.y - this.z) < 260);
   }
@@ -1102,7 +1101,7 @@ export class Swarm implements World {
       burst = (n: number, v?: number) => {
         for (let i = 0; i < n && this.motes.length < 420; i++) this.motes.push(this.mote(e.x, e.y, v));
       };
-    if (k === 'hit') {
+    if (k === 'hit' && this.kit.sparks()) {
       at(1);
       if (this.spider) {
         this.stir(e.x, e.y, 13, 75);
@@ -1122,7 +1121,7 @@ export class Swarm implements World {
       this.jolt = 9;
       this.halt.hold(7);
       const has = (g: string) => this.hero.weapons.some(q => q?.id === g) || this.kit.drops.some(d => d.what === g),
-        free = GUNS.filter(g => !has(g));
+        free = FINDS.filter(g => !has(g));
       if (free.length) this.kit.leave(free[Math.floor(this.chance() * free.length)], e.x, e.y);
     }
     if (k === 'reaperDie' || k === 'kingDie') {
@@ -1130,7 +1129,7 @@ export class Swarm implements World {
       this.cloth.drum(e.x, e.y, 20, 5);
       this.jolt = 9;
       this.halt.hold(8);
-      const free = GUNS.filter(
+      const free = FINDS.filter(
         g => !this.hero.weapons.some(q => q?.id === g) && !this.kit.drops.some(d => d.what === g),
       );
       if (free.length) this.kit.leave(free[Math.floor(this.chance() * free.length)], e.x, e.y);
@@ -1508,6 +1507,8 @@ export class Swarm implements World {
       };
     put(h.dir * 8, h.y + 34, 60, 90, ice, 2.6 + h.fire, 0.05);
     put(-40, h.y + 90, 50, 200, lin('#b8a8ff'), 1.5, 0.02);
+    for (const [x, y, range, k, air] of blazeLights(this.blaze, this.x, this.z))
+      put(...flat(x, y, 18), 46, range, ice, k, air * 0.4);
     for (const [x, y, range, k, air] of kitLights(kit, h)) put(x, y, 60, range, ice, k, air * 0.4);
     const d = this.limbs.data;
     for (let i = 0; i < this.limbs.n * 12; i += 4) {

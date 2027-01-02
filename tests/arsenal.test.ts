@@ -7,8 +7,9 @@ import { Unseen } from '../game/gaze/Unseen';
 import { PHASES } from '../game/bosses/SaintFight';
 import { Hero, type Keys } from '../game/player/Hero';
 import type { Event } from '../game/combat';
-import { DROPS, GUNS, MIGHT, NUKE, WEAPONS, nuked, seek, spread, type Gun, type Shot } from '../game/weapons';
-const D = 1 / 60;
+import { DROPS, GUNS, MIGHT, NUKE, THUD, WEAPONS, nuked, seek, spread, type Gun, type Shot } from '../game/weapons';
+const D = 1 / 60,
+  { PI } = Math;
 const bench = (seed = 1) => {
   const hero = new Hero(),
     kit = new Arsenal(hero, seed),
@@ -169,6 +170,20 @@ describe('what enemies leave', () => {
     }
     expect([...seen].sort()).toEqual(['fan', 'flame', 'missile', 'nuke', 'seeker']);
   });
+  it('is never the rifle, not even for one who has swapped his away', () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const b = bench(seed);
+      b.kit.give(0, 'flame');
+      b.kit.give(1, 'fan');
+      b.f.rain = seed % 2 > 0;
+      b.kit.lay(900, 0);
+      for (let i = 0; i < 40; i++) {
+        b.die(500);
+        b.go(1);
+        expect(b.kit.drops.some(d => d.what === 'rifle')).toBe(false);
+      }
+    }
+  });
   it('lies there for a while and then goes', () => {
     const b = bench();
     b.kit.leave('flame', 200, 0);
@@ -228,7 +243,7 @@ describe('the weapons', () => {
   it('do three times as much on the road and twice as much to a boss, and so does what a missile tears off around it', () => {
     expect(MIGHT).toEqual({ mobs: 3, bosses: 2 });
     for (const g of ['rifle', 'flame', 'missile', 'seeker'] as const)
-      expect(does(g, [[60, 24, 20]]) / does(g, [[60, 24, 20]], true)).toBeCloseTo(1.5, 1);
+      expect(does(g, [[60, 24, 20]]) / does(g, [[60, 24, 20]], true)).toBeCloseTo(1.5 / (WEAPONS[g].boss ?? 1), 1);
   });
   it('grow softer in a long burst, and are themselves again after a pause', () => {
     const b = bench(),
@@ -315,7 +330,14 @@ describe('the weapons', () => {
     expect(rate('missile')).toBeGreaterThan(rate('rifle'));
     expect(rate('rifle')).toBeGreaterThan(rate('seeker'));
     expect(WEAPONS.missile.gap).toBeGreaterThan(WEAPONS.rifle.gap);
-    expect(WEAPONS.flame.speed * WEAPONS.flame.life!).toBeLessThan(120);
+    expect(WEAPONS.flame.speed * WEAPONS.flame.life!).toBeLessThan(145);
+  });
+  it('are strongest as a flame close up, but not by much', () => {
+    for (const at of [30, 60, 100]) {
+      const k = does('flame', [[at, 24, 16]], true) / does('missile', [[at, 24, 16]], true);
+      expect(k).toBeGreaterThan(1);
+      expect(k).toBeLessThan(1.2);
+    }
   });
   it('fire the flames only as far as they reach', () => {
     const b = bench();
@@ -326,7 +348,30 @@ describe('the weapons', () => {
       b.hero.shots.forEach(s => (far = Math.max(far, s.x)));
     }
     expect(far).toBeGreaterThan(95);
-    expect(far).toBeLessThan(150);
+    expect(far).toBeLessThan(165);
+  });
+  it('let the flames bend after him like a whip: each keeps its way, grows and burns hotter as it goes', () => {
+    const b = bench();
+    b.kit.give(0, 'flame');
+    const way = new Map<Shot, number>();
+    for (let i = 0; i < 40; i++) {
+      const a = (PI * i) / 40; // from the right over his head to the left
+      b.go(D, { strike: true, aim: [120 * Math.cos(a), 120 * Math.sin(a)] });
+      for (const s of b.hero.shots) {
+        const at = Math.atan2(s.vy, s.vx);
+        if (way.has(s)) expect(at).toBeCloseTo(way.get(s)!, 9);
+        else way.set(s, at);
+      }
+    }
+    const chain = b.hero.shots.filter(s => !s.dead); // the oldest first
+    expect(chain.length).toBeGreaterThan(5);
+    for (let i = 1; i < chain.length; i++) {
+      expect(way.get(chain[i])!).toBeGreaterThan(way.get(chain[i - 1])!);
+      expect(chain[i].wide!).toBeLessThan(chain[i - 1].wide!);
+      expect(chain[i].power!).toBeLessThan(chain[i - 1].power!);
+    }
+    expect(way.get(chain[chain.length - 1])! - way.get(chain[0])!).toBeGreaterThan(1.8);
+    expect(chain[0].power! / (WEAPONS.flame.power * MIGHT.mobs)).toBeLessThanOrEqual(WEAPONS.flame.ripe! + 1e-9);
   });
   it('all leave straight for the point he aims at', () => {
     for (const g of GUNS) {
@@ -361,13 +406,30 @@ describe('the weapons', () => {
     expect(b.blasts.length).toBe(1);
     expect(b.heard).toContain('rocketBoom');
   });
+  it('jolt the picture with the first missile, and only tremble under those that follow', () => {
+    const b = bench(),
+      thuds: number[] = [];
+    b.kit.give(0, 'missile');
+    for (let i = 0; i < 240; i++) {
+      b.go(D, { strike: i < 110 || i > 222 });
+      if (!b.hero.shots.some(s => s.x > 40)) continue;
+      b.hero.shots.forEach(s => (s.dead = s.x > 40));
+      b.kit.step(D, {}, b.f);
+      b.hero.shots = b.hero.shots.filter(s => !s.dead);
+      thuds.push(b.kit.thud);
+    }
+    expect(thuds.length).toBeGreaterThan(3);
+    expect(thuds[0]).toBe(THUD.first);
+    expect(thuds.slice(1, 3)).toEqual([THUD.next, THUD.next]);
+    expect(thuds[thuds.length - 1]).toBe(THUD.first);
+  });
   it('let a seeker find what it is not aimed at, and lose what scatters', () => {
     const fly = (keep: boolean) => {
-      const s: Shot = { x: 0, y: 30, vx: 215, vy: 0, t: 0, gun: WEAPONS.seeker };
+      const s: Shot = { x: 0, y: 30, vx: WEAPONS.seeker.speed, vy: 0, t: 0, gun: WEAPONS.seeker };
       let near = 1e9;
       for (let i = 0; i < 130; i++) {
         s.t += D;
-        seek(s, keep || i < 8 ? [[150, 110]] : [], D);
+        seek(s, keep || i < 3 ? [[150, 110]] : [], D);
         s.x += s.vx * D;
         s.y += s.vy * D;
         near = Math.min(near, Math.hypot(s.x - 150, s.y - 110));
@@ -376,6 +438,22 @@ describe('the weapons', () => {
     };
     expect(fly(true)).toBeLessThan(6);
     expect(fly(false)).toBeGreaterThan(12);
+  });
+  it('never let seekers gather in the air while there is nothing to shoot', () => {
+    for (const sprint of [false, true])
+      for (const y of [0, 60]) {
+        const h = new Hero();
+        h.x = 0;
+        h.bounds = [-1e5, 1e5];
+        h.weapons = [WEAPONS.seeker, null];
+        let most = 0;
+        for (let i = 0; i < 300; i++) {
+          h.update(D, { strike: true, aim: [120, y], right: sprint, sprint }, 192, i * D);
+          most = Math.max(most, h.shots.length);
+        }
+        expect(most).toBeGreaterThan(2);
+        expect(most).toBeLessThan(7);
+      }
   });
 });
 describe('the nuke', () => {
@@ -458,5 +536,28 @@ describe('the nuke', () => {
       }
     }
     expect(kills).toBeGreaterThan(0);
+  });
+});
+describe('the barrel', () => {
+  it('is where every shot comes from, at every angle, near and far, standing, running and in the air', () => {
+    for (const keys of [{}, { right: true }, { right: true, sprint: true }, { jump: true }] as Keys[])
+      for (const far of [30, 45, 70, 150])
+        for (let deg = -90; deg <= 90; deg += 5)
+          for (const side of [1, -1]) {
+            const h = new Hero() as any,
+              a = (deg * PI) / 180,
+              aim: [number, number] = [side * Math.cos(a) * far, Math.sin(a) * far];
+            h.x = 0;
+            h.bounds = [-1e5, 1e5];
+            for (let i = 0; i < 24; i++) h.update(D, { ...keys, aim }, 192, i * D);
+            h.update(D, { ...keys, aim, strike: true }, 192, 1);
+            const s = h.shots[0],
+              m = h.muzzle(h.shown),
+              b = (Math.round(h.shown) * PI) / 8,
+              X = s.x - s.vx * s.t - h.x - m[0],
+              Y = s.y - s.vy * s.t - h.y - m[1],
+              where = `${JSON.stringify(keys)} ${deg} ${side} ${far}`;
+            expect(Math.abs(X * Math.sin(b) - Y * Math.cos(b) * h.dir), where).toBeLessThan(2.6);
+          }
   });
 });

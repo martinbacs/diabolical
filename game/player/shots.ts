@@ -3,11 +3,12 @@ import { DROPS, NUKE, type Gun, type Shot, type Weapon } from '../weapons';
 import type { Arsenal } from '../Arsenal';
 import type { Marks } from '../Marks';
 import type { Limbs, V } from './Limbs';
-const { sin, cos, PI, hypot, min, max } = Math;
+const { sin, cos, atan2, abs, floor, PI, hypot, min, max } = Math;
 const DARK = 1,
   BONE = 3,
   TEAL = 5,
-  LIGHT = 6;
+  LIGHT = 6,
+  RED = 8;
 /** Everything but the flames, which drawFlames draws. */
 export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
   const L = hypot(s.vx, s.vy) || 1,
@@ -23,49 +24,118 @@ export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
     r.part([X + x * 1.5, Y + y * 1.5, 52], 1.35, [X - x * 4.5, Y - y * 4.5, 51], 0.5, LIGHT, 0, 1);
   } else if (id === 'missile') rocket(r, X, Y, x, y, 0.62, s.t);
   else if (s.tail) {
-    // Short puffs of exhaust stay behind on the way it came, so that its turns can be seen. They stand still and never join up: a line that wags makes it an animal.
-    for (let i = 2; i < s.tail.length - 1; i += 2) {
-      const [ax, ay] = s.tail[i],
-        [bx, by] = s.tail[i + 1],
-        u = i / 9;
-      r.part([ox + ax, G + ay, 48], 1 - u * 0.6, [ox + bx, G + by, 48], 0.8 - u * 0.6, LIGHT, 0, 0.75 - 0.7 * u);
-    }
-    rocket(r, X, Y, x, y, 0.5, s.t);
+    // Nothing stays behind it: even a puff makes the small thing look long.
+    rocket(r, X, Y, x, y, 0.56, s.t, true);
   }
 }
-/** A rocket: pointed nose, straight body with a band of his light, fins and a hard flame. k: size. The seeker's is the small one. */
-function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number, t: number) {
-  const f = 0.7 + 0.3 * sin(t * 70),
+/** A rocket: pointed nose, straight body with a band of his light, fins and a hard flame. k: size. seeks: the small one that finds its own way, shorter and red. Its flame is his cold light all the same: nothing that hurts him has any. */
+function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number, t: number, seeks = false) {
+  const f = 0.8 + 0.2 * sin(t * 26),
     at = (a: number, b: number, z = 52): V => [X + (x * a - y * b) * k, Y + (y * a + x * b) * k, z],
-    w = 2.3 * k;
-  r.part(at(-7, 0), w, at(4, 0), w, DARK);
-  r.part(at(4, 0), w, at(11, 0), 0.3, BONE);
-  r.part(at(1.6, 0, 55), 1.5 * k, at(2.6, 0, 55), 1.5 * k, LIGHT, 0, 1);
+    w = (seeks ? 2.5 : 2.3) * k,
+    tail = seeks ? 3 : 0, // how much shorter it is behind
+    fin = seeks ? RED : TEAL;
+  r.part(at(-7 + tail, 0), w, at(4, 0), w, seeks ? RED : DARK);
+  r.part(at(4, 0), w, at(seeks ? 9 : 11, 0), 0.3, BONE);
+  if (!seeks) r.part(at(1.6, 0, 55), 1.5 * k, at(2.6, 0, 55), 1.5 * k, LIGHT, 0, 1);
   for (const d of [-1, 1]) {
-    r.part(at(-3.5, d * 1.6), 1.1 * k, at(-9.5, d * 6), 0.5, TEAL);
-    r.part(at(-9.5, d * 6), 0.5, at(-8, d * 1.4), 0.9 * k, TEAL);
+    r.part(at(-3.5 + tail, d * 1.6), 1.1 * k, at(-9.5 + tail, d * 6), 0.5, fin);
+    r.part(at(-9.5 + tail, d * 6), 0.5, at(-8 + tail, d * 1.4), 0.9 * k, fin);
   }
-  r.part(at(-8.5, 0, 51), 1.9 * k, at(-13 - 7 * f, 0, 50), 0.3, LIGHT, 0, 1);
+  r.part(
+    at(seeks ? -6.5 : -8.5, 0, 51),
+    (seeks ? 1.5 : 1.9) * k,
+    at((seeks ? -11 : -13) - (seeks ? 5 : 7) * f, 0, 50),
+    0.3,
+    LIGHT,
+    0,
+    1,
+  );
 }
-/** Cold fire: a jet of puffs that swell as they go out, close enough together to be one flame. Call it first, so that enemy fire is drawn over it. */
+/** His flames: one blast of many, small at the gun and tall where it ends. Each shoots forward at first and then burns upward. When he swings the aim fast, a flame between two that flew apart keeps the blast whole. Call it first, so that enemy fire is drawn over it. */
 export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) {
-  for (const s of shots)
-    if (s.gun?.id === 'flame')
-      for (let i = 2; i >= 0; i--) {
-        const back = (i * s.gun.gap) / 3,
-          t = s.t - back,
-          u = min(1, t / s.gun.life!);
-        if (t >= 0)
-          m.cold(
-            ox + s.x - s.vx * back,
-            G + s.y - s.vy * back + 5 * u * u,
-            5 + 9 * u,
-            s.vx,
-            s.vy,
-            u,
-            s.x * 0.013 + s.y * 0.017 - s.t * 4 + i * 0.37,
+  let last: Shot | undefined;
+  const lick = (x: number, y: number, vx: number, vy: number, t: number, s: Shot, seed: number, k = 1) => {
+    const u = min(1, t / s.gun!.life!),
+      up = atan2(vx, vy), // from straight up
+      free = 1 - (1 - u) ** 1.7,
+      wild = sin(seed * 2 * PI), // no two alike, and none quite in line
+      r = (2.9 + 6.4 * u ** 0.75) * k * (1 + 0.26 * u * sin(seed * 31)),
+      L = hypot(vx, vy) || 1,
+      off = 2.6 * u * wild;
+    m.lick(
+      ox + x - (vy / L) * off,
+      G + y + (vx / L) * off - 2 * u,
+      r,
+      up * (1 - free) + 0.35 * sin(up) * free,
+      u,
+      seed % 1,
+    );
+  };
+  for (const s of shots) {
+    if (s.gun?.id !== 'flame' || s.t <= 0) continue;
+    const seed = (s.n ?? 0) * 0.618;
+    if (last && abs(last.t - s.t) < s.gun.gap * 1.6) {
+      const d = hypot(last.x - s.x, last.y - s.y),
+        n = min(3, floor(d / (6 + 8 * s.t)));
+      if (d < 75)
+        for (let i = 1; i <= n; i++) {
+          const k = i / (n + 1),
+            mix = (a: number, b: number) => a + (b - a) * k;
+          lick(
+            mix(last.x, s.x),
+            mix(last.y, s.y),
+            mix(last.vx, s.vx),
+            mix(last.vy, s.vy),
+            mix(last.t, s.t),
+            s,
+            seed + 0.27 * i,
+            0.9,
           );
+        }
+    }
+    lick(s.x, s.y, s.vx, s.vy, s.t, s, seed);
+    last = s.dead ? undefined : s;
+  }
+}
+/** The light of his flames. It follows the two halves of the chain slowly, so that it swings along with them and never blinks as one flame goes out and the next one comes. */
+export type Blaze = [number, number, number][];
+/** For each half: x, y from him, and how much of it burns. Plain numbers, because worlds are copied. */
+export const blaze = (): Blaze => [
+  [0, 0, 0],
+  [0, 0, 0],
+];
+export function glow(halves: Blaze, shots: Shot[], x: number, y: number, dt: number) {
+  const sum = [
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  for (const s of shots)
+    if (s.gun?.id === 'flame' && !s.dead) {
+      const u = min(1, s.t / s.gun.life!);
+      // each counts for nothing as it comes and as it goes
+      for (const [i, w] of [max(0, sin(PI * min(1, u / 0.6))), u < 0.4 ? 0 : sin((PI * (u - 0.4)) / 0.6)].entries()) {
+        sum[i][0] += (s.x - x) * w;
+        sum[i][1] += (s.y - y) * w;
+        sum[i][2] += w;
       }
+    }
+  halves.forEach((h, i) => {
+    const [X, Y, n] = sum[i],
+      k = min(1, dt * 7);
+    if (n > 0.05) {
+      const go = h[2] < 0.03 ? 1 : min(1, dt * 12);
+      h[0] += (X / n - h[0]) * go;
+      h[1] += (Y / n - h[1]) * go;
+    }
+    h[2] += (min(1, n / 5) - h[2]) * k;
+  });
+}
+/** x, y, reach, strength, haze of its lights. */
+export function blazeLights(halves: Blaze, x: number, y: number): [number, number, number, number, number][] {
+  return halves.flatMap(([a, b, k], i) =>
+    k < 0.03 ? [] : [[x + a, y + b, 62 + 26 * i, (1 + 0.5 * i) * k, (0.1 + 0.08 * i) * k]],
+  );
 }
 /** What sits at the mouth of the gun shows which weapon it is, before it is fired. */
 export function drawLoaded(r: Limbs, w: Weapon, m: V, x: number, y: number, t: number) {
@@ -86,35 +156,35 @@ export function drawLoaded(r: Limbs, w: Weapon, m: V, x: number, y: number, t: n
     }
   else if (w.id === 'seeker')
     for (const d of [-1, 1]) {
-      r.part(at(-4, d * 1.9), 1.5, at(1.5, d * 1.9), 1.6, DARK);
+      r.part(at(-4, d * 1.9), 1.5, at(1.5, d * 1.9), 1.6, RED);
       r.part(at(1.5, d * 1.9), 1.4, at(5.5, d * 1.9), 0.3, BONE);
       r.part(at(-1.5, d * 1.9, 61), 0.7, at(-0.5, d * 1.9, 61), 0.7, LIGHT, 0, 0.9);
     }
 }
-/** Something that lies there for him: the thing itself, held up in a claw of bone, turning slowly in its own light. */
+/** How big something that lies there is drawn. */
+const LAID = 0.8;
+/** Something that lies there for him: the thing itself and nothing around it, hovering slowly in its own light. */
 export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: number, t: number, fade: number) {
   if (fade < 1 && sin(t * 22) > 0.35) return;
-  const h = y + 15 + 1.8 * sin(t * 2.6),
-    p = (a: number, b: number, z = 40): V => [x + a, h + b, z];
-  for (const d of [-1, 1]) {
-    r.part([x + d * 2, y + 1, 36], 1.6, [x + d * 9, y + 7, 36], 1.2, BONE, 3);
-    r.part([x + d * 9, y + 7, 36], 1.2, [x + d * 7.5, y + 15, 36], 0.3, BONE);
-  }
+  const h = y + 13 + 1.8 * sin(t * 2.6),
+    p = (a: number, b: number, z = 40): V => [x + a * LAID, h + b * LAID, z],
+    part = (a: V, u: number, b: V, v: number, mat: number, rings = 0, glow = 0) =>
+      r.part(a, u * LAID, b, v * LAID, mat, rings, glow);
   if (what === 'rifle') {
-    r.part(p(-9, -1), 1.9, p(3, 0), 1.7, DARK);
-    r.part(p(3, 0), 1, p(11, 0.5), 0.8, TEAL);
-    r.part(p(-3, -1), 1.3, p(-5, -5), 0.8, DARK);
-    r.part(p(-4, 0.4, 44), 0.7, p(3, 0.6, 44), 0.7, LIGHT, 0, 1);
+    part(p(-9, -1), 1.9, p(3, 0), 1.7, DARK);
+    part(p(3, 0), 1, p(11, 0.5), 0.8, TEAL);
+    part(p(-3, -1), 1.3, p(-5, -5), 0.8, DARK);
+    part(p(-4, 0.4, 44), 0.7, p(3, 0.6, 44), 0.7, LIGHT, 0, 1);
   } else if (what === 'flame') {
-    r.part(p(-7, -3), 2.6, p(0, -2), 2, DARK);
-    r.part(p(0, -2), 1.5, p(5, 0), 1.7, BONE);
-    m.cold(x + 8, h + 5, 6, 1, 2.2, 0.35, 0.3);
+    part(p(-7, -3), 2.6, p(0, -2), 2, DARK);
+    part(p(0, -2), 1.5, p(5, 0), 1.7, BONE);
+    m.lick(x + 8 * LAID, h + 3 * LAID, 4 * LAID, 0.25, 0.6, 0.3);
   } else if (what === 'fan') {
-    r.part(p(-9, -4), 1.7, p(-1, -1), 2.2, DARK);
+    part(p(-9, -4), 1.7, p(-1, -1), 2.2, DARK);
     for (const d of [-1, 0, 1]) {
       const u = 0.42 + d * 0.42;
-      r.part(p(-1, -1), 1.3, p(-1 + 9 * cos(u), -1 + 9 * sin(u)), 1.1, d ? BONE : TEAL);
-      r.part(
+      part(p(-1, -1), 1.3, p(-1 + 9 * cos(u), -1 + 9 * sin(u)), 1.1, d ? BONE : TEAL);
+      part(
         p(-1 + 9.5 * cos(u), -1 + 9.5 * sin(u), 44),
         0.9,
         p(-1 + 12 * cos(u), -1 + 12 * sin(u), 44),
@@ -125,29 +195,29 @@ export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: 
       );
     }
   } else if (what === 'missile') {
-    r.part(p(-7, -4), 2.6, p(2, 1), 2.4, DARK);
-    r.part(p(2, 1), 2.2, p(9, 5), 0.3, BONE);
-    r.part(p(-5, -1), 1, p(-10, 0), 0.3, TEAL);
-    r.part(p(-5, -5), 1, p(-6, -9), 0.3, TEAL);
-    r.part(p(-3, -1.8, 44), 1, p(0, 0, 44), 1, LIGHT, 0, 1);
+    part(p(-7, -4), 2.6, p(2, 1), 2.4, DARK);
+    part(p(2, 1), 2.2, p(9, 5), 0.3, BONE);
+    part(p(-5, -1), 1, p(-10, 0), 0.3, TEAL);
+    part(p(-5, -5), 1, p(-6, -9), 0.3, TEAL);
+    part(p(-3, -1.8, 44), 1, p(0, 0, 44), 1, LIGHT, 0, 1);
   } else if (what === 'seeker')
     for (const [a, b] of [
       [-3, 3.5],
       [2, -2.5],
     ]) {
       const q = (u: number, v: number, z = 42) => p(a + u * 0.9 - v * 0.42, b + u * 0.42 + v * 0.9, z);
-      r.part(q(-6, 0), 1.7, q(3, 0), 1.9, DARK);
-      r.part(q(3, 0), 1.7, q(8.5, 0), 0.3, BONE);
-      for (const d of [-1, 1]) r.part(q(-3.5, d), 1, q(-8.5, d * 4.4), 0.5, TEAL);
-      r.part(q(0.4, 0, 46), 1.1, q(1.2, 0, 46), 1.1, LIGHT, 0, 1);
+      part(q(-6, 0), 1.7, q(3, 0), 1.9, RED);
+      part(q(3, 0), 1.7, q(8.5, 0), 0.3, BONE);
+      for (const d of [-1, 1]) part(q(-3.5, d), 1, q(-8.5, d * 4.4), 0.5, RED);
+      part(q(0.4, 0, 46), 1.1, q(1.2, 0, 46), 1.1, LIGHT, 0, 1);
     }
   else {
     const k = 0.5 + 0.5 * sin(t * 4.4);
-    r.part(p(0, 0, 38), 5.4, p(0, 0.1, 38), 5.4, DARK);
-    r.part(p(0, 0, 45), 2.4 + k, p(0, 0.1, 45), 2.4 + k, LIGHT, 0, 1);
+    part(p(0, 0, 38), 5.4, p(0, 0.1, 38), 5.4, DARK);
+    part(p(0, 0, 45), 2.4 + k, p(0, 0.1, 45), 2.4 + k, LIGHT, 0, 1);
     for (let i = 0; i < 6; i++) {
       const a = (i * PI) / 3 + t * 0.5;
-      r.part(p(cos(a) * 5, sin(a) * 5, 40), 1.3, p(cos(a) * 9.5, sin(a) * 9.5, 40), 0.25, BONE);
+      part(p(cos(a) * 5, sin(a) * 5, 40), 1.3, p(cos(a) * 9.5, sin(a) * 9.5, 40), 0.25, BONE);
     }
   }
 }
@@ -186,7 +256,10 @@ export function drawKit(k: Arsenal, r: Limbs, m: Marks, shots: Shot[], ox: numbe
     drawThing(r, m, d.what, ox + d.x, G + d.y, t + d.x, !d.stays && d.t > DROPS.lies - 3 ? 0 : 1);
 }
 /** The lights of all that, the strongest first: x, y, reach, strength, haze. */
-export function kitLights(k: Arsenal, h: { x: number; y: number }): [number, number, number, number, number][] {
+export function kitLights(
+  k: Arsenal,
+  h: { x: number; y: number; blaze?: Blaze },
+): [number, number, number, number, number][] {
   const o: [number, number, number, number, number][] = [];
   if (k.bomb !== null) {
     const n = nukeLook(k.bomb);
@@ -197,6 +270,7 @@ export function kitLights(k: Arsenal, h: { x: number; y: number }): [number, num
     );
   }
   for (const b of k.bursts) o.push([b.x, b.y, 110, 5 * (1 - b.t / 0.32), 0.5]);
+  if (h.blaze) o.push(...blazeLights(h.blaze, h.x, h.y));
   const d = [...k.drops].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
   if (d) o.push([d.x, d.y + 16, 58, 1.9, 0.35]);
   return o;

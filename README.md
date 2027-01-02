@@ -59,7 +59,7 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 | Walk | A / D | Left / Right |
 | Aim | Point, any direction | Up, Down and diagonals with Left / Right |
 | Fire weapon one, weapon two | Left button, right button | X or J, B or I |
-| Fire both: he stands, or jumps straight up | Both buttons | Both keys |
+| Fire both: he stands, lies flat, or jumps straight up | Both buttons | Both keys |
 | Take the weapon at his feet, and leave the one he fired last | R | R |
 | Set off a nuke | G | G |
 | Jump | Space, K or Z | Space, K or Z |
@@ -132,7 +132,7 @@ Choose "The chosen" under Levels, In progress on the start screen. Something in 
 
 He carries two at most and starts with the rifle alone. Enemies on the road sometimes leave another, and one waits before each boss. An empty hand takes a weapon by itself; with both hands full nothing changes until R is pressed. Dying takes everything but the rifle.
 
-- The rifle is a machine gun: many small shots, all of them where he aims, good everywhere. The scattergun fires a cone that reaches across the picture, wide when he aims close by and narrow when he aims far away: for swarms, weak against bosses. The flamethrower is the strongest and reaches the least. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
+- The rifle is a machine gun: many small shots, all of them where he aims, good everywhere. The scattergun fires a cone that reaches across the picture, wide when he aims close by and narrow when he aims far away: for swarms, weak against bosses. The flamethrower throws a blast of flames, thirty a second, that grow on their way. Each keeps the direction it left in, so the blast bends like a whip when he swings the aim; it is the strongest, reaches the least, and its last flames arrive over half a second late. The missile is slower, hits hard and bursts. The seeker finds its own way and does the least.
 - A nuke clears the small enemies on the screen and takes 15 % of a boss phase, but never ends one. He has one at the start and carries three at most.
 - **Every number is in `game/weapons.ts`.** `game/Arsenal.ts` is what he carries, what lies around and the bomb; each zone owns one and tells it what a blast or a nuke hits there. `game/player/shots.ts` draws it all, `engine/shaders/passes/nuke.glsl` is the ring, `game/ui/arms.ts` the corner of the picture.
 - A weapon's `power` only compares it with the others. `MIGHT` multiplies every shot and burst: three times on the road, twice in a boss fight, so a rifle does 27 a second to what walks the road and 18 to a boss. Bosses are timed for one rifle; if its rate changes, its `power` has to change with it.

@@ -2,8 +2,8 @@
 // His heart is a cell of cold light set in his spine, and the rifle fires his own pulse.
 import type { Sprite } from '../../engine/renderer/Sprites';
 import { HERO } from './sheet';
-import { MIGHT, WEAPONS, seek, spread, type Shot, type Weapon } from '../weapons';
-import { drawLoaded, drawShot } from './shots';
+import { MIGHT, WEAPONS, ripen, seek, spread, type Shot, type Weapon } from '../weapons';
+import { blaze, drawLoaded, drawShot, glow } from './shots';
 import type { Limbs, V } from './Limbs';
 import { CLAW, REACH, drawClaw, pick, type Claw, type Hook } from './claw';
 const { sin, cos, PI, hypot, min, max, abs, sign, round, floor } = Math;
@@ -31,7 +31,7 @@ export interface Keys {
 export const SHOULDER = 24;
 export type { Shot, Weapon };
 /** World units per sculpture unit. He stands 40 tall. */
-const /** An aim nearer to his shoulder than this is right at the gun. */ CLOSE = 42,
+const /** How far from his shoulder a shot is in line with his aim at the latest. */ MEET = 90,
   SIZE = 1.05,
   STRIDE = 50,
   RUN = 105,
@@ -55,7 +55,13 @@ export const COST = 0.4;
 export const PUSH = 0.28;
 /** Where the far rifle lies when he holds two, seen from the near one: along the barrel, and above it. As TWIN in tools/hero/poses.ts. */
 const TWIN = [2.5, 6.4],
-  TWIN_AIR = [8, 3.6];
+  TWIN_AIR = [8, 3.6],
+  /** Lying down, from the near muzzle to the far one. */
+  TWIN_LOW = [5, 5],
+  /** Where the gun points in the first picture of the roll in which he holds it close. As `tuck` in tools/hero/clips.ts. */
+  TUCKED = (-62 * PI) / 180,
+  /** How far the roll is drawn above where it was carved. */
+  LIFT = 4;
 /** Height of his gripping hand above his feet when he hangs. */
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
@@ -158,7 +164,7 @@ export class Hero {
   refused = 0;
   /** Left and right hand. With nothing in the second he can't fire two. */
   weapons: [Weapon, Weapon | null] = [WEAPONS.rifle, null];
-  /** Firing both: he stands, or goes straight up and down. */
+  /** Firing both: he stands or lies still, or goes straight up and down. */
   twin = false;
   /** the hand that fired last */
   hand = 0;
@@ -317,7 +323,7 @@ export class Hero {
       } else if (way) this.dir = way;
     }
     // Held down he lies flat, and left or right crawls. With keys alone, down while running aims down instead, so he has to lie down first.
-    this.prone = free && ground && !both && !!k.down && (!w || !!k.aim || this.prone) && !k.hold && !k.jump;
+    this.prone = free && ground && !!k.down && (!w || !!k.aim || this.prone) && !k.hold && !k.jump;
     // One button: a slide on the ground, and once in every jump a level dash through the air.
     // Down and dash, with neither left nor right: straight down through a platform. It takes no breath. When dash came a moment before down, the slide it began is taken back.
     const late = this.state === 'slide' && this.since < 0.06 && tap('down');
@@ -411,8 +417,7 @@ export class Hero {
       }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      if (g?.wide) s.wide = g.wide[0] + (g.wide[1] - g.wide[0]) * min(1, s.t / (g.life ?? 1));
-      if (g?.life && s.t > g.life) s.dead = s.burst = true;
+      ripen(s, dt);
       if (g?.blast && s.y <= this.floor(s.x, s.y + 8)) s.dead = true;
     }
     this.shots = this.shots.filter(
@@ -421,6 +426,7 @@ export class Hero {
         (s.dead ||
           (abs(s.x - this.x) < half * 2 + 40 && s.y > this.floor(s.x, s.y) - 4 && abs(s.y - this.y) < this.sight)),
     );
+    glow(this.blaze, this.shots, this.x, this.y, dt);
   }
   /** Lets go of the claw without a leap. */
   private drop() {
@@ -966,19 +972,21 @@ export class Hero {
       return [f[8] * SIZE - (this.twin && this.hand ? 22 : 0), (f[9] - 24) * SIZE];
     }
     let [n, x, y] = this.barrel(false);
-    if (this.twin && !this.split) n = 'twinFar';
+    if (this.twin && !this.split && !this.prone) n = 'twinFar';
     const i = this.prone ? 0 : round(aim) + 4,
       f = HERO.frames[clip(n, i)];
     // The far rifle is not in the frame list: it always lies the same way from the near one.
     if (this.twin && this.hand) {
-      const a = ((i - 4) * PI) / 8,
-        [u, v] = this.split ? TWIN_AIR : TWIN;
+      const a = this.prone ? 0 : ((i - 4) * PI) / 8,
+        [u, v] = this.prone ? TWIN_LOW : this.split ? TWIN_AIR : TWIN;
       x += u * cos(a) - v * sin(a);
       y += u * sin(a) + v * cos(a);
     }
     return [(x + f[8]) * SIZE * this.dir, (y + f[9]) * SIZE];
   }
   private count = 0;
+  /** The light his flames throw. */
+  blaze = blaze();
   /** He faces a boss: his Arsenal says so. */
   duel = false;
   /** How much stronger everything he fires is, here. */
@@ -993,33 +1001,25 @@ export class Hero {
     let [mx, my] = this.muzzle(),
       ux = cos(a) * this.dir,
       uy = sin(a);
-    // From the muzzle through the very point aimed at. What is so close that the gun nearly reaches it is shot along the line from his shoulder, and from in front of it.
+    // Always out of the gun as it is drawn, and through the very point aimed at. A point closer than MEET is too near for that: the shot would leave the barrel askew. There it meets the line from his shoulder through the point a little further out, and so still passes right by it.
     if (far && !this.prone) {
-      if (far > CLOSE) {
-        const X = this.mark![0] - mx,
-          Y = this.mark![1] + SHOULDER - my,
-          L = hypot(X, Y);
-        ux = X / L;
-        uy = Y / L;
-      } else {
-        [ux, uy] = this.mark!.map(v => v / far);
-        const r = max(6, min(far - 10, hypot(mx, my - SHOULDER)));
-        if (!this.falling) {
-          mx = ux * r;
-          my = SHOULDER + uy * r;
-        }
-      }
+      const [px, py] = this.mark!.map(v => (v / far) * max(far, MEET)),
+        X = px - mx,
+        Y = py + SHOULDER - my,
+        L = hypot(X, Y);
+      ux = X / L;
+      uy = Y / L;
+      // What the barrel reaches past is shot from further back in the barrel, and from its near edge.
+      const back = this.falling ? 0 : max(0, mx * ux + (my - SHOULDER) * uy - max(0, far - 10)),
+        beside = ux * (this.mark![1] + SHOULDER - my) - uy * (this.mark![0] - mx),
+        edge = back ? max(-2, min(2, beside)) : 0;
+      mx -= ux * back + uy * edge;
+      my -= uy * back - ux * edge;
     }
     this.fired.push({ hand, gun, x: this.x + mx, y: this.y + my });
     if (this.falling) return;
-    // Flames waver a little. Everything else leaves straight for the point he aims at, seekers too; they bend afterwards.
-    const n = this.count++,
-      off = gun.id === 'flame' ? 0.07 * sin(n * 2.4) : 0;
-    if (off) {
-      const c = cos(off),
-        q = sin(off);
-      [ux, uy] = [ux * c - uy * q, ux * q + uy * c];
-    }
+    // Everything leaves straight for the point he aims at, seekers too; they bend afterwards.
+    const n = this.count++;
     const many = gun.fan?.[0] ?? 1,
       side = gun.fan ? spread(gun.fan, this.prone ? undefined : far) : 0;
     for (let i = 0; i < many; i++) {
@@ -1032,6 +1032,7 @@ export class Hero {
           vx: (ux * c - uy * q) * gun.speed,
           vy: (ux * q + uy * c) * gun.speed,
           t: 0,
+          n,
           gun,
           tight: gun.tight?.[1],
           power: gun.power * this.might * (this.duel ? (gun.boss ?? 1) : 1) * (gun.tight?.[1] ?? 1),
@@ -1060,6 +1061,10 @@ export class Hero {
   /** In the turning part of a somersault. */
   private get curled() {
     return !this.grounded && !this.open && this.state === 'free' && this.air > 0.07 && this.vy > -290;
+  }
+  /** His picture in the roll while he holds the gun close. */
+  private get balled() {
+    return clip('spin', (this.air * 22) % 8);
   }
   /** The arm with the rifle is drawn apart from his body. */
   private get split() {
@@ -1106,6 +1111,22 @@ export class Hero {
     if (this.on === 'rope') return this.hung(one);
     if (this.state === 'hurt') return [one(clip('hurt', this.since * 6))];
     if (this.state === 'slide') return [one(clip('slide', this.since < 0.05 || this.since > 0.29 ? 0 : 1))];
+    if (this.prone && this.twin) {
+      // The far rifle lies beside the near one: his arm with it, laid so that its mouth is where its shots begin.
+      const kicks = (hand: number) => (this.fire > 0.45 && this.hand === hand ? 1 : 0),
+        low = HERO.frames[clip('prone', 0)],
+        far = HERO.frames[clip('arm', 4)];
+      return [
+        one(
+          clip(kicks(1) ? 'armFire' : 'arm', 4),
+          low[8] + TWIN_LOW[0] - far[8],
+          low[9] + TWIN_LOW[1] - far[9],
+          this.dir,
+          34,
+        ),
+        one(clip('prone', kicks(0))),
+      ];
+    }
     if (this.prone)
       return this.crawling && this.fire <= 0.45
         ? [one(clip('crawl', (((((this.stride * STRIDE) / 20) % 1) + 1) % 1) * 8))]
@@ -1149,7 +1170,7 @@ export class Hero {
             this.on ? one(clip(body, i)) : one(clip(body, i), 0, 4, this.roll),
             one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ...this.arm, this.dir, 50),
           ]
-        : [one(clip('spin', i), 0, 4, this.roll)];
+        : [one(this.balled, 0, LIFT, this.roll)];
     }
     const [x, y] = this.waist();
     return [
@@ -1192,11 +1213,22 @@ export class Hero {
     r.n = 0;
     const d = this.dir;
     /* as the gun is drawn, which turns a little later than he aims */ const a =
-        ((this.prone ? 0 : this.shown) * PI) / 8,
-      [mx, my] = this.muzzle(this.shown),
-      m: V = [ox + this.x + mx, G + this.y + my, 60],
+      ((this.prone ? 0 : this.shown) * PI) / 8;
+    let [mx, my] = this.muzzle(this.shown),
       ux = cos(a) * d,
       uy = sin(a);
+    const idle = this.armed <= 0 && this.state === 'free';
+    // When he doesn't fire he rolls with the gun held close, and what sits at its mouth rolls with it.
+    if (idle && this.curled && !this.on) {
+      const i = this.balled,
+        f = HERO.frames[i],
+        [at, n] = HERO.clips.spin,
+        b = TUCKED - ((i - at) / n) * 2 * PI;
+      [mx, my] = [f[8] * SIZE * this.roll, (f[9] + LIFT) * SIZE];
+      ux = cos(b) * this.roll;
+      uy = sin(b);
+    }
+    const m: V = [ox + this.x + mx, G + this.y + my, 60];
     if (this.fire > 0.35 && this.state === 'free' && !this.falling) {
       const k = this.fire;
       r.part([m[0] - ux * 3, m[1] - uy * 3, 62], 2.6 * k, [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62], 0.3, 6, 0, 1);
@@ -1211,7 +1243,7 @@ export class Hero {
           1,
         );
     }
-    if (this.state === 'free' && !this.falling && !this.blink)
+    if (this.state === 'free' && !this.falling && !this.blink && !(idle && this.on === 'flung'))
       drawLoaded(r, this.weapons[this.hand] ?? this.weapons[0], m, ux, uy, (this.breathing += 0.016));
     if (this.claw) {
       const [x, y] = this.fist;

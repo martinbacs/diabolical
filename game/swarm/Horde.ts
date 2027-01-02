@@ -795,8 +795,9 @@ export class Horde {
                     ? 8
                     : 0;
         if (f.act !== 'strike') {
-          f.vx += (s.vx / L) * push;
-          f.vz += (s.vy / L) * push;
+          const k = min(1, (s.gun?.gap ?? 1) * 12); // what fires faster pushes less each time
+          f.vx += (s.vx / L) * push * k;
+          f.vz += (s.vy / L) * push * k;
         }
         this.say('hit', s.x, s.y);
         if (was === 'under') {

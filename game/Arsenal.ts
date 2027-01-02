@@ -1,5 +1,5 @@
 // What he carries, what enemies leave behind, and the nuke. Every zone owns one and calls step after its own rules. No drawing, no clock; chance comes from a seed.
-import { DEATH, DROPS, GUNS, NUKE, RAIN, WEAPONS, type Gun } from './weapons';
+import { DEATH, DROPS, FINDS, NUKE, THUD, RAIN, WEAPONS, type Gun, hasten } from './weapons';
 import type { Event } from './combat';
 import type { Hero, Keys } from './player/Hero';
 export type Thing = Gun | 'nuke';
@@ -43,6 +43,17 @@ export class Arsenal {
   /** Where its ring starts: his chest as it lands. */
   at: [number, number] = [0, 0];
   bursts: { x: number; y: number; t: number }[] = [];
+  /** How hard the newest burst jolts the picture. */
+  thud = THUD.first;
+  private rings = 0;
+  private glint = 0;
+  /** Whether a hit throws sparks and leaves its mark. Flames strike thirty times a second: one in three does, or the sparks would hide what they burn. */
+  sparks() {
+    if (this.hero.weapons[this.hero.hand]?.id !== 'flame') return true;
+    if (this.glint > 0) return false;
+    this.glint = 0.09;
+    return true;
+  }
   /** Counts up whenever what he holds changes. */
   news = 0;
   /** Admin mode: they never run out. */
@@ -112,7 +123,7 @@ export class Arsenal {
   private heat() {
     const g = this.hero.weapons,
       k = this.hot > 0 ? RAIN.gap : 1,
-      q = (w: Gun) => (k < 1 ? { ...WEAPONS[w], gap: WEAPONS[w].gap * k } : WEAPONS[w]);
+      q = (w: Gun) => (k < 1 ? hasten(WEAPONS[w], k) : WEAPONS[w]);
     g[0] = q(g[0].id);
     if (g[1]) g[1] = q(g[1].id);
   }
@@ -155,7 +166,7 @@ export class Arsenal {
   }
   /** Before a boss: one weapon that he doesn't hold lies there and waits. Dying takes his weapons, and the fight should not be twice as long for it. */
   lay(x: number, y: number) {
-    const guns = GUNS.filter(w => w !== 'rifle' && !this.has(w));
+    const guns = FINDS.filter(w => !this.has(w));
     this.drops.push({ what: guns[Math.floor(this.chance() * guns.length)], x, y, vy: 0, t: 0, stays: true });
   }
   private fell(x: number, y: number, rain = false) {
@@ -167,7 +178,7 @@ export class Arsenal {
       }
       this.luck = RAIN.chance;
       this.pause = RAIN.pause;
-      const guns = GUNS.filter(w => w !== 'rifle' && !this.drops.some(d => d.what === w));
+      const guns = FINDS.filter(w => !this.drops.some(d => d.what === w));
       this.leave(
         this.chance() < RAIN.nuke && this.nukes < NUKE.most ? 'nuke' : guns[Math.floor(this.chance() * guns.length)],
         x,
@@ -183,7 +194,7 @@ export class Arsenal {
     this.luck = DROPS.chance;
     this.pause = DROPS.pause;
     const lie = (w: Thing) => this.has(w) || this.drops.some(d => d.what === w),
-      guns = GUNS.filter(w => !lie(w));
+      guns = FINDS.filter(w => !lie(w));
     this.leave(
       (this.chance() < DROPS.nuke && this.nukes < NUKE.most) || !guns.length
         ? 'nuke'
@@ -203,6 +214,8 @@ export class Arsenal {
       alive = h.state !== 'dead';
     this.was = { swap: keys.swap, nuke: keys.nuke };
     this.pause -= dt;
+    this.rings -= dt;
+    this.glint -= dt;
     if (this.hot > 0 && (this.hot = f.drops ? Math.max(0, this.hot - dt) : 0) === 0) this.heat();
     if (this.endless) this.nukes = NUKE.most;
     for (const k in this.quiet) this.quiet[k] -= dt;
@@ -231,6 +244,8 @@ export class Arsenal {
         s.burst = true;
         const [r, harm] = s.gun.blast;
         this.bursts.push({ x: s.x, y: s.y, t: 0 });
+        this.thud = this.rings > 0 ? THUD.next : THUD.first;
+        this.rings = THUD.rings;
         say('rocketBoom', s.x, s.y);
         f.blast(s.x, s.y, r, harm * h.might);
       } else if (s.dead && s.gun?.turn && !s.burst) {

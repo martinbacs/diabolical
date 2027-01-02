@@ -4,7 +4,7 @@ in vec2 P;
 flat in vec4 A, B, C;
 uniform vec2 uRes;
 uniform float uGrid;
-uniform vec3 uMat[8];
+uniform vec3 uMat[9];
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;

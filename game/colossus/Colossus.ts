@@ -1125,7 +1125,8 @@ export class Colossus implements World {
       this.halt.hold(HALT[k]);
       if (q) q.late = Math.min(0.4, q.late + HALT[k] / 60);
     }
-    if (k === 'hit' || k === 'bone' || k === 'spark' || k === 'weepLand' || k === 'clotHit') puff(e.x, e.y + 2);
+    if ((k === 'hit' && this.kit.sparks()) || k === 'bone' || k === 'spark' || k === 'weepLand' || k === 'clotHit')
+      puff(e.x, e.y + 2);
     if (k === 'vesselSpit') puff(e.x, 6);
     if (k === 'vesselCut') for (let i = 0; i < 4; i++) puff(e.x, e.y - i * 14);
     if (k === 'clotPop' || k === 'clotBurst') {
@@ -1175,7 +1176,7 @@ export class Colossus implements World {
     }
     if (k === 'nukeLand') this.halt.hold(NUKE.hold);
     if (k === 'rocketBoom') {
-      this.jolt = Math.max(this.jolt, 1.6);
+      this.jolt = Math.max(this.jolt, this.kit.thud);
       const p = this.show(e.x, e.y);
       if (p.k > 0.3) for (let i = 0; i < 3; i++) this.onHit(p.x + i * 5 - 5, p.y, 1);
     }

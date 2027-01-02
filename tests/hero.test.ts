@@ -368,6 +368,30 @@ it('goes straight up and down with both weapons, and can still dash away', () =>
   expect(h.state).toBe('dash');
   expect(h.vx).toBeLessThan(-300);
 });
+it('lies down while both weapons fire, without losing a shot, and stays where he is', () => {
+  const fired = (k: (i: number) => Keys) => {
+    const h = new Hero(),
+      hands = [0, 0];
+    h.weapons = [WEAPONS.rifle, WEAPONS.seeker];
+    h.bounds = [-1e4, 1e4];
+    play(10, () => ({}), h);
+    const x = h.x;
+    for (let i = 0; i < 120; i++) {
+      play(1, () => ({ strike: true, strike2: true, aim: [120, 0], ...k(i) }), h);
+      h.fired.forEach(f => hands[f.hand]++);
+    }
+    expect(h.x).toBeCloseTo(x);
+    return { h, hands };
+  };
+  const up = fired(() => ({})),
+    low = fired(i => ({ down: i > 31, right: i > 60 }));
+  expect(low.hands).toEqual(up.hands);
+  expect(low.h.prone).toBe(true);
+  expect(low.h.twin).toBe(true);
+  const [, y, , tall] = low.h.box;
+  expect(y + tall - low.h.y).toBeLessThan(13);
+  for (const f of low.h.fired) expect(f.y - low.h.y).toBeLessThan(14);
+});
 it('sends both shots through the point he aims at', () => {
   for (const aim of [
     [120, 0],
