@@ -1,7 +1,7 @@
 // The spider that ends the level seen from above: rules only, no drawing, no clock but its own. Same plane as Horde.ts: x to the right, z towards the player of the game.
 // It is fast, it falls into the waves and rises somewhere else, and it turns time back: the ridge that ran away from it comes home, and so does every blow its blades have left in the floor, the last one first.
 // So he chooses with his feet where the floor will strike later. What hurts: its two blades while it darts, a leg that comes down, its rising, the ridge, and what rises out of a hole. Touching it never does.
-// Three forms, for the three parts of time. What it has done: the holes and the ridge come back. What it does: it closes itself and stamps, spinning, and its waves wind out over everything as arms with gaps between them, until it turns the other way; in the gaps its young are born, and it hangs by them: kill enough and it is torn open.
+// Three forms, for the three parts of time. What it has done: the holes and the ridge come back. What it does: it closes itself, whirls and stamps on the beat, and each stamp sends out two waves that run as one, with gaps where they cancel each other; between them its young are born, and it hangs by them: kill enough and it is torn open.
 // What it will do: it hunts. From far away it rages at its own web: strands tear loose across the field, and its ridge runs over all of it. Then it is gone, and everything is still. One strand trembles towards him from where it lies, and it lunges, once. Whoever waits and dashes when it breaks out is past it, and it runs rings round him, each closer and shorter than the last, and springs at him again. Some of those springs it breaks off: then its blades stay dark. Only blades that burn come through. When its run is over and it has missed, it hangs in its own web, open; whoever dashes before, it feels, and it comes when his dash is over.
 // In between it climbs into its web out of his reach and plays the field like a harp: see DANCE.
 import { LEVELS, type Event, type Level } from '../../combat';
@@ -40,21 +40,39 @@ export const DART = { wind: 0.5, set: 0.2, speed: 440, past: 82, r: 17, ahead: 2
   DIVE = { sinks: 0.45, swims: 1.25, set: 0.42, speed: 300, r: 27, hurts: 0.15, lands: 0.36 },
   TURN = { far: 290, holds: 0.4, quiet: 40, every: 0.17, open: 1.7 },
   HOLE = { comes: 0.4, hurts: 0.16, goes: 0.35, r: 11, most: 9 };
-/** It spins while it stamps, so its waves become arms that wind out over the whole field. rears: before it begins. lasts: seconds of it; halfway it stops and spins the other way. arms: so many, with the gaps between them as wide. spin: radians a second; near it he can walk round with a gap, far out the arms come too fast for that and he has to jump every one. speed: of the waves, out to everywhere. half, high: how thick, how tall. born: seconds from one of its young to the next. need: so many of them killed while it stamps tear it open. */
+/** It whirls, and on the beat of the music all its legs come down at once. Two of them send out a wave each, and the two run on as one: in some directions they add up, in others they cancel each other and nothing is left. That is how light falls through two slits. So every wave has gaps, one can stand in them or jump where it is low, and where it is highest nobody gets over it. It turns on from stamp to stamp, and the gaps with it.
+ * rears: before the first. speed: of the waves, out to everywhere. half: how thick. gap: less than this is left and nothing hurts. peak: more than this, and it is too high to jump. high, peaks: how tall they are then. births: beats at which one of its young comes up. need: so many of them killed tear it open. */
 export const STOMP = {
     rears: 0.75,
-    lasts: 7,
-    turns: 0.55,
-    beat: 0.3,
-    arms: 3,
-    spin: 1.7,
-    speed: 330,
+    beat: 0.6,
+    speed: 215,
     half: 8,
+    gap: 0.62,
+    peak: 0.96,
     high: 22,
-    born: 0.95,
-    young: 6,
-    need: 4,
+    peaks: 90,
+    births: [0.6, 3.4, 5.2, 8.6, 11.6, 12.9, 14.2],
+    need: 5,
+    ends: 15.6,
   },
+  /** [beat, how much further it has turned]. First one way, a wave on every beat. Then back the other way, faster. Then two at a time, the second across the first: where the one leaves a gap the other fills it, and he has to jump both at once, in the right place. */
+  SLAMS: [number, number][] = [
+    [0, 0],
+    [1, 0.36],
+    [2, 0.36],
+    [3, 0.36],
+    [4, 0.36],
+    [6, -0.5],
+    [7, -0.5],
+    [8, -0.5],
+    [9, -0.5],
+    [11, 0.42],
+    [11.3, Math.PI / 2],
+    [12.5, 0.42],
+    [12.8, Math.PI / 2],
+    [14, 0.42],
+    [14.3, Math.PI / 2],
+  ],
   REEL = 2.5,
   YOUNG = {
     hp: 2,
@@ -191,6 +209,15 @@ export const ORDER: Act[][][] = [
   ],
   [['rage']],
 ];
+/** One of its waves. d: how far out it is. turn: the line between the two feet that made it. */
+export interface Surf {
+  x: number;
+  z: number;
+  d: number;
+  turn: number;
+}
+/** How much is left of two waves that run as one, 0..1, in a direction seen from where they were made. */
+export const adds = (w: Surf, x: number, z: number) => Math.abs(cos(Math.PI * cos(atan2(x - w.x, z - w.z) - w.turn)));
 /** dx, dz: the way it leaps. */
 export interface Young {
   x: number;
@@ -233,10 +260,12 @@ export class Spider {
   act: Act = 'come';
   t = 0;
   hp: number;
-  /** How far it had turned, step by step since it began to stamp. */
-  private wound: number[] = [];
+  /** The waves its stamps have sent out. */
+  surf: Surf[] = [];
+  /** How high it holds itself before it stamps, 0..1. */
+  lift = 0;
+  /** How far round it was when it began. */
   private first = 0;
-  private turning = 0;
   young: Young[] = [];
   strands: Strand[] = [];
   private hunts = 0;
@@ -259,7 +288,7 @@ export class Spider {
   private gathered = 0;
   private breath = REEL;
   private path: [number, number, number][] = [];
-  private stamps = 0;
+  stamps = 0;
   /** Darts since this form began: from the second round on every other goes where he is going, so running on is no answer. */
   private darts = 0;
   flash = 0;
@@ -298,9 +327,6 @@ export class Spider {
     this.warn = LEVELS[level].warn;
   }
   /** It grows quicker each time round, up to a point. */
-  get rush() {
-    return this.turning;
-  }
   get haste() {
     return this.phase === 2 ? 1 - 0.25 * (1 - this.share) : max(0.76, 1 - this.round * 0.12);
   }
@@ -425,6 +451,7 @@ export class Spider {
     this.stabs = [];
     this.holes = [];
     this.strands = [];
+    this.surf = [];
     for (const y of this.young) this.say('youngDie', y.x, y.z);
     this.young = [];
     if (this.ridge) {
@@ -448,6 +475,8 @@ export class Spider {
     if (y.hp > 0) return;
     this.say('youngDie', y.x, y.z);
     if (y.tied && this.act === 'stomp' && ++this.ripped >= STOMP.need) {
+      // Her waves die with her hold on the floor.
+      this.surf = [];
       for (const q of this.young) q.tied = false;
       this.breath = REEL;
       this.go('reel');
@@ -587,6 +616,7 @@ export class Spider {
       if (this.path.length > 190) this.path.pop();
     }
     this.brood(dt, p);
+    this.roll(dt, p);
     this.rip(dt, p);
     for (const s of this.stabs) {
       const was = s.t;
@@ -697,34 +727,46 @@ export class Spider {
     }
     if (this.done >= many && !this.stabs.length) this.go('watch');
   }
-  /** It closes itself and stamps with every leg it has, and spins. */
+  /** It closes itself, whirls and stamps with every leg it has. */
   private stomp(dt: number, p: Prey) {
     if (this.shut && this.t - dt <= STOMP.rears * 0.55) this.say('spiderShut');
-    this.vx = this.vz = 0;
-    const from = STOMP.rears * this.warn,
-      t = this.t - from,
-      half = STOMP.lasts / 2,
-      side = this.round % 2 ? 1 : -1;
-    if (t < 0) {
-      this.wound = [];
-      this.turning = 0;
-      this.first = atan2(p.x - this.x, p.z - this.z) + Math.PI / STOMP.arms;
-      return;
+    const side = this.round % 2 ? 1 : -1;
+    if (!this.set) {
+      this.set = true;
+      this.beats = -(STOMP.rears * this.warn) / STOMP.beat;
+      this.first = this.yaw;
     }
-    // It gathers speed, slows down halfway, stands for a moment, and goes the other way round.
-    const k = t < half ? min(1, t / 0.8, (half - t) / STOMP.turns) : -min(1, (t - half) / STOMP.turns);
-    this.turning = side * k * STOMP.spin;
-    this.wound.push((this.wound[this.wound.length - 1] ?? 0) + this.turning * dt);
-    this.yaw += this.turning * dt;
-    if (t > this.stamps * STOMP.beat) {
+    this.count(dt);
+    const b = this.beats,
+      n = this.stamps,
+      [at, by] = SLAMS[min(n, SLAMS.length - 1)],
+      since = n ? SLAMS[n - 1][0] : at - 1,
+      u = max(0, min(1, (b - since) / (at - since)));
+    // Half a turn further each time, or a quarter when two follow close on each other. It comes to rest as it strikes.
+    const whirl = n < SLAMS.length ? by + (at - since > 0.5 ? Math.PI * (by < 0 ? -1 : 1) : 0) : 0;
+    this.yaw = this.first + side * whirl * (u * u * (3 - 2 * u));
+    this.lift = n >= SLAMS.length ? 0 : u < 0.72 ? sin((u / 0.72) * Math.PI * 0.5) : 1 - ((u - 0.72) / 0.28) ** 2;
+    // Between two stamps it comes after him, so that he can't get away from it.
+    const X = p.x - this.x,
+      Z = p.z - this.z,
+      d = hypot(X, Z) || 1,
+      v = d > 95 ? 70 * this.lift : 0;
+    this.vx = (X / d) * v;
+    this.vz = (Z / d) * v;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    if (n < SLAMS.length && b >= at) {
+      this.first += side * whirl;
+      this.yaw = this.first;
+      this.surf.push({ x: this.x, z: this.z, d: 14, turn: this.yaw });
       this.stamps++;
       this.say('spiderStomp');
     }
-    // Its young come up in a gap, not too far from him.
-    if (this.done < STOMP.young && t > (this.done + 0.7) * STOMP.born && this.young.length < YOUNG.most) {
+    // Its young come up at his side, not too far from him.
+    if (this.done < STOMP.births.length && b > STOMP.births[this.done] && this.young.length < YOUNG.most) {
       this.done++;
-      const a = atan2(p.x - this.x, p.z - this.z) + side * (this.done % 2 ? 0.75 : -0.75),
-        r = max(70, min(130, hypot(p.x - this.x, p.z - this.z))),
+      const a = atan2(X, Z) + side * (this.done % 2 ? 0.75 : -0.75),
+        r = max(70, min(130, d)),
         x = this.x + sin(a) * r,
         z = this.z + cos(a) * r;
       this.young.push({
@@ -744,33 +786,32 @@ export class Spider {
       });
       this.say('youngRise', x, z);
     }
-    const off = this.arm(p.x, p.z);
-    if (!p.dead && p.up < STOMP.high && Math.abs(off) < STOMP.half) p.blow(p.x, p.z, 'Its waves');
-    if (t > STOMP.lasts) {
+    if (b > STOMP.ends) {
       for (const y of this.young) y.tied = false;
       this.go('watch');
       this.rest = 0.9;
       this.say('spiderOpen');
     }
   }
-  /** How far a point is from the nearest arm of its waves, or nothing if they have not come so far. What is far away was sent out earlier, so the arms are wound up. ahead: seconds from now. */
-  arm(x: number, z: number, ahead = 0) {
-    const W = this.wound,
-      n = W.length;
-    if (this.act !== 'stomp' || !n) return Infinity;
-    const X = x - this.x,
-      Z = z - this.z,
-      r = hypot(X, Z),
-      i = n - 1 + (ahead - r / STOMP.speed) * 60;
-    if (i < 0) return Infinity;
-    const a =
-        i >= n - 1
-          ? W[n - 1] + (this.turning * (i - n + 1)) / 60
-          : W[Math.floor(i)] + (W[Math.floor(i) + 1] - W[Math.floor(i)]) * (i % 1),
-      w = (Math.PI * 2) / STOMP.arms,
-      q = (atan2(X, Z) - this.first - a) / w,
-      e = (this.turning * r) / STOMP.speed;
-    return ((q - Math.round(q)) * w * r) / Math.sqrt(1 + e * e);
+  /** The way it will stand when it strikes next. */
+  get lands() {
+    const [, by] = SLAMS[min(this.stamps, SLAMS.length - 1)];
+    return this.first + (this.round % 2 ? 1 : -1) * by;
+  }
+  /** Its waves run on, whatever it does by now. */
+  private roll(dt: number, p: Prey) {
+    for (const w of this.surf) {
+      w.d += STOMP.speed * dt;
+      const k = adds(w, p.x, p.z);
+      if (
+        !p.dead &&
+        k > STOMP.gap &&
+        Math.abs(hypot(p.x - w.x, p.z - w.z) - w.d) < STOMP.half &&
+        p.up < (k > STOMP.peak ? STOMP.peaks : STOMP.high)
+      )
+        p.blow(p.x, p.z, 'Its waves');
+    }
+    this.surf = this.surf.filter(w => w.d < 420);
   }
   private brood(dt: number, p: Prey) {
     for (const y of this.young) {
@@ -1037,6 +1078,15 @@ export class Spider {
     this.dances++;
     this.say('spiderClimb');
   }
+  /** The music leads; without any it counts for itself. */
+  private count(dt: number) {
+    let b = this.beats + dt / DANCE.beat;
+    if (this.tune !== null) {
+      const e = ((((this.tune - b) % 1) + 2.5) % 1) - 0.5;
+      b += max((-dt / DANCE.beat) * 0.8, min(dt / DANCE.beat, e * min(1, dt * 8)));
+    }
+    this.beats = b;
+  }
   /** It hangs over the far edge of what he sees and plucks. The music leads; without any it counts for itself. */
   private play(dt: number, p: Prey) {
     if (!this.set) {
@@ -1045,12 +1095,8 @@ export class Spider {
       this.from = [this.x, this.z];
     }
     const was = this.beats;
-    let b = was + dt / DANCE.beat;
-    if (this.tune !== null) {
-      const e = ((((this.tune - b) % 1) + 2.5) % 1) - 0.5;
-      b += max((-dt / DANCE.beat) * 0.8, min(dt / DANCE.beat, e * min(1, dt * 8)));
-    }
-    this.beats = b;
+    this.count(dt);
+    const b = this.beats;
     const k = min(1, this.t / 0.9),
       q = k * k * (3 - 2 * k),
       x = p.x + (this.harp[0] - p.x) * 0.5,

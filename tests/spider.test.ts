@@ -2,7 +2,19 @@
 import { SLOW } from '../game/swarm/slow';
 import { expect, it } from 'vitest';
 import { FINALE, LAIR, Swarm } from '../game/swarm/Swarm';
-import { DANCE, HOLE, HUNTS, RIP, SCORE, STALK, STOMP, Spider, spike } from '../game/swarm/boss/Spider';
+import {
+  DANCE,
+  HOLE,
+  HUNTS,
+  RIP,
+  SCORE,
+  STALK,
+  STOMP,
+  Spider,
+  adds,
+  spike,
+  type Surf,
+} from '../game/swarm/boss/Spider';
 import { FALL, Fall } from '../game/swarm/boss/fall';
 import { BIRTH, torn } from '../game/swarm/boss/birth';
 import { CREST, Horde, type Prey } from '../game/swarm/Horde';
@@ -170,7 +182,7 @@ it('nothing gets through while it stamps, and four of its young killed tear it o
   s.hurt(50);
   expect(s.hp).toBe(was);
   let killed = 0;
-  for (let i = 0; i < 60 * 8 && s.act === 'stomp'; i++) {
+  for (let i = 0; i < 60 * 12 && s.act === 'stomp'; i++) {
     s.step(DT, him(), H);
     for (const y of [...s.young])
       if (y.act !== 'rise' && y.hp > 0) {
@@ -369,51 +381,57 @@ it('a strand trembles long before it tears, and hurts only on it, and not in the
   s.step(DT, p, H);
   expect(hit).toContain('A strand of its web');
 });
-it('while it stamps no place is safe to stand still in, near or far, and its arms are as strong everywhere', () => {
-  for (const r of [25, 60, 110, 200, 300, 400])
+it('while it stamps no place is safe to stand still in, near or far', () => {
+  for (const r of [25, 60, 110, 200, 300])
     for (let n = 0; n < 8; n++) {
-      const hit: string[] = [],
-        { s, H } = until(1, s => s.shut),
-        p = him({
-          x: s.x + Math.sin(n * 0.785) * r,
-          z: s.z + Math.cos(n * 0.785) * r,
-          blow: (_x, _z, why) => {
-            hit.push(why ?? '');
-            return false;
-          },
-        });
-      for (let i = 0; i < 600 && s.act === 'stomp'; i++) {
+      const { s, H } = until(1, s => s.shut);
+      let met = 0,
+        was = false,
+        now = false;
+      const p = him({
+        x: s.x + Math.sin(n * 0.785) * r,
+        z: s.z + Math.cos(n * 0.785) * r,
+        blow: () => {
+          now = true;
+          return false;
+        },
+      });
+      for (let i = 0; i < 720 && s.act === 'stomp'; i++) {
         s.young = [];
+        now = false;
         s.step(DT, p, H);
+        if (now && !was) met++;
+        was = now;
       }
-      expect(hit.length, `${r} ${n}`).toBeGreaterThan(4);
+      expect(met, `${r} ${n}`).toBeGreaterThan(5);
     }
 });
-it('close to it he can walk round with a gap, without a dash or a jump, if he turns when it does', () => {
-  const { s, H } = until(1, s => s.shut);
-  let hits = 0,
-    a = 0,
-    fast = 0;
-  const p = him({
-    blow: () => {
-      hits++;
+it('who stands in a gap can walk on into the next one, and from anywhere near it he gets to where two waves can be jumped at once', () => {
+  const turn = (w: number): Surf => ({ x: 0, z: 0, d: 0, turn: w }),
+    /* so far he walks between two stamps */ far = 116 * STOMP.beat,
+    from = (r: number, a: number, good: (x: number, z: number) => boolean) => {
+      for (let i = 0; i < 32; i++)
+        for (const q of [0, 0.25, 0.5, 0.75, 1])
+          if (
+            good(Math.sin(a) * r + Math.sin(i * 0.19635) * far * q, Math.cos(a) * r + Math.cos(i * 0.19635) * far * q)
+          )
+            return true;
       return false;
-    },
-  });
-  a = Math.atan2(p.x - s.x, p.z - s.z);
-  p.x = s.x + Math.sin(a) * 55;
-  p.z = s.z + Math.cos(a) * 55;
-  for (let i = 0; i < 600 && s.act === 'stomp'; i++) {
-    s.young = [];
-    const v = s.rush;
-    fast = Math.max(fast, Math.abs(v) * 55);
-    a += v * DT;
-    p.x = s.x + Math.sin(a) * 55;
-    p.z = s.z + Math.cos(a) * 55;
-    s.step(DT, p, H);
-  }
-  expect(hits).toBe(0);
-  expect(fast).toBeLessThan(105);
+    };
+  for (const r of [60, 90, 120])
+    for (let n = 0; n < 48; n++) {
+      const a = (n / 48) * 2 * Math.PI,
+        x = Math.sin(a) * r,
+        z = Math.cos(a) * r;
+      if (adds(turn(0), x, z) < STOMP.gap)
+        for (const by of [0.36, -0.5])
+          expect(
+            from(r, a, (X, Z) => adds(turn(by), X, Z) < STOMP.gap),
+            `gap ${r} ${n}`,
+          ).toBe(true);
+      const low = (X: number, Z: number) => Math.max(adds(turn(0), X, Z), adds(turn(Math.PI / 2), X, Z)) < STOMP.peak;
+      expect(from(r, a, low), `low ${r} ${n}`).toBe(true);
+    }
 });
 it('each time it runs round him it comes nearer and waits less, and a feint never hurts', () => {
   for (let i = 1; i < STALK.r.length; i++) {

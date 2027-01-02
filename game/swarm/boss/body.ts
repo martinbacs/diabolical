@@ -351,7 +351,7 @@ export class Body {
     }
     // It leans over its body slower than it turns its mind.
     const q = s.yaw - this.yaw;
-    this.yaw += Math.atan2(sin(q), cos(q)) * min(1, dt * 16);
+    this.yaw += Math.atan2(sin(q), cos(q)) * (a === 'stomp' ? 1 : min(1, dt * 16));
     this.low = to(this.low, crouch, 13);
     this.form = form;
     this.clench = to(this.clench, s.shut || s.locked ? 1 : 0, 12);
@@ -361,10 +361,6 @@ export class Body {
     this.lift = to(this.lift, 0, 7) + hold * 1.3 * sin(this.time * 83);
     this.fire = to(this.fire, 1, 6);
     this.raw = to(this.raw, !s.solid || s.shut ? 0 : s.open ? 1 : 0.6, 9);
-    if (a === 'stomp' && s.t > STOMP.rears) {
-      this.tilt += 0.05 * sin(this.time * 37);
-      this.lift += 1.1 * sin(this.time * 42);
-    }
     this.gape = to(this.gape, s.open ? 1 : 0.12, 7);
     this.spin += dt * (a === 'change' ? -14 : s.shut ? 0 : a === 'turn' ? (s.back ? -9 : s.ridge?.still ? 0 : 5) : 0.4);
     this.high =
@@ -372,11 +368,13 @@ export class Body {
         ? sin(min(1, s.t / DIVE.lands) * PI) * 34
         : s.darting || a === 'feint'
           ? 5
-          : a === 'play'
-            ? DANCE.up * ease(s.t / 0.9)
-            : a === 'reel' && s.fell
-              ? DANCE.up * (1 - min(1, s.t / 0.4) ** 2)
-              : 0;
+          : a === 'stomp'
+            ? 24 * ease(s.lift)
+            : a === 'play'
+              ? DANCE.up * ease(s.t / 0.9)
+              : a === 'reel' && s.fell
+                ? DANCE.up * (1 - min(1, s.t / 0.4) ** 2)
+                : 0;
     const air = this.high > 7 || a === 'rise',
       n = sin(this.yaw),
       m = cos(this.yaw);
@@ -386,18 +384,15 @@ export class Body {
         return { x: s.x + (x - s.x) * 0.5, y: 0, z: s.z + (z - s.z) * 0.5, from: [0, 0, 0], to: [0, 0, 0], t: 9 };
       });
     this.feet.forEach((f, i) => {
-      // It stamps with all of them at once, each in its own time.
+      // All of them go up as it whirls, spread wide, and come down at once.
       if (a === 'stomp') {
         const [x, , z] = this.home(s, i),
-          w = this.time * 21 + i * 2.4 + sin(this.time * 3.1 + i) * 0.8,
-          up = max(0, sin(w)) ** 0.7,
-          k = min(1, dt * 26),
-          rear = s.t < STOMP.rears && i % 4 === 0 ? 46 : 0,
-          was = f.y;
-        f.x += (s.x + (x - s.x) * 0.92 - f.x) * k;
-        f.z += (s.z + (z - s.z) * 0.92 - f.z) * k;
-        f.y = rear ? f.y + (rear - f.y) * k : up * (i % 4 === 0 ? 46 : 33);
-        if (was > 1 && f.y <= 1) this.falls.push([f.x, f.z]);
+          k = min(1, dt * 30),
+          up = ease(s.lift),
+          wide = 0.86 + 0.3 * up;
+        f.x += (s.x + (x - s.x) * wide - f.x) * k;
+        f.z += (s.z + (z - s.z) * wide - f.z) * k;
+        f.y = up * (i % 4 === 0 ? 52 : 38);
         f.t = 9;
         return;
       }
