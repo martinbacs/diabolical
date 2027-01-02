@@ -45,6 +45,8 @@ export const NAME = 'The Weaver of Hours',
   SKIES: Sky[] = ['unseen', 'cloth'];
 const { sin, cos, abs, min, max, hypot, atan2, PI, floor } = Math;
 /** How he moves up here, units a second. gain: how quickly he is at full speed; stop: how quickly he stands. Both a few steps: what he asks for happens now. */
+/** Shift held in the air: so much faster, how quickly it comes and goes, and the share of his breath it takes, a second. Less than a jump from a sprint, and for who sees too late that he falls short. */
+export const SURGE = { speed: 30, in: 7, out: 5, costs: 0.85 };
 export const PACE = { run: 116, sprint: 172, gain: 1900, stop: 2300, turn: 3000, dash: 1.32 };
 /** The act's own colour of danger. */
 export const DANGER = '#ff2458';
@@ -221,6 +223,8 @@ export class Swarm implements World {
   private fell: { s: Spire; t: number } | null = null;
   /** Seconds he has stood in its mouth. */
   private edge = 0;
+  /** How far he has sped up in this jump, 0..1. */
+  private surge = 0;
   /** Where he last stood out of reach of them all. */
   private safe: [number, number] = [0, 0];
   private imps = new Float32Array(MOST_IMPS * 12);
@@ -933,7 +937,15 @@ export class Swarm implements World {
       this.vx = this.dashed![0] * v;
       this.vz = this.dashed![1] * v;
     } else if (free) {
-      const v = both && h.grounded ? 0 : h.sprinting || (h.swift && !h.grounded) ? PACE.sprint : PACE.run,
+      const on = !h.grounded && !h.swift && go && !!k.sprint && h.strain(dt, SURGE.costs);
+      if (on && !this.surge) this.motes.push(...Array.from({ length: 4 }, () => this.mote(this.x, this.z, 45)));
+      this.surge = h.grounded ? 0 : clamp(this.surge + dt * (on ? SURGE.in : -SURGE.out), 0, 1);
+      const v =
+          both && h.grounded
+            ? 0
+            : h.sprinting || (h.swift && !h.grounded)
+              ? PACE.sprint
+              : PACE.run + SURGE.speed * this.surge * this.surge * (3 - 2 * this.surge),
         turning = X * this.vx + Z * this.vz < 0;
       ease(go ? (X / L) * v : 0, go ? (Z / L) * v : 0, !go ? PACE.stop : turning ? PACE.turn : PACE.gain);
     } else ease(0, 0, 420);

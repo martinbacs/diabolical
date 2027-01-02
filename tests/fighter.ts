@@ -29,8 +29,13 @@ const before = (w: Swarm): Spider => {
   if (P.length > HUMAN.late) P.shift();
   return P[0];
 };
-const rides = new WeakMap<Swarm, { way: number; jump: boolean; air: number; will: { way: number; jump: boolean }[] }>();
+const rides = new WeakMap<
+  Swarm,
+  { way: number; jump: boolean; fast: boolean; air: number; will: { way: number; jump: boolean; fast: boolean }[] }
+>();
 const WAYS = Array.from({ length: 16 }, (_, i) => [cos((i / 8) * PI), sin((i / 8) * PI)]).concat([[0, 0]]);
+/** Whether they hold Shift in the air. */
+export const SHIFT = { on: true };
 /** He sees the whirlpool, makes up his mind ten times a second, and does it so much later. */
 function ride(w: Swarm, skill: Skill, k: Keys, m: { n: number }): Keys {
   const s = w.spider!,
@@ -50,26 +55,30 @@ function ride(w: Swarm, skill: Skill, k: Keys, m: { n: number }): Keys {
     };
   }
   let r = rides.get(w);
-  if (!r) rides.set(w, (r = { way: 16, jump: false, air: 99, will: [] }));
+  if (!r) rides.set(w, (r = { way: 16, jump: false, fast: false, air: 99, will: [] }));
   const R = r;
   R.air += 1 / 60;
   if (w.hero.grounded && R.air > 0.3) R.air = 99;
   if (m.n % 6 === 1) {
     const up = (t: number) => (t > 0.06 && t < 0.66 ? 30 : 0);
     let best = 1e9,
-      go = { way: 16, jump: false },
+      go = { way: 16, jump: false, fast: false },
       x0 = w.x,
       z0 = w.z;
     for (const a of R.will) {
       x0 += WAYS[a.way][0] * V * 0.1;
       z0 += WAYS[a.way][1] * V * 0.1;
     }
-    for (let d = 0; d < 17; d++)
+    for (let n = 0; n < 34; n++)
       for (const j of R.air > 5 && !R.will.some(a => a.jump) ? [false, true] : [false])
         for (const stop of [0.2, 0.45, 0.8]) {
-          let c = (d === R.way ? 0 : 1) + (j ? 6 : 0);
+          const d = n % 17,
+            // In the air he can hold Shift and get a little further.
+            fast = n > 16;
+          if (fast && (!SHIFT.on || d === 16 || w.hero.stamina < 0.3 || !(j || R.air < 5))) continue;
+          let c = (d === R.way ? 0 : 1) + (j ? 6 : 0) + (fast ? 1 : 0);
           for (let t = 0; t <= 1; t += 0.05) {
-            const q = Math.min(t, stop),
+            const q = Math.min(t, stop) * (fast ? 1.2 : 1),
               x = x0 + WAYS[d][0] * V * q,
               z = z0 + WAYS[d][1] * V * q,
               b = s.beats + (t + late * 0.1) / POOL.beat,
@@ -86,18 +95,27 @@ function ride(w: Swarm, skill: Skill, k: Keys, m: { n: number }): Keys {
           }
           if (c < best) {
             best = c;
-            go = { way: d, jump: j };
+            go = { way: d, jump: j, fast };
           }
         }
     R.will.push(go);
     if (R.will.length > late) {
       const a = R.will.shift()!;
       R.way = a.way;
+      R.fast = a.fast;
       if (a.jump && R.air > 5) R.air = 0;
     }
   }
   const [X, Z] = WAYS[R.way];
-  return { ...k, right: X > 0.38, left: X < -0.38, down: Z > 0.38, up: Z < -0.38, jump: R.air < 0.3 };
+  return {
+    ...k,
+    right: X > 0.38,
+    left: X < -0.38,
+    down: Z > 0.38,
+    up: Z < -0.38,
+    jump: R.air < 0.3,
+    sprint: R.fast && !w.hero.grounded,
+  };
 }
 /** Against the spider. It knows what a player has learned after a few tries: where the dart goes, that the ripple stands still before it comes up, and that a ridge that stands is about to come back. */
 function duel(
