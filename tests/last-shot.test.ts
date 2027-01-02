@@ -1,7 +1,8 @@
 // The last shot: time stands still at the killing hit, then everything goes on, and the rules never notice.
 import { expect, it } from 'vitest';
 import { Run } from '../game/Run';
-import { STILL, SKIP, WAKE } from '../game/bosses/LastShot';
+import { STILL, WAKE } from '../game/bosses/LastShot';
+import { HOLD } from '../game/skip';
 import { DEFAULTS } from '../engine/renderer/settings';
 const DT = 1 / 60,
   look = { ...DEFAULTS };
@@ -49,17 +50,19 @@ it('stops time at the killing hit, and he dies when it goes on', () => {
   go(r, 9);
   expect(r.finished).toBe(true);
 });
-it('is skipped by a fresh jump, but not by one that was held or came at once', () => {
+it('is skipped by holding jump, but not by jumping, nor by what was held from before', () => {
   const { r } = kill();
-  go(r, SKIP + 0.5, { jump: true });
+  go(r, HOLD + 0.5, { jump: true });
   expect(r.last!.still).toBe(true);
   go(r, 0.1);
-  go(r, 0.1, { jump: true });
+  go(r, HOLD + 0.1, { jump: true });
   expect(r.fight!.won).toBe(true);
   const { r: q } = kill();
   go(q, 0.2);
-  go(q, 0.1, { jump: true });
-  go(q, 1);
+  for (let i = 0; i < 4; i++) {
+    go(q, 0.4, { jump: true });
+    go(q, 0.1);
+  }
   expect(q.last!.still).toBe(true);
 });
 it('stays away when the player asked for less motion', () => {
