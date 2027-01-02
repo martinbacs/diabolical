@@ -162,7 +162,7 @@ vec3 shade(vec4 g0, vec4 g1, vec4 g2, vec2 p, float live, float k0) {
   return c;
 }
 // How black his armour is: 0 worn steel, 1 black. His glow, his glints and the seam that finds him stay.
-const float BLACK = 0.7;
+const float BLACK = 1.0;
 // He, lit as the giants are: one clear light from the upper left that his own limbs block, a dark side, the light of the place from behind and mirrored in his black shell, and every fire near him.
 vec3 himself(vec4 g0, vec4 g1, vec4 g2, vec2 p) {
   vec3 n = vec3(g0.xy, sqrt(max(0.02, 1.0 - dot(g0.xy, g0.xy))));
