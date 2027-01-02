@@ -2,7 +2,8 @@
 import type { Point, Shape } from '../admin/shapes';
 import { cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
 import type { Swarm } from './Swarm';
-import { DANCE, DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, adds, spike } from './boss/Spider';
+import { DANCE, DART, LUNGE, RIP, DIVE, HOLE, STAB, YOUNG, spike } from './boss/Spider';
+import { POOL } from './boss/pool';
 const { sin, cos } = Math,
   LONG = 420;
 /** How wide a blow is for the point he stands on, and how high he must be to be over it. */
@@ -106,14 +107,28 @@ export function dangers(w: Swarm): Shape[] {
           });
         }
     });
-  for (const q of s.surf)
-    for (let n = 0; n < 90; n++) {
-      const a = (n / 90) * 2 * Math.PI,
-        x = q.x + sin(a) * q.d,
-        z = q.z + cos(a) * q.d,
-        k = adds(q, x, z);
-      if (k > STOMP.gap) ring('Its waves', x, z, STOMP.half, k > STOMP.peak ? STOMP.peaks : STOMP.high);
-    }
+  if (s.act === 'whirl' && s.pool) {
+    const q = s.pool,
+      b = s.beats;
+    for (const d of q.rings(b))
+      out.push({
+        name: 'The ring',
+        by: 'feet',
+        circle: [q.x, q.z, d + POOL.half],
+        hole: d - POOL.half,
+        coming: up >= POOL.over,
+      });
+    // All of it burns but the eddies, and so it counts as soon as he stands in none of them.
+    out.push({
+      name: 'The burning floor',
+      by: 'feet',
+      circle: [w.x, w.z, LONG],
+      coming: b < POOL.lit || up >= POOL.low || q.on(w.x, w.z, b) >= 0,
+    });
+    q.eddies.forEach((_, i) =>
+      out.push({ name: 'Dark: safe', by: 'feet', circle: [...q.at(i, b), q.wide(i, b)], coming: true }),
+    );
+  }
   for (const y of s.young) {
     if (y.act === 'leap') ring('Its young', y.x, y.z, 11, YOUNG.high);
     else if (y.act === 'coil') lane('Its young', y.x, y.z, y.dx, y.dz, 75, 11);
@@ -134,7 +149,7 @@ export function dangers(w: Swarm): Shape[] {
   return out;
 }
 /** All of the spider that his shots hurt right now, piece by piece. */
-export const hull = (w: Swarm): Point[][] => (w.spider && !w.spider.shut ? (w.spider.hull?.edges ?? []) : []);
+export const hull = (w: Swarm): Point[][] => (w.spider ? (w.spider.hull?.edges ?? []) : []);
 /** Circles his shots hurt right now. */
 export const weak = (w: Swarm): [number, number, number][] => [
   ...w.horde.foes

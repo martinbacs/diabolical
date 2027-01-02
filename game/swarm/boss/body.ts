@@ -2,7 +2,7 @@
 import type { Bone } from '../../../engine/renderer/Beast';
 import { BIRTH, HOLDS, grip, heave, torn } from './birth';
 import { FALL, Fall } from './fall';
-import { CRAWL, DANCE, DART, DIVE, STAB, STOMP, YOUNG, spike, type Spider } from './Spider';
+import { CRAWL, DANCE, DART, DIVE, STAB, YOUNG, spike, type Spider } from './Spider';
 const { sin, cos, min, max, hypot, PI } = Math;
 type V = [number, number, number];
 export const FILES = Object.fromEntries(
@@ -325,8 +325,8 @@ export class Body {
       crouch =
         a === 'change' || a === 'dead' || a === 'reel'
           ? 1
-          : a === 'stomp'
-            ? 0.45
+          : a === 'whirl'
+            ? 0.5
             : a === 'dart' && s.t < 0
               ? 1
               : a === 'sink'
@@ -351,34 +351,32 @@ export class Body {
     }
     // It leans over its body slower than it turns its mind.
     const q = s.yaw - this.yaw;
-    this.yaw += Math.atan2(sin(q), cos(q)) * (a === 'stomp' ? 1 : min(1, dt * 16));
+    this.yaw += Math.atan2(sin(q), cos(q)) * min(1, dt * 16);
     this.low = to(this.low, crouch, 13);
     this.form = form;
-    this.clench = to(this.clench, s.shut || s.locked ? 1 : 0, 12);
+    this.clench = to(this.clench, s.locked ? 1 : 0, 12);
     this.tuck = to(this.tuck, s.locked ? 1 : 0, 9);
     const hold = s.locked ? (s.t - s.shift.back) / (s.shift.blow - s.shift.back) : 0;
     this.tilt = to(this.tilt, 0, 7) + hold * 0.035 * sin(this.time * 71);
     this.lift = to(this.lift, 0, 7) + hold * 1.3 * sin(this.time * 83);
     this.fire = to(this.fire, 1, 6);
-    this.raw = to(this.raw, !s.solid || s.shut ? 0 : s.open ? 1 : 0.6, 9);
+    this.raw = to(this.raw, !s.solid ? 0 : s.open ? 1 : 0.6, 9);
     // She screams for her young: thrown back, blades wide, trembling.
     const cry = a === 'play' && s.cried < 1.1 ? ease(s.cried / 0.12) * ease((1.1 - s.cried) / 0.4) : 0;
     this.gape = to(this.gape, s.open || cry ? 1 : 0.12, cry ? 20 : 7);
     this.tilt += cry * dt * (2.6 + 0.9 * sin(this.time * 67));
     this.lift += cry * dt * 30 * (1 + sin(this.time * 53));
-    this.spin += dt * (a === 'change' ? -14 : s.shut ? 0 : a === 'turn' ? (s.back ? -9 : s.ridge?.still ? 0 : 5) : 0.4);
+    this.spin += dt * (a === 'change' ? -14 : a === 'turn' ? (s.back ? -9 : s.ridge?.still ? 0 : 5) : 0.4);
     this.high =
       a === 'rise' && s.t >= 0
         ? sin(min(1, s.t / DIVE.lands) * PI) * 34
         : s.darting || a === 'feint'
           ? 5
-          : a === 'stomp'
-            ? 24 * ease(s.lift)
-            : a === 'play'
-              ? DANCE.up * ease(s.t / 0.9)
-              : a === 'reel' && s.fell
-                ? DANCE.up * (1 - min(1, s.t / 0.4) ** 2)
-                : 0;
+          : a === 'play'
+            ? DANCE.up * ease(s.t / 0.9)
+            : a === 'reel' && s.fell
+              ? DANCE.up * (1 - min(1, s.t / 0.4) ** 2)
+              : 0;
     const air = this.high > 7 || a === 'rise',
       n = sin(this.yaw),
       m = cos(this.yaw);
@@ -388,18 +386,6 @@ export class Body {
         return { x: s.x + (x - s.x) * 0.5, y: 0, z: s.z + (z - s.z) * 0.5, from: [0, 0, 0], to: [0, 0, 0], t: 9 };
       });
     this.feet.forEach((f, i) => {
-      // All of them go up as it whirls, spread wide, and come down at once.
-      if (a === 'stomp') {
-        const [x, , z] = this.home(s, i),
-          k = min(1, dt * 30),
-          up = ease(s.lift),
-          wide = 0.86 + 0.3 * up;
-        f.x += (s.x + (x - s.x) * wide - f.x) * k;
-        f.z += (s.z + (z - s.z) * wide - f.z) * k;
-        f.y = up * (i % 4 === 0 ? 52 : 38);
-        f.t = 9;
-        return;
-      }
       const [x, , z] = this.home(s, i),
         b = s.stabs.find(b => b.leg === i);
       if (b) {
