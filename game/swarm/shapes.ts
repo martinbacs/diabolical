@@ -11,7 +11,7 @@ import {
   rakes,
   KINDS,
   faces,
-  trunk,
+  rods,
   type Crest,
   type Foe,
 } from './Horde';
@@ -155,15 +155,17 @@ export function dangers(w: Swarm): Shape[] {
   for (const h of s.holes) ring('What its leg left behind', h.x, h.z, HOLE.r, STAB.high, spike(h) < 1);
   return out;
 }
-/** What a shot meets of a creature, see TRUNKS: a row of circles from its legs to its head. */
+/** What a shot meets of a creature, see RODS: rows of circles from its legs to its head. */
 const body = (w: Swarm, f: Foe): [number, number, number][] => {
-  const t = trunk(f);
-  if (!t) return [[f.x, f.z, KINDS[f.kind].r]];
-  return [0, 0.25, 0.5, 0.75, 1].map(u => [
-    f.x + faces(f, w.x) * (t[0] + (t[3] - t[0]) * u),
-    f.z - (t[1] + (t[4] - t[1]) * u) / sin(w.horde.slant),
-    t[2] + (t[5] - t[2]) * u,
-  ]);
+  const all = rods(f);
+  if (!all) return [[f.x, f.z, KINDS[f.kind].r]];
+  return all.flatMap(t =>
+    [0, 0.33, 0.67, 1].map((u): [number, number, number] => [
+      f.x + faces(f, w.x) * (t[0] + (t[3] - t[0]) * u),
+      f.z - (t[1] + (t[4] - t[1]) * u) / sin(w.horde.slant),
+      t[2] + (t[5] - t[2]) * u,
+    ]),
+  );
 };
 /** Circles his shots hurt right now. */
 export const weak = (w: Swarm): [number, number, number][] => [
