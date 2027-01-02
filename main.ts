@@ -8,12 +8,12 @@ import { Run } from './game/Run';
 import { Colossus, SKIES as STORM } from './game/colossus/Colossus';
 import { FILES as MESHES } from './game/colossus/giant';
 import { FILES as UNSEEN, Unseen } from './game/gaze/Unseen';
-import { LAIR, NAME, SKIES as CLOTH, Swarm } from './game/swarm/Swarm';
+import { NAME, SKIES as CLOTH, Swarm } from './game/swarm/Swarm';
 import { FILES as SPIDER } from './game/swarm/boss/body';
 import { Ride, SOUND as SHAFT_SOUND } from './game/flight/Ride';
 import { Chosen, SOUND as CHOSEN_SOUND } from './game/chosen/Chosen';
 import { FILES as SHAFT } from './game/flight/draw';
-import { NEXT_ZONE, ZONES } from './game/admin/spots';
+import { NEXT_ZONE, SPOTS, ZONES, type Spot } from './game/admin/spots';
 import { BROOD } from './game/enemies/carvings';
 import { COST } from './game/player/Hero';
 import { CHECKPOINTS } from './game/zone/level';
@@ -22,6 +22,7 @@ import { Arms } from './game/ui/arms';
 import { fullscreen } from './game/ui/fullscreen';
 import { gate } from './game/ui/gate';
 import { Front } from './game/ui/front';
+import type { Place } from './game/ui/levels';
 import { Controls } from './game/ui/controls';
 import { GameAudio, TRACKS, type TrackName } from './game/audio/GameAudio';
 /** What the third zone's events sound like where they share a sound with something else. */
@@ -111,8 +112,8 @@ const score = () => {
     if (want) starts = false;
   }
 };
-/** Straight to the spider, for now, so that it can be tried. */
-let lair = false;
+/** Where in the zone he begins, if not at its start. Playing again begins there too. */
+let spot: Spot | null = null;
 /** The only difficulty for now. The rules and their tests still know the harder ones (LEVELS in game/combat.ts). */
 const level: Level = 'normal';
 let stage: Stage | null = null,
@@ -125,12 +126,13 @@ let stage: Stage | null = null,
 const fresh = (from?: Zone) => {
   run =
     from ??
+    spot?.start(level) ??
     (zone === 5
       ? new Chosen(level, (Date.now() % 1e6) + 1)
       : zone === 4
         ? new Ride(level, (Date.now() % 1e6) + 1)
         : zone === 3
-          ? new Swarm(level, Date.now() % 1e6, lair ? LAIR : 0)
+          ? new Swarm(level, Date.now() % 1e6, 0)
           : zone === 2
             ? new Unseen(level, Date.now() % 1e6)
             : zone
@@ -148,16 +150,29 @@ const fresh = (from?: Zone) => {
   if (import.meta.env.DEV) Object.assign(window, { run, audio });
   return run;
 };
-/** The start screen's places. Each of the acts is normally reached by beating the one before; what is still being worked on stands apart under WIP. */
-const PLACES: { name: string; says: string; zone: number; lair?: boolean; wip?: boolean }[] = [
-  { name: ZONES[0], says: 'Act 1', zone: 0 },
-  { name: ZONES[1], says: 'Act 2', zone: 1 },
-  { name: ZONES[3], says: 'Act 3, seen from above', zone: 3 },
-  { name: ZONES[2], says: 'The first rooms of a zone that needs more work', zone: 2, wip: true },
-  { name: 'The spider', says: 'Straight to what waits at the end of Under the Cloth', zone: 3, lair: true, wip: true },
-  { name: 'The shaft', says: 'A sketch of zone 4: how it could play', zone: 4, wip: true },
-  { name: 'The chosen', says: 'A first look at act 4: what comes after the spider', zone: 5, wip: true },
+/** What Levels on the start screen offers, in the order it is played, each act's bosses among its places. at: the beginning of the name of one of admin mode's spots, where it doesn't start at the zone's own beginning. What is still being worked on stands apart, last. */
+const ACT = ([0, 1, 3] as const).map((z, i): [string, string] => [`Act ${i + 1}`, ZONES[z]]),
+  WIP = { act: ['In progress', 'Tests and sketches'] as [string, string], wip: true };
+const ALL: (Place & { zone: number; at?: string })[] = [
+  { act: ACT[0], name: 'The road', says: 'Where it all begins', zone: 0 },
+  { act: ACT[0], name: 'The flock pit', says: 'What flies here comes in flocks', zone: 0, at: 'The flock pit' },
+  { act: ACT[0], name: 'The furnace', says: 'The floor burns. The gate is near', zone: 0, at: 'The furnace' },
+  { act: ACT[0], name: 'The Saint', says: 'Boss of act 1', zone: 0, at: 'Saint 1', boss: true },
+  { act: ACT[1], name: 'The palm', says: 'The road is a hand', zone: 1 },
+  { act: ACT[1], name: 'The climb', says: 'Up its raised arm', zone: 1, at: 'The climb: first hold' },
+  { act: ACT[1], name: 'The head', says: 'Boss of act 2, face to face', zone: 1, at: 'Head 1' },
+  { act: ACT[1], name: 'The throat', says: 'Swallowed', zone: 1, at: 'Down the throat' },
+  { act: ACT[1], name: 'The heart', says: 'The end of act 2', zone: 1, at: 'Heart 1' },
+  { act: ACT[2], name: 'The eye', says: 'Seen from above. It sends them', zone: 3 },
+  { act: ACT[2], name: 'The pasture', says: 'The herd', zone: 3, at: 'The pasture' },
+  { act: ACT[2], name: 'The mouth', says: 'The last hour before she comes', zone: 3, at: 'The mouth' },
+  { act: ACT[2], name: 'The spider', says: 'Boss of act 3', zone: 3, at: 'Spider 1', boss: true },
+  { ...WIP, name: 'The Unseen', says: 'The first rooms of a zone that needs more work', zone: 2 },
+  { ...WIP, name: 'The shaft', says: 'A sketch of zone 4: how it could play', zone: 4 },
+  { ...WIP, name: 'The chosen', says: 'A first look at act 4: what comes after the spider', zone: 5 },
 ];
+const find = (at?: string) => SPOTS.find(s => at && s.name.startsWith(at)) ?? null,
+  PLACES = ALL.filter(p => !p.at || find(p.at));
 const button = (name: string, act: () => void) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -170,7 +185,7 @@ const onward = () => {
   const keep = run.kit.save();
   const out = run instanceof Run && run.grasp;
   zone = NEXT_ZONE[zone] ?? zone;
-  lair = false;
+  spot = null;
   leaving = false;
   $('boss').hidden = true;
   stage!.run(
@@ -187,6 +202,7 @@ const admin = new Admin({
   jump: to => {
     if (!stage) return;
     zone = to.zone;
+    spot = null;
     leaving = false;
     cover.hidden = true;
     $('pause').textContent = 'Pause';
@@ -553,7 +569,7 @@ const front = new Front({
   still: calm,
   choose: p => {
     zone = p.zone;
-    lair = !!p.lair;
+    spot = find(p.at);
   },
   // From here on sound is allowed. The start screen has a slow, quiet song of its own, so that the real one comes as a shock.
   wake: () => {

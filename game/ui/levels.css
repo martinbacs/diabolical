@@ -1,0 +1,32 @@
+/* The Levels screen lies over the whole cover, which goes on living dimly behind it. Measured by the frame, like all of the start screen. */
+.front-levels { position: absolute; inset: 0; box-sizing: border-box; padding: 2.8cqh 3.4cqw 0; display: flex; flex-direction: column; gap: 2.9cqh; background: radial-gradient(ellipse at 70% 30%, #05020499, #030104e6 75%); animation: levels-in .3s steps(5) backwards; }
+@keyframes levels-in { from { opacity: 0; } }
+.front-menu[hidden] ~ .front-levels { display: none; }
+.levels-row h2 { margin: 0 0 1.6cqh; font: inherit; font-size: max(8px, 1.1cqw); line-height: 1.25; display: flex; gap: 1.4cqw; color: #cfc2b2; text-shadow: 0 .2cqw 0 #000, 0 0 .8cqw #000; }
+.levels-row h2 b { font-weight: normal; color: #ff7a3c; }
+.levels-line { display: flex; gap: 1.5cqw; height: 15.6cqh; }
+.front-levels .level { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
+.front-levels .level.boss { flex-grow: 2; }
+/* The frame is forged iron with a thorn at each corner. Chosen, lava runs in it. */
+.level::before { content: ''; position: absolute; inset: -.9cqw; background: linear-gradient(#4b4143, #17100f 30%, #2b1d1b 70%, #120b0b); clip-path: polygon(0 0, 1.9cqw .55cqw, 30% .66cqw, 33% .5cqw, 36% .66cqw, calc(100% - 1.9cqw) .55cqw, 100% 0, calc(100% - .55cqw) 1.9cqw, calc(100% - .66cqw) 58%, calc(100% - .48cqw) 63%, calc(100% - .66cqw) 68%, calc(100% - .55cqw) calc(100% - 1.9cqw), 100% 100%, calc(100% - 1.9cqw) calc(100% - .55cqw), 71% calc(100% - .66cqw), 67% calc(100% - .46cqw), 63% calc(100% - .66cqw), 1.9cqw calc(100% - .55cqw), 0 100%, .55cqw calc(100% - 1.9cqw), .66cqw 44%, .5cqw 39%, .66cqw 34%, .55cqw 1.9cqw); }
+.level-shot { position: absolute; inset: 0; overflow: hidden; background: #0b0609; }
+.level-shot :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.8) saturate(.9); }
+.level-shot video { visibility: hidden; }
+.level-shot video.on { visibility: visible; }
+/* The same fine lines as on the painting, and a dark foot for the name. */
+.level-shot::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 52%, #040205d9), repeating-linear-gradient(#0000 0 2px, #00000030 2px 3px); box-shadow: inset 0 0 1.4cqw #000; }
+.level-name { position: absolute; left: .9cqw; right: .5cqw; bottom: 1.1cqh; font-size: max(7px, .96cqw); line-height: 1.2; white-space: nowrap; color: #bcaea0; text-shadow: 0 .18cqw 0 #000, 0 0 .6cqw #000; }
+.boss .level-name { font-size: max(8px, 1.3cqw); color: #ffb08a; }
+.wip .level-shot :is(img, video) { filter: brightness(.62) saturate(.3); }
+.wip h2, .wip h2 b { color: #8d7f78; }
+.front-levels .level:focus { outline: none; z-index: 1; filter: drop-shadow(0 0 .5cqw #ff6a1e) drop-shadow(0 0 1.6cqw #c52a08); }
+.level:focus::before { background: linear-gradient(100deg, #ff5a12, #ffd774 12%, #ff7a1a 24%, #a81f06 38%, #ff8a22 52%, #ffe9a8 60%, #ff5a12 74%, #c93208 86%, #ff5a12) 0 0 / 300% 100%; animation: levels-lava 3.2s linear infinite; }
+@keyframes levels-lava { to { background-position: -300% 0; } }
+.front-levels .level:focus .level-shot :is(img, video) { filter: none; }
+.level:focus .level-name { color: #fff1dc; }
+.levels-foot { display: flex; align-items: baseline; gap: 2.6cqw; margin-top: .2cqh; padding-right: 20cqw; }
+.levels-foot .back { flex: none; position: relative; padding: .6cqh 0 .6cqh 2.8cqw; font-size: max(9px, 1.25cqw); line-height: 1; color: #a8988c; text-shadow: 0 .25cqw 0 #000; }
+.levels-foot .back:focus { outline: none; color: #fff1dc; }
+.levels-foot .back:focus::before { content: ''; position: absolute; left: 0; top: 50%; width: 1.9cqw; height: .96cqw; margin-top: -.52cqw; background: #59e6ff; clip-path: polygon(0 40%, 45% 40%, 45% 0, 62% 0, 62% 20%, 80% 20%, 80% 40%, 100% 40%, 100% 60%, 80% 60%, 80% 80%, 62% 80%, 62% 100%, 45% 100%, 45% 60%, 0 60%); animation: front-shot .5s steps(3) infinite alternate; }
+.levels-says { margin: 0; font-size: max(8px, .98cqw); line-height: 1.4; color: #cfc2b2; text-shadow: 0 .2cqw 0 #000; }
+@media (prefers-reduced-motion: reduce) { .front-levels, .level:focus::before, .levels-foot .back:focus::before { animation: none; } }

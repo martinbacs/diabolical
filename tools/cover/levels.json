@@ -1,0 +1,20 @@
+{
+  "the-road": {"q": "spot=Start of", "t": 16, "crop": [150, 130, 680]},
+  "the-flock-pit": {"q": "spot=The flock", "t": 3, "crop": [60, 50, 800], "first": 54},
+  "the-furnace": {"q": "spot=The furnace", "t": 6.5, "secs": 2.6, "crop": [130, 70, 720]},
+  "the-saint": {"q": "spot=Saint 2", "t": 5, "crop": [90, 60, 780], "wide": true, "first": 27},
+  "the-palm": {"q": "spot=The palm", "t": 9, "crop": [10, 40, 930]},
+  "the-climb": {"q": "spot=The climb: half", "t": 23, "crop": [150, 90, 700], "first": 18},
+  "the-head": {"q": "spot=Head 1", "t": 5, "crop": [0, 90, 660], "first": 60},
+  "the-throat": {"q": "spot=Down the throat", "t": 11, "crop": [90, 90, 740], "first": 54},
+  "the-heart": {"q": "spot=Heart 1", "t": 15.2, "crop": [140, 10, 680], "first": 27},
+  "the-eye": {"q": "spot=The eye", "t": 11, "crop": [0, 0, 820]},
+  "the-pasture": {"q": "spot=The pasture", "t": 10.5, "crop": [80, 60, 720]},
+  "the-mouth": {"q": "spot=The mouth", "t": 11, "crop": [0, 90, 560]},
+  "the-spider": {"q": "spot=Spider 1", "t": 5.7, "crop": [30, 145, 920], "wide": true},
+  "the-unseen": {"q": "spot=The hall", "t": 13, "crop": [20, 40, 860]},
+  "the-shaft": {"q": "zone=4", "t": 11, "crop": [110, 60, 740], "first": 18},
+  "the-chosen": {"q": "zone=5&run=1", "t": 14, "crop": [60, 30, 860], "first": 18},
+  "the-hand": {"page": "hold", "q": "film=1", "t": 10, "crop": [20, 20, 860], "first": 20},
+  "the-raised-arm": {"q": "spot=In store: the chase", "t": 12.6, "crop": [60, 10, 860], "first": 20}
+}

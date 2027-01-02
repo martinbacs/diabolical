@@ -35,16 +35,8 @@ const watch = () => {
     return g;
   };
 };
-// In the start screen's order: first those under Levels, then those under In progress. They can be chosen while they are still hidden.
-const PLACES = [
-  'The Procession',
-  'The One Who Kneels',
-  'Under the Cloth',
-  'The Unseen',
-  'The spider',
-  'The shaft',
-  'The chosen',
-];
+// One place of every kind from the Levels screen, by the name on its picture. They can be chosen while they are still hidden.
+const PLACES = ['The road', 'The palm', 'The eye', 'The Unseen', 'The spider', 'The shaft', 'The chosen'];
 for (const n of PLACES.keys()) {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } }),
     said = [];
@@ -73,10 +65,10 @@ for (const n of PLACES.keys()) {
     console.log(`${early || !woke || !alive ? 'FAIL' : 'ok  '} start screen`);
     if (early || !woke || !alive) bad++;
   }
-  const zone = page.locator(':is([aria-label="Levels"], [aria-label="In progress"]) button[title]').nth(n),
-    name = (await zone.textContent()) ?? '';
-  if (!name.startsWith(PLACES[n])) {
-    console.log(`FAIL place ${n + 1} on the start screen is "${name}", not ${PLACES[n]}`);
+  const name = PLACES[n],
+    zone = page.locator(`[data-place="${name}"]`);
+  if ((await zone.count()) !== 1) {
+    console.log(`FAIL "${name}" is not on the Levels screen`);
     bad++;
     await page.close();
     continue;
