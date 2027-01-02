@@ -1,23 +1,21 @@
 // What lives on the giant's arm, as rules only: no drawing, no clock, no chance. Both come from the first act, for it is the same place.
-// Climbers hang on the front of the arm as he does, heads up or down, and come for him along the skin. They gather themselves, then leap in a straight line: who moves aside lets them pass. Whatever shakes him off shakes them off as well, and the giant's claws and its burning blood make no difference between them and him.
+// Climbers hang on the front of the arm as he does, heads up or down, and come for him along the skin. Whatever shakes him off shakes them off as well, and the giant's claws and its burning blood make no difference between them and him.
 // Flyers keep out in the air beside the arm and spit one slow lump at a time at where he is.
 import { LEVELS, clamp, harm, touches, type Event, type Level, type Target } from '../../combat';
 import { HALF } from './shape';
-/** speed: along the skin. near: from how far it leaps. coil: how long it gathers itself, and how long before the end of that it has chosen its way. leap and fly: speed and seconds. rest: seconds until it can move again. above, below: where it comes into the picture, from his feet. */
-export const CLIMBER = {
-  hp: 3,
-  speed: 76,
-  near: 82,
-  coil: 0.5,
-  lock: 0.2,
-  leap: 235,
-  fly: 0.46,
-  rest: 0.75,
-  r: 7.5,
-  hit: 13,
-  above: 206,
-  below: -112,
+// Three climbers, each with one thing to learn. The spine winds itself up and runs a long straight line over the skin: step out of the line. The reaper leaps, short and fast, and its two blades stick where it lands: then it takes double. The hanged one never comes straight at him: it crawls to a place over his head, lets go with its hands, hangs, and drops: do not stay under it.
+export type Look = 'spine' | 'reaper' | 'hanged';
+/** speed: along the skin. near: from how far it strikes. coil: how long it gathers itself, and lock: how long before the end of that it has chosen its way. leap and fly: speed and seconds of the blow. rest: seconds until it can move again. */
+export const KINDS: Record<
+  Look,
+  { hp: number; speed: number; near: number; coil: number; lock: number; leap: number; fly: number; rest: number }
+> = {
+  spine: { hp: 2, speed: 84, near: 118, coil: 0.55, lock: 0.24, leap: 205, fly: 0.95, rest: 0.6 },
+  reaper: { hp: 3, speed: 72, near: 82, coil: 0.5, lock: 0.2, leap: 245, fly: 0.44, rest: 1.15 },
+  hanged: { hp: 4, speed: 92, near: 14, coil: 0.62, lock: 0.62, leap: 30, fly: 0.78, rest: 0.8 },
 };
+/** What they share. r: how close it hurts. hit: how close a shot has to come. above, below: where it comes into the picture, from his feet. over: how high above his middle the hanged one hangs. heavy: how fast it falls faster. */
+export const CLIMBER = { r: 7.5, hit: 13, above: 206, below: -112, over: 92, heavy: 620 };
 export interface Climber {
   id: number;
   x: number;
@@ -32,10 +30,10 @@ export interface Climber {
   pain: number;
   /** How far its arms have moved. */
   gait: number;
-  look: 'reaper' | 'spine' | 'hanged';
+  look: Look;
   gone?: boolean;
 }
-export const climber = (id: number, x: number, y: number, down: boolean): Climber => ({
+export const climber = (id: number, x: number, y: number, down: boolean, look: Look = 'reaper'): Climber => ({
   id,
   x,
   y,
@@ -44,10 +42,10 @@ export const climber = (id: number, x: number, y: number, down: boolean): Climbe
   a: down ? -Math.PI / 2 : Math.PI / 2,
   mode: 'climb',
   t: 0,
-  hp: CLIMBER.hp,
+  hp: KINDS[look].hp,
   pain: 0,
   gait: id,
-  look: (['reaper', 'spine', 'hanged'] as const)[id % 3],
+  look,
 });
 /** Turns a towards b by no more than d. */
 const towards = (a: number, b: number, d: number) => {
@@ -60,11 +58,12 @@ function shot(
   r: number,
   h: Target,
   events: Event[],
+  soft = 1,
 ) {
   for (const s of h.shots)
     if (!s.dead && !f.gone && Math.hypot(s.x - f.x, s.y - f.y) < r + (s.wide ?? 0)) {
       s.dead = true;
-      f.hp -= harm(h, s);
+      f.hp -= harm(h, s) * soft;
       f.pain = 1;
       events.push({ kind: 'hit', x: s.x, y: s.y });
       if (f.hp <= 0) {
@@ -83,8 +82,10 @@ export function thrown(f: Climber, events: Event[], vx = 0) {
   f.vy = 90;
   events.push({ kind: 'shaken', x: f.x, y: f.y });
 }
+/** The reaper's blades are fast in the skin: it can't turn to the one who shoots it. */
+export const stuck = (f: Climber) => f.look === 'reaper' && f.mode === 'rest';
 export function crawl(f: Climber, all: Climber[], h: Target, level: Level, dt: number, events: Event[]) {
-  const C = CLIMBER,
+  const C = KINDS[f.look],
     L = LEVELS[level],
     hy = h.y + 23,
     dx = h.x - f.x,
@@ -97,17 +98,29 @@ export function crawl(f: Climber, all: Climber[], h: Target, level: Level, dt: n
     f.t = 0;
   };
   if (f.mode === 'off') {
-    f.vy -= 620 * dt;
+    f.vy -= CLIMBER.heavy * dt;
     f.a += dt * (f.id % 2 ? 5 : -5);
     f.x += f.vx * dt;
     f.y += f.vy * dt;
     if (f.y < h.y - 190) f.gone = true;
     return;
   }
+  const odd = f.id % 2 ? 1 : -1;
   if (f.mode === 'climb') {
-    /* Not straight at him: each has a side it likes, so that two never come as one. */
-    const side = (f.id % 2 ? 1 : -1) * 26 * Math.min(1, far / 160),
-      want = Math.atan2(dy, dx + side);
+    let want: number,
+      ready = far < C.near;
+    if (f.look === 'hanged') {
+      /* Over his head; on the way up it goes wide around him. */
+      const up = f.y - hy,
+        round = up < CLIMBER.over * 0.6 ? Math.sign(f.x - h.x || odd) * 52 : 0,
+        side = Math.abs(h.x + round) > HALF - 12 ? -round : round;
+      want = Math.atan2(hy + CLIMBER.over + 8 - f.y, h.x + side - f.x);
+      ready = Math.abs(dx) < C.near && up > CLIMBER.over * 0.75 && up < CLIMBER.over * 1.35;
+    } else {
+      /* Not straight at him: each has a side it likes, so that two never come as one. */
+      want = Math.atan2(dy, dx + odd * 26 * Math.min(1, far / 160));
+      if (f.look === 'spine') want += 0.5 * Math.sin(f.gait * 0.55) * Math.min(1, far / 150);
+    }
     let ax = Math.cos(want),
       ay = Math.sin(want);
     for (const o of all)
@@ -118,35 +131,41 @@ export function crawl(f: Climber, all: Climber[], h: Target, level: Level, dt: n
           ay += ((f.y - o.y) / (q || 1)) * (1 - q / 46) * 1.6;
         }
       }
-    f.a = towards(f.a, Math.atan2(ay, ax), 3.4 * dt);
-    /* It climbs as he does, in heaves. */
-    const v = C.speed * (1 + 0.45 * Math.sin(f.gait * 2));
+    f.a = towards(f.a, Math.atan2(ay, ax), (f.look === 'hanged' ? 5 : 3.4) * dt);
+    /* The spine pours itself along. The others climb as he does, in heaves. */
+    const v = C.speed * (f.look === 'spine' ? 1 : 1 + 0.45 * Math.sin(f.gait * 2));
     f.vx = Math.cos(f.a) * v;
     f.vy = Math.sin(f.a) * v;
     f.gait += (v * dt) / 9;
-    if (far < C.near && f.t > 0.5) {
+    if (ready && f.t > 0.5) {
       go('coil');
       events.push({ kind: 'enemyWake', x: f.x, y: f.y });
     }
   } else if (f.mode === 'coil') {
-    const long = C.coil * L.warn;
+    const long = C.coil * L.warn,
+      drops = f.look === 'hanged';
     f.vx = f.vy = 0;
-    if (f.t < long - C.lock) f.a = towards(f.a, Math.atan2(dy, dx), 9 * dt);
+    if (drops) f.a = towards(f.a, -Math.PI / 2, 9 * dt);
+    else if (f.t < long - C.lock) f.a = towards(f.a, Math.atan2(dy, dx), 9 * dt);
     if (f.t >= long) {
-      f.vx = Math.cos(f.a) * C.leap;
-      f.vy = Math.sin(f.a) * C.leap;
+      f.vx = drops ? 0 : Math.cos(f.a) * C.leap;
+      f.vy = drops ? -C.leap : Math.sin(f.a) * C.leap;
       go('leap');
     }
   } else if (f.mode === 'leap') {
-    if (f.t > C.fly) {
+    if (f.look === 'hanged') f.vy -= CLIMBER.heavy * dt;
+    f.gait += (Math.hypot(f.vx, f.vy) * dt) / 9;
+    /* It catches hold again a good way below him, and the spine turns where the arm ends. */
+    if (f.t > C.fly || (f.look === 'spine' && Math.abs(f.x) > HALF - 11)) {
       f.vx = f.vy = 0;
       go('rest');
+      if (f.look !== 'spine') events.push({ kind: 'skid', x: f.x, y: f.y });
     }
   } else if (f.t > C.rest * (0.5 + 0.5 * L.rest)) go('climb');
   f.x = clamp(f.x + f.vx * dt, 10 - HALF, HALF - 10);
   f.y += f.vy * dt;
-  if (touches(h, f.x, f.y, C.r)) h.blow(f.x, 'Climber');
-  shot(f, C.hit, h, events);
+  if (touches(h, f.x, f.y, CLIMBER.r)) h.blow(f.x, 'Climber');
+  shot(f, CLIMBER.hit, h, events, stuck(f) ? 2 : 1);
   if (Math.abs(dy) > 420) f.gone = true;
 }
 /** x: how far from the skin it keeps, and high: from his middle, by place. aim: how long it swells before it spits, and lock: how long before that it no longer follows him. */

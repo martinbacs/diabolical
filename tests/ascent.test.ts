@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { Ascent } from '../game/colossus/ascent/Ascent';
 import { NAIL, POUR, WAVE } from '../game/colossus/ascent/rules';
 import { LIFE, OFF } from '../game/colossus/ascent/Flank';
-import { CLIMBER, climber } from '../game/colossus/ascent/Vermin';
+import { KINDS, climber } from '../game/colossus/ascent/Vermin';
 import { RESTS, ROWS, TOP } from '../game/colossus/ascent/shape';
 import type { Keys } from '../game/player/Hero';
 import { dodger } from './dodger';
@@ -311,10 +311,27 @@ test('climbers come for him, die of two shots, and are thrown off by what throws
   r.climbers = [c];
   w.hero.shots.push({ x: 60, y: c.y, power: 1, dead: false, vx: 0, vy: 0 } as any);
   go(w, 1 / 60);
-  expect(c.hp).toBeLessThan(CLIMBER.hp);
+  expect(c.hp).toBeLessThan(KINDS.reaper.hp);
   r.climbers = [climber(10, 110, w.hero.y + 150, true)];
   r.waves = [{ y: w.hero.y + 200, t: 0.1, spent: true }];
   expect(go(w, 0.8)).toContain('shaken');
+});
+test('each climber hits who stays where he is, and misses who steps aside once it has chosen its way', () => {
+  for (const look of ['spine', 'reaper', 'hanged'] as const)
+    for (const moves of [false, true]) {
+      const w = new Ascent('normal', { rest: 1 }),
+        r = w.rules as any;
+      r.wait = r.nest = 1e9;
+      r.stage = 9;
+      go(w, 1);
+      const c = climber(2, 0, w.hero.y + 150, true, look);
+      r.climbers = [c];
+      const heard = go(w, 4, () => {
+        if (c.mode === 'rest') r.climbers = [];
+        return moves && (c.mode === 'leap' || (c.mode === 'coil' && c.t > 0.25)) ? { left: true } : {};
+      });
+      expect([look, moves, heard.includes('hurt')]).toEqual([look, moves, !moves]);
+    }
 });
 test('between two muscles there is room for all of him and as much again', () => {
   const w = new Ascent('normal', { rest: 3 }),

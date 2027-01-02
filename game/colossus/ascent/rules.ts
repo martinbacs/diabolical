@@ -4,7 +4,7 @@
 // And the arm is alive: its muscles tense and roll down it to shake him off, and he has to let go and leap over them. Whatever wound they roll over is pressed out once more, so where he lets the claw strike matters again later.
 import { missed } from '../../clear';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../../combat';
-import { CLIMBER, climber, crawl, thrown, type Climber } from './Vermin';
+import { CLIMBER, climber, crawl, thrown, type Climber, type Look } from './Vermin';
 import { HALF, LEDGE, PIECE, RESTS, ROWS, TALL, TOP } from './shape';
 /** How high above his feet his claws hold on (Hero.cling). */
 export const GRIP = 26;
@@ -74,12 +74,12 @@ export const PLAN: { from: number; kinds: Kind[] }[] = [
   { from: 772, kinds: ['comb', 'wave', 'three', 'press'] },
   { from: 1032, kinds: ['waves', 'comb', 'press', 'three'] },
 ];
-/** What climbs about on the wall, by how high he is: how many at once, and the seconds from one to the next. */
-export const CLIMBERS: { from: number; most: number; every: number }[] = [
-  { from: 40, most: 1, every: 3.2 },
-  { from: 372, most: 2, every: 3.6 },
-  { from: 772, most: 2, every: 2.6 },
-  { from: 1032, most: 3, every: 2.4 },
+/** What climbs about on the wall, by how high he is: how many at once, the seconds from one to the next, and who, in turn. Each new kind comes first where it is new. */
+export const CLIMBERS: { from: number; most: number; every: number; who: Look[] }[] = [
+  { from: 40, most: 1, every: 3.2, who: ['spine'] },
+  { from: 372, most: 2, every: 3.6, who: ['reaper', 'spine'] },
+  { from: 772, most: 2, every: 2.9, who: ['hanged', 'reaper'] },
+  { from: 1032, most: 3, every: 2.6, who: ['spine', 'hanged', 'reaper'] },
 ];
 /** Seconds between two attacks. */
 export const REST = 0.6;
@@ -113,6 +113,9 @@ export class Ascent {
   climbers: Climber[] = [];
   private nest = 2.2;
   private bred = 0;
+  /** Which row of CLIMBERS they come from, and how many have come from it. */
+  private brood = -1;
+  private turn = 0;
   wounds: Wound[] = [];
   waves: Wave[] = [];
   kind: Kind | null = null;
@@ -201,10 +204,15 @@ export class Ascent {
       C = CLIMBERS[k];
     if (k >= 0 && alive && !this.done && h.y < TOP - 120 && this.kind !== 'comb' && this.climbers.length < C.most)
       if ((this.nest -= dt) <= 0) {
+        if (this.brood !== k) {
+          this.brood = k;
+          this.turn = 0;
+        }
         const n = this.bred++,
-          down = n % 3 !== 1 || h.y < 200;
+          look = C.who[this.turn++ % C.who.length],
+          down = look === 'hanged' || n % 3 !== 1 || h.y < 200;
         this.climbers.push(
-          climber(n, [-70, 84, 20, -104, 60, -24][n % 6], h.y + (down ? CLIMBER.above : CLIMBER.below), down),
+          climber(n, [-70, 84, 20, -104, 60, -24][n % 6], h.y + (down ? CLIMBER.above : CLIMBER.below), down, look),
         );
         this.nest = C.every * LEVELS[this.level].rest;
       }

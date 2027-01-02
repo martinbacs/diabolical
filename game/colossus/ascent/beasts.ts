@@ -4,7 +4,7 @@ import { LEVELS, ease, type Level } from '../../combat';
 import { SMALL, hatch, type Foe } from '../../enemies/Brood';
 import { drawFoe, putter } from '../../enemies/draw';
 import type { Limbs } from '../../player/Limbs';
-import { CLIMBER, FLYER, type Climber, type Flyer } from './Vermin';
+import { FLYER, KINDS, type Climber, type Flyer } from './Vermin';
 const { sin, cos, max, min, hypot, PI } = Math;
 type Put = ReturnType<typeof putter>;
 /** Keeps its own dark colours with a black line around it; `heat`, 0..1, turns what strikes red like iron in a fire. */
@@ -35,9 +35,10 @@ const BLADE = [0.98, -0.54];
 /** In the coordinates of the wall. */
 export function drawClimber(c: Climber, t: number, level: Level, out: Piece[]) {
   const u = [cos(c.a), sin(c.a)],
-    long = CLIMBER.coil * LEVELS[level].warn,
+    K = KINDS[c.look],
+    long = K.coil * LEVELS[level].warn,
     coil = c.mode === 'coil' ? ease(c.t / (long * 0.6)) : 0,
-    leap = c.mode === 'leap' ? 1 - ease((c.t - CLIMBER.fly + 0.12) / 0.12) : 0,
+    leap = c.mode === 'leap' ? 1 - ease((c.t - K.fly + 0.12) / 0.12) : 0,
     off = c.mode === 'off' ? 1 : 0,
     tremble = coil * sin(t * 62) * 0.5 + c.pain * sin(t * 80) * 1.4,
     at = (along: number, side: number) => [
@@ -76,7 +77,7 @@ export function drawClimber(c: Climber, t: number, level: Level, out: Piece[]) {
       const a = spot(i),
         b = spot(i - 1),
         turn = Math.atan2(b[1] - a[1], b[0] - a[0]),
-        row = sin(gait * 1.3 - i * 1.25) * (1 - leap) * 0.34 - 0.5 * leap,
+        row = sin(gait * 1.3 - i * 1.25) * 0.34 - 0.2 * leap,
         S = i ? 7 - 0.5 * i : 6.3;
       if (!i) put('spinehead', a[0], a[1], turn, 42, 1, S);
       else if (i === 7) put('spinetail', a[0], a[1], turn, 34, 1, 5.5);
@@ -84,7 +85,10 @@ export function drawClimber(c: Climber, t: number, level: Level, out: Piece[]) {
     }
     return;
   }
-  const back = -4 * coil + 3 * leap,
+  /* Its blades are fast in the skin where it landed, and it tugs. */
+  const fast = c.mode === 'rest' && kind === 'reaper' ? min(1, c.t / 0.08, max(0, 1 - (c.t - K.rest * 0.55) / 0.2)) : 0,
+    tug = fast * max(0, sin(c.t * 19)) * 3.2,
+    back = -4 * coil + 3 * leap - tug,
     yaw = c.a + (c.mode === 'climb' ? sin(gait) * 0.13 : 0) + off * 0.3 * sin(t * 21);
   if (kind === 'hanged') {
     for (const [k, along, side] of [
@@ -96,10 +100,9 @@ export function drawClimber(c: Climber, t: number, level: Level, out: Piece[]) {
       const front = along > 0,
         step = c.mode === 'climb' ? stride(gait + [0, PI, 0.5, PI + 0.5][k]) * 5 : 0,
         hip = at(along + back, side * (front ? 4 : 1.2)),
-        foot = at(
-          (front ? 15 : -13) + step - coil * (front ? 3 : -3) - leap * (front ? -6 : 10),
-          side * ((front ? 10 : 10.5) + 3 * coil - 5 * leap),
-        ),
+        foot = front
+          ? at(15 + step - coil * 11 + leap * 7, side * (10 + 5 * coil - 3 * leap))
+          : at(-13 + step - coil * 3.5 - leap * 2, side * (10.5 - 4 * coil - 3 * leap)),
         bow = side * (front ? -1 : 1) * -1,
         knee = joint(hip, foot, 8.8, 9.6, bow);
       lay(put, 'hangedupper', hip, knee, 1, 32);
@@ -115,7 +118,8 @@ export function drawClimber(c: Climber, t: number, level: Level, out: Piece[]) {
     const q = gait * 0.8 + (side > 0 ? 0 : PI),
       step = c.mode === 'climb' ? stride(q) * 5.5 : 0,
       hip = at(4 + back, side * 2.4),
-      foot = at(15 + step - 9 * coil + 7 * leap, side * (5.5 + 5 * coil - 3.5 * leap)),
+      ahead = max(leap, fast),
+      foot = at(15 + step - 9 * coil + 7 * ahead, side * (5.5 + 5 * coil - 3.5 * ahead)),
       elbow = joint(hip, foot, 7.4, 11.5, side);
     lay(put, 'reaperthigh', hip, elbow, side, 40);
     lay(put, 'reaperblade', elbow, foot, side, 44, BLADE);
