@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { DEFAULTS } from '../engine/renderer/settings';
 import { Colossus } from '../game/colossus/Colossus';
 import { Ascent } from '../game/colossus/ascent/Ascent';
-import { NAIL, POUR, WAVE } from '../game/colossus/ascent/rules';
+import { BONE, NAIL, POUR, WAVE } from '../game/colossus/ascent/rules';
 import { LIFE, OFF } from '../game/colossus/ascent/Flank';
 import { KINDS, climber } from '../game/colossus/ascent/Vermin';
 import { RESTS, ROWS, TOP } from '../game/colossus/ascent/shape';
@@ -317,6 +317,40 @@ test('climbers come for him, die of two shots, and are thrown off by what throws
   r.climbers = [climber(10, 110, w.hero.y + 150, true)];
   r.waves = [{ y: w.hero.y + 200, t: 0.1, spent: true }];
   expect(go(w, 0.8)).toContain('shaken');
+});
+test('climbers hide behind rocks, strike from there, fall with them, and can be shot on top of them', () => {
+  const at = (look: 'spine' | 'reaper', mode: string) => {
+    const w = new Ascent('normal', { rest: 1 }),
+      r = w.rules as any;
+    r.wait = r.nest = 1e9;
+    r.stage = 9;
+    w.hero.y = 612;
+    go(w, 0.5);
+    const den = r.plates.findIndex((p: any) => p.y === 730 && p.x === 0),
+      p = r.plates[den],
+      c = climber(2, p.x, p.y + (mode === 'lurk' ? -19 : 6), true, look);
+    Object.assign(c, mode === 'lurk' ? { mode, den } : { t: -9 });
+    r.climbers = [c];
+    return { w, p, c };
+  };
+  for (const look of ['spine', 'reaper'] as const) {
+    const a = at(look, 'lurk');
+    a.w.hero.y = 655;
+    expect(go(a.w, 2.6)).toContain('hurt');
+    const b = at(look, 'lurk');
+    go(b.w, 0.1);
+    b.p.off = 0;
+    go(b.w, 0.1);
+    expect(b.c.mode).toBe('off');
+  }
+  const { w, p, c } = at('reaper', 'climb');
+  go(w, 0.3);
+  expect(c.high).toBe(1);
+  w.hero.shots.push({ x: c.x, y: p.y - 18, vx: 0, vy: 420, t: 0, power: 1, dead: false } as any);
+  const hp = c.hp;
+  go(w, 0.12);
+  expect(c.hp).toBeLessThan(hp);
+  expect(p.hp).toBe(BONE);
 });
 test('act 2 loads the picture of everything that lives on the climb', () => {
   const w = new Ascent('normal', { rest: 1 }),

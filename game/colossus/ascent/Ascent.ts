@@ -281,7 +281,7 @@ export class Ascent implements World {
           y,
           r,
         ])
-      : this.rules.climbers.filter(c => c.mode !== 'off').map(c => [c.x, c.y, 12]);
+      : this.rules.climbers.filter(c => c.mode !== 'off' && c.mode !== 'lurk').map(c => [c.x, c.y, 12]);
   }
   aim(p: [number, number]): [number, number] {
     const h = this.hero,

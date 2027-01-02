@@ -14,8 +14,8 @@ export const KINDS: Record<
   reaper: { hp: 3, speed: 72, near: 82, coil: 0.5, lock: 0.2, leap: 245, fly: 0.44, rest: 1.15 },
   hanged: { hp: 4, speed: 92, near: 14, coil: 0.62, lock: 0.62, leap: 30, fly: 0.78, rest: 0.8 },
 };
-/** What they share. r: how close it hurts. hit: how close a shot has to come. above, below: where it comes into the picture, from his feet. over: how high above his middle the hanged one hangs. heavy: how fast it falls faster. */
-export const CLIMBER = { r: 7.5, hit: 13, above: 206, below: -112, over: 92, heavy: 620 };
+/** What they share. r: how close it hurts. hit: how close a shot has to come. above, below: where it comes into the picture, from his feet. over: how high above his middle the hanged one hangs. heavy: how fast it falls faster. lurks: how many seconds it waits behind a rock before it comes out by itself. */
+export const CLIMBER = { r: 7.5, hit: 13, above: 206, below: -112, over: 92, heavy: 620, lurks: 5 };
 export interface Climber {
   id: number;
   x: number;
@@ -24,13 +24,18 @@ export interface Climber {
   vy: number;
   /** Which way its head points, in radians. */
   a: number;
-  mode: 'climb' | 'coil' | 'leap' | 'rest' | 'off';
+  /** lurk: behind a rock, with only what it strikes with around the edge. */
+  mode: 'lurk' | 'climb' | 'coil' | 'leap' | 'rest' | 'off';
   t: number;
   hp: number;
   pain: number;
   /** How far its arms have moved. */
   gait: number;
   look: Look;
+  /** 0 on the skin, 1 on top of a rock. */
+  high: number;
+  /** The rock it lurks behind. */
+  den?: number;
   gone?: boolean;
 }
 export const climber = (id: number, x: number, y: number, down: boolean, look: Look = 'reaper'): Climber => ({
@@ -46,6 +51,7 @@ export const climber = (id: number, x: number, y: number, down: boolean, look: L
   pain: 0,
   gait: id,
   look,
+  high: 0,
 });
 /** Turns a towards b by no more than d. */
 const towards = (a: number, b: number, d: number) => {
@@ -106,6 +112,13 @@ export function crawl(f: Climber, all: Climber[], h: Target, level: Level, dt: n
     return;
   }
   const odd = f.id % 2 ? 1 : -1;
+  if (f.mode === 'lurk') {
+    /* It waits for him to come near under it, and strikes from there. If he gets past it, it comes after him. */
+    if (f.t > 0.9 && far < C.near && dy < -14) {
+      go('coil');
+      events.push({ kind: 'enemyWake', x: f.x, y: f.y });
+    } else if (dy > 0 || f.t > CLIMBER.lurks) go('climb');
+  }
   if (f.mode === 'climb') {
     let want: number,
       ready = far < C.near;
@@ -161,7 +174,7 @@ export function crawl(f: Climber, all: Climber[], h: Target, level: Level, dt: n
       go('rest');
       if (f.look !== 'spine') events.push({ kind: 'skid', x: f.x, y: f.y });
     }
-  } else if (f.t > C.rest * (0.5 + 0.5 * L.rest)) go('climb');
+  } else if (f.mode === 'rest' && f.t > C.rest * (0.5 + 0.5 * L.rest)) go('climb');
   f.x = clamp(f.x + f.vx * dt, 10 - HALF, HALF - 10);
   f.y += f.vy * dt;
   if (touches(h, f.x, f.y, CLIMBER.r)) h.blow(f.x, 'Climber');

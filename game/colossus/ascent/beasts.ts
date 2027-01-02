@@ -4,6 +4,7 @@ import { LEVELS, ease, type Level } from '../../combat';
 import { SMALL, hatch, type Foe } from '../../enemies/Brood';
 import { drawFoe, putter } from '../../enemies/draw';
 import type { Limbs } from '../../player/Limbs';
+import { ROUND } from './shape';
 import { FLYER, KINDS, type Climber, type Flyer } from './Vermin';
 const { sin, cos, max, min, hypot, PI } = Math;
 type Put = ReturnType<typeof putter>;
@@ -52,9 +53,13 @@ export function drawClimber(c: Climber, t: number, level: Level, out: Piece[]) {
         x,
         y,
         angle,
-        z,
+        /* over a rock it is nearer to us than the rock is, and behind one it lies close to the skin, which bends away from us */
+        z:
+          z +
+          84 * c.high -
+          (c.den === undefined ? 0 : (1 - c.high) * (20 + ROUND - Math.sqrt(ROUND * ROUND - c.x * c.x))),
         mirror,
-        scale,
+        scale: scale * (1 + 0.1 * c.high),
         flail: 0,
         keen: 1 - off,
         lip: own(STRIKES.has(piece) && z !== 31 ? hot : 0),

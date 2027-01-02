@@ -16,7 +16,7 @@ void main() {
     w2 = texelFetch(uW2, I, 0),
     s = texelFetch(uS0, I, 0),
     s2 = texelFetch(uS2, I, 0);
-  bool body = s.a > 0.5 && !(w.z > 10.0 && w.a > 0.5);
+  bool body = s.a > 0.5 && !(w.z > 10.0 && w.a > 0.5 && !(s.a > 1.5 && s.z > max(88.0, w.z)));
   float kind = w.a > 0.5 ? w2.z * 8.0 : 0.0;
   float told = body
     ? max(smoothstep(1.0, 1.25, s.a), smoothstep(0.35, 0.7, s2.x))

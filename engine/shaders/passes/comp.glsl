@@ -223,6 +223,9 @@ void main() {
   lit = uSmokeC * (0.2 + 0.5 * l2.a) * (0.65 + 0.5 * puff.y) + held(upon(puff, aq) * 3.4 + around(aq) * 0.6);
   #endif
   bool front = w0.z > 10.0 && w0.a > 0.5;
+  // What has climbed on top of it is nearer still.
+  vec4 over = texelFetch(uS0, I, 0);
+  if (over.a > 1.5 && over.z > 88.0 && over.z > w0.z) front = false;
   #ifdef LIVING
   if (!front) c = mix(c, lit, clamp(air.x * uSmoke * 0.8, 0.0, 0.9));
   #else

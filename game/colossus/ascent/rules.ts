@@ -81,6 +81,8 @@ export const CLIMBERS: { from: number; most: number; every: number; who: Look[] 
   { from: 772, most: 2, every: 2.9, who: ['hanged', 'reaper'] },
   { from: 1032, most: 3, every: 2.6, who: ['spine', 'hanged', 'reaper'] },
 ];
+/** How far behind the lower edge of a rock it hides. */
+const LURK = 2;
 /** Seconds between two attacks. */
 export const REST = 0.6;
 export const pieces = (): Piece[] =>
@@ -198,11 +200,41 @@ export class Ascent {
       at = (i: number) => (i - 1 - shift) * APART;
     return sound.filter(i => shift || i < 3).map(i => nail(i, 0, at(i)));
   }
+  /** Whether a climber is on top of this rock. */
+  private carries(p: { x: number; y: number; off: number }, c: Climber) {
+    const up = c.y - p.y;
+    /* its points hang further down than it reaches up */
+    return p.off < 0 && Math.abs(c.x - p.x) < PIECE / 2 + 9 && up > -TALL / 2 - 26 && up < TALL / 2 + 14;
+  }
+  /** It hides behind a rock that is just coming into the picture, where he has to pass, if there is one. */
+  private lurk(c: Climber, h: Target) {
+    const free = this.plates
+      .map((p, i) => ({ p, i, far: Math.abs(p.x - h.x) }))
+      .filter(
+        ({ p, i, far }) =>
+          p.off < 0 &&
+          p.y > h.y + 130 &&
+          p.y < h.y + 235 &&
+          far < 100 &&
+          Math.abs(p.x) < 100 &&
+          !this.climbers.some(o => o.den === i),
+      )
+      .sort((a, b) => a.far - b.far);
+    /* Not always the nearest one. */
+    const q = free[Math.min(free.length - 1, c.id % 3)];
+    if (!q) return;
+    c.mode = 'lurk';
+    c.den = q.i;
+    c.x = q.p.x;
+    c.y = q.p.y - TALL / 2 + LURK;
+  }
   /** They come from above and from below in turn, and keep away while the whole hand is at work. What shakes him off shakes them off too. */
   private vermin(dt: number, h: Target, alive: boolean, events: Event[]) {
     const k = CLIMBERS.reduce((a, c, i) => (h.y > c.from ? i : a), -1),
-      C = CLIMBERS[k];
-    if (k >= 0 && alive && !this.done && h.y < TOP - 120 && this.kind !== 'comb' && this.climbers.length < C.most)
+      C = CLIMBERS[k],
+      /* One that only waits leaves room for another, but there are never more than three. */
+      most = this.climbers.some(c => c.mode === 'lurk') ? Math.min(3, C?.most + 1) : C?.most;
+    if (k >= 0 && alive && !this.done && h.y < TOP - 120 && this.kind !== 'comb' && this.climbers.length < most)
       if ((this.nest -= dt) <= 0) {
         if (this.brood !== k) {
           this.brood = k;
@@ -211,9 +243,15 @@ export class Ascent {
         const n = this.bred++,
           look = C.who[this.turn++ % C.who.length],
           down = look === 'hanged' || n % 3 !== 1 || h.y < 200;
-        this.climbers.push(
-          climber(n, [-70, 84, 20, -104, 60, -24][n % 6], h.y + (down ? CLIMBER.above : CLIMBER.below), down, look),
+        const c = climber(
+          n,
+          [-70, 84, 20, -104, 60, -24][n % 6],
+          h.y + (down ? CLIMBER.above : CLIMBER.below),
+          down,
+          look,
         );
+        if (down && look !== 'hanged') this.lurk(c, h);
+        this.climbers.push(c);
         this.nest = C.every * LEVELS[this.level].rest;
       }
     for (const c of this.climbers) {
@@ -229,7 +267,15 @@ export class Ascent {
           if (p && Math.abs(w.x - c.x) < POUR.r + 6 && c.y > p[0] && c.y < p[1]) thrown(c, events);
         }
       }
+      /* A rock that is shot away takes along whoever hides behind it. */
+      if (c.den !== undefined) {
+        const den = this.plates[c.den];
+        if (den.off >= 0 && (c.mode === 'lurk' || c.mode === 'coil')) thrown(c, events);
+        if (!this.carries(den, c)) c.den = undefined;
+      }
       crawl(c, this.climbers, h, this.level, dt, events);
+      const on = this.plates.some((p, i) => i !== c.den && this.carries(p, c));
+      c.high += clamp((on ? 1 : 0) - c.high, -7 * dt, 7 * dt);
     }
     this.climbers = this.climbers.filter(c => !c.gone);
   }
@@ -344,7 +390,13 @@ export class Ascent {
     for (const q of h.shots)
       if (!q.dead)
         for (const p of this.plates)
-          if (p.off < 0 && Math.abs(q.x - p.x) < PIECE / 2 && Math.abs(q.y - p.y) < TALL / 2) {
+          /* Over a rock with something on it the shots go past the rock, at that. */
+          if (
+            p.off < 0 &&
+            !this.climbers.some(c => c.high > 0.4 && this.carries(p, c)) &&
+            Math.abs(q.x - p.x) < PIECE / 2 &&
+            Math.abs(q.y - p.y) < TALL / 2
+          ) {
             q.dead = true;
             p.hp -= harm(h, q);
             p.hit = 1;
