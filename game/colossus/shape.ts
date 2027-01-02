@@ -1,34 +1,17 @@
 // Measurements that the sculpture, the rules and the drawing share. Stage units; the hero stands 40 tall.
-/** Open wounds in the giant's arm: from, to. You have to jump them. */
+/** Open wounds in the giant's arm: from, to. You have to jump them. A run carries 91, a sprint 123, and a dash in the air adds 64. The first two lie on either side of a strip that holds, and the two of about 100 want a sprint or a dash. */
 export const WOUNDS: [number, number][] = [
-  [665, 885],
+  [665, 739],
+  [811, 885],
   [1010, 1068],
   [1955, 2016],
   [2170, 2234],
-  [2440, 2600],
-  [2850, 3010],
+  [2440, 2548],
+  [2850, 2958],
   [3214, 3280],
 ];
-/** Hoops of rib over the road: where, and how much higher than the lowest. Iron rings hang from some of them. */
-export const HOOPS: [number, number][] = [
-  [230, 0],
-  [797, 45],
-  [1252, 10],
-  [1537, 80],
-  [2097, 0],
-  [2542, 45],
-  [2952, 45],
-  [3450, 0],
-];
-/** This one is snapped off at its top, so that nothing stands in front of the fight on the raised arm. */
-export const BROKEN = 3;
-/** The rings he can hook: along the road, above it. A hoop leans back, so its top is 22 before its foot. */
-export const RINGS: [number, number][] = [
-  [775, 128],
-  [1515, 160],
-  [2520, 132],
-  [2930, 132],
-];
+/** The iron ring over the raised arm (in store, see HOOK in Climb.ts): along the road, above it. It hangs free: the hoops of rib that stood round the arm are gone with the claw. */
+export const HANGS: [number, number] = [1515, 160];
 /** The arm: wrist at 0. The elbow bends between these two. */
 export const ELBOW = 1800,
   BEND = 260,

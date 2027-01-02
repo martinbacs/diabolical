@@ -40,9 +40,9 @@ export function bleed(foes: readonly Foe[], g: Blood, t: number, level: Level = 
     if (f.kind === 'twin') {
       const m = mate(f, foes);
       if (m && f.x < m.x) {
-        const { points: p } = rope(f, m);
+        const { points: p, heat } = rope(f, m);
         for (let i = 0; i < p.length - 1; i++)
-          g.stream(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], TWIN.r * (0.78 + p[i][2] / 220), 0, f.id);
+          g.stream(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], TWIN.r * (0.6 + 0.5 * heat), heat - 1, f.id);
       }
     }
     if (f.kind === 'glutton' && f.mode === 'inhale')

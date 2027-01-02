@@ -35,7 +35,9 @@ import * as Depths from './Depths';
 import * as Beyond from './Beyond';
 import * as Turns from './Turns';
 import * as Cast from './Cast';
-import { HALO_Y, RING, RINGS, THROAT, TILE, TILES, WOUNDS } from './shape';
+import { Ascent, FILES, SOUND, UP as TIPPED } from './ascent/Ascent';
+import { AT as GRASP } from './ascent/Grasp';
+import { HALO_Y, RING, HANGS, THROAT, TILE, TILES, WOUNDS } from './shape';
 import {
   CROWN_SHOT,
   Camera,
@@ -52,6 +54,7 @@ import {
   type Spot,
   type V3,
 } from './space';
+import { mate, rope } from './vermin/Stars';
 import { gullet, winding } from './throat';
 /** What burns in the giant, where it is open to the air. */
 const MOLTEN = [1.6, 0.34, 0.05];
@@ -84,6 +87,7 @@ const spread = (hand: Mesh[]) => {
 export const SKIES: Sky[] = ['storm', 'throat'];
 export type Scene =
   | 'climb'
+  | /** the arm has tipped, and he climbs it: see ascent/ */ 'ascent'
   | 'throw'
   | 'crown'
   | 'swallow'
@@ -95,7 +99,12 @@ export type Scene =
   | /** out of the bursting church */ 'cast';
 /** For starting anywhere: a checkpoint of the climb, an eye phase of the fight, the fall, a phase of the last fight, or its end. */
 export interface From {
+  /** From Up.CHECKPOINTS.length on they are the resting points of the ascent. */
   checkpoint?: number;
+  /** Where the arm tips, or where its hand falls on him at the top of the climb. */
+  arm?: 'tips' | 'ends';
+  /** The stretch in store instead of the climb: it raises its arm under him, and he fights on it. */
+  raised?: boolean;
   crown?: number;
   fall?: boolean;
   heart?: number;
@@ -104,14 +113,12 @@ export interface From {
   /** Thrown out of the first zone. skip: he is nearly down already. */
   cast?: 'whole' | 'skip';
 }
-/** Half a burning vein's jet, drawn: as wide as what it hurts. */
-const WIDE_JET = Down.WIDE.gush;
 const ASP = 16 / 9,
   THROW = 4.2,
   SWALLOW = 5,
   DEEP: Shot = { half: 150, x: 0, y: 0, yaw: 0, pitch: 0, roll: 0 },
   HOLE: Spot = { p: [0, 0, 0], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
-const CLOSE: Shot = { half: 80, x: 26, y: 44, yaw: -0.24, pitch: 0.04, roll: 0 },
+const CLOSE = Cast.CLOSE,
   WALK: Shot = { half: 122, x: 24, y: 70, yaw: -0.08, pitch: 0.06, roll: 0 },
   VAST: Shot = { half: 3300, x: 1500, y: 900, yaw: 0, pitch: 0, roll: 0 },
   SWAT: Shot = { half: 132, x: 0, y: 84, yaw: -0.1, pitch: 0.08, roll: 0 },
@@ -126,11 +133,17 @@ export class Colossus implements World {
   pointer: [number, number] | null = null;
   onHit: (x: number, y: number, /** 1 and 2: his own shots. 3: its blood. */ cold?: 1 | 2 | 3 | 4) => void = () => {};
   readonly places = [...Object.keys(BROOD), 'hide'];
-  readonly meshes = Giant.FILES;
+  readonly meshes = FILES;
   readonly skies = SKIES;
   hero = new Hero();
   /** His weapons, nukes, and what enemies leave behind. */
-  readonly kit: Arsenal;
+  kit: Arsenal;
+  /** While he climbs the tipped arm, this plays. It has a hero and a kit of its own, which are then the ones here too. */
+  ascent: Ascent | null = null;
+  private own: { hero: Hero; kit: Arsenal };
+  /** What the road cost him, before the climb. */
+  private before = { seconds: 0, deaths: 0 };
+  private raised: boolean;
   private field: Field;
   scene: Scene = 'climb';
   health: number;
@@ -184,6 +197,8 @@ export class Colossus implements World {
       me = this;
     h.bounds = [-1e9, 1e9];
     this.kit = new Arsenal(h, from.seed);
+    this.own = { hero: h, kit: this.kit };
+    this.raised = !!from.raised;
     this.field = {
       hero: h,
       events: this.events,
@@ -226,12 +241,13 @@ export class Colossus implements World {
         return me.cheats.power;
       },
     };
-    this.climb = new Up.Climb(level);
+    this.climb = new Up.Climb(level, 0, this.raised);
     if (from.cast) this.hurl(from.cast === 'skip' ? Cast.SKIPPED : 0);
     else if (from.blast) this.burst();
     else if (from.heart !== undefined) this.open(from.heart);
     else if (from.fall) this.plunge();
     else if (from.crown !== undefined) this.enter(from.crown);
+    else if (from.arm) this.tips(from.arm === 'ends' ? { end: true } : undefined);
     else this.restart(from.checkpoint ?? 0);
   }
   get max() {
@@ -254,6 +270,7 @@ export class Colossus implements World {
   }
   /** Which track belongs here. */
   get song(): 'zone' | 'boss' | null {
+    if (this.ascent) return this.ascent.song;
     return this.scene === 'crown' ||
       this.scene === 'fall' ||
       this.scene === 'land' ||
@@ -288,6 +305,7 @@ export class Colossus implements World {
   }
   aim(p: [number, number]): [number, number] {
     const h = this.hero;
+    if (this.ascent) return this.ascent.aim(p);
     if (this.scene === 'fall') {
       const k = DEEP.half / 108;
       return [p[0] * k - h.x, (p[1] - 108) * k - h.y];
@@ -307,6 +325,7 @@ export class Colossus implements World {
   }
   /** Where a point of the road is on the stage. */
   place(x: number, y: number): [number, number] {
+    if (this.ascent) return this.ascent.place(x, y);
     const p = this.scene === 'fall' ? this.camera.see([x, y, 0]) : this.show(x, y);
     return [p.x, p.y];
   }
@@ -415,7 +434,7 @@ export class Colossus implements World {
     h.falling = null;
     h.gust = 0;
     h.sight = scene === 'crown' ? 460 : scene === 'chest' ? 360 : 300;
-    h.hooks = scene === 'climb' ? HOOKS : null;
+    h.hooks = scene === 'climb' && this.rings.length ? this.rings : null;
     h.carry = null;
     this.keeper.clear();
     this.yard = {
@@ -427,15 +446,85 @@ export class Colossus implements World {
       next: () => this.born++,
     };
   }
-  private restart(checkpoint: number) {
+  /** The ring over the raised arm, for the hook claw: both are in store. */
+  private get rings() {
+    return this.raised && this.climb.claw ? HOOKS : [];
+  }
+  /** The arm tips, and he climbs. Without a place to begin he comes from the road: then the picture goes on from what it showed, and he keeps what he carries. */
+  private tips(at?: { rest?: number; end?: boolean }) {
+    if (!at && this.hero.x < Up.TOP) {
+      this.restart(Up.CHECKPOINTS.length - 1);
+      this.hero.x = this.camS = Up.TOP;
+    }
     const h = this.hero,
-      x = Up.CHECKPOINTS[checkpoint];
+      a = new Ascent(this.level, {
+        ...at,
+        film: !at,
+        seed: Math.round(this.time * 60) + 1,
+        road: at ? undefined : { x: h.x, cam: this.camS, shot: this.shot, dir: h.dir },
+      });
+    a.time = this.time;
+    a.kit.load(this.kit.save());
+    a.hero.stamina = h.stamina;
+    this.fresh('ascent');
+    this.ascent = a;
+    this.before = { seconds: this.seconds, deaths: this.deaths };
+    this.hero = a.hero;
+    this.kit = a.kit;
+    this.health = a.health;
+    this.checkpoint = Up.CHECKPOINTS.length + a.checkpoint;
+  }
+  /** Everything about the climb is its own. Here it is only passed on, until its hand has thrown him onto the halo. */
+  private ascend(dt: number, keys: Keys, half: number) {
+    const a = this.ascent!;
+    a.cheats = this.cheats;
+    a.still = this.still;
+    a.onHit = this.onHit;
+    a.pointer = this.pointer;
+    a.health = this.health;
+    a.step(dt, keys, half);
+    this.seconds = this.before.seconds + a.seconds;
+    this.deaths = this.before.deaths + a.deaths;
+    this.time = a.time;
+    this.since = a.since;
+    this.health = a.health;
+    this.checkpoint = Up.CHECKPOINTS.length + a.checkpoint;
+    for (const e of a.heard) this.heard.push({ ...e, kind: SOUND[e.kind] ?? e.kind });
+    a.heard.length = 0;
+    if (a.ending && a.since >= GRASP.land) {
+      const { hero, kit } = this.own;
+      kit.load(a.kit.save());
+      hero.stamina = a.hero.stamina;
+      hero.winded = a.hero.winded;
+      hero.dir = a.hero.dir;
+      hero.state = 'free';
+      this.ascent = null;
+      this.hero = hero;
+      this.kit = kit;
+      hero.rise(0, 0);
+      hero.grounded = true;
+      this.camS = 0;
+      this.shot = RING_SHOT;
+      this.jolt = 7;
+      this.dark = 0;
+      this.climb.pose = TIPPED;
+      this.enter(0, true);
+    }
+  }
+  private restart(checkpoint: number) {
+    if (!this.raised && checkpoint >= Up.CHECKPOINTS.length) {
+      this.tips({ rest: checkpoint - Up.CHECKPOINTS.length });
+      return;
+    }
+    const h = this.hero,
+      x = (this.raised ? Up.RAISED : Up.CHECKPOINTS)[checkpoint];
     this.checkpoint = checkpoint;
     this.fresh('climb');
     this.fight = null;
-    const half = checkpoint === 2 && this.climb.wave >= Up.HALF ? Up.HALF : 0;
-    this.climb = new Up.Climb(this.level, checkpoint);
-    this.climb.since = half;
+    // Whoever has seen the arm rise finds it risen, and the hand does not wipe over him a second time.
+    const past = this.raised && checkpoint === 2 ? this.climb : null;
+    this.climb = new Up.Climb(this.level, checkpoint, this.raised);
+    if (past) this.climb.again(past);
     h.floor = a => Up.floorAt(a);
     h.rise(x, 0);
     h.grounded = true;
@@ -713,6 +802,10 @@ export class Colossus implements World {
   /** A narrow window must not hide what fights him. */
   private fit = 1;
   step(dt: number, keys: Keys, half: number) {
+    if (this.ascent) {
+      this.ascend(dt, keys, half);
+      return;
+    }
     this.fit = fit(half);
     this.omen.step(dt);
     this.hero.whole = !!this.omen.kind;
@@ -743,8 +836,10 @@ export class Colossus implements World {
     this.jolt *= 1 - 6 * dt;
     if (this.scene === 'climb') this.keeper.step(this.yard.foes, dt, this.hurt);
     this.dark = Math.max(0, this.dark - dt * 1.4);
-    if (e === 'climb') this.rise(dt);
-    else if (e === 'crown') this.ring(dt);
+    if (e === 'climb') {
+      this.rise(dt);
+      if (this.ascent) return;
+    } else if (e === 'crown') this.ring(dt);
     else if (e === 'throw') {
       h.x = 0;
       h.y = -24 * (1 - ease((this.since - THROW + 0.5) / 0.5));
@@ -846,8 +941,17 @@ export class Colossus implements World {
       part = c.part;
     c.step(dt, this.target, this.yard, !this.dying);
     this.pit(x => c.out(x));
-    if (c.part !== part && !this.dying) {
-      const i = c.part === 'swat' ? 1 : c.part === 'turning' ? 2 : c.part === 'scraping' ? 3 : 0;
+    if ((c.part !== part || c.part === 'scraping') && !this.dying) {
+      const i =
+        c.part === 'swat'
+          ? 1
+          : c.part === 'turning'
+            ? 2
+            : c.part === 'scraping'
+              ? this.raised || h.x > Up.CHECKPOINTS[3]
+                ? 3
+                : 2
+              : 0;
       if (i > this.checkpoint) {
         this.checkpoint = i;
         this.health = this.max;
@@ -856,7 +960,8 @@ export class Colossus implements World {
     }
     if (c.rake !== null) this.jolt = Math.max(this.jolt, 1.1);
     if (c.locked && c.turn > 0 && c.turn < Up.ARENA.turn) this.jolt = Math.max(this.jolt, 0.8);
-    if (c.done && this.scene === 'climb') {
+    if (c.done && !this.raised) this.tips();
+    else if (c.done && this.scene === 'climb') {
       this.from = onArm(h.x, c.pose);
       this.fresh('throw');
       this.checkpoint = 4;
@@ -1127,6 +1232,7 @@ export class Colossus implements World {
     }
     if (k === 'hit' || k === 'bone' || k === 'spark' || k === 'weepLand' || k === 'clotHit') puff(e.x, e.y + 2);
     if (k === 'vesselSpit') puff(e.x, 6);
+    if (k === 'ropeSlap') puff(e.x, e.y);
     if (k === 'vesselCut') for (let i = 0; i < 4; i++) puff(e.x, e.y - i * 14);
     if (k === 'clotPop' || k === 'clotBurst') {
       puff(e.x, e.y);
@@ -1215,7 +1321,8 @@ export class Colossus implements World {
     if (p.k > 0.3) this.onHit(p.x, p.y, 3);
   }
 
-  frame(look: Look, _half: number): Frame {
+  frame(look: Look, half: number): Frame {
+    if (this.ascent) return this.ascent.frame(look, half);
     this.blaze.length = 0;
     const T = THEMES.giant,
       C = colours('giant'),
@@ -1587,6 +1694,17 @@ export class Colossus implements World {
       meshes.push(...this.keeper.draw(x => this.at(x), [h.x, h.y], t, this.level));
       bleed(this.yard.foes, G, t, this.level);
       this.keeper.burst(G);
+      // The rope's light runs over the ground before the rope is there.
+      for (const f of this.yard.foes) {
+        const m = f.kind === 'twin' && mate(f, this.yard.foes);
+        if (!m || f.x > m.x || f.mode !== 'walk') continue;
+        const { falls } = rope(f, m);
+        for (const x of [-0.5, 0, 0.5]) {
+          const q = this.show((f.x + m.x) / 2 + (x * (m.x - f.x)) / 2, 3);
+          if (falls > 0.05 && Math.abs(q.x) < 240)
+            l.push({ at: [q.x, q.y, 22], range: (30 + 40 * falls) * q.k, color: fire, k: 6 * falls * falls, air: 0 });
+        }
+      }
       for (const f of [...this.yard.foes].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))) {
         const o = heart(f);
         if (!o || l.length > 6) continue;
@@ -1604,7 +1722,7 @@ export class Colossus implements World {
       }
     }
     if (!wide)
-      for (const q of HOOKS)
+      for (const q of this.rings)
         if (Math.abs(q.x - this.camS) < reach)
           drawRing(
             F,
@@ -1621,7 +1739,7 @@ export class Colossus implements World {
     if (s) {
       const up = Up.reach(s.t, s.warn),
         low = clamp(1 - up / 420, 0, 1);
-      const hand = spread(Giant.slap(this.at(s.x), up + 78 * K, 44 * K, 0.9, false, false, K)),
+      const hand = spread(Giant.slap(this.at(s.x), up + 78 * K, Up.BACK, 0.9, false, false, K)),
         here = ease(s.t / 0.45) * (1 - ease((s.t - s.warn - Up.SWAT.down) / 0.5));
       meshes.push(...hand);
       this.clear.threat(here, hand[0]);
@@ -1663,11 +1781,7 @@ export class Colossus implements World {
         w.landed
       ) {
         if (moving) this.scratch(w.x + 10 + Up.WIPE.wide * Math.random());
-        G.scar(
-          w.x + Up.WIPE.wide - 10,
-          Math.min(w.x + Up.WIPE.wide + 230, RINGS[1][0] + Up.WIPE.ahead + Up.WIPE.wide),
-          1,
-        );
+        G.scar(w.x + Up.WIPE.wide - 10, Math.min(w.x + Up.WIPE.wide + 230, HANGS[0] + Up.WIPE.ahead + Up.WIPE.wide), 1);
       }
       const q = this.show(w.x, 50);
       if (q.k > 0.1)
@@ -1686,7 +1800,7 @@ export class Colossus implements World {
           Giant.slap(
             this.at(c.off.x - Up.RAKE.reach),
             66 * K + 620 * ease(c.off.t / Up.RAKE.off),
-            44 * K,
+            Up.BACK,
             0.9,
             false,
             false,
@@ -1701,7 +1815,7 @@ export class Colossus implements World {
           Giant.slap(
             this.at(x),
             66 * K + 7 * Math.sin(n * 0.11),
-            44 * K,
+            Up.BACK,
             0.9 + 0.05 * Math.sin(n * 0.05),
             false,
             false,
@@ -1933,6 +2047,20 @@ export class Colossus implements World {
       { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: 0.0001 },
       { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: 0.05 },
     );
+    // The furnace far down throws its light back up over whatever he comes to next: that is how the next thing stands out from the walls.
+    const g = f.gates.find(g => g.at > far + 30);
+    if (g && g.at - far < 2400) {
+      const z = g.at - far,
+        [u, v] = Down.middle(g),
+        o = at(u, v, z);
+      l.push({
+        at: [o.x, o.y, -170 * Math.log(1 + z / 170) + 30 + 50 * o.k],
+        range: 50 + 380 * o.k,
+        color: lin('#ffa070'),
+        k: 3.6 * ease((2400 - z) / 900),
+        air: 0.0001,
+      });
+    }
     // The nearest thing that must be shot open burns: the light shows where.
     const q = Down.shut(f);
     if (q?.kind === 'caul' || q?.kind === 'clots') {
@@ -1945,36 +2073,6 @@ export class Colossus implements World {
         k: 3 * flick,
         air: 0.3,
       });
-    }
-    // What burns: jets across the way. Not where a bend of the throat hides it.
-    const E = DEEP.half / TAN,
-      seen = (x: number, y: number, z: number) => {
-        const [a, b] = winding(far, z);
-        for (let d = 160; d < z - 60; d += 160) {
-          const k = (E + d) / (E + z),
-            [p, q] = winding(far, d);
-          if (Math.hypot((x + a) * k - p, (y + b) * k - q) > THROAT + 20) return false;
-        }
-        return true;
-      };
-    for (const [i, g] of f.gates.entries()) {
-      const z = g.at - far;
-      if (z < 0 || z > 3000) continue;
-      const c = Math.cos(g.angle),
-        s = Math.sin(g.angle);
-      if (g.kind === 'gush' && seen(0, 0, z)) {
-        const o = at(0, 0, z),
-          p = at(c * 172, s * 172, z),
-          q = at(-c * 172, -s * 172, z);
-        this.gore.stream(p.x, p.y, q.x, q.y, (WIDE_JET + 1.5 * Math.sin(this.time * 17)) * o.k, 0.5, i);
-        l.push({
-          at: [o.x, o.y, Math.max(-150, 50 - z * 0.1)],
-          range: 60 + 150 * o.k,
-          color: fire,
-          k: 2.4 * flick,
-          air: 0.12,
-        });
-      }
     }
     for (const d of f.darts) {
       const [x, y] = Down.where(f, d),
@@ -1996,7 +2094,7 @@ export class Colossus implements World {
 /** Its sound cracks at once and lands a moment later. */
 const BLAST_LEAD = Beyond.BURST - 0.12;
 /** The iron rings on the climb, for his claw. */
-const HOOKS = RINGS.map(([x, y], id) => ({ id, x, y }));
+const HOOKS = [{ id: 1, x: HANGS[0], y: HANGS[1] }];
 const NAMES: Record<string, string> = {
   slam: 'handSlap',
   lie: 'handSlap',

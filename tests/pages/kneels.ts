@@ -1,4 +1,4 @@
-// The second zone without its page: ?from=climb&checkpoint=1, ?from=crown&phase=2, ?from=fall. go(seconds, keys) plays on by hand, or go(seconds, 'bot'). Nothing moves by itself.
+// The second zone without its page: ?from=climb&checkpoint=1, ?from=crown&phase=2, ?from=fall, ?from=tips or ?from=ends for where the arm tips and the end of the climb, &raised=1 for the stretch in store. go(seconds, keys) plays on by hand, or go(seconds, 'bot'). Nothing moves by itself.
 import { Renderer } from '../../engine/renderer/Renderer';
 import { DEFAULTS } from '../../engine/renderer/settings';
 import { CARVINGS, FILES } from '../../game/carvings';
@@ -34,7 +34,9 @@ start(
         ? { fall: true }
         : q.get('from') === 'crown'
           ? { crown: +(q.get('phase') ?? 0) }
-          : { checkpoint: +(q.get('checkpoint') ?? 0) },
+          : /^(tips|ends)$/.test(q.get('from') ?? '')
+            ? { arm: q.get('from') as 'tips' }
+            : { checkpoint: +(q.get('checkpoint') ?? 0), raised: q.has('raised') },
 );
 r.resize(+(q.get('w') ?? 1280), +(q.get('h') ?? 720), 1);
 while (r.prepare(w!.places, w!.meshes) < 1) await new Promise(f => setTimeout(f, 5));
