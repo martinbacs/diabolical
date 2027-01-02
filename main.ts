@@ -640,9 +640,10 @@ const front = new Front({
     lair = !!p.lair;
     raised = !!p.raised;
   },
-  // From here on sound is allowed. There is no music yet, so that the real song comes as a shock.
+  // From here on sound is allowed. The start screen has a slow, quiet song of its own, so that the real one comes as a shock.
   wake: () => {
     void audio.unlock();
+    audio.music('menu', 1.5);
     void audio.prepare('zone');
     for (const n of ['ledge', 'frame', ...CARVED[0]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
   },
@@ -684,6 +685,8 @@ gate(
     front,
     before: async () => {
       void audio.unlock();
+      // The menu falls silent at once, and it stays silent until the game is there.
+      audio.music(null, 0.45);
       song = null;
       strike = true;
       for (const n of ['ledge', 'frame', ...CARVED[zone]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});

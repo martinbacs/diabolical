@@ -62,10 +62,12 @@ describe('audio files', () => {
       'bass.mp3',
       'drums.mp3',
       'tune.mp3',
+      'menu.mp3',
       'ambience.mp3',
       ...readdirSync('assets/audio/sfx').map(x => `sfx/${x}`),
     ])
       n += readFileSync(`assets/audio/${f}`).length;
-    expect(n).toBeLessThan(13.5e6);
+    // 13.5 until the start screen got a song of its own.
+    expect(n).toBeLessThan(14.6e6);
   });
 });
