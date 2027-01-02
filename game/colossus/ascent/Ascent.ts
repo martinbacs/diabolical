@@ -1076,7 +1076,6 @@ export class Ascent implements World {
       const g = this.scene === 'climb' ? hand(f, t, beside) : null;
       if (g) {
         if (g.threat) this.clear.threat(g.threat, ...g.f);
-        if (g.joint) g.f[0].quick = { at: [[...g.joint, 19]], cold: 0.35, cord: 7, red: 0.85 };
         meshes.push(...g.f);
       }
       for (const o of f.spoils) if (near(o.y)) meshes.push(...remains(o.y, beside));
