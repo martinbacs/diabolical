@@ -6,7 +6,7 @@ The second zone. You climb a living giant, 130 times as tall as the hero, and it
 
 | Part | What happens | The camera |
 | --- | --- | --- |
-| 0. Cast out | The church of the first zone is crushed round him (`game/bosses/Fist.ts`) and he is blown out through its roof, between claws that close behind him, and lands on the ridge. The giant itself is never shown. About five seconds, a jump skips it, and it stays away with reduced motion. | Follows him all the way, once round, and hangs back until he is a spark before the black sun. |
+| 0. Cast out | The church of the first zone is crushed round him (`game/bosses/Fist.ts`) and he is blown out through its roof, between claws that close behind him, and lands on the ridge. The giant itself is never shown. About five seconds, holding jump skips it, and it stays away with reduced motion. | Follows him all the way, once round, and hangs back until he is a spark before the black sun. |
 | 1. The Offering | What is left of the church burns behind him, and he runs along a bony ridge. Husks. | Close and dark. Then it pulls back, and back: the church stands in the palm of a giant, the ridge is its arm. Its three eyes open. |
 | 2. The Swat | It slaps at him like at a fly. Four fingers as thick as towers land across the road: stand between them, or run. | Widens for each slap. |
 | 3. The Turning | Locked fight on the forearm while the arm is raised. | He stays level and the world rolls ninety degrees behind him. |
@@ -127,7 +127,7 @@ Rules in Fall.ts and Heart.ts; drawing in throat.ts, Depths.ts and Beyond.ts. Co
   - So that it doesn't drag: one that has grown back is weaker (`scar`).
   - When it squeezes (`pump`, a lump running down) the mouths of those it drinks through spit `VESSELS.run` beats later, every second time between the drops of the last.
 - The dead it screams out (`SOULS`) come as a wall too close to slip through everywhere; he shoots himself a hole. The next wall flies through the gaps of the last.
-- **9, it bursts.** Seconds, no rules: `Beyond.blast`, `blaze`, `flung`, `look`. A new press of jump skips it after a second. The black sun is a shut eye (engine/shaders/passes/gaze.glsl, `scene.look`). It opens, tightens when it sees him, and he falls in through the pupil. Zone three uses the same eye. The pupil is dark, then one dot of light, white and silence (`last`, `WHITE`), and the zone is over. The next zone starts on that white.
+- **9, it bursts.** Seconds, no rules: `Beyond.blast`, `blaze`, `flung`, `look`. Holding jump skips it (`game/skip.ts`). The black sun is a shut eye (engine/shaders/passes/gaze.glsl, `scene.look`). It opens, tightens when it sees him, and he falls in through the pupil. Zone three uses the same eye. The pupil is dark, then one dot of light, white and silence (`last`, `WHITE`), and the zone is over. The next zone starts on that white.
 - `fade` in a frame goes from -1 (white, over everything) through 0 to 1 (black).
 
 ## Third pass: the giant's blood

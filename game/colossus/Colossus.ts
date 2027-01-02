@@ -1,4 +1,5 @@
 // The second zone, The One Who Kneels: joins the climb, the throw, the fight round its head and the fall, and moves the camera. Rules are in Climb, CrownFight and Fall.
+import { Skip } from '../skip';
 import type { Blaze } from '../../engine/renderer/Blazes';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
 import type { Mesh } from '../../engine/renderer/Deep';
@@ -179,7 +180,7 @@ export class Colossus implements World {
   private was = { ground: true, stride: 0, dash: false, winded: false };
   private keeper = new Keeper();
   private straight = new Depths.Straight();
-  private held = true;
+  private skip = new Skip();
   private thrown = 0;
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
@@ -526,7 +527,7 @@ export class Colossus implements World {
     h.x = h.y = 0;
     h.flung = true;
     h.grounded = false;
-    this.held = true;
+    this.skip = new Skip();
     this.dark = 0;
     this.look();
   }
@@ -538,7 +539,7 @@ export class Colossus implements World {
     h.x = h.y = 0;
     h.flung = true;
     h.grounded = false;
-    this.held = true;
+    this.skip = new Skip();
     this.dark = 0;
     this.look();
   }
@@ -961,20 +962,19 @@ export class Colossus implements World {
     const c = this.camera;
     this.tall = 0;
     this.left = [[...c.eye], add(c.eye, c.back, -c.far)];
-    this.held = true;
+    this.skip = new Skip();
     this.hero.shots = [];
   }
-  /** It stands up. He can do nothing but watch, or press jump to have it over. Returns what he may still do. */
+  /** It stands up. He can do nothing but watch, or hold jump to have it over. Returns what he may still do. */
   private stand(dt: number, keys: Keys): Keys {
     this.tall! += dt;
     /* the last form is named once it is beside him */ if (!this.rising)
       this.events.push({ kind: 'phase', x: 2, y: 0 });
-    if (keys.jump && !this.held && this.tall! > 0.5 && this.tall! < Stands.SKIPPED) {
+    if (this.skip.step(dt, keys) && this.tall! < Stands.SKIPPED) {
       this.tall = Stands.SKIPPED;
       this.dark = 1;
       this.say('standLook', this.hero.x);
     }
-    this.held = !!keys.jump;
     this.hero.shots = [];
     return {};
   }
@@ -985,11 +985,8 @@ export class Colossus implements World {
     if (this.dying) return;
     this.straight.step(h.shots, h.x, dt);
     const was = f.change;
-    /* A new press of jump, and it has drunk. */ if (was === null) this.held = true;
-    else if (was < 0) {
-      if (keys.jump && !this.held && was > 0.5 - Heart.GULP) Heart.full(f);
-      this.held = !!keys.jump;
-    }
+    /* Jump held down, and it has drunk. */ if (was === null) this.skip = new Skip();
+    else if (was < 0 && this.skip.step(dt, keys)) Heart.full(f);
     Heart.step(f, this.target, dt);
     this.events.push(...f.events.map(e => (e.kind === 'heartBreak' ? { ...e, kind: f.phase ? 'throb' : 'drink' } : e)));
     for (const e of f.events) {
@@ -1039,7 +1036,7 @@ export class Colossus implements World {
       this.burst();
     }
   }
-  /** It cracks, bursts, and all of it falls into the black sun, he last, through its pupil: dark, one dot of light, white, silence. A new press of jump goes to the white at once. */
+  /** It cracks, bursts, and all of it falls into the black sun, he last, through its pupil: dark, one dot of light, white, silence. Holding jump goes to the white at once. */
   private tear(dt: number, keys: Keys) {
     const t = this.since,
       h = this.hero,
@@ -1055,9 +1052,7 @@ export class Colossus implements World {
     if (now(Beyond.BURST)) this.jolt = 26;
     if (now(Beyond.HOLD)) this.say('sunPull', 0);
     if (t > Beyond.HOLD) this.jolt = Math.max(this.jolt, 1.6 * ease((t - Beyond.HOLD) / 2.5));
-    const skip = !!keys.jump && !this.held && t > 1;
-    this.held = !!keys.jump;
-    if (skip && t < Beyond.WHITE) this.since = Beyond.WHITE;
+    if (this.skip.step(dt, keys) && t < Beyond.WHITE) this.since = Beyond.WHITE;
     if (now(Beyond.END + 0.05)) this.say('sunOut', 0);
     if (this.since >= Beyond.WHITE + 0.3) {
       this.scene = 'won';
@@ -1065,7 +1060,7 @@ export class Colossus implements World {
       h.flung = false;
     }
   }
-  /** He flies, and lands where the climb begins. A new press of jump takes him down at once. */
+  /** He flies, and lands where the climb begins. Holding jump takes him down at once. */
   private tumble(dt: number, keys: Keys) {
     const t = this.since,
       h = this.hero;
@@ -1077,8 +1072,7 @@ export class Colossus implements World {
         this.say(kind, 0);
         this.jolt = Math.max(this.jolt, jolt);
       }
-    if (keys.jump && !this.held && t > 0.5 && t < Cast.SKIPPED) this.since = Cast.SKIPPED;
-    this.held = !!keys.jump;
+    if (this.skip.step(dt, keys) && t < Cast.SKIPPED) this.since = Cast.SKIPPED;
     if (this.since >= Cast.LAND) {
       this.restart(0);
       this.dark = 0;

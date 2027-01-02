@@ -316,7 +316,7 @@ it('the fire that comes back can end a phase, and nothing of it is left in the n
   expect(f.change).not.toBe(null);
   expect(f.backs.length).toBe(0);
 });
-it('before the first change it drinks the room: nothing can hurt him, a new press of jump ends it, and he is thrown as before', () => {
+it('before the first change it drinks the room: nothing can hurt him, holding jump ends it, and he is thrown as before', () => {
   const play = (skip: boolean) => {
     const w = new Colossus('normal', { heart: 0 }),
       f = w.heart!;
@@ -342,5 +342,5 @@ it('before the first change it drinks the room: nothing can hurt him, a new pres
   const whole = play(false),
     short = play(true);
   expect(whole).toBeGreaterThan(GULP);
-  expect(whole - short).toBeGreaterThan(2);
+  expect(whole - short).toBeGreaterThan(1.3);
 });

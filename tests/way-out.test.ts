@@ -127,7 +127,12 @@ it('lands where the climb begins, unhurt and free, and never shows the giant on 
   expect(w.hero.x).toBeGreaterThan(START + 20);
   const q = new Colossus('normal', { cast: 'whole' });
   go(q, 0.7);
-  go(q, 1, { jump: true });
+  for (let n = 0; n < 8; n++) {
+    go(q, 0.2, { jump: true });
+    go(q, 0.1);
+  }
+  expect(q.scene, 'pressing jump skips nothing').toBe('cast');
+  go(q, 2, { jump: true });
   expect(q.scene).toBe('climb');
 });
 it('every sound of both halves exists', () => {
