@@ -7,7 +7,8 @@ const { sin, cos, atan2, abs, floor, PI, hypot, min, max } = Math;
 const DARK = 1,
   BONE = 3,
   TEAL = 5,
-  LIGHT = 6;
+  LIGHT = 6,
+  RED = 8;
 /** Everything but the flames, which drawFlames draws. */
 export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
   const L = hypot(s.vx, s.vy) || 1,
@@ -23,29 +24,33 @@ export function drawShot(r: Limbs, s: Shot, ox: number, G: number) {
     r.part([X + x * 1.5, Y + y * 1.5, 52], 1.35, [X - x * 4.5, Y - y * 4.5, 51], 0.5, LIGHT, 0, 1);
   } else if (id === 'missile') rocket(r, X, Y, x, y, 0.62, s.t);
   else if (s.tail) {
-    // Short puffs of exhaust stay behind on the way it came, so that its turns can be seen. They stand still and never join up: a line that wags makes it an animal.
-    for (let i = 2; i < s.tail.length - 1; i += 2) {
-      const [ax, ay] = s.tail[i],
-        [bx, by] = s.tail[i + 1],
-        u = i / 9;
-      r.part([ox + ax, G + ay, 48], 1 - u * 0.6, [ox + bx, G + by, 48], 0.8 - u * 0.6, LIGHT, 0, 0.75 - 0.7 * u);
-    }
-    rocket(r, X, Y, x, y, 0.5, s.t);
+    // Nothing stays behind it: even a puff makes the small thing look long.
+    rocket(r, X, Y, x, y, 0.56, s.t, true);
   }
 }
-/** A rocket: pointed nose, straight body with a band of his light, fins and a hard flame. k: size. The seeker's is the small one. */
-function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number, t: number) {
-  const f = 0.7 + 0.3 * sin(t * 70),
+/** A rocket: pointed nose, straight body with a band of his light, fins and a hard flame. k: size. seeks: the small one that finds its own way, shorter and red. Its flame is his cold light all the same: nothing that hurts him has any. */
+function rocket(r: Limbs, X: number, Y: number, x: number, y: number, k: number, t: number, seeks = false) {
+  const f = 0.8 + 0.2 * sin(t * 26),
     at = (a: number, b: number, z = 52): V => [X + (x * a - y * b) * k, Y + (y * a + x * b) * k, z],
-    w = 2.3 * k;
-  r.part(at(-7, 0), w, at(4, 0), w, DARK);
-  r.part(at(4, 0), w, at(11, 0), 0.3, BONE);
-  r.part(at(1.6, 0, 55), 1.5 * k, at(2.6, 0, 55), 1.5 * k, LIGHT, 0, 1);
+    w = (seeks ? 2.5 : 2.3) * k,
+    tail = seeks ? 3 : 0, // how much shorter it is behind
+    fin = seeks ? RED : TEAL;
+  r.part(at(-7 + tail, 0), w, at(4, 0), w, seeks ? RED : DARK);
+  r.part(at(4, 0), w, at(seeks ? 9 : 11, 0), 0.3, BONE);
+  if (!seeks) r.part(at(1.6, 0, 55), 1.5 * k, at(2.6, 0, 55), 1.5 * k, LIGHT, 0, 1);
   for (const d of [-1, 1]) {
-    r.part(at(-3.5, d * 1.6), 1.1 * k, at(-9.5, d * 6), 0.5, TEAL);
-    r.part(at(-9.5, d * 6), 0.5, at(-8, d * 1.4), 0.9 * k, TEAL);
+    r.part(at(-3.5 + tail, d * 1.6), 1.1 * k, at(-9.5 + tail, d * 6), 0.5, fin);
+    r.part(at(-9.5 + tail, d * 6), 0.5, at(-8 + tail, d * 1.4), 0.9 * k, fin);
   }
-  r.part(at(-8.5, 0, 51), 1.9 * k, at(-13 - 7 * f, 0, 50), 0.3, LIGHT, 0, 1);
+  r.part(
+    at(seeks ? -6.5 : -8.5, 0, 51),
+    (seeks ? 1.5 : 1.9) * k,
+    at((seeks ? -11 : -13) - (seeks ? 5 : 7) * f, 0, 50),
+    0.3,
+    LIGHT,
+    0,
+    1,
+  );
 }
 /** His flames: one blast of many, small at the gun and tall where it ends. Each shoots forward at first and then burns upward. When he swings the aim fast, a flame between two that flew apart keeps the blast whole. Call it first, so that enemy fire is drawn over it. */
 export function drawFlames(m: Marks, shots: Shot[], ox: number, G: number) {
@@ -151,7 +156,7 @@ export function drawLoaded(r: Limbs, w: Weapon, m: V, x: number, y: number, t: n
     }
   else if (w.id === 'seeker')
     for (const d of [-1, 1]) {
-      r.part(at(-4, d * 1.9), 1.5, at(1.5, d * 1.9), 1.6, DARK);
+      r.part(at(-4, d * 1.9), 1.5, at(1.5, d * 1.9), 1.6, RED);
       r.part(at(1.5, d * 1.9), 1.4, at(5.5, d * 1.9), 0.3, BONE);
       r.part(at(-1.5, d * 1.9, 61), 0.7, at(-0.5, d * 1.9, 61), 0.7, LIGHT, 0, 0.9);
     }
@@ -201,9 +206,9 @@ export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: 
       [2, -2.5],
     ]) {
       const q = (u: number, v: number, z = 42) => p(a + u * 0.9 - v * 0.42, b + u * 0.42 + v * 0.9, z);
-      r.part(q(-6, 0), 1.7, q(3, 0), 1.9, DARK);
+      r.part(q(-6, 0), 1.7, q(3, 0), 1.9, RED);
       r.part(q(3, 0), 1.7, q(8.5, 0), 0.3, BONE);
-      for (const d of [-1, 1]) r.part(q(-3.5, d), 1, q(-8.5, d * 4.4), 0.5, TEAL);
+      for (const d of [-1, 1]) r.part(q(-3.5, d), 1, q(-8.5, d * 4.4), 0.5, RED);
       r.part(q(0.4, 0, 46), 1.1, q(1.2, 0, 46), 1.1, LIGHT, 0, 1);
     }
   else {
