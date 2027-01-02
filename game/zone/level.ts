@@ -261,6 +261,8 @@ export const FLOCK = {
   speed: 160,
   late: [0, 0.55],
   again: 0.5,
+  /* The first time he lands on the high slab one comes from behind, so that going back is no way out of the fire ahead. It flies just over the low slab and climbs over the high one: on both he can lie down under it, jump it or turn and shoot it. */
+  back: { behind: 225, speed: 190, low: 69, climb: 4222 },
 };
 /** The pit that is open all the way down to the furnace, with slabs over it. Whoever runs when it has just burned gets across in one go; whoever is late waits on the high slab. Its fire comes up over the road, every so many seconds. swell: it glows and climbs first. */
 export const FURNACE = { a: 4140, b: 4470, high: 58, every: 3.6, swell: 1.1, burn: 1 };

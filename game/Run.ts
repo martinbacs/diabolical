@@ -20,7 +20,19 @@ import { Clear, missed } from './clear';
 import { FAIR, type Cheats } from './admin/cheats';
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level';
-import { BEARER, SPITTER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
+import {
+  BEARER,
+  SPITTER,
+  flier,
+  hatch,
+  chaser,
+  heart,
+  live,
+  scorch,
+  type Bolt,
+  type Foe,
+  type Yard,
+} from './enemies/Brood';
 import { arm, drawFoe, heat, putter } from './enemies/draw';
 import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
@@ -135,6 +147,8 @@ export class Run implements World {
   private flown = new Set<number>();
   /** The birds over the furnace have been sent: -1 not yet, otherwise in which of its breaths the last one. */
   private flock = -1;
+  /** the one from behind has come */
+  private chased = false;
   /** birds still up in the dark */
   private due: { at: number; foe: Foe }[] = [];
   /** seconds since something last struck him */
@@ -328,6 +342,7 @@ export class Run implements World {
     this.fist = null;
     this.flown.clear();
     this.flock = -1;
+    this.chased = false;
     this.due = [];
     if (this.slam?.nth !== undefined) this.slam = null;
   }
@@ -715,7 +730,20 @@ export class Run implements World {
             at: this.time + late,
             foe: flier(this.born++, this.cam + Q.ahead, Q.low, Zone.FURNACE.a - 60, this.cam + Q.ahead, Q.speed),
           });
-      if (this.flock < 0 ? within(Q.on) : this.flock < breath && within(Q.top)) {
+      if (!this.chased && within(Q.top)) {
+        const B = Q.back;
+        this.chased = true;
+        this.flock = Math.max(this.flock, breath);
+        this.due.push({
+          at: this.time,
+          foe: chaser(this.born++, this.cam - B.behind, B.low, B.climb, Q.low, B.speed),
+        });
+        this.say('enemyDive', this.cam - 160, 100);
+      } else if (
+        this.flock < 0
+          ? within(Q.on)
+          : this.flock < breath && within(Q.top) && !y.foes.some(f => f.mode === 'swoop' && f.vx > 0)
+      ) {
         if (this.flock < 0) Q.late.forEach(send);
         else send(0);
         this.flock = breath;

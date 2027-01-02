@@ -179,8 +179,12 @@ const furnace =
     let n = 0;
     return (h, r) => {
       const k = hop(r, true, sprint) ?? { right: true },
-        f = r.foes.find(f => f.mode === 'swoop' && f.x > h.x - 6 && (how === 'wait' || Math.abs(f.x - r.cam) < 188));
+        back = r.foes.find(f => f.mode === 'swoop' && f.vx > 0 && h.x - f.x < 90 && f.x - h.x < 25),
+        f = r.foes.find(
+          f => f.mode === 'swoop' && f.vx < 0 && f.x > h.x - 6 && (how === 'wait' || Math.abs(f.x - r.cam) < 188),
+        );
       n++;
+      if (back && how !== 'rush' && h.grounded && h.y > 70) return { down: true };
       if (!f || how === 'rush') return k;
       if (how === 'wait') return h.grounded && h.x > 4168 && h.x < 4242 ? {} : k;
       if (!seen.has(f.id)) seen.set(f.id, n);
@@ -324,5 +328,47 @@ it('one bounce always reaches the next lung, walking or sprinting, whenever he l
         return ((h: Hero) => ({ ...q.keys(h, sprint, w), sprint })) as Way;
       };
       expect([sprint, w, clean(all('normal', PIT, c, 24, false))]).toEqual([sprint, w, 24]);
+    }
+});
+
+it('on the high slab one comes from behind: it strikes whoever stands there, mostly also whoever goes back to the low slab, and he can lie down, jump it or turn and shoot it, whatever the furnace does', () => {
+  type How = 'stand' | 'back' | 'lie' | 'jump' | 'shoot' | 'low and lie';
+  const play = (l: Level, how: How, at: number) => {
+    const r = new Run(l, { checkpoint: 6 }) as any;
+    Object.assign(r, { coming: [], slams: 3, flock: 0, health: 99, cam: 4290, time: at });
+    r.hero.x = 4300;
+    r.hero.y = 90;
+    r.hero.safe = 0;
+    let hurt = 0,
+      seen = 0,
+      came = false;
+    r.cheats = { ...r.cheats, struck: (w: string) => w === 'Flock' && hurt++ };
+    for (let i = 0; i < 130; i++) {
+      const h = r.hero,
+        f = r.foes.find((f: any) => f.vx > 0),
+        near = f && h.x - f.x < 75 && f.x - h.x < 25,
+        k: Keys = {};
+      // the others over the furnace are tested above
+      r.foes.splice(0, r.foes.length, ...r.foes.filter((f: any) => f.vx > 0));
+      if (f && f.x > r.cam - 188) seen++;
+      if (f && !came && how === 'low and lie') Object.assign(h, { x: 4205, y: 45 });
+      came ||= !!f;
+      if (how.startsWith('back') && h.x > 4205) Object.assign(k, { left: true });
+      if (how.endsWith('lie') && near && h.grounded) k.down = true;
+      if (how === 'jump' && f && ((h.grounded && h.x - f.x < 62 && h.x > f.x) || h.vy > 0)) k.jump = true;
+      if (how === 'shoot' && seen > 24)
+        Object.assign(k, { strike: true, aim: [f ? f.x + 8 - h.x : -1, f ? f.y - h.y - 24 : 0] });
+      r.step(DT, k, 192);
+    }
+    expect(came).toBe(true);
+    return hurt;
+  };
+  for (const l of levels)
+    for (const how of ['stand', 'back', 'lie', 'jump', 'shoot', 'low and lie'] as const) {
+      const n = Array.from({ length: 12 }, (_, k) => play(l, how, 36 + (k / 12) * FURNACE.every)).filter(
+        Boolean,
+      ).length;
+      if (how === 'back') expect(n).toBeGreaterThan(7);
+      else expect([l, how, n]).toEqual([l, how, how === 'stand' ? 12 : 0]);
     }
 });
