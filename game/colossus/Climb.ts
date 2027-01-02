@@ -278,6 +278,8 @@ export class Climb {
   tide = 0;
   /** The fires that have yet to throw theirs out. */
   private flights: Bat[][];
+  /** How many slow ones have come: each has a place of its own beside him. */
+  private places = 0;
   /** Seconds he has been back in play after the look back. */
   private back = 0;
   /** The wave the fight on the raised arm starts with: who dies in its second half begins there. */
@@ -407,7 +409,11 @@ export class Climb {
             .reverse()
             .flat()
             .slice(0, FLIGHT.most);
-          brood.forEach((kind, n) => y.foes.push(thrown(hatch(y.next(), { kind, x: x + 9 * ((n % 3) - 1) }, h.x), n)));
+          brood.forEach((kind, n) => {
+            const q = thrown(hatch(y.next(), { kind, x: x + 9 * ((n % 3) - 1) }, h.x), n);
+            if (kind === 'lavabat') q.n = this.places++ % 4;
+            y.foes.push(q);
+          });
           for (let n = 0; n <= i; n++) this.flights[n] = [];
         }
         /* never from outside the picture */ if (Math.abs(x - h.x) < 150)
