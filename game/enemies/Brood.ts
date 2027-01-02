@@ -140,6 +140,12 @@ export const flier = (id: number, x: number, low: number, a: number, b: number, 
   aim: [0, low],
   from: [a, b],
 });
+/** One that comes from behind and flies right: level at low until climb, and then up to high. */
+export const chaser = (id: number, x: number, low: number, climb: number, high: number, speed: number): Foe => ({
+  ...flier(id, x, high, climb, climb + 150, -speed),
+  dir: 1,
+  aim: [high - low, high],
+});
 /** Where a foe can be hurt, and whether it is open now. */
 export function heart(f: Foe): [number, number, number, boolean] | null {
   if (isPest(f.kind)) return weakness(f);
@@ -310,11 +316,13 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
     if (f.mode === 'swoop') {
       // one of a flock: low between the two marks, high before and after
       const [a, b] = f.from,
-        out = Math.max(0, f.x - b, a - f.x);
+        on = f.vx > 0,
+        out = on ? Math.max(0, f.x - b) : Math.max(0, f.x - b, a - f.x),
+        under = on ? f.aim[0] * (1 - ease((f.x - a) / 45)) : 0;
       f.x += f.vx * dt;
-      f.y = f.aim[1] + 105 * ease(out / 125) + Math.sin(f.t * 7 + f.id) * 2.5;
+      f.y = f.aim[1] - under + 105 * ease(out / 125) + Math.sin(f.t * 7 + f.id) * 2.5;
       f.vy = 0;
-      if (f.x < a - 210) f.gone = true;
+      if (on ? f.x > b + 210 : f.x < a - 210) f.gone = true;
       if (touches(h, f.x, f.y, 5.5)) h.blow(f.x, 'Flock');
     } else {
       if (f.mode === 'hover' || f.mode === 'spew') {
