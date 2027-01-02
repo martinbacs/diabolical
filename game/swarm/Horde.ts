@@ -298,6 +298,12 @@ export const CLEAVE = {
 };
 /** How far apart two of the herd stay, in their own widths, so that each can be told from the next. */
 const ROOM = 1.45;
+/** How fast it steps into its blow: no farther than until he is under the blade, so that it never walks through him. */
+const steps = (f: Foe, p: Prey, dt: number, reach: number, most: number) =>
+  max(0, min(most, ((p.x - f.x) * f.dx + (p.z - f.z) * f.dz - reach) / dt));
+/** Whether a blow that comes down at c from f reaches him: there, or nearer, right at its feet. */
+const under = (f: Foe, c: { x: number; z: number; r: number }, p: Prey) =>
+  hypot(c.x - p.x, c.z - p.z) < c.r || hypot((c.x + f.x) / 2 - p.x, (c.z + f.z) / 2 - p.z) < c.r;
 /** Where a blade comes down, and how wide. It strikes with a step forward, and while it still lifts the blade this is where that step ends. */
 export const cleaves = (f: Foe) => {
   const k = f.kind === 'king' ? CLEAVE.king : 1,
@@ -1580,7 +1586,6 @@ export class Horde {
   ): number {
     const big = f.kind === 'king' ? CLEAVE.king : 1,
       name = f.kind === 'king' ? 'king' : 'cow';
-    void dt;
     if (f.act === 'walk') {
       /* Nobody sees them hurry. Beyond the edge of the light they do, so there is no walking away from them. */ const v =
           KINDS[f.kind].fast *
@@ -1617,10 +1622,11 @@ export class Horde {
         });
       }
     } else if (f.act === 'strike') {
-      f.vx = (f.dx * CLEAVE.steps * big) / CLEAVE.lasts;
-      f.vz = (f.dz * CLEAVE.steps * big) / CLEAVE.lasts;
+      const v = steps(f, p, dt, CLEAVE.reach * big, (CLEAVE.steps * big) / CLEAVE.lasts);
+      f.vx = f.dx * v;
+      f.vz = f.dz * v;
       const c = cleaves(f);
-      if (hypot(c.x - p.x, c.z - p.z) < c.r && p.up < 22)
+      if (under(f, c, p) && p.up < 22)
         p.blow(f.x, f.z, f.kind === 'king' ? 'The one that leads the herd' : 'A butcher');
       if (f.at <= 0) act('rest', CLEAVE.rest * (big > 1 ? 1.3 : 1));
     } else {
@@ -1892,13 +1898,13 @@ export class Horde {
         f.vx = f.dx * REAP.pounce.speed;
         f.vz = f.dz * REAP.pounce.speed;
       } else {
-        const v = way === 'slash' ? REAP.slash.steps / REAP.slash.lasts : 0;
+        const v = way === 'slash' ? steps(f, p, dt, REAP.slash.reach, REAP.slash.steps / REAP.slash.lasts) : 0;
         f.vx = f.dx * v;
         f.vz = f.dz * v;
       }
       if (way !== 'call') {
         const c = cuts(f);
-        if (hypot(c.x - p.x, c.z - p.z) < c.r && p.up < 22) p.blow(f.x, f.z, 'What the crawlers grow into');
+        if (under(f, c, p) && p.up < 22) p.blow(f.x, f.z, 'What the crawlers grow into');
       }
       if (f.at <= 0) act('rest', q.rest);
     } else {
