@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { Run } from '../game/Run';
 import { bot } from './bot';
 import { hatch, type Foe } from '../game/enemies/Brood';
-import { AMBUSHES, CHASE, CROWD, SPAWNS, floorAt } from '../game/zone/level';
+import { AMBUSHES, CHASE, CROWD, FURNACE, SPAWNS, floorAt } from '../game/zone/level';
 const DT = 1 / 60;
 it('after the opening he is never long without something to shoot, and nothing appears close to him', () => {
   const r = new Run('normal');
@@ -21,8 +21,12 @@ it('after the opening he is never long without something to shoot, and nothing a
         expect(Math.hypot(f.x - x, f.y - r.hero.y), `${f.kind} ${f.x}`).toBeGreaterThan(110);
     seen = new Set([...seen, ...r.foes.map(f => f.id)]);
     if (r.locked) most = Math.max(most, r.foes.length);
-    // The opening teaches, and on the bridge the hand is enough.
-    const busy = x < 318 || (x > 2158 && x < CHASE.at.at(-1)!) || r.foes.some(f => Math.abs(f.x - x) < 230);
+    // The opening teaches, on the bridge the hand is enough, and at the furnace he waits for its fire, for as long as it happens to burn.
+    const busy =
+      x < 318 ||
+      (x > 2158 && x < CHASE.at.at(-1)!) ||
+      (x > FURNACE.a - 60 && x < FURNACE.b) ||
+      r.foes.some(f => Math.abs(f.x - x) < 230);
     quiet = busy ? 0 : quiet + DT;
     longest = Math.max(longest, quiet);
   }
