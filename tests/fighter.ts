@@ -1,7 +1,7 @@
 // Test players for the level seen from above. They see only what a player sees, a few steps late.
 import type { Swarm } from '../game/swarm/Swarm';
 import type { Keys } from '../game/player/Hero';
-import { CREST, KINDS, cleaves, cuts, REAP, PACK, PULL, ahead } from '../game/swarm/Horde';
+import { BURROW, CREST, KINDS, SPEW, cleaves, cuts, REAP, PACK, PULL, ahead } from '../game/swarm/Horde';
 import { DIVE, HOLE, STAB, RIP, STOMP, Spider } from '../game/swarm/boss/Spider';
 import { DANCE, SCORE, edge } from '../game/swarm/boss/harp';
 export type Skill = 'still' | 'circle' | 'poor' | 'fair' | 'good' | 'human' | 'masher';
@@ -342,7 +342,9 @@ export function fighter(w: Swarm, skill: Skill): Keys {
               off = abs((x - f.x) * f.dz - (z - f.z) * f.dx);
             if (f.way === 'pounce' ? along > -5 && along < 175 && off < c.r + 7 : hypot(c.x - x, c.z - z) < c.r + 7)
               v -= 45;
-          } else if (skill !== 'poor' && (f.act === 'strike' || f.act === 'coil')) {
+          } else if (f.dive) {
+            if (f.dive > 2 && hypot(f.x - x, f.z - z) < BURROW.wide + 6) v -= 45;
+          } else if (skill !== 'poor' && f.kind !== 'spitter' && (f.act === 'strike' || f.act === 'coil')) {
             const along = (x - f.x) * f.dx + (z - f.z) * f.dz,
               off = abs((x - f.x) * f.dz - (z - f.z) * f.dx),
               far = f.kind === 'ram' ? 300 : f.kind === 'hunter' ? 150 : f.long ? 185 : 75;
@@ -352,7 +354,7 @@ export function fighter(w: Swarm, skill: Skill): Keys {
         }
         for (const b of H.bolts) {
           const D = hypot(b.x + b.vx * T - x, b.z + b.vz * T - z);
-          if (D < 17) v -= 26;
+          if (b.to ? hypot(b.to[0] - x, b.to[1] - z) < SPEW.wide + 7 : D < 17) v -= 26;
         }
         for (const s of H.spires(x, z, 75)) {
           const D = hypot(s.x - x, s.z - z),
@@ -395,11 +397,14 @@ export function fighter(w: Swarm, skill: Skill): Keys {
           f.kind !== 'cow' &&
           f.kind !== 'king' &&
           f.kind !== 'reaper' &&
+          f.kind !== 'spitter' &&
+          !f.dive &&
           f.act === 'strike' &&
           d < (f.kind === 'ram' ? 70 : f.kind === 'hunter' || f.long ? 48 : 34) &&
           (w.x - f.x) * f.dx + (w.z - f.z) * f.dz > 0 &&
           abs((w.x - f.x) * f.dz - (w.z - f.z) * f.dx) < KINDS[f.kind].r + 7,
       ) ||
+      up.some(({ f, d }) => f.dive === 3 && f.at < 0.1 && d < BURROW.wide + 3) ||
       H.bolts.some(b => hypot(b.x + b.vx * 0.12 - w.x, b.z + b.vz * 0.12 - w.z) < 14);
     if (soon && m.dash < 0 && clear(w, m.way)) {
       k.dash = true;
@@ -412,8 +417,22 @@ export function fighter(w: Swarm, skill: Skill): Keys {
         closing = CREST.speed - (116 * (m!.way[0] * X + m!.way[1] * Z)) / (hypot(X, Z) || 1);
       return o > 0 && o < CREST.half + closing * (skill === 'good' ? 0.2 : 0.24);
     });
-    if (crest) {
-      k.jump = true;
+    // Held for as long as he climbs, or it is only a hop.
+    if (crest && m.jump < -2) m.jump = 20;
+    if (m.jump > 0 && (skill === 'good' || crest)) k.jump = true;
+    // Too late for a jump, or he is just coming down from one: then he goes through it in a dash.
+    if (
+      skill !== 'poor' &&
+      m.dash < 0 &&
+      w.hero.y < CREST.high + 4 &&
+      w.hero.vy <= 0 &&
+      H.crests.some(c => {
+        const o = ahead(c, w.x, w.z);
+        return o > 0 && o < CREST.half + CREST.speed * 0.07;
+      })
+    ) {
+      k.dash = true;
+      m.dash = 20;
     }
   }
   void atan2;

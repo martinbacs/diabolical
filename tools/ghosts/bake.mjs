@@ -25,7 +25,7 @@ const u = await p.evaluate(
     const W = S * 8,
       c = document.createElement('canvas');
     c.width = W;
-    c.height = S * 12;
+    c.height = S * 16;
     const gl = c.getContext('webgl2', {
         alpha: true,
         premultipliedAlpha: false,
@@ -53,11 +53,11 @@ const u = await p.evaluate(
     const U = n => gl.getUniformLocation(pr, n);
     gl.uniform2f(U('uCell'), S, S);
     gl.enable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, W, S * 12);
-    for (let who = 0; who < 6; who++)
+    gl.viewport(0, 0, W, S * 16);
+    for (let who = 0; who < 7; who++)
       POSES.forEach(([t, a], i) => {
         const x = ((who & 1) * 4 + (i % 4)) * S,
-          y = S * 12 - ((who >> 1) * 4 + (i >> 2) + 1) * S;
+          y = S * 16 - ((who >> 1) * 4 + (i >> 2) + 1) * S;
         gl.uniform2f(U('uAt'), x, y);
         gl.uniform1i(U('uWho'), who);
         gl.uniform4f(U('uPose'), t, a, 1, 0);

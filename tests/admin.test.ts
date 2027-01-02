@@ -202,6 +202,8 @@ it('names every hit seen from above, of the horde and of the spider, and shows w
     expect.arrayContaining([
       'A crawler',
       'A hunter',
+      'A hunter from below',
+      "A spitter's shot",
       'What the crawlers grow into',
       'A butcher',
       'The crest',

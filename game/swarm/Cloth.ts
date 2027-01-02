@@ -1,6 +1,6 @@
 // The field: a clear skin over the abyss. Only for the eye; no rule reads it. What has not taken shape yet is a wave in it: rings that run inwards and add up or cancel with those of the others.
 // The skin is never drawn, only what it does to the light from below (engine/renderer/Fabric.ts). Shortly before a creature takes shape its wave draws together to one place. Only ridges and blows lift the net itself, and where there is nothing at all it falls into a hole.
-import { CREST, KINDS, KNOT, type Crest, type Foe, type Ring, type Spire } from './Horde';
+import { CREST, BURROW, KINDS, KNOT, type Crest, type Foe, type Ring, type Spire } from './Horde';
 const { floor, exp, max, min, abs, hypot, sin, sqrt } = Math;
 /** Cells across and away, and how wide one is. */
 export const NX = 192,
@@ -186,6 +186,13 @@ export class Cloth {
     for (const f of w.foes) {
       if (f.state === 'up') {
         if (f.kind === 'ram' && f.act === 'strike') this.tear(f.x, f.z, 14);
+        // A hunter that has gone under: the field lies over its shoulders, and where it stops it stands up.
+        if (f.dive === 2 || f.dive === 3) {
+          const k = f.dive === 3 ? 1 - max(0, f.at) / BURROW.swells : 0;
+          this.stamp(f.x, f.z, 24 + 8 * k, (d, c) => {
+            aim[c] = max(aim[c], (7 + 9 * k) * (1 - d * d) ** 1.3);
+          });
+        }
         continue;
       }
       const k = f.state === 'rise' ? min(1, (max(0, f.t) * f.at) / KINDS[f.kind].rise) : 0;
@@ -321,10 +328,16 @@ export class Cloth {
           } else o = X * q.nx + Z * q.nz - q.d;
           if (o > -34 && o < 14) {
             const k =
-              (o > 0 ? 1 - o / 14 : (1 + o / 34) ** 2) * (q.quiet && !q.back ? min(1, (q.d / q.quiet) ** 2) : 1);
+              (o > 0 ? 1 - o / 14 : (1 + o / 34) ** 2) *
+              (q.quiet && !q.back ? min(1, (q.d / q.quiet) ** 2) : 1) *
+              (q.theirs ? min(1, (q.end - q.d) / 45) : 1);
             a += 23 * k;
             if (o < CREST.half && o > -CREST.half)
-              r = max(r, (1 - abs(o) / CREST.half) * (q.quiet && !q.back && q.d < q.quiet ? 0 : 1));
+              r = max(
+                r,
+                (1 - abs(o) / CREST.half) *
+                  (q.quiet && !q.back && q.d < q.quiet ? 0 : q.theirs ? max(0, min(1, (q.end - q.d - 30) / 20)) : 1),
+              );
           }
         }
         if (F) {

@@ -1,6 +1,6 @@
 // What can hurt him seen from above, and what he can hurt, as shapes that lie on the field, for admin mode: x to the right, y is z. A blow lands when the point he stands on is inside and he is not above it.
 import type { Shape } from '../admin/shapes';
-import { cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
+import { BURROW, SPEW, cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
 import type { Swarm } from './Swarm';
 import { DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, spike } from './boss/Spider';
 import { DANCE } from './boss/harp';
@@ -35,7 +35,8 @@ export function dangers(w: Swarm): Shape[] {
       });
     };
   const ridge = (c: Crest) => {
-    const coming = up >= CREST.high || c.hit || (!!c.quiet && !c.back && c.d < c.quiet);
+    const coming =
+      up >= CREST.high || c.hit || (!!c.quiet && !c.back && c.d < c.quiet) || (!!c.theirs && c.d > c.end - 30);
     if (c.from)
       out.push({
         name: 'The crest',
@@ -56,7 +57,9 @@ export function dangers(w: Swarm): Shape[] {
     }
   };
   H.crests.forEach(ridge);
-  for (const b of H.bolts) ring("A stilt's spit", b.x, b.z, BOLT.r, BOLT.high);
+  for (const b of H.bolts)
+    if (b.to) ring("A spitter's shot", ...b.to, SPEW.wide, SPEW.high, b.t < b.falls! - 0.02);
+    else ring("A stilt's spit", b.x, b.z, BOLT.r, BOLT.high);
   for (const f of H.foes)
     if ((f.kind === 'cow' || f.kind === 'king') && (f.act === 'coil' || f.act === 'strike')) {
       const c = cleaves(f);
@@ -73,7 +76,9 @@ export function dangers(w: Swarm): Shape[] {
   for (const f of H.foes)
     if (f.kind === 'hunter' && f.state === 'up') {
       const c = rakes(f);
-      if (f.act === 'strike') ring('A hunter', c.x, c.z, c.r, 16);
+      if (f.dive) {
+        if (f.dive > 2) ring('A hunter from below', f.x, f.z, BURROW.wide, BURROW.high, f.dive < 4);
+      } else if (f.act === 'strike') ring('A hunter', c.x, c.z, c.r, 16);
       else if (f.act === 'coil') lane('A hunter', f.x, f.z, f.dx, f.dz, PACK.speed * PACK.lasts, c.r);
     }
   for (const f of H.foes)
