@@ -48,7 +48,7 @@ export const size = (k: Kind) => (k === 'husk' || k === 'bearer' || k === 'moth'
 export const MOUTH = 26,
   TALL = 172;
 /** The bearer walks upright with a burning coal in its upturned jaws. It leans back, throws the coal in a slow arc at where he stands, and then has to cough up the next. fly: seconds in the air. */
-export const BEARER = { walk: 36, near: 70, from: 165, lean: 0.75, tired: 1.5, fly: 1.05, g: 340, high: 40 };
+export const BEARER = { walk: 36, near: 70, from: 178, lean: 0.75, tired: 1.5, fly: 1.05, g: 340, high: 40 };
 /** The matron, the one the others come from. She drags a womb between her hands and bears husks as long as she lives, each on a cord, never more than most at once. They live through her: kill her, and all of them drop. So whoever shoots her children first never gets done. Her bones and her skull stop every shot; only the womb takes them.
  * Near her she rears up, and her hands come down where he stood: step back, leap it, or stay and shoot, for a womb that is bared like that takes twice as much. bear: seconds she squats first, every: seconds between two. rear: seconds on her hind hands, tired: and bent over afterwards. near: this close she rears. reach, half, high: where her hands land, how far to each side, and how high it hurts. */
 export const MATRON = {

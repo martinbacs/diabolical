@@ -21,7 +21,7 @@ import { FAIR, type Cheats } from './admin/cheats';
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level';
 import { BEARER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
-import { arm, drawFoe, putter } from './enemies/draw';
+import { arm, drawFoe, heat, putter } from './enemies/draw';
 import { Carcasses } from './enemies/carcass';
 import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
@@ -144,6 +144,8 @@ export class Run implements World {
   private fist: [number, number] | null = null;
   /** lungs whose birds have come */
   private flown = new Set<number>();
+  /** The birds over the furnace have been sent: -1 not yet, otherwise in which of its breaths the last one. */
+  private flock = -1;
   /** birds still up in the dark */
   private due: { at: number; foe: Foe }[] = [];
   /** seconds since something last struck him */
@@ -341,6 +343,7 @@ export class Run implements World {
     this.struck = 0;
     this.fist = null;
     this.flown.clear();
+    this.flock = -1;
     this.due = [];
     if (this.slam?.nth !== undefined) this.slam = null;
   }
@@ -719,6 +722,22 @@ export class Run implements World {
             foe: flier(this.born++, x + f.ahead, b.low, x - 20, x + (f.level ? f.ahead : 125), f.speed),
           });
       }
+    {
+      const Q = Zone.FLOCK,
+        within = ([a, b]: number[]) => h.grounded && h.y > 20 && h.x > a && h.x < b,
+        breath = Math.floor((this.time - Q.again) / Zone.FURNACE.every),
+        send = (late: number) =>
+          this.due.push({
+            at: this.time + late,
+            foe: flier(this.born++, this.cam + Q.ahead, Q.low, Zone.FURNACE.a - 60, this.cam + Q.ahead, Q.speed),
+          });
+      if (this.flock < 0 ? within(Q.on) : this.flock < breath && within(Q.top)) {
+        if (this.flock < 0) Q.late.forEach(send);
+        else send(0);
+        this.flock = breath;
+        this.say('enemyDive', this.cam + 160, 100);
+      }
+    }
     this.due = this.due.filter(d => {
       if (d.at > this.time) return true;
       y.foes.push(d.foe);
@@ -1111,15 +1130,10 @@ export class Run implements World {
               f.kind === 'matron'
                 ? [f.x + ox + f.dir * 24, G + f.y + 52, 62]
                 : [o[0] + ox + f.dir * 8, G + o[1] + 4, 62],
-            range: f.kind === 'bearer' ? 95 : f.kind === 'matron' ? 56 : 74,
-            color: c(f.kind === 'bearer' ? '#ffd6a0' : '#ff7a4a'),
-            k:
-              (f.kind === 'bearer' ? 4.5 : 1.7) * flick +
-              f.pain * 2 +
-              (f.mode === 'coil' || f.mode === 'lock' || f.mode === 'open' || f.mode === 'tear'
-                ? 2.4 * ease(f.t / 0.3)
-                : 0),
-            air: 0.22,
+            range: f.kind === 'bearer' ? 80 : f.kind === 'matron' ? 56 : 50 + 20 * heat(f),
+            color: c(f.kind === 'bearer' ? '#ffd6a0' : heat(f) > 0.3 ? '#ff7a4a' : '#ffe2c4'),
+            k: (f.kind === 'bearer' ? 2.2 : 0.7) * flick + f.pain * 2 + (f.kind === 'bearer' ? 1 : 1.8) * heat(f),
+            air: 0.02 + 0.03 * heat(f),
           });
       }
       for (const b of this.yard.bolts)

@@ -133,8 +133,11 @@ void main() {
       o1.rgb = mix(o1.rgb, sqrt(clamp(vec3(1.0, 0.86, 0.68) * (0.035 + 1.8 * g * o2.y), 0.0, 1.0)), 0.75 * uKeen);
     }
     if (o2.x < 0.3 && rim * uKeen > 0.5 && up > 0.4) {
-      o2.x = 0.3 + 0.42 * up;
-      o2.w = 1.0;
+      // A pale line of light, no glow. Only what is about to strike burns along it (keen near 1).
+      float hot = own ? 1.0 : smoothstep(0.82, 1.0, uKeen);
+      o1.rgb = mix(o1.rgb, max(o1.rgb, vec3(0.86, 0.72, 0.56) * up), 1.0 - hot);
+      o2.x = max(o2.x, (0.3 + 0.42 * up) * hot);
+      o2.w = max(o2.w, hot);
     }
   }
   if (uFell.x > 0.0) {
