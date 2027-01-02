@@ -555,17 +555,11 @@ const front = new Front({
     zone = p.zone;
     lair = !!p.lair;
   },
-  // From here on sound is allowed: something slow and heavy from far below, so that the real song comes as a shock.
+  // From here on sound is allowed. There is no music yet, so that the real song comes as a shock.
   wake: () => {
     void audio.unlock();
-    audio.music('menu', 1.5);
     void audio.prepare('zone');
     for (const n of ['ledge', 'frame', ...CARVED[0]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
-  },
-  // The picture stirs with every slow beat of it.
-  kick: () => {
-    const beat = audio.volumes.mute ? null : audio.beat();
-    return beat === null ? 0 : Math.exp(-beat * 5);
   },
   play: kind => audio.play(kind),
   controls: () => controls.show(),
@@ -605,8 +599,6 @@ gate(
     front,
     before: async () => {
       void audio.unlock();
-      // The menu falls silent at once, and it stays silent until the game is there.
-      audio.music(null, 0.45);
       song = null;
       strike = true;
       for (const n of ['ledge', 'frame', ...CARVED[zone]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
