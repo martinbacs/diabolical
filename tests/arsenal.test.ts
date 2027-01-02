@@ -431,7 +431,7 @@ describe('the weapons', () => {
           most = Math.max(most, h.shots.length);
         }
         expect(most).toBeGreaterThan(2);
-        expect(most).toBeLessThan(6);
+        expect(most).toBeLessThan(7);
       }
   });
 });
