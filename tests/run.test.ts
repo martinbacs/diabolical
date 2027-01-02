@@ -3,7 +3,7 @@ import { bot } from './bot';
 import type { Keys } from '../game/player/Hero';
 import { heart } from '../game/enemies/Brood';
 import { Run } from '../game/Run';
-import { floorAt, SEGMENTS, SLABS, SPAWNS, GATE, LUNGS, RINGS, CHECKPOINTS } from '../game/zone/level';
+import { floorAt, SEGMENTS, SLABS, SPAWNS, GATE, LUNGS, CHECKPOINTS } from '../game/zone/level';
 import { HALF } from '../game/zone/lungs';
 const DT = 1 / 60;
 it('gives the same run for the same input', () => {
@@ -54,8 +54,7 @@ it('can be finished, from the first step to the empty Saint', () => {
 }, 60000);
 it('has no pit wider than a jump without a slab, and nothing standing over a pit', () => {
   for (let i = 1; i < SEGMENTS.length; i++) {
-    if (RINGS.some(q => q.x > SEGMENTS[i - 1][1] && q.x < SEGMENTS[i][0])) continue;
-    /* for the claw */ const edges = [
+    const edges = [
       SEGMENTS[i - 1][1],
       ...[...SLABS.map(s => [s.x - 35, s.x + 35]), ...LUNGS.map(l => [l.x - HALF, l.x + HALF])]
         .filter(([a, b]) => a > SEGMENTS[i - 1][1] - 40 && b < SEGMENTS[i][0] + 40)

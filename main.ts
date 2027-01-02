@@ -140,20 +140,18 @@ const fresh = (from?: Zone) => {
     from ??
     (zone === 6
       ? new Hold(level, { film: true, seed: Date.now() % 1e6 })
-        : zone === 5
-          ? new Chosen(level, (Date.now() % 1e6) + 1)
-          : zone === 4
-            ? new Ride(level, (Date.now() % 1e6) + 1)
-            : zone === 3
-              ? new Swarm(level, Date.now() % 1e6, lair ? LAIR : 0)
-              : zone === 2
-                ? new Unseen(level, Date.now() % 1e6)
-                : zone
-                  ? new Colossus(level, { seed: Date.now() % 1e6, ...(raised ? { raised, checkpoint: 2 } : {}) })
-                  : new Run(level, { seed: Date.now() % 1e6 }));
-  void audio.prepare(
-    zone === 5 ? 'zone' : zone === 4 || zone === 6 ? 'boss' : zone >= 2 ? 'gates' : 'zone',
-  );
+      : zone === 5
+        ? new Chosen(level, (Date.now() % 1e6) + 1)
+        : zone === 4
+          ? new Ride(level, (Date.now() % 1e6) + 1)
+          : zone === 3
+            ? new Swarm(level, Date.now() % 1e6, lair ? LAIR : 0)
+            : zone === 2
+              ? new Unseen(level, Date.now() % 1e6)
+              : zone
+                ? new Colossus(level, { seed: Date.now() % 1e6, ...(raised ? { raised, checkpoint: 2 } : {}) })
+                : new Run(level, { seed: Date.now() % 1e6 }));
+  void audio.prepare(zone === 5 ? 'zone' : zone === 4 || zone === 6 ? 'boss' : zone >= 2 ? 'gates' : 'zone');
   if (run instanceof Swarm) {
     say('W, A, S and D: every direction now', 5);
   }
@@ -422,11 +420,7 @@ function each() {
   }
   score();
   const fight =
-    run instanceof Unseen ||
-    run instanceof Swarm ||
-    run instanceof Ride ||
-    run instanceof Chosen ||
-    run instanceof Hold
+    run instanceof Unseen || run instanceof Swarm || run instanceof Ride || run instanceof Chosen || run instanceof Hold
       ? null
       : run instanceof Colossus
         ? (run.heart ?? run.fight)
@@ -474,7 +468,6 @@ function each() {
       continue;
     }
     if (e.kind === 'checkpoint' && run.checkpoint === CHECKPOINTS.length - 1) void audio.prepare('boss');
-    if (e.kind === 'clawKey') say('E throws the claw', 4);
     if (e.kind === 'checkpoint') say('The candle takes your name');
     if (e.kind === 'phase') say(run.boss!.phase);
     if (e.kind === 'bossRise') say(run.boss!.name, 3.4);
@@ -484,7 +477,8 @@ function each() {
   hud.classList.toggle(
     'away',
     (run instanceof Run && (!!run.last || !!run.grasp)) ||
-      (run instanceof Colossus && (run.scene === 'cast' || run.rising || (!!run.ascent && run.ascent.scene !== 'climb'))) ||
+      (run instanceof Colossus &&
+        (run.scene === 'cast' || run.rising || (!!run.ascent && run.ascent.scene !== 'climb'))) ||
       (run instanceof Swarm && run.slowed) ||
       (run instanceof Chosen && run.ending) ||
       (run instanceof Hold && run.scene !== 'fight'),
@@ -545,13 +539,13 @@ function each() {
     open(
       run instanceof Hold
         ? 'It lost its hold'
-          : run instanceof Chosen
-            ? 'Somebody was playing'
-            : run instanceof Ride
-              ? 'Out of the shaft'
-              : run instanceof Swarm
-                ? 'Its hours are yours'
-                : 'It has seen you',
+        : run instanceof Chosen
+          ? 'Somebody was playing'
+          : run instanceof Ride
+            ? 'Out of the shaft'
+            : run instanceof Swarm
+              ? 'Its hours are yours'
+              : 'It has seen you',
       `${run instanceof Hold ? 'The first of three parts. Next it stands up.' : run instanceof Chosen ? 'This is as far as the idea goes, for now.' : run instanceof Ride ? 'Only a sketch of how it could play.' : run instanceof Swarm ? `${run.horde.kills} torn apart, ${run.horde.best} in one chain. This is as far as the road goes, for now.` : 'The rest of this place is not settled yet.'} ${time(run.seconds)}, ${d === 0 ? 'without dying' : d === 1 ? 'one death' : `${d} deaths`}.`,
       'Play again',
       () => stage!.run(fresh()),

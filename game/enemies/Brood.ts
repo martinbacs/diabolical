@@ -40,13 +40,15 @@ export interface Bolt {
   /** can be shot apart, and by how much */
   hp?: number;
 }
-const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 10, cocoon: 6, bearer: 5, matron: 64, ...VERMIN_HP };
-/** How large they are, against how they were first carved. */
-export const SMALL = 0.8;
+const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 22, cocoon: 9, bearer: 5, matron: 64, ...VERMIN_HP };
+/** How large they are, against how they were first carved. Two sizes of body: the starved ones are small and fall at once, the heavy ones look heavy and take it. */
+export const SMALL = 0.8,
+  LEAN = 0.68;
+export const size = (k: Kind) => (k === 'husk' || k === 'bearer' || k === 'moth' ? LEAN : SMALL);
 export const MOUTH = 26,
   TALL = 172;
 /** The bearer walks upright with a burning coal in its upturned jaws. It leans back, throws the coal in a slow arc at where he stands, and then has to cough up the next. fly: seconds in the air. */
-export const BEARER = { walk: 36, near: 70, from: 165, lean: 0.75, tired: 1.5, fly: 1.05, g: 340, high: 38 };
+export const BEARER = { walk: 36, near: 70, from: 165, lean: 0.75, tired: 1.5, fly: 1.05, g: 340, high: 40 };
 /** The matron, the one the others come from. She drags a womb between her hands and bears husks as long as she lives, each on a cord, never more than most at once. They live through her: kill her, and all of them drop. So whoever shoots her children first never gets done. Her bones and her skull stop every shot; only the womb takes them.
  * Near her she rears up, and her hands come down where he stood: step back, leap it, or stay and shoot, for a womb that is bared like that takes twice as much. bear: seconds she squats first, every: seconds between two. rear: seconds on her hind hands, tired: and bent over afterwards. near: this close she rears. reach, half, high: where her hands land, how far to each side, and how high it hurts. */
 export const MATRON = {
@@ -74,7 +76,25 @@ export const reared = (f: Foe, level: Level) => {
       ? ease(f.t / (long * 0.55)) * (1 - ease((f.t - long + 0.1) / 0.1))
       : 0;
 };
-export const hatch = (id: number, s: Spawn, hero: number): Foe => ({
+/** A cocoon is let down on its cord from above the picture, this far. */
+const LOWERED = 80;
+/** A husk that leaps up out of a pit, and how fast it comes: high enough over the edge, and down where it was sent. */
+const OUT = { deep: 70, up: 360, long: 0.914 };
+export function hatch(id: number, s: Spawn, hero: number): Foe {
+  const f = born(id, s, hero);
+  if (s.kind === 'cocoon') f.y += LOWERED;
+  if (s.out === undefined) return f;
+  return {
+    ...f,
+    x: s.out,
+    y: -OUT.deep,
+    mode: 'leap',
+    vy: OUT.up,
+    vx: (s.x - s.out) / OUT.long,
+    dir: Math.sign(s.x - s.out),
+  };
+}
+const born = (id: number, s: Spawn, hero: number): Foe => ({
   id,
   kind: s.kind,
   x: s.x,
@@ -118,9 +138,9 @@ export const flier = (id: number, x: number, low: number, a: number, b: number, 
 export function heart(f: Foe): [number, number, number, boolean] | null {
   if (isPest(f.kind)) return weakness(f);
   if (f.depth > 0.12) return null;
-  if (f.kind === 'husk') return [f.x, f.y + 13, 12, true];
-  if (f.kind === 'bearer') return [f.x, f.y + 18, 12.5, true];
-  if (f.kind === 'moth') return [f.x, f.y, f.mode === 'swoop' ? 14 : 11, true];
+  if (f.kind === 'husk') return [f.x, f.y + 13, 11, true];
+  if (f.kind === 'bearer') return [f.x, f.y + 20, 11.5, true];
+  if (f.kind === 'moth') return [f.x, f.y, f.mode === 'swoop' ? 13 : 10.5, true];
   if (f.kind === 'cocoon') return [f.x, f.y - 17, 12.5, true];
   if (f.kind === 'matron')
     return [f.x - f.dir * 3, f.y + MATRON.womb + (f.mode === 'rear' ? MATRON.up * ease(f.t / 0.4) : 0), 12.5, true];
@@ -213,7 +233,7 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       }
     } else f.y = under;
     if (f.y < -110) f.gone = true;
-    if (touches(h, f.x, f.y + 11, 7)) h.blow(f.x, 'Husk');
+    if (touches(h, f.x, f.y + 11, 6)) h.blow(f.x, 'Husk');
   } else if (f.kind === 'moth') {
     if (f.mode === 'far') {
       // out of the picture, straight at where the hero was
@@ -286,7 +306,7 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       }
       f.x += f.vx * dt;
       f.y += f.vy * dt;
-      if (touches(h, f.x, f.y, 6.5)) h.blow(f.x, 'Moth');
+      if (touches(h, f.x, f.y, 5.5)) h.blow(f.x, 'Moth');
     }
   } else if (f.kind === 'throat') {
     f.y = w.floor(f.x, f.y + 6);
@@ -344,7 +364,7 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       f.cool = 0.25;
       go('walk');
     }
-    if (touches(h, f.x, f.y + 14, 7)) h.blow(f.x, 'Bearer');
+    if (touches(h, f.x, f.y + 14, 6)) h.blow(f.x, 'Bearer');
   } else if (f.kind === 'matron') {
     f.y = w.floor(f.x, f.y + 6);
     const dx = h.x - f.x,
@@ -399,7 +419,9 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
   } else {
     // cocoon
     if (f.mode === 'hang') {
-      if (Math.abs(h.x - f.x) < 66) {
+      const left = f.y - f.from[1];
+      f.y -= Math.min(left, clamp(left * 5, 12, 170) * dt);
+      if (left < 4 && Math.abs(h.x - f.x) < 66) {
         go('tear');
         say('warn');
       }

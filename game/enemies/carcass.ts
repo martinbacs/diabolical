@@ -5,13 +5,14 @@ import { Limbs } from '../player/Limbs';
 import { Spurt, chunk, settle, type Chunk } from '../Remains';
 import type { Level } from '../combat';
 import { BROOD } from './carvings';
-import { SMALL, type Foe } from './Brood';
+import { size, type Foe } from './Brood';
 import { drawFoe, putter } from './draw';
 const { sin, cos, PI, hypot, max, min, abs, sign } = Math;
 /** A tear through a sculpture, in its own units: from one point to another. What lies to the left of it is one half (1), the rest the other (-1). */
 type Tear = [x0: number, y0: number, x1: number, y1: number];
 const TEARS: Record<string, Tear> = {
     husk: [0.3, -1, 0.12, 1],
+    hulk: [0.3, -1, 0.12, 1],
     moth: [0.12, -1, 0.3, 1],
     cocoon: [0.1, -2.4, -0.08, 0.5],
     stalk: [1.4, 0.5, -1.4, 0.36],
@@ -169,8 +170,8 @@ export class Carcasses {
           x,
           y,
           tilt: own.angle + lean,
-          long: s.long * SMALL,
-          thick: s.thick * SMALL,
+          long: s.long * size(f.kind),
+          thick: s.thick * size(f.kind),
           late: s.late ?? 0,
           light: s.light ?? 0,
           vx: away * s.push[0] * (1 + some(i) * 0.5) + f.vx * 0.35,

@@ -1,5 +1,4 @@
 import type { Lung } from './lungs';
-import type { Hook } from '../player/claw';
 // The Procession, as data. x runs along the road, y is height above it. Nothing here draws or decides.
 export type Kind =
   | 'husk'
@@ -26,10 +25,14 @@ export interface Spawn {
   behind?: boolean;
   /** comes so many seconds into its wave, or when the others are dead */
   late?: number;
+  /** leaps up out of the pit here, and lands at x */
+  out?: number;
 }
 export interface Ambush {
   x: number;
   waves: Spawn[][];
+  /** how many of the wave before may still be alive when each one starts, so that they begin to run into each other */
+  left: number[];
 }
 /** The road left of 292 teaches: walk, a small gap, a higher step, something slow that throws at him, the same thing above him, a runner, a flame to wait for, a pit too wide for a plain jump, a lung. One thing at a time, without a word, and falling costs nothing yet. */
 export const START = -1000,
@@ -61,6 +64,11 @@ export const SLABS: { x: number; y: number }[] = [
   { x: 3385, y: 50 },
   { x: -605, y: 36 },
   { x: -265, y: 50 },
+  // One over the last quiet pit, and three over the furnace: its fire reaches the low ones and not the high one.
+  { x: 3900, y: 36 },
+  { x: 4205, y: 44 },
+  { x: 4305, y: 82 },
+  { x: 4405, y: 44 },
 ];
 export const CHECKPOINTS = [START, 318, 1085, 1533, 2133, 3275, 3735];
 /** Each appears when the camera first sees its place. */
@@ -71,6 +79,7 @@ export const SPAWNS: Spawn[] = [
   { kind: 'husk', x: 440 },
   { kind: 'husk', x: 500 },
   { kind: 'cocoon', x: 455, y: 158 },
+  { kind: 'husk', x: 645, out: 574 },
   { kind: 'moth', x: 650 },
   { kind: 'throat', x: 720 },
   { kind: 'bearer', x: 800, y: 46 },
@@ -79,11 +88,21 @@ export const SPAWNS: Spawn[] = [
   { kind: 'throat', x: 902, y: 74 },
   { kind: 'husk', x: 940 },
   { kind: 'moth', x: 960, deep: true },
+  { kind: 'moth', x: 1030, behind: true },
+  { kind: 'husk', x: 1100 },
   { kind: 'husk', x: 1130 },
   { kind: 'husk', x: 1168 },
+  { kind: 'bearer', x: 1172 },
   { kind: 'moth', x: 1610 },
   { kind: 'husk', x: 1655 },
   { kind: 'husk', x: 1700 },
+  { kind: 'bearer', x: 1725 },
+  { kind: 'moth', x: 1735, behind: true },
+  { kind: 'husk', x: 1760 },
+  { kind: 'husk', x: 2085 },
+  { kind: 'moth', x: 2110, deep: true },
+  { kind: 'husk', x: 2125 },
+  { kind: 'husk', x: 2100, out: 2195 },
   { kind: 'cocoon', x: 3345, y: 160 },
   { kind: 'husk', x: 3400 },
   { kind: 'throat', x: 3465 },
@@ -95,45 +114,71 @@ export const SPAWNS: Spawn[] = [
   { kind: 'husk', x: 3725 },
   { kind: 'bearer', x: 3770 },
   { kind: 'moth', x: 4070 },
+  { kind: 'husk', x: 4080 },
   { kind: 'husk', x: 4105 },
+  { kind: 'moth', x: 4370, behind: true },
+  { kind: 'husk', x: 4548, out: 4430 },
   { kind: 'bearer', x: 4560 },
   { kind: 'husk', x: 4590 },
+  { kind: 'cocoon', x: 4598, y: 158 },
   { kind: 'moth', x: 4600 },
+  { kind: 'husk', x: 4618 },
+  { kind: 'moth', x: 4625, behind: true },
   { kind: 'husk', x: 4640 },
+  { kind: 'bearer', x: 4655 },
 ];
-/** The camera stops until every wave is dead. The matron has one to herself: he meets her here, and again on the far side of the bridge with the others round her. */
+/** The camera stops until every wave is dead. It starts slowly and climbs: more in each wave, from both sides and above, and the next one comes before the last is quite gone. The matron has one to herself: he meets her here, and again on the far side of the bridge with the others round her. */
 export const AMBUSHES: Ambush[] = [
   {
     x: 1828,
+    left: [0, 1, 2, 0, 0],
     waves: [
+      // He learns where they come from: one side, then the other.
       [
-        { kind: 'husk', x: 2033 },
-        { kind: 'husk', x: 1623 },
-        { kind: 'husk', x: 2078 },
-        { kind: 'moth', x: 1628 },
+        { kind: 'husk', x: 2043 },
+        { kind: 'husk', x: 1613, late: 1 },
+        { kind: 'husk', x: 2053, late: 1.8 },
+        { kind: 'moth', x: 1628, late: 2.4 },
       ],
+      // Something that throws, behind what runs.
       [
-        { kind: 'moth', x: 1778, deep: true },
-        { kind: 'moth', x: 2028 },
-        { kind: 'bearer', x: 2033 },
+        { kind: 'bearer', x: 2035 },
+        { kind: 'husk', x: 1613, late: 0.6 },
+        { kind: 'moth', x: 1778, late: 1.2, deep: true },
+        { kind: 'husk', x: 2053, late: 1.8 },
+        { kind: 'husk', x: 2053, late: 2.3 },
+        { kind: 'moth', x: 2028, late: 3 },
       ],
+      // From above, on both sides of him.
       [
         { kind: 'cocoon', x: 1753, y: 172 },
         { kind: 'cocoon', x: 1903, y: 172 },
         { kind: 'throat', x: 1986 },
+        { kind: 'husk', x: 1613, late: 1.5 },
+        { kind: 'moth', x: 1628, late: 2.5 },
+        { kind: 'husk', x: 2053, late: 3 },
       ],
       [{ kind: 'matron', x: 2043 }],
+      // All of it, without a pause to stand still in.
       [
-        { kind: 'husk', x: 2033 },
-        { kind: 'husk', x: 2073 },
-        { kind: 'husk', x: 1623 },
-        { kind: 'moth', x: 1868, deep: true },
-        { kind: 'moth', x: 1628 },
-        { kind: 'bearer', x: 2043 },
+        { kind: 'husk', x: 2053 },
+        { kind: 'husk', x: 1613, late: 0.4 },
+        { kind: 'moth', x: 1868, late: 1, deep: true },
+        { kind: 'husk', x: 2053, late: 1.6 },
+        { kind: 'bearer', x: 2043, late: 2 },
+        { kind: 'husk', x: 1613, late: 2.6 },
+        { kind: 'cocoon', x: 1828, late: 3, y: 172 },
+        { kind: 'moth', x: 2028, late: 3.4 },
+        { kind: 'husk', x: 2053, late: 4 },
+        { kind: 'moth', x: 1778, late: 5.6, deep: true },
+        { kind: 'husk', x: 1613, late: 6.2 },
+        { kind: 'husk', x: 1613, late: 7 },
       ],
     ],
   },
 ];
+/** No more than this many at once in an ambush: the rest wait outside until there is room. */
+export const CROWD = 6;
 /** The choir throws burning coals out of the picture while the hero is between these. */
 export const RAINS: { from: number; to: number }[] = [
   { from: 1508, to: 1648 },
@@ -183,13 +228,7 @@ export const FLIGHTS: Flight[] = [
   { lung: 5, speed: 130, ahead: 345, level: true, birds: [{ low: 80, late: 0 }] },
   { lung: 9, speed: 115, ahead: 225, level: true, birds: [{ low: 80, late: 0 }] },
 ];
-/** Iron rings on straps, for his claw. The first hangs over a pit nothing else crosses. The other two hang over the furnace, which breathes: whoever hangs low burns. */
-export const RINGS: Hook[] = [
-  { id: 0, x: 3900, y: 125 },
-  { id: 1, x: 4235, y: 138 },
-  { id: 2, x: 4375, y: 138 },
-];
-/** The pit that is open all the way down to the furnace. Its fire comes up over the road, every so many seconds. swell: it glows and climbs first. */
+/** The pit that is open all the way down to the furnace, with slabs over it. Whoever runs when it has just burned gets across in one go; whoever is late waits on the high slab. Its fire comes up over the road, every so many seconds. swell: it glows and climbs first. */
 export const FURNACE = { a: 4140, b: 4470, high: 58, every: 3.6, swell: 1.1, burn: 1 };
 /** How high its fire stands, -1 (only a glow far down) to 1 (over the road). */
 export const furnace = (t: number) => {

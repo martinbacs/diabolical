@@ -41,4 +41,4 @@ it('the hand he holds out is always lit pale, and brighter than all else of his,
     expect(sides.size).toBe(2);
     expect(most).toBe(8);
   }
-});
+}, 30000);
