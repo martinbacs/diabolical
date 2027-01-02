@@ -7,6 +7,8 @@ import type { Look } from '../../engine/renderer/settings';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
 import { MOST_IMPS, type Stir } from '../../engine/renderer/Fabric';
 import { CROSS, doubles, leaves, sinks, storm, sways } from './Crossing';
+import { Slow, SLOW, dragged } from './slow';
+import { ROUNDS } from '../player/sheet';
 import { END, Gaze, SHOW } from './Gaze';
 import { Camera, T as TAN, type V3 } from '../colossus/space';
 import { LEVELS, clamp, ease, type Event, type Level } from '../combat';
@@ -387,6 +389,11 @@ export class Swarm implements World {
     t: number;
     push: number;
   }[] = [];
+  /** The moment in it in which time stands still. */
+  private slow: Slow | null = null;
+  get slowed() {
+    return !!this.slow?.on;
+  }
   /** Her coming, on its own clock, or nothing if it is another way. */
   private get cross() {
     return this.spider?.act === 'come' && this.spider.birth !== null ? this.coming : -1;
@@ -607,6 +614,7 @@ export class Swarm implements World {
     this.horde.mend(this.x, this.z, 95);
     this.comes = comes;
     this.coming = 0;
+    this.slow = null;
     this.spider = new Spider(this.level, this.x, this.z - 74, phase);
     if (this.erupts && !phase && comes > 2) {
       this.comes = CROSS.stands;
@@ -650,11 +658,15 @@ export class Swarm implements World {
   }
   /** The camera. He is a little below the middle, and it leans to where he aims. */
   private look() {
-    this.camera.aim(
-      { p: [this.eye[0], 0, this.eye[1]], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] },
-      { half: this.half, x: 0, y: 0, yaw: 0, pitch: this.pitch, roll: this.still ? 0 : sways(this.cross) },
-      16 / 9,
-    );
+    let p: V3 = [this.eye[0], 0, this.eye[1]],
+      shot = { half: this.half, x: 0, y: 0, yaw: 0, pitch: this.pitch, roll: this.still ? 0 : sways(this.cross) };
+    if (this.slowed)
+      ({ p, shot } = this.slow!.shot(
+        shot,
+        { eye: this.eye, him: [this.x, this.z], her: [this.spider!.x, this.spider!.z] },
+        this.hero.y * 0.7,
+      ));
+    this.camera.aim({ p, t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] }, shot, 16 / 9);
   }
   /** For admin mode. */
   place(x: number, y: number): [number, number] {
@@ -685,6 +697,21 @@ export class Swarm implements World {
     const go = this.halt.pass(keys);
     if (!go) return;
     keys = go;
+    const real = dt;
+    if (!this.still && !this.slow && this.cross >= SLOW.from) {
+      this.slow = new Slow(this.hero.dir < 0 ? -1 : 1);
+      this.say('webStill');
+    }
+    if (this.slow?.on) {
+      dt = this.slow.step(dt, keys);
+      this.slow.fire(this.shots, this.x, this.z, this.spider!);
+      if (this.slow.on) keys = { aim: keys.aim };
+    } else if (!this.still && this.cross >= CROSS.tears && !this.slow) {
+      const s = this.spider!,
+        [x, z] = dragged(this.cross, dt, this.x - s.x, this.z - s.z);
+      this.x = s.x + x;
+      this.z = s.z + z;
+    }
     const h = this.hero,
       H = this.horde,
       arriving = this.since < ARRIVE;
@@ -798,7 +825,7 @@ export class Swarm implements World {
     this.hell +=
       ((turning && this.spider!.born < 0 ? 0 : this.ending ? 1 : H.flood >= 0 ? 0.82 : H.now.hell) - this.hell) *
       min(1, dt * (turning ? 5 : 0.8));
-    this.follow(dt);
+    this.follow(real);
     if (!this.blind)
       this.cloth.step(this.eye[0], this.eye[1] - 8, {
         foes: H.foes,
@@ -1451,7 +1478,54 @@ export class Swarm implements World {
       this.cloth.drum(this.spider!.x, this.spider!.z, 26, 5);
     }
   }
-  frame(look: Look, _half: number): Frame {
+  frame(look: Look, half: number): Frame {
+    const f = this.scene(look, half);
+    if (this.spider || this.horde.part > 1) f.soon = ROUNDS;
+    if (!this.slowed) return f;
+    /* Time stands still: him from all sides, everything else as it hangs. */
+    const q = this.slow!.picture,
+      at = this.see(this.x, this.z, this.hero.y + this.slow!.lift),
+      beast = f.fabric!.beast,
+      d = f.limbs.data;
+    f.fabric!.field.hang = q.hang;
+    if (beast && q.back > 0) {
+      /* Copies: her pose may be kept for the next picture. */
+      const off = <T extends { model: Float32Array }>(b: T): T => {
+        const model = new Float32Array(b.model);
+        model[14] -= q.back;
+        return { ...b, model };
+      };
+      beast.bones = beast.bones.map(off);
+      beast.ghosts = beast.ghosts.map(g => ({ ...g, bones: g.bones.map(off) }));
+      beast.at[2] -= q.back;
+    }
+    if (q.before)
+      for (let i = 0; i < f.limbs.n * 12; i += 12) {
+        d[i + 2] += 50;
+        d[i + 6] += 50;
+      }
+    f.sprites = [
+      {
+        sheet: ROUNDS,
+        or: f.sprites,
+        frame: q.frame,
+        x: at.x,
+        y: at.y,
+        z: 44,
+        scale: 1.05 * at.k,
+        mirror: this.slow!.side,
+        glow: f.sprites[0]?.glow ?? 0.8,
+      },
+    ];
+    f.shake = f.shake!.map(v => v * q.shakes) as [number, number];
+    return f;
+  }
+  /** How far something lies before the lens. */
+  private deep(x: number, y: number, z: number) {
+    const { eye: e, back: b } = this.camera;
+    return (e[0] - x) * b[0] + (e[1] - y) * b[1] + (e[2] - z) * b[2];
+  }
+  private scene(look: Look, _half: number): Frame {
     const C = colours('unseen'),
       t = this.time,
       h = this.hero,
@@ -1472,21 +1546,22 @@ export class Swarm implements World {
         return [(p.x - foot.x) / K, (p.y - foot.y) / K];
       };
     h.x = 0;
-    const shots = this.shots.map(s => {
-      const y = (s as Pulse & { high: number }).high,
-        a = flat(s.x, s.y, y),
-        b = flat(s.x + s.vx * 0.02, s.y + s.vy * 0.02, y);
-      return {
-        ...s,
-        x: a[0],
-        y: a[1],
-        vx: (b[0] - a[0]) * 50,
-        vy: (b[1] - a[1]) * 50,
-        tail: s.tail?.map(q => flat(q[0], q[1], y)),
-      };
-    });
+    const slowed = this.slowed,
+      shots = (slowed ? this.shots.filter(s => this.deep(s.x, 20, s.y) > 19) : this.shots).map(s => {
+        const y = (s as Pulse & { high: number }).high,
+          a = flat(s.x, s.y, y),
+          b = flat(s.x + s.vx * 0.02, s.y + s.vy * 0.02, y);
+        return {
+          ...s,
+          x: a[0],
+          y: a[1],
+          vx: (b[0] - a[0]) * 50,
+          vy: (b[1] - a[1]) * 50,
+          tail: s.tail?.map(q => flat(q[0], q[1], y)),
+        };
+      });
     const kit = {
-      drops: this.kit.drops.map(d => {
+      drops: (slowed ? [] : this.kit.drops).map(d => {
         const [x, y] = flat(d.x, d.y, 0);
         return { ...d, x, y };
       }),
