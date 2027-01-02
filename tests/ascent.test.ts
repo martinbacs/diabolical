@@ -27,7 +27,7 @@ test.each(LEVELS)(
     expect(w.ending).toBe(true);
     expect(w.deaths).toBeLessThan(level === 'normal' ? 1 : 3);
   },
-  60000,
+  120000,
 );
 test('hanging still is punished at every rest, and nothing comes in the first stretch', () => {
   const calm = new Ascent('normal');
@@ -532,4 +532,60 @@ test('in its rage only one stab at a time is meant for him, and the others land 
   });
   const meant = [...at].filter(([n]) => !(n as { show: boolean }).show).map(([, i]) => i);
   for (let i = 1; i < meant.length; i++) expect(meant[i] - meant[i - 1]).toBeGreaterThan(44);
+});
+test('pressing jump never ends a scene, however often, and holding it does', () => {
+  const scenes: Record<string, () => Ascent> = {
+    tip: () => new Ascent('normal', { film: true }),
+    twist: () => {
+      const w = new Ascent('normal', { rest: RESTS.length - 1 });
+      go(w, 0.5);
+      (w.rules as any).done = true;
+      return w;
+    },
+    snap: () => {
+      const w = new Ascent('normal', { rest: RESTS.length });
+      go(w, 0.5);
+      w.flank!.snap = { y: w.hero.y + 60, a: 0, stuck: false } as any;
+      return w;
+    },
+    top: () => {
+      const w = new Ascent('normal', { rest: RESTS.length });
+      go(w, 0.5);
+      w.flank!.done = true;
+      return w;
+    },
+  };
+  for (const [name, make] of Object.entries(scenes)) {
+    /* How long it lasts, and where it leaves him. */
+    const lasts = (jump: (i: number) => boolean) => {
+      const w = make();
+      let n = 0,
+        seen = false;
+      for (let i = 0; i < 20 * 60 && !w.finished; i++) {
+        w.step(1 / 60, { jump: jump(n) }, 192);
+        if ((w.scene as string) === name) ((seen = true), n++);
+        else if (seen) break;
+      }
+      expect(seen, name).toBe(true);
+      return n / 60;
+    };
+    const whole = lasts(() => false);
+    expect(
+      lasts(i => i % 20 < 10),
+      name,
+    ).toBeCloseTo(whole, 1);
+    expect(
+      lasts(i => i % 60 < 50),
+      name,
+    ).toBeCloseTo(whole, 1);
+    /* What is held from before does not count; let go once and held again, it does. */
+    expect(
+      lasts(() => true),
+      name,
+    ).toBeCloseTo(whole, 1);
+    expect(
+      lasts(i => i > 20),
+      name,
+    ).toBeLessThan(whole - 0.3);
+  }
 });

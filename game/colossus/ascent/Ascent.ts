@@ -28,6 +28,7 @@ import { sac, scythe, type Held } from './Scythe';
 import { SNAP, remains, shot as snapShot, snapping } from './Snap';
 import { BAT, bat, flutter, type Bat } from './Bats';
 import { type Nail, Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, RIP, WAVE, out, stuck } from './rules';
+import { Skip } from '../../skip';
 import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, PACE, RESTS, ROUND, TEMPERS, TOP } from './shape';
 const { sin, cos, max, min, abs, PI } = Math;
 export const FILES: Record<string, string> = {
@@ -199,7 +200,8 @@ export class Ascent implements World {
   private stepped = 0;
   private hand = 0;
   private raked = 0;
-  private held = true;
+  /** Made anew for every scene. */
+  private skip = new Skip();
   private heldOn: [number, number] = [0, 0];
   private dark = 1;
   private hurt = 0;
@@ -272,6 +274,8 @@ export class Ascent implements World {
         h.dir = from.road.dir;
       }
       this.slide(0, {});
+      /* That step pressed nothing, and must not count as letting go. */
+      this.skip = new Skip();
       this.follow(0);
     } else this.hang(from.end ? LASTS : (from.rest ?? 0));
     if (from.end) {
@@ -492,7 +496,7 @@ export class Ascent implements World {
       this.scene = 'twist';
       this.since = 0;
       this.across = h.x;
-      this.held = true;
+      this.skip = new Skip();
       h.shots = [];
       const w = r.wounds.find(w => w.big);
       r.wounds = w ? [w] : [];
@@ -533,7 +537,7 @@ export class Ascent implements World {
     if (f.snap) {
       this.scene = 'snap';
       this.since = 0;
-      this.held = true;
+      this.skip = new Skip();
       this.halt.hold(5);
       this.jolt = max(this.jolt, 4);
       if (f.snap.stuck) this.since = SNAP.in;
@@ -546,7 +550,7 @@ export class Ascent implements World {
       h.shots = [];
       h.vx = h.vy = 0;
       this.say('reached');
-      this.held = true;
+      this.skip = new Skip();
     }
   }
   /** What he can do on the side: he aims out into the air, or up and down along the arm, never into it, and a leap carries him away from it. */
@@ -577,14 +581,13 @@ export class Ascent implements World {
   private leapt = false;
   private along = 1;
   private pressed = false;
-  /** The finger that had enough is snapped off. He only watches, nothing can touch him, and no try ever shows it again. Jump skips it. */
+  /** The finger that had enough is snapped off. He only watches, nothing can touch him, and no try ever shows it again. Holding jump skips it. */
   private snapped(dt: number, keys: Keys) {
     const h = this.hero,
       f = this.flank!,
       s = f.snap!,
       now = (at: number) => this.since >= at && this.since - dt < at;
-    if (keys.jump && !this.held && this.since > 0.5) this.since = max(this.since, SNAP.end);
-    this.held = !!keys.jump;
+    if (this.skip.step(dt, keys)) this.since = max(this.since, SNAP.end);
     h.shots = h.shots.filter(q => !q.dead && q.x < WALL);
     h.vx = 0;
     h.update(dt, h.on ? { aim: [-120, 40] } : { up: true }, 300, this.time);
@@ -629,13 +632,12 @@ export class Ascent implements World {
     h.vy = 0;
     this.say('skid', h.x, h.y + 38);
   }
-  /** The arm winds up and throws itself round to shake him off. He hangs on, and when it stops he is on its side. Jump skips it, and dying never brings it back. */
+  /** The arm winds up and throws itself round to shake him off. He hangs on, and when it stops he is on its side. Holding jump skips it, and dying never brings it back. */
   private twisting(dt: number, keys: Keys) {
     const h = this.hero,
       T = TWIST,
       now = (at: number) => this.since >= at && this.since - dt < at;
-    if (keys.jump && !this.held && this.since > 0.3 && this.since < T.round) this.since = T.round;
-    this.held = !!keys.jump;
+    if (this.skip.step(dt, keys) && this.since < T.round) this.since = T.round;
     const t = this.since,
       go = clamp((t - T.go) / (T.round - T.go), 0, 1),
       over = t > T.round ? 0.1 * Math.exp(-5 * (t - T.round)) * sin(11 * (t - T.round)) : 0;
@@ -759,13 +761,12 @@ export class Ascent implements World {
   private onSkinOf(f: number) {
     return f * f * (1.9 - 0.9 * f);
   }
-  /** The arm tips, he loses his footing, slides over its edge and digs his claws in. A new press of jump skips it. */
+  /** The arm tips, he loses his footing, slides over its edge and digs his claws in. Holding jump skips it. */
   private slide(dt: number, keys: Keys) {
     const h = this.hero,
       t = this.since,
       now = (at: number) => t >= at && t - dt < at;
-    if (keys.jump && !this.held && t > 0.4 && t < TIP.dig) this.since = TIP.dig;
-    this.held = !!keys.jump;
+    if (this.skip.step(dt, keys) && t < TIP.dig) this.since = TIP.dig;
     if (now(0.25)) this.say('giantGroan');
     if (now(TIP.from)) {
       this.say('tipOver');
@@ -814,13 +815,12 @@ export class Ascent implements World {
       h.safe = 0;
     }
   }
-  /** The end of the climb. Jump skips to the throw. */
+  /** The end of the climb. Holding jump skips to the throw. */
   private grasped(dt: number, keys: Keys) {
     const h = this.hero,
       A = Grasp.AT,
       now = (at: number) => this.since >= at && this.since - dt < at;
-    if (keys.jump && !this.held && this.since > 0.6 && this.since < A.open) this.since = A.open;
-    this.held = !!keys.jump;
+    if (this.skip.step(dt, keys) && this.since < A.open) this.since = A.open;
     const t = this.since;
     for (const [at, kind] of Grasp.SOUNDS) if (now(at)) this.say(kind);
     if (t < A.shut) {
