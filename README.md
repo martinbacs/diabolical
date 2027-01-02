@@ -97,7 +97,9 @@ https://martinbacs.github.io/diabolical/preview/ shows the newest work before it
 
 **Living light and smoke** (T switches them, in act 1 and in act 2's heart fight). What burns lights the place and throws shadows (`engine/renderer/Blazes.ts`, `blazecast.glsl`, `blaze.glsl`): the Saint's heart, a hot hand or skull, fires, coals, the furnace, and in act 2 the heart, whose arms throw their shadows on the walls of the chest. A world names its fires in `Frame.blaze`, at most four count, and the place's own light steps back for them (`Frame.dim`). In the Saint's hall the air lives as well (`engine/renderer/Air.ts`): smoke that flows, and light that travels through it, round corners and back off the walls. It changes nothing in the fight, and it is the first thing to go on a machine that can't keep up; the page remembers that.
 
-**Pieces instead of sparks** (Y switches them, in act 1; `engine/renderer/Bits.ts`): what is hit loses pixels of its own picture, and a creature that dies breaks into them.
+**Pieces instead of sparks** (Y switches them, in act 1; `engine/renderer/Bits.ts`): where the Saint is hit he loses pixels of his own picture, and he breaks into them when he dies.
+
+**How mobs die** (`game/Remains.ts`): torn into a few large pieces of themselves, in the pose they died in. The pieces fall with weight, lie for half a second and sink into the floor; one short dark spurt, nothing that shines. Act 1 tears its sculptures along `SEAMS` in `game/enemies/carcass.ts`, act 2 takes its bodies apart at the joints (`Keeper`), act 3 cuts them across the middle in `imp.frag.glsl`. A new creature in act 1 needs an entry in `SEAMS`; in acts 2 and 3 it works by itself.
 
 ## The second zone
 

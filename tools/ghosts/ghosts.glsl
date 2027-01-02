@@ -1,5 +1,5 @@
 #version 300 es
-// What the field makes of itself: dots that hang on a body nobody has seen. uWho 0 a crawler, 1 the reaper, 2 the choirmaster, 3 the tongue. uPose: time 0..1, act 0..1, knit 0..1
+// What the field makes of itself: dots that hang on a body nobody has seen. uWho 0 a crawler, 1 the reaper, 2 the choirmaster, 3 the tongue, 4 the singer, 5 the hunter, 6 the spitter. uPose: time 0..1, act 0..1, knit 0..1
 precision highp float;out vec4 o;uniform vec2 uAt,uCell;uniform vec4 uPose;uniform int uWho;
 float h11(float n){return fract(sin(n*127.1)*43758.5453);}float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}float smax(float a,float b,float k){return -smin(-a,-b,k);}
@@ -79,12 +79,35 @@ vec2 hunter(vec3 P){float t=W(),a=uPose.y,co=smoothstep(0.,.42,a)*(1.-smoothstep
   else{vec3 j0=AT(vec3(0.,0.,s*3.)),j1=vec3(-5.+st*4.-4.*co+3.*hit,17.+up*2.-2.*co+1.*hit,s*8.),j2=vec3(-21.+st*6.-1.*co,12.+up*4.,s*8.5),j3=vec3(-14.+st*8.,up*4.,s*9.5);limb(o1,P,j0,mix(j0,j1,.5)+vec3(1.5,2.,s*1.),j1,3.8,3.8,1.6,.5,.35);limb(o1,P,j1,mix(j1,j2,.4)+vec3(0.,2.,0.),j2,1.7,2.1,.9,.35,.18);limb(o1,P,j2,mix(j2,j3,.5)+vec3(-1.5,0.,0.),j3,1.3,1.5,.2,.18,0.);o1=pick(o1,vec2(cap(P,j2,j2+vec3(-5.,3.,0.),1.,.06),1.));}}
  return o1;}
 #undef AT
-vec2 map(vec3 p){if(uWho==5){vec2 h=hunter(p);h.x=max(h.x,-p.y-.5);return h;}if(uWho==4){return singer(p);}vec2 r=uWho==0?crawler(p):uWho==1?reaper(p):uWho==2?master(p):tongue(p);r.x=max(r.x,-p.y-.5);return r;}
+// The one that spits: a sack slung between four high knees, and out of it a neck like a gun barrel with a head that is only a lid. It draws the neck back while the sack fills, the light climbs its throat, and then the neck snaps forward and the head falls open in four.
+vec2 spitter(vec3 P){float t=W(),a=uPose.y,co=smoothstep(0.,.5,a)*(1.-smoothstep(.64,.86,a)),hit=smoothstep(.64,.9,a),full=smoothstep(.0,.6,a)*(1.-.55*smoothstep(.8,1.,a));
+ vec3 H=vec3(-5.-3.*co+2.*hit,19.-3.*co-1.5*hit+sin(t)*.9,0.),q=P-H;
+ // The sack: narrow in front, heavy behind, and ribbed like a bellows. Filled, it splits along its side.
+ vec3 c=q-vec3(-3.,-1.-1.5*full,0.);c.xy=mat2(.95,-.31,.31,.95)*c.xy;vec3 R=vec3(10.5+1.5*full,6.6+3.4*full,6.4+3.6*full);float b=ell(c,R);b+=(.75-.35*full)*sin(c.x*1.25)*smoothstep(11.,5.,abs(c.x));
+ b=smin(b,ell(q-vec3(6.,5.5,0.),vec3(6.5,5.,5.)),3.);
+ for(int i=0;i<4;i++){float f=float(i);b=smin(b,cap(q,vec3(3.-f*3.6,7.-f*.8,0.),vec3(-3.-f*4.4,14.-f*2.4,0.),1.5,.12),1.);}
+ vec2 o1=vec2(b,1.);PH=.5+q.x*.012;
+ if(full>.2){vec3 g=vec3(c.xy,abs(c.z)-R.z*.72);float w=2.6*full,r=abs(sin((c.x+1.)*.62));float gap=max(abs(c.y+.5)-w*(.35+.65*r)*sqrt(max(0.,1.-c.x*c.x/64.)),-g.z-3.);o1.x=smax(o1.x,-gap,.4);o1=pick(o1,vec2(ell(c,R*vec3(.8,.72,.72)),4.));}
+ // The neck: thick where it leaves the shoulders, and its throat is thin skin.
+ vec3 n0=H+vec3(8.,7.,0.),n1=mix(mix(vec3(20.,20.,0.),vec3(2.,24.,0.),co),vec3(22.,15.,0.),hit),n2=mix(mix(vec3(13.+sin(t)*1.2,32.,sin(t)*1.),vec3(-6.,31.,0.),co),vec3(31.,18.,0.),hit);n1+=H;n2+=H;
+ for(int i=0;i<9;i++){float f=float(i)/9.,g=f+1./9.;vec3 A=bez(n0,n1,n2,f),B=bez(n0,n1,n2,g),d=B-A;float h=clamp(dot(P-A,d)/dot(d,d),0.,1.),w=f+h/9.,r=mix(4.4,2.5,w)+.42*sin(w*50.)+.9*full*smoothstep(.0,.3,w)*smoothstep(1.,.5,w);float e=length(P-A-d*h)-r;if(e<o1.x){vec3 k=normalize(d);vec2 side=vec2(k.y,-k.x);float under=dot((P-A-d*h).xy,side)/r;o1=vec2(e,under>-.15?2.:1.);PH=w;}}
+ // The head: four long shells, shut to one beak or thrown open.
+ vec3 dir=normalize(mix(mix(vec3(.93,-.37,0.),vec3(.99,.1,0.),co),vec3(.98,-.2,0.),hit)),up=normalize(vec3(-dir.y,dir.x,0.)),sd=vec3(0.,0.,1.);float wide=.10+.75*hit;
+ o1.x=smin(o1.x,length(P-n2)-3.1,1.2);
+ for(int i=0;i<4;i++){float an=.7854+float(i)*1.5708;vec3 r=up*sin(an)+sd*cos(an),m=n2+dir*(6.5-1.*hit)+r*(2.2+5.2*wide),e=n2+dir*(16.-3.5*hit)+r*(.4+10.5*wide*step(.2,wide));float d=1e3;for(int k=0;k<3;k++){float f=float(k)/3.;vec3 A=bez(n2+r*1.2,m,e,f),B=bez(n2+r*1.2,m,e,f+1./3.);d=min(d,cap(P,A,B,mix(2.5,.35,f*f),mix(2.5,.15,(f+.333)*(f+.333))));}if(d<o1.x){o1=vec2(d,1.);PH=1.;}
+  vec3 bk=n2-dir*2.+r*2.;o1=pick(o1,vec2(cap(P,bk,bk-dir*(8.-2.*hit)+r*(3.5+2.*hit),1.3,.08),1.));}
+ if(hit>.05)o1=pick(o1,vec2(ell(P-n2-dir*2.5,vec3(3.4)*hit+.2),4.));
+ // Four legs, and every knee is higher than its back.
+ for(int i=0;i<4;i++){bool fr=i<2;float s=i%2==0?1.:-1.,ph=t+(i==0||i==3?0.:3.1416),st=sin(ph)*(1.-min(1.,a*3.)),u=max(0.,cos(ph))*(1.-min(1.,a*3.)),sp=2.5*min(1.,a*2.);
+  vec3 j0=H+vec3(fr?6.:-7.,2.,s*4.5),j1=vec3((fr?15.+sp:-20.-sp)+st*2.,34.+u*2.-4.*co-2.*hit,s*(13.+sp)),j2=vec3((fr?24.+sp*1.6:-28.-sp*1.6)+st*5.,u*6.,s*(18.+sp));
+  limb(o1,P,j0,mix(j0,j1,.5)+vec3(0.,4.,s*1.5),j1,3.0,3.4,1.6,.55,.35);limb(o1,P,j1,mix(j1,j2,.4)+vec3(fr?2.5:-2.5,1.,0.),j2,1.9,2.7,.25,.35,0.);o1=pick(o1,vec2(cap(P,j1,j1+vec3(fr?2.:-4.,6.5,s*1.),1.2,.06),1.));}
+ return o1;}
+vec2 map(vec3 p){if(uWho==6){vec2 h=spitter(p);h.x=max(h.x,-p.y-.5);return h;}if(uWho==5){vec2 h=hunter(p);h.x=max(h.x,-p.y-.5);return h;}if(uWho==4){return singer(p);}vec2 r=uWho==0?crawler(p):uWho==1?reaper(p):uWho==2?master(p):tongue(p);r.x=max(r.x,-p.y-.5);return r;}
 vec3 nor(vec3 p){vec2 e=vec2(.08,0.);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
-void main(){float Z=uWho==5?84.:uWho==0||uWho==4?56.:104.;vec3 v=normalize(uWho==5?vec3(.58,.42,.70):vec3(.80,.50,.58)),rt=normalize(cross(vec3(0,1,0),v)),up=cross(v,rt);vec2 s=(gl_FragCoord.xy-uAt)/uCell.x*Z+vec2(-Z*.5,-Z*.13);vec3 ro=rt*s.x+up*s.y+v*90.,p;float t=0.;vec2 h;bool on=false;for(int i=0;i<150;i++){p=ro-v*t;h=map(p);if(h.x<.03){on=true;break;}t+=h.x*.7;if(t>190.)break;}if(!on){o=vec4(0.);return;}
+void main(){float Z=uWho>=5?84.:uWho==0||uWho==4?56.:104.;vec3 v=normalize(uWho>=5?vec3(.58,.42,.70):vec3(.80,.50,.58)),rt=normalize(cross(vec3(0,1,0),v)),up=cross(v,rt);vec2 s=(gl_FragCoord.xy-uAt)/uCell.x*Z+vec2(-Z*.5,-Z*.13);vec3 ro=rt*s.x+up*s.y+v*90.,p;float t=0.;vec2 h;bool on=false;for(int i=0;i<150;i++){p=ro-v*t;h=map(p);if(h.x<.03){on=true;break;}t+=h.x*.7;if(t>190.)break;}if(!on){o=vec4(0.);return;}
  // R how bright a dot here would be, G which part, B how much it turns away, A there is something
  vec3 n=nor(p),key=normalize(rt*-.4+vec3(0,1.,0)+v*.5);float ao=1.;for(int i=1;i<6;i++){float d=float(i)*1.2*(Z/56.);ao-=(d-map(p+n*d).x)*.13/float(i)/(Z/56.);}float f=max(0.,dot(n,v)),l=(.25+.75*max(0.,dot(n,key)))*clamp(ao,0.,1.)+.9*pow(1.-f,2.2);
- if(uWho==5){// Black glass: nothing but the edge the light catches, one hard glint, and a line of nerves down the middle of every limb.
+ if(uWho>=5){// Black glass: nothing but the edge the light catches, one hard glint, and a line of nerves down the middle of every limb.
   map(p);float run=PH,rim=pow(1.-f,1.55)*smoothstep(-.5,.7,dot(n,normalize(vec3(0,1,0)-rt*.25))),gl=pow(max(0.,dot(reflect(-key,n),v)),22.);float part=h.y;float far=smoothstep(9.,-9.,p.z);o=vec4(clamp((rim*1.7+gl*1.1+.17*pow(max(0.,dot(n,key)),1.5))*mix(1.05,.6,far)*mix(.4,1.,clamp(ao,0.,1.)),0.,1.),part/4.,run,1.);return;}
  if(uWho==1){// Half see-through: the skin only shows where it turns away from us, and behind it is the rest.
   float skin=.12+.95*pow(1.-f,1.5)+.12*max(0.,dot(n,key)),part=h.y;if(part>2.5)skin=.45+.55*pow(1.-f,1.2);else{float q=t;for(int i=0;i<60;i++){vec3 e=ro-v*q;vec2 g=inside(e-O);if(g.x<.08){if(g.y>1.5){part=g.y;skin=1.;}else skin+=.36;break;}q+=max(.1,g.x*.8);if(q>t+34.)break;}

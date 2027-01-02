@@ -85,6 +85,10 @@ export interface Piece {
   lip?: [number, number];
   /** Where it can be hurt it is raw flesh: where on the sculpture, how finely corded, how far out. */
   quick?: [number, number, number, number];
+  /** 0..1: it is a piece of something slain. Its fire goes out and its colours sink. */
+  dead?: number;
+  /** Nothing of it is seen below this height on the stage: the floor has taken that. */
+  floor?: number;
 }
 export interface Colours {
   hazeIn: number[];
@@ -827,6 +831,7 @@ export class Renderer {
         uFlail: k.flail,
         uChar: k.char ?? 0,
         uKeen: k.keen ?? 0,
+        uFell: [k.dead ?? 0, k.floor ?? -1e4],
         uLip: k.lip ?? [0, 0],
         uQuick: k.quick ?? NO_QUICK,
         uHue: s.neat > 0 ? (HUES[k.piece] ?? 0) : 0,

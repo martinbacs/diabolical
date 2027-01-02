@@ -7,7 +7,7 @@ import type { Look } from '../../engine/renderer/settings';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
 import { MOST_IMPS, type Stir } from '../../engine/renderer/Fabric';
 import { CROSS, doubles, leaves, sinks, storm, sways } from './Crossing';
-import { END, Gaze, SHOW } from './Gaze';
+import { DAWN, END, Gaze, SHOW, SLOWLY, lasts } from './Gaze';
 import { Camera, T as TAN, type V3 } from '../colossus/space';
 import { LEVELS, clamp, ease, type Event, type Level } from '../combat';
 import { Halt } from '../halt';
@@ -17,6 +17,7 @@ import { lin } from '../levels/themes';
 import { Marks } from '../Marks';
 import { Hero, SHOULDER, type Keys } from '../player/Hero';
 import { Limbs } from '../player/Limbs';
+import { Spurt, chunk, drop, type Chunk } from '../Remains';
 import {
   CHARGE,
   CLEAVE,
@@ -26,12 +27,17 @@ import {
   KINDS,
   SIZES,
   GRIP,
+  RUSH,
   REAP,
+  BURROW,
+  HEAVE,
+  SPEW,
   PACK,
   bare,
   PARTS,
   PULL,
   type Spire,
+  type Foe,
   type Kind,
   type Prey,
 } from './Horde';
@@ -77,7 +83,43 @@ export const ANGLES = {
 /** What the field does in the flood, and when there is nobody: tide, something beneath, storm, flood. */
 const ALL = [0, 0, 0.25, 1],
   STILL = [0, 0, 0, 0];
-/** What is left of a body: its points of light flying apart. */
+/** Half of something slain: thrown, falling, lying, sunk. x is counted from where it stood, towards the right of the picture; z moves with it. */
+interface Half {
+  c: Chunk;
+  kind: Kind;
+  x: number;
+  z: number;
+  vz: number;
+  /** 1 its upper half with the head, 2 what it stood on. */
+  side: 1 | 2;
+  /** Which way it looked, how it stood in its step, and what its kind needs to be drawn. */
+  way: number;
+  run: number;
+  own: number;
+  big: number;
+  /** Seconds it lies before the field takes it. */
+  lies: number;
+}
+/** How tall each is drawn, in its own units: the same numbers as tall() in imp.glsl. */
+const TALL: Record<Kind, number> = {
+  gnaw: 22,
+  stilt: 42,
+  ram: 30,
+  knot: 44,
+  cow: 60,
+  king: 60,
+  shade: 30,
+  reaper: 78,
+  hunter: 42,
+  spitter: 42,
+};
+/** At most so many halves at once: they die by the hundred. Beyond that the floor takes the oldest at once. And so many spurts of small ones. */
+const HALVES = 130,
+  GOUTS = 12,
+  GROUND = () => 0;
+/** What lies on the floor in this act is taken back by it: after so many seconds, a small one sooner, it falls apart into points of the field within `melts`, flat on the ground, and is field again. */
+export const TAKEN = { small: 0.8, big: 1.3, melts: 1 };
+/** What is left of a body that was not slain but dissolves: its points of light flying apart. */
 interface Husk {
   kind: Kind;
   x: number;
@@ -99,11 +141,11 @@ const CODE: Record<Kind, number> = {
   shade: 9,
   reaper: 10,
   hunter: 14,
+  spitter: 15,
 };
 /** How much the field dances to the music. 0 not at all, 1 as it was made, 2 twice as much. */
 export const DANCING = 1;
 /** What the field becomes in the last flood: every eye in it opens. */
-const EYES = 1;
 /** How wide and how hard what happens pushes the field away. */
 const SHOVE: Record<string, [number, number]> = {
   ramDie: [70, 260],
@@ -200,6 +242,10 @@ export class Swarm implements World {
   /** Where he went: x, z, when, how hard. */
   private trod: number[][] = [];
   private husks: Husk[] = [];
+  private halves: Half[] = [];
+  /** Blood of the big ones, each from where it stood. */
+  private gouts: { s: Spurt; x: number; z: number }[] = [];
+  private foeLimbs = new Limbs();
   private rushed = 0;
   private wait = 0;
   private dark = 0;
@@ -217,6 +263,8 @@ export class Swarm implements World {
   private motes: Mote[] = [];
   /** What moves the field and is over in a moment. Only for the eye. */
   private stirs: (Stir & { t: number })[] = [];
+  /** Not before then does a falling body stop the picture again. */
+  private thud = 0;
   /** The hole he fell into, and for how long. */
   private fell: { s: Spire; t: number } | null = null;
   /** Seconds he has stood in its mouth. */
@@ -338,10 +386,8 @@ export class Swarm implements World {
     this.flooded = false;
     this.gaze.close();
     this.opened = !first;
-    if (!n) {
-      if (first) this.horde.clock = -3;
-      else this.gaze.watch(this.x, this.z, 0);
-    }
+    // The very first time the field is empty, and the eye takes its time. The first of them climb up as it shuts.
+    if (!n && first) this.horde.clock = 1.4 - DAWN.quiet - SLOWLY - lasts(this.horde.now.shows);
     this.spider = null;
     this.ending = 0;
     this.waves = [];
@@ -361,6 +407,8 @@ export class Swarm implements World {
     this.dark = 1;
     this.motes = [];
     this.husks = [];
+    this.halves = [];
+    this.gouts = [];
     this.storm = 0;
     if (n >= LAIR) {
       this.horde.done = true;
@@ -393,13 +441,17 @@ export class Swarm implements World {
   }
   /** She tears her way out through the eye. Off, she comes out of the waves, as she did before. */
   erupts = true;
+  /** Nothing has happened here yet, or it is only just coming up. */
+  private get empty() {
+    return !this.opened || this.gaze.dawns > 0;
+  }
   /** It has come to the first part, and to the flood. */
   private opened = false;
   private flooded = false;
-  private wake(shows: number[], rage: number) {
+  private wake(shows: number[], rage: number, slowly = false) {
     this.opened = true;
-    this.gaze.open(this.x, this.z, shows, rage, !this.horde.part || rage >= 1);
-    this.jolt = max(this.jolt, 3 + 5 * rage);
+    this.gaze.open(this.x, this.z, shows, rage, slowly);
+    if (!slowly) this.jolt = max(this.jolt, 3 + 5 * rage);
   }
   private stare(dt: number) {
     this.shocks = this.shocks.filter(q => (q.t += dt) < 0.9);
@@ -407,9 +459,13 @@ export class Swarm implements World {
     if (this.spider?.act === 'come' && this.spider.birth !== null)
       g.end(this.coming, this.spider.x, this.spider.z, this.spider.torn, this.body.grips);
     else if (this.spider || this.ending) g.close();
-    else if (this.horde.still >= 0 && this.erupts) g.hit();
+    else if (this.horde.still >= 0 && this.erupts) g.hit(this.x, this.z);
     g.step(dt, this.x, this.z, Math.exp(-((this.bar * 4) % 1) * 5));
-    for (const e of g.events) this.say(e.kind, e.level);
+    for (const e of g.events) {
+      this.say(e.kind, e.level);
+      if (e.kind === 'eyeCrack') this.jolt = max(this.jolt, 2.5);
+    }
+    if (g.dawns && !this.still) this.jolt = max(this.jolt, 0.9 * g.dawns * (1 - g.dawns) * 4);
     g.events.length = 0;
   }
   turn(k: number) {
@@ -428,9 +484,10 @@ export class Swarm implements World {
     if ((this.told -= dt) < 0) this.bar = (this.bar + dt / 2.4) % 1e5;
     for (const t of this.themes) t[3] += dt;
     const [now] = this.themes,
-      want = this.spider || this.ending ? 0 : this.gaze.holds ? 0 : this.horde.flood >= 0 ? EYES : this.horde.now.theme,
+      want = this.spider || this.ending ? 0 : this.gaze.holds ? 0 : this.horde.flood >= 0 ? 0 : this.horde.now.theme,
       T = now[3];
-    if (now[0] !== want && (this.horde.part || this.horde.flood >= 0 || this.since > 2.4)) this.turn(want);
+    if (now[0] !== want && (this.horde.part || this.horde.flood >= 0 || (this.opened && this.since > 2.4)))
+      this.turn(want);
     // The herd walks in one step, on the beat of the music, and the ground answers. In the pause it is heard from far off.
     const b = this.bar * 4,
       hit = Math.exp(-(b % 1) * 3.2),
@@ -476,7 +533,7 @@ export class Swarm implements World {
           ? 0
           : s
             ? 0.3
-            : H.crests.length
+            : H.crests.length || this.empty
               ? 0.2
               : H.clock < 0 || this.since < 3 || (H.flood >= 0 && H.flood < FLOOD.swells)
                 ? 0.85
@@ -511,11 +568,12 @@ export class Swarm implements World {
     left: boolean;
   }[] = [];
   private pulls() {
+    const H = this.horde;
     const o = new Array(48).fill(0);
     const near = this.horde.foes
       .filter(
         f =>
-          (f.kind === 'shade' || f.kind === 'reaper' || f.kind === 'hunter') &&
+          (f.kind === 'shade' || f.kind === 'reaper' || f.kind === 'hunter' || f.kind === 'spitter') &&
           f.state !== 'under' &&
           f.t >= 0 &&
           hypot(f.x - this.x, f.z - this.z) < 190,
@@ -540,6 +598,11 @@ export class Swarm implements World {
       o[i * 4 + 2] = (q.who ? 95 : 46) * q.big * (1 + q.pull);
       o[i * 4 + 3] = min(1, q.rise * 1.2) * (1 - q.fall);
     });
+    // Where the field draws together before a ridge runs out of it.
+    H.heaves.slice(0, 3).forEach((h, i) => {
+      const k = h.t / HEAVE.draws;
+      o.splice((11 - i) * 4, 4, h.x, h.z, 30 + 70 * ease(k), 1.3 * ease(min(1, k * 1.5)));
+    });
     return o;
   }
   private feet() {
@@ -558,7 +621,15 @@ export class Swarm implements World {
       goal = this.spider || e || H.done ? STILL : flood ? ALL : H.now.mood,
       slow = this.still ? 0.4 : 1,
       /* While there is a horde to look at, the field holds still. It plays between two parts, and in the breath before the flood. */ free =
-        this.spider || e ? 0.2 : H.clock < 0 || (flood && H.flood < FLOOD.swells) ? 1 : flood ? 0.16 : 0,
+        this.spider || e
+          ? 0.2
+          : this.empty
+            ? 0.3
+            : H.clock < 0 || (flood && H.flood < FLOOD.swells)
+              ? 1
+              : flood
+                ? 0.16
+                : 0,
       q = min(1, dt * (free === 1 ? 2.2 : 1.1));
     this.lull += (1 - free - this.lull) * q;
     this.mood = this.mood.map((m, i) => m + (goal[i] * free - m) * q);
@@ -695,6 +766,7 @@ export class Swarm implements World {
     if (arriving || this.ending > 4.8) keys = {};
     this.move(dt, keys);
     this.fly(dt);
+    H.slant = this.pitch;
     H.step(dt, this.prey, !this.dying && !arriving && !this.ending && !this.spider);
     if (H.part > this.checkpoint && !this.spider) {
       this.checkpoint = H.part;
@@ -703,7 +775,7 @@ export class Swarm implements World {
       this.ring = [this.x, this.z, 0, 1];
       this.wake(H.now.shows, H.part / H.parts.length);
     }
-    if (!this.opened && !this.checkpoint && this.since > 1.1) this.wake(H.now.shows, 0);
+    if (!this.opened && !this.checkpoint && this.since > DAWN.quiet) this.wake(H.now.shows, 0, true);
     if (H.flood >= 0 && !this.flooded) {
       this.flooded = true;
       this.wake([SHOW.all], 1);
@@ -738,6 +810,10 @@ export class Swarm implements World {
     this.storm +=
       ((H.storm && !this.spider ? (H.clock < 0 ? 0.8 : 0) : this.spider ? 0.1 : 0) - this.storm) * min(1, dt * 1.2);
     for (const f of H.fallen) {
+      if (f.hp <= 0 && !f.lost) {
+        this.tear(f);
+        continue;
+      }
       const X = f.x - this.x,
         Z = f.z - this.z,
         d = hypot(X, Z) || 1;
@@ -750,7 +826,13 @@ export class Swarm implements World {
           vz: f.vz * 0.5 + (Z / d) * 45,
           t: 0,
           life:
-            f.kind === 'reaper' ? 1.5 : f.kind === 'shade' || f.kind === 'hunter' ? 0.8 : small(f.kind) ? 0.42 : 0.7,
+            f.kind === 'reaper'
+              ? 1.5
+              : f.kind === 'shade' || f.kind === 'hunter' || f.kind === 'spitter'
+                ? 0.8
+                : small(f.kind)
+                  ? 0.42
+                  : 0.7,
           run: f.seed,
         });
     }
@@ -768,6 +850,22 @@ export class Swarm implements World {
     if (this.heard.length > 260) this.heard.splice(0, 130);
     for (const q of this.stirs) q.t += dt;
     this.stirs = this.stirs.filter(q => q.t < 0.1);
+    for (const q of this.halves) {
+      const [X, Z] = this.horde.pull(q.x + q.c.x, q.z);
+      if (q.c.still < 0) q.z += q.vz * dt;
+      q.x += X * 0.5 * dt;
+      q.z += Z * 0.5 * dt;
+    }
+    this.halves = this.halves.filter(q => {
+      const was = q.c.still;
+      drop(q.c, dt, GROUND);
+      // The field gives way for a moment where a big one goes back into it.
+      if (q.side === 1 && !small(q.kind) && was < q.lies + 0.5 && q.c.still >= q.lies + 0.5)
+        this.cloth.drum(q.x + q.c.x, q.z, 1.6, 2);
+      return q.c.still < q.lies + TAKEN.melts;
+    });
+    for (const g of this.gouts) g.s.step(dt, GROUND);
+    this.gouts = this.gouts.filter(g => g.s.n);
     for (const q of this.husks) {
       q.t += dt;
       const [X, Z] = this.horde.pull(q.x, q.z);
@@ -806,7 +904,15 @@ export class Swarm implements World {
         spires: H.spires(this.x, this.z, 380),
         crests: H.crests,
         rings: H.rings,
-        waves: this.waves,
+        waves: H.heaves.length
+          ? [
+              ...this.waves,
+              ...H.heaves.map(h => {
+                const k = h.t / HEAVE.draws;
+                return { x: h.x, z: h.z, r: 78 - 30 * k, much: 1.5 * ease(min(1, k * 1.6)), long: 24, turn: h.t * 15 };
+              }),
+            ]
+          : this.waves,
         pulses: this.burst?.[3]
           ? [{ x: this.burst[0], z: this.burst[1], d: this.burst[2], k: 1.3 * this.burst[3] }]
           : [],
@@ -1043,6 +1149,7 @@ export class Swarm implements World {
     if (s && hypot(s.vx, s.vz) > 30) put(s.x, s.z, s.vx * 0.5, s.vz * 0.5, 30);
     for (const f of this.horde.foes)
       if (f.kind === 'ram' && f.act === 'strike' && f.state === 'up') put(f.x, f.z, f.vx * 0.5, f.vz * 0.5, 26);
+      else if (f.dive === 2) put(f.x, f.z, f.vx * 0.55, f.vz * 0.55, 17);
     if (this.spider)
       for (const q of this.shots)
         if (hypot(q.x - this.x, q.y - this.z) < 230) put(q.x, q.y, q.vx * 0.17, q.vy * 0.17, 8);
@@ -1093,6 +1200,53 @@ export class Swarm implements World {
       size: 0.8 + 0.7 * this.chance(),
     };
   }
+  /** What dies by a shot is torn in two across the middle. The upper half with the skull is thrown, the lower falls where it stood. */
+  private tear(f: Foe) {
+    const little = small(f.kind),
+      size = SIZES[f.kind],
+      high = TALL[f.kind] * size,
+      /* Along the blow that killed it. Without one, away from him. */ [X, Z] = f.blow ?? [f.x - this.x, f.z - this.z],
+      d = hypot(X, Z) || 1,
+      away = Math.sign(X) || 1,
+      some = (i: number) => ((f.seed * 17.3 + i * 0.37) % 1) - 0.5;
+    for (let i = 0; i < this.halves.length - HALVES; i++) {
+      const q = this.halves[i];
+      q.lies = min(q.lies, max(0, q.c.still));
+    }
+    for (const side of [1, 2] as const) {
+      const up = side === 1;
+      this.halves.push({
+        kind: f.kind,
+        x: f.x,
+        z: f.z,
+        vz: (Z / d) * (up ? 105 : 22) + f.vz * 0.3,
+        side,
+        way: this.x < f.x ? -1 : 1,
+        run: f.seed,
+        own:
+          f.kind === 'king' ? 1 : f.kind === 'shade' ? 0.8 : f.kind === 'hunter' || f.kind === 'spitter' ? f.seed : 0,
+        big: size,
+        lies: (little ? TAKEN.small : TAKEN.big) * (1 + 0.4 * some(4)),
+        c: chunk({
+          x: 0,
+          y: high * (up ? 0.72 : 0.26),
+          tilt: up ? PI / 2 : 0,
+          long: high * (up ? 0.3 : 0.24),
+          thick: high * (up ? 0.17 : 0.15),
+          late: up ? 0 : little ? 0.05 : 0.16,
+          lie: 1e9,
+          vx: (X / d) * (up ? 135 : 22) * (1 + some(1) * 0.5) + f.vx * 0.25,
+          vy: (up ? 120 : 34) * (1 + some(2) * 0.5),
+          spin: -away * (up ? 8 : 2) * (1 + some(3) * 0.6),
+        }),
+      });
+    }
+    if (!little || this.gouts.length < GOUTS) {
+      const s = new Spurt();
+      s.add(0, high * 0.5, PI / 2 - (X / d) * 0.9, little ? 1 : 2, little ? 120 : 165, little ? 1.4 : 2.1, f.seed * 50);
+      this.gouts.push({ s, x: f.x, z: f.z });
+    }
+  }
   private react(e: Event) {
     const k = e.kind,
       at = (cold?: 1 | 2, high = 9) => {
@@ -1113,6 +1267,17 @@ export class Swarm implements World {
     if (wide) this.stir(e.x, e.y, ...wide);
     if (k === 'holeTake') this.stir(e.x, e.y, 30, -150);
     if (k === 'tear') this.cloth.tear(e.x, e.y, 13);
+    if (k === 'spitLand') {
+      burst(7, 90);
+      this.cloth.drum(e.x, e.y, 9, 2.2);
+      this.jolt = max(this.jolt, 2);
+    }
+    if (k === 'hunterBurst') {
+      burst(9, 120);
+      this.cloth.tear(e.x, e.y, 26);
+      this.cloth.drum(e.x, e.y, 9, 3);
+      this.jolt = max(this.jolt, 3);
+    }
     if (k === 'enemyDie' || k === 'hunterDie' || k === 'ramDie' || k === 'knotDie') {
       this.hero.stamina = min(1, this.hero.stamina + 0.02);
     }
@@ -1139,6 +1304,11 @@ export class Swarm implements World {
       burst(2);
       /* They die by the hundred: one of them shakes neither the field nor the picture. */ if (this.horde.chain === 14)
         this.halt.hold(3);
+    }
+    /* A heavy one that falls stops everything for a blink, so that the hand feels it. Seldom enough that he never stutters. */
+    if ((k === 'cowDie' || k === 'hunterDie') && this.time > this.thud) {
+      this.thud = this.time + 0.5;
+      this.halt.hold(2);
     }
     if (k === 'ramDie') {
       burst(46, 190);
@@ -1500,6 +1670,11 @@ export class Swarm implements World {
     h.shots = shots;
     h.build(this.limbs, 0, 0);
     h.shots = [];
+    this.foeLimbs.n = 0;
+    for (const g of this.gouts) {
+      const p = this.see(g.x, g.z);
+      if (abs(p.x) < 250) g.s.draw(this.foeLimbs, p.x, p.y);
+    }
     drawKit(kit, this.limbs, m, shots, 0, 0, t);
     const sprites = h.sprites(t, 0, 0),
       l: Light[] = [],
@@ -1642,7 +1817,7 @@ export class Swarm implements World {
       ground: -9999,
       pieces: [] as Piece[],
       limbs: this.limbs,
-      foes: this.none,
+      foes: this.foeLimbs,
       sprites,
       lights: l,
       colours: {
@@ -1722,7 +1897,8 @@ export class Swarm implements World {
             put(y.x + (w.x - y.x) * q, y.z + (w.z - y.z) * q, 5 + 12 * sin(q * PI), 4, [0.55, 0, 1, 0], [0, 0, 0, 0]);
           }
     if (!this.fell) shade(this.x, this.z, 10 - min(4, this.hero.y * 0.05), 0.8);
-    for (const f of H.foes) if (f.state === 'up') shade(f.x, f.z, KINDS[f.kind].r * 1.15, 0.75);
+    for (const f of H.foes)
+      if (f.state === 'up' && !((f.dive ?? 0) === 2 || f.dive === 3)) shade(f.x, f.z, KINDS[f.kind].r * 1.15, 0.75);
     // Before it is anything, a wave near him already shows what it wants to be: a ghost of a few points, there and gone again.
     if (!e)
       for (const f of H.foes)
@@ -1739,6 +1915,23 @@ export class Swarm implements World {
               SIZES[f.kind],
             );
         }
+    /* The slain lie under everything that still stands. */
+    for (const { c, ...q } of this.halves)
+      put(
+        q.x + c.x,
+        q.z,
+        c.y - c.sunk,
+        (q.kind === 'cow' || q.kind === 'king' ? 8 + q.run * 0.4 : CODE[q.kind]) + 32 * q.side,
+        /* They stay as bright as the living until they have landed, and only go cold lying there. */
+        [
+          q.run,
+          c.still < 0 ? 0 : min(1, c.still * 2.5) + clamp((c.still - q.lies) / TAKEN.melts, 0, 0.99),
+          0,
+          max(0, 1 - c.t * 9),
+        ],
+        [q.way, c.a, c.still >= 0 ? (c.sunk - c.y + c.base) / q.big : -999, q.own],
+        q.big,
+      );
     const all = H.foes.filter(f => f.state !== 'under' && f.t >= 0).sort((a, b) => a.z - b.z);
     let behind = -1;
     void near;
@@ -1826,6 +2019,57 @@ export class Swarm implements World {
         );
         continue;
       }
+      if (f.kind === 'spitter') {
+        const held = f.act !== 'walk',
+          lift = f.act === 'coil' ? 1 - max(0, f.at) / (SPEW.coil * LEVELS[this.level].warn) : 0,
+          // It fills for most of the time; only at the very end the neck snaps forward.
+          pose =
+            f.act === 'coil'
+              ? 0.05 + 0.7 * ease(min(1, lift * 1.7))
+              : strike
+                ? 1
+                : f.act === 'rest'
+                  ? 0.6 * (f.at / 0.3)
+                  : 0;
+        put(
+          f.x + (f.act === 'coil' ? sin(t * 60) * 0.5 * lift : 0),
+          f.z,
+          max(0, toss),
+          CODE.spitter,
+          [
+            f.t * 0.9 + f.seed,
+            pose,
+            rise - (f.daze > 0 && f.state === 'up' ? min(1, f.daze * 3) * 0.2 : 0),
+            f.flash * 0.5,
+          ],
+          [(held ? f.dx : this.x - f.x) < 0 ? -1 : 1, f.act === 'coil' ? lift : strike ? 1 : 0, 0, f.seed],
+          SIZES.spitter,
+        );
+        continue;
+      }
+      if (f.kind === 'hunter' && f.dive) {
+        // Under the field only the splinters of its back and the ridge of its skull cut through. Where it stops it rises, its edges turning to the colour of what hurts, and then it is out.
+        const u =
+            f.dive === 1
+              ? 1 - max(0, f.at) / BURROW.sinks
+              : f.dive === 2
+                ? 1
+                : f.dive === 3
+                  ? 1 - 0.28 * ease(1 - max(0, f.at) / BURROW.swells)
+                  : 0,
+          deep = 33 * ease(u),
+          heat = f.dive === 3 ? 1 - max(0, f.at) / BURROW.swells : f.dive === 4 ? 1 : 0;
+        put(
+          f.x + (f.dive === 3 ? sin(t * 75) * 1.1 * heat : 0),
+          f.z,
+          f.dive === 4 ? 13 * sin(PI * 0.5 * clamp(1 - f.at / BURROW.bursts, 0, 1)) : -deep * SIZES.hunter,
+          CODE.hunter,
+          [f.t * 2.2 + f.seed, f.dive === 4 ? 1 : f.dive === 1 ? 0.3 * sin(PI * u) : 0, 1, f.flash * 0.5],
+          [f.dx < 0 ? -1 : 1, heat, -deep, f.seed],
+          SIZES.hunter,
+        );
+        continue;
+      }
       if (f.kind === 'hunter') {
         const held = f.act === 'coil' || f.act === 'strike' || f.act === 'rest',
           lift = f.act === 'coil' ? 1 - max(0, f.at) / (PACK.coil * LEVELS[this.level].warn) : 0,
@@ -1862,7 +2106,7 @@ export class Swarm implements World {
         continue;
       }
       if (f.kind === 'shade') {
-        const q = GRIP,
+        const q = f.long ? RUSH : GRIP,
           up =
             f.act === 'coil'
               ? 1 - max(0, f.at) / (q.coil * LEVELS[this.level].warn)
@@ -1917,7 +2161,7 @@ export class Swarm implements World {
     }
     if (behind < 0) behind = n;
     for (const q of this.husks)
-      if (q.kind === 'shade' || q.kind === 'reaper' || q.kind === 'hunter')
+      if (q.kind === 'shade' || q.kind === 'reaper' || q.kind === 'hunter' || q.kind === 'spitter')
         put(
           q.x,
           q.z,
@@ -1938,6 +2182,18 @@ export class Swarm implements World {
           SIZES[q.kind],
         );
     for (const b of H.bolts) {
+      if (b.to) {
+        // In the air: it leaves the mouth, and falls on him. Its shadow runs along the ground to where it comes down.
+        const k = b.t / b.falls!,
+          y = 20 * (1 - k) + 46 * sin(PI * k) + 4 * k,
+          k2 = k + 0.04,
+          y2 = 20 * (1 - k2) + 46 * sin(PI * k2) + 4 * k2,
+          p = this.see(b.x, b.z, y),
+          q = this.see(b.x + b.vx * 0.04 * b.falls!, b.z + b.vz * 0.04 * b.falls!, y2);
+        put(b.x, b.z, 0.5, 5, [0.9, 0, 1, 0], [0, 0, 9 - 3 * sin(PI * k), 5.5 - 2 * sin(PI * k)]);
+        put(b.x, b.z, y, 3, [1, 0, 1, 0], [atan2(q.y - p.y, q.x - p.x), 1, 0, 0], 1.7);
+        continue;
+      }
       const p = this.see(b.x, b.z, 12),
         q = this.see(b.x + b.vx * 0.05, b.z + b.vz * 0.05, 12);
       put(b.x, b.z, 0.5, 5, [0.5, 0, 1, 0], [0, 0, 5, 3]);

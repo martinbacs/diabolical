@@ -3,11 +3,27 @@ layout(location = 0) in vec4 a;
 layout(location = 1) in vec4 b;
 layout(location = 2) in vec4 c;
 uniform vec4 uView;
-out vec2 p;
-flat out vec4 A, B, C;
+out vec2 vP;
+flat out vec4 A, B, C, D;
+float tall(int k) {
+  return k == 0
+    ? 22.0
+    : k == 2 || k == 9 || k == 13
+      ? 30.0
+      : k == 8
+        ? 60.0
+        : k == 7
+          ? 44.0
+          : k == 10
+            ? 78.0
+            : 42.0;
+}
+// Half of something slain: a.w is 32 more for the upper half, 64 for the lower. Then b.y is how cold it is and, from 1 to 2, how far the field has taken it back, c.y how far it has turned, c.z how high the ground is that takes it, from its middle.
 void main() {
+  vec2 p;
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  int k = int(a.w + 0.5);
+  int part = int(a.w / 32.0),
+    k = int(a.w - 32.0 * float(part) + 0.5);
   vec4 box =
     k == 0
       ? vec4(-14, -3, 14, 27)
@@ -34,7 +50,24 @@ void main() {
     vec2 m = (box.xy + box.zw) * 0.5;
     box = vec4(m + (box.xy - m) * 2.1, m + (box.zw - m) * 2.1);
   }
+  D = vec4(0);
+  if (part > 0) {
+    vec2 mid = vec2(0.0, tall(k) * (part == 1 ? 0.72 : 0.26));
+    float r = length(vec2(box.z, tall(k) * 0.6)),
+      n = sin(c.y),
+      m = cos(c.y);
+    vec2 e = (q * 2.0 - 1.0) * r;
+    p = mid + e;
+    vP = p;
+    A = vec4(a.xyz, a.w - 32.0 * float(part));
+    B = vec4(b.x, 0, 1, b.w);
+    C = vec4(c.x, 0, 0, c.w);
+    D = vec4(part, c.yz, b.y);
+    gl_Position = vec4((a.xy + vec2(e.x * m - e.y * n, e.x * n + e.y * m) * a.z - uView.xy) / uView.zw, 0, 1);
+    return;
+  }
   p = mix(box.xy, box.zw, q);
+  vP = p;
   vec2 s = p;
   if (k == 3 || k == 4) {
     float n = sin(c.x),

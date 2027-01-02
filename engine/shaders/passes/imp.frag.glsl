@@ -1,7 +1,8 @@
 // kind 0 gnaw, 1 stilt, 2 ram, 3 bolt, 4 a point of light, 5 shadow, 6 a great eye, 7 knot. Pale bone, black flesh, and rose only where and when it can hurt.
 // B.z: how settled it is. 1 is a body; below that it is still points of the field.
-in vec2 p;
-flat in vec4 A, B, C;
+in vec2 vP;
+vec2 p;
+flat in vec4 A, B, C, D;
 out vec4 o;
 uniform sampler2D uHerd, uDots;
 uniform vec3 uRose;
@@ -39,7 +40,7 @@ vec3 pale(float l) {
   l = mix(l, floor(l * 6.0 + 0.5) / 6.0, 0.7);
   return mix(vec3(0.03, 0.012, 0.018), vec3(0.92, 0.9, 0.86), l * l * (1.6 - 0.6 * l));
 }
-void main() {
+void being() {
   int k = int(A.w + 0.5);
   col = vec3(0);
   cov = 0.0;
@@ -74,6 +75,19 @@ void main() {
     return;
   }
   if (k == 3) {
+    if (B.x > 0.5) {
+      // What a spitter throws: a heavy drop with a tail that grows thin behind it.
+      float back = clamp((3.5 - q.x) / 13.5, 0.0, 1.0),
+        r = length(vec2(max(0.0, q.x - 3.5), q.y)),
+        w = mix(3.0, 0.3, back),
+        d = r - w * (1.0 + 0.16 * sin(q.x * 1.6 + uT * 38.0) * back);
+      vec3 c = uRose * exp(-max(d, 0.0) * 0.75) * 0.7 * (1.0 - back);
+      c = mix(c, uRose * 1.9 * (1.0 - 0.5 * back), clamp(0.5 - d / px, 0.0, 1.0));
+      c = mix(c, vec3(1.0, 0.9, 0.93) * 1.6, clamp(0.5 - (d + 1.5) / px, 0.0, 1.0));
+      float in1 = smoothstep(7.0, 4.0, length(vec2(max(0.0, q.x - 3.5) * 0.95, q.y)));
+      o = vec4(c * in1, clamp(0.5 - d / px, 0.0, 1.0));
+      return;
+    }
     float d = ell(q, vec2(7.0, 2.9)),
       e = ell(q - vec2(2.0, 0.0), vec2(3.6, 1.5));
     vec3 c = uRose * exp(-max(d, 0.0) * 0.6) * 0.5;
@@ -85,10 +99,13 @@ void main() {
   }
   if (k >= 9) {
     // What the field makes of itself. A body nobody can see, and the field's own points hung on it. B: where it is in its drift, how far it strikes, how much of it is there, light of a hit. C: which way it looks, how hot, how far it has fallen apart.
+    // C.z below 0: so much of it is under the field.
+    if (p.y < -C.z) discard;
+    float apart = max(0.0, C.z);
     bool few = k == 9 || k == 13;
-    float Z = k == 14 ? 84.0 : few ? 56.0 : 104.0,
-      g = px * (k == 14 ? 1.0 : k == 9 ? 1.3 : k == 10 ? 1.5 : few ? 2.35 : 2.7),
-      high = k == 14 ? 42.0 : k == 9 ? 30.0 : k == 10 ? 78.0 : few ? 38.0 : 72.0,
+    float Z = k >= 14 ? 84.0 : few ? 56.0 : 104.0,
+      g = px * (k >= 14 ? 1.0 : k == 9 ? 1.3 : k == 10 ? 1.5 : few ? 2.35 : 2.7),
+      high = k >= 14 ? 42.0 : k == 9 ? 30.0 : k == 10 ? 78.0 : few ? 38.0 : 72.0,
       n =
         B.y <= 0.0
           ? floor(fract(run) * 8.0)
@@ -100,12 +117,12 @@ void main() {
     vec2 mid = vec2((c.x + 0.5 - 0.5 * mod(c.y, 2.0)) * g, (c.y + 0.5) * g);
     float h = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453),
       hc = fract(sin(c.x * 91.7) * 43758.5453),
-      fall = C.z * C.z * high * (0.7 + 1.1 * hc),
+      fall = apart * apart * high * (0.7 + 1.1 * hc),
       front = rise * 1.35 - 0.18 * h;
     #define AT(v)                                                                                                          \
   ((vec2(mod(n, 4.0) + float((k - 9) & 1) * 4.0, floor(n * 0.25) + float(k - 9 >> 1) * 4.0) +                          \
     vec2(((v).x * C.x + Z * 0.5) / Z, 1.0 - ((v).y + Z * 0.13) / Z)) *                                                 \
-    vec2(0.125, 1.0 / 12.0))
+    vec2(0.125, 1.0 / 16.0))
     #define IN(v) (abs((v).x) < Z * 0.49 && (v).y > -Z * 0.12 && (v).y < Z * 0.86)
     vec2 m = mid + vec2(0.0, fall),
       b = P;
@@ -117,7 +134,9 @@ void main() {
       l = t.r,
       d = length(P - mid) / px;
     float solid =
-      step(0.5, s0.a) * smoothstep(0.0, 0.12, front - clamp(P.y / high, 0.0, 1.0)) * (1.0 - smoothstep(0.0, 0.25, C.z)); // Towards the ground there is less and less of it, until it is the field again.
+      step(0.5, s0.a) *
+      smoothstep(0.0, 0.12, front - clamp(P.y / high, 0.0, 1.0)) *
+      (1.0 - smoothstep(0.0, 0.25, apart)); // Towards the ground there is less and less of it, until it is the field again.
     float hem = smoothstep(-0.05, 0.5, up + 0.22 * h);
     if (k == 12) hem = max(hem, 0.75);
     if (k == 9) hem = 1.0;
@@ -156,7 +175,7 @@ void main() {
       R = max(R, 0.8 * step(0.96, w));
     }
     if (k == 9 && part != 3.0) pc *= C.w * mix(0.22, 1.15, smoothstep(0.05, 0.75, up));
-    if (k == 14) {
+    if (k >= 14) {
       // The hunter: black as glass. The field's points run along its nerves, and rose is what it opens. Four looks at every cell, or the thin light along its edges breaks into crumbs.
       float sum = 0.0,
         on = 0.0;
@@ -172,7 +191,7 @@ void main() {
       l = sum / max(on, 1.0);
       t.a = step(1.5, on);
       part = floor(t.g * 4.0 + 0.5);
-      solid = t.a * step(h * 0.25, front) * (1.0 - smoothstep(0.0, 0.25, C.z));
+      solid = t.a * step(h * 0.25, front) * (1.0 - smoothstep(0.0, 0.25, apart));
       c0 = vec3(0.003, 0.0016, 0.0016);
       R = 1.1;
       lit = step(0.5, t.a) * there;
@@ -192,18 +211,23 @@ void main() {
       float wound = max(hot, 0.34 * step(0.5, B.y));
       if (part == 1.0 && B.y < 0.5) pc = mix(pc, uRose * 1.25 * (edge * 0.8 + l * 0.35), hot * 0.8);
       if (part == 3.0) pc = mix(pc * 0.9 + rust * 0.12, uRose * (1.1 + 1.3 * l), hot);
+      if (part == 2.0) {
+        // The thin skin of its throat: what it will spit climbs there, from the sack to the mouth.
+        float at = t.b - mix(-0.25, 1.05, smoothstep(0.15, 1.0, hot));
+        pc = mix(blood * (0.3 + 1.2 * l), uRose * 2.3, exp(-at * at * 42.0) * step(0.02, hot));
+      }
       if (part == 4.0)
         pc = mix(uRose * 2.4, vec3(1.0, 0.72, 0.78) * 2.2, step(0.62, fract(h * 5.0 + uT * 3.0)) * hot) * wound;
     }
     // What is still on its way climbs out of the ground towards its place.
-    if (there < 0.5 && rise > 0.01 && C.z < 0.01) {
+    if (there < 0.5 && rise > 0.01 && apart < 0.01) {
       float w = fract(sin(dot(vec2(c.x, c.y - floor(uT * 22.0)), vec2(39.34, 11.13))) * 24634.63);
       lit = step(0.8, w) * step(0.5, t.a) * step(up, front + 0.5);
       pc = vec3(0.55, 0.58, 0.72) * 0.35;
       R = 0.6;
     }
-    pc += (k == 14 ? vec3(1.0, 0.52, 0.34) * (0.1 + 0.9 * l) : vec3(0.8, 0.9, 1.0)) * B.w * 0.8 * step(0.5, t.a);
-    float a = lit * clamp(R + 0.5 - d, 0.0, 1.0) * (1.0 - 0.6 * C.z);
+    pc += (k >= 14 ? vec3(1.0, 0.52, 0.34) * (0.1 + 0.9 * l) : vec3(0.8, 0.9, 1.0)) * B.w * 0.8 * step(0.5, t.a);
+    float a = lit * clamp(R + 0.5 - d, 0.0, 1.0) * (1.0 - 0.6 * apart);
     o = vec4(c0 * solid * 0.93 * (1.0 - a) + pc * a, max(solid * 0.93, a));
     if (o.a < 0.01) discard;
     return;
@@ -420,4 +444,66 @@ void main() {
     cov *= dots;
     o = vec4(col * cov, cov * mix(1.0, 0.55, w));
   } else o = vec4(col * cov, cov);
+}
+float tall(int k) {
+  return k == 0
+    ? 22.0
+    : k == 2 || k == 9 || k == 13
+      ? 30.0
+      : k == 8
+        ? 60.0
+        : k == 7
+          ? 44.0
+          : k == 10
+            ? 78.0
+            : 42.0;
+}
+void main() {
+  p = vP;
+  if (D.x < 0.5) {
+    being();
+    return;
+  }
+  // Slain: torn across the middle, and this is one half of it. D: which, how far it has turned, where the ground is, how cold.
+  float T = tall(int(A.w + 0.5)),
+    melt = max(0.0, D.w - 1.0),
+    cold = min(1.0, D.w),
+    side = D.x < 1.5 ? 1.0 : -1.0,
+    w = T / 30.0;
+  vec2 mid = vec2(0.0, T * (side > 0.0 ? 0.72 : 0.26)),
+    turn = vec2(cos(D.y), sin(D.y)),
+    e = p - mid,
+    f = vec2(e.x * turn.x - e.y * turn.y, e.x * turn.y + e.y * turn.x);
+  // The field takes it back: it settles flat on the ground while it comes apart.
+  float flat1 = 1.0 - 0.72 * melt * melt;
+  vec2 f0 = vec2(f.x, D.z + (f.y - D.z) / flat1);
+  p = mid + vec2(f0.x * turn.x + f0.y * turn.y, -f0.x * turn.y + f0.y * turn.x);
+  float u = p.x / w + fract(B.x * 13.0) * 40.0,
+    d =
+      side *
+      (p.y -
+        T * 0.5 -
+        p.x * (fract(B.x * 7.0) - 0.5) * 0.7 -
+        w * (1.0 * sin(u * 0.43) + 0.7 * sin(u * 0.97 + 1.0) + 0.4 * sin(u * 2.3)));
+  if (d < 0.0 || f.y < D.z) discard;
+  being();
+  // Raw brown meat along the tear. Nothing of it shines any more.
+  float raw = 1.0 - step(T * (0.045 + 0.03 * sin(u * 0.71 + 2.0)), d);
+  o.rgb = min(o.rgb, mix(0.6, 0.24, cold) * o.a) * (1.0 - 0.25 * cold);
+  o.rgb = mix(o.rgb, vec3(0.115, 0.032, 0.024) * (0.8 + 0.4 * sin(u * 1.3 + p.y)) * o.a, raw);
+  if (melt > 0.0) {
+    // First a few, then all of it: cell by cell the body is gone, and where it was hangs one point of the field, which goes out last.
+    float g = 2.6 * px;
+    vec2 c = floor(f / g);
+    float h = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453),
+      was = o.a,
+      left = 1.0 - smoothstep(h * 0.55, h * 0.55 + 0.1, melt),
+      dot1 =
+        clamp(1.25 - length(f - (c + 0.5) * g) / px, 0.0, 1.0) *
+        step(0.3, was) *
+        (1.0 - smoothstep(0.55 + 0.3 * h, 0.7 + 0.3 * h, melt));
+    o *= left;
+    o = mix(o, vec4(vec3(0.3, 0.33, 0.42) * (0.5 + 0.8 * h), 1.0), dot1 * (1.0 - left));
+    if (o.a < 0.01) discard;
+  }
 }
