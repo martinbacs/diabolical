@@ -4,7 +4,7 @@ import './admin.css';
 import type { Stage } from '../../engine/core/Stage';
 import { LEVELS } from '../combat';
 import type { Cheats } from './cheats';
-import { dangers, weak, type Point, type World } from './shapes';
+import { dangers, open, weak, type Point, type World } from './shapes';
 import { GUNS, WEAPONS, type Gun } from '../weapons';
 import { SPOTS, ZONES, type Spot } from './spots';
 export interface Host {
@@ -420,6 +420,12 @@ export class Admin {
       for (const q of weak(w)) {
         p.beginPath();
         round(...q);
+        p.stroke();
+      }
+      for (const q of open(w)) {
+        p.beginPath();
+        area(q);
+        p.closePath();
         p.stroke();
       }
       const h = w.hero,

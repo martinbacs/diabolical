@@ -1,5 +1,5 @@
 // What can hurt him seen from above, and what he can hurt, as shapes that lie on the field, for admin mode: x to the right, y is z. A blow lands when the point he stands on is inside and he is not above it.
-import type { Shape } from '../admin/shapes';
+import type { Point, Shape } from '../admin/shapes';
 import { BURROW, SPEW, cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
 import type { Swarm } from './Swarm';
 import { DANCE, DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, spike } from './boss/Spider';
@@ -138,11 +138,12 @@ export function dangers(w: Swarm): Shape[] {
   for (const h of s.holes) ring('What its leg left behind', h.x, h.z, HOLE.r, STAB.high, spike(h) < 1);
   return out;
 }
+/** All of the spider that his shots hurt right now, piece by piece. */
+export const hull = (w: Swarm): Point[][] => (w.spider && !w.spider.shut ? (w.spider.hull?.edges ?? []) : []);
 /** Circles his shots hurt right now. */
 export const weak = (w: Swarm): [number, number, number][] => [
   ...w.horde.foes
     .filter(f => f.hp > 0 && Math.hypot(f.x - w.x, f.z - w.z) < 300)
     .map(f => [f.x, f.z, KINDS[f.kind].r] as [number, number, number]),
   ...(w.spider?.young.map(y => [y.x, y.z, YOUNG.r + 1] as [number, number, number]) ?? []),
-  ...(w.spider && !w.spider.shut ? w.spider.targets : []),
 ];

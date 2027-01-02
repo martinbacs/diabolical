@@ -557,6 +557,8 @@ export function dangers(w: World): Shape[] {
           : [];
 }
 /** Circles his shots hurt right now. */
+/** Areas his shots hurt right now. */
+export const open = (w: World): Point[][] => (w instanceof Swarm ? Field.hull(w) : []);
 export function weak(w: World): [number, number, number][] {
   if (w instanceof Hold || w instanceof Chosen) return w.soft();
   if (w instanceof Colossus && w.ascent) return w.ascent.soft();

@@ -5,6 +5,8 @@
 // What it will do: it hunts. From far away it rages at its own web: strands tear loose across the field, and its ridge runs over all of it. Then it is gone, and everything is still. One strand trembles towards him from where it lies, and it lunges, once. Whoever waits and dashes when it breaks out is past it, and it runs rings round him, each closer and shorter than the last, and springs at him again. Some of those springs it breaks off: then its blades stay dark. Only blades that burn come through. When its run is over and it has missed, it hangs in its own web, open; whoever dashes before, it feels, and it comes when his dash is over.
 // In between it climbs into its web out of his reach and plays the field like a harp: see DANCE.
 import { LEVELS, type Event, type Level } from '../../combat';
+import type { Shot } from '../../weapons';
+import type { Hull } from './hull';
 import type { Crest, Horde, Prey } from '../Horde';
 import { BIRTH, HOLDS, torn as opened } from './birth';
 const { hypot, max, min, sin, cos, atan2 } = Math;
@@ -453,10 +455,18 @@ export class Spider {
     }
   }
   blast(x: number, z: number, r: number, harm: number) {
-    if (hypot(this.x - x, this.z - z) < r + 18) this.hurt(harm);
+    const through = this.solid ? (this.hull?.near(x, z, r) ?? +(hypot(this.x - x, this.z - z) < r + 18)) : 0;
+    if (through) this.hurt(harm * through);
     for (const y of [...this.young]) if (hypot(y.x - x, y.z - z) < r + YOUNG.r) this.slay(y, harm);
   }
-  /** Circles his shots meet: its body, its head, the sack behind it. */
+  /** All of her as she is seen, in this step. Without a picture, the circles below. */
+  hull: Hull | null = null;
+  /** How much of a shot gets through to her, 0 when it goes past. */
+  private meets(s: Shot, w: number, dt: number) {
+    if (!this.solid) return 0;
+    return this.hull?.meets(s, w, dt) ?? +this.targets.some(([x, z, r]) => hypot(s.x - x, s.y - z) < r + w);
+  }
+  /** Circles for its body, its head and the sack behind it, where it stands. */
   get targets(): [number, number, number][] {
     if (!this.solid) return [];
     const a = sin(this.yaw),
@@ -525,13 +535,14 @@ export class Spider {
         this.slay(y, s.power ?? 1);
         continue;
       }
-      if (this.targets.some(([x, z, r]) => hypot(s.x - x, s.y - z) < r + w)) {
+      const through = this.meets(s, w, dt);
+      if (through) {
         s.dead = true;
         if (this.shut) {
           this.say('stone', s.x, s.y);
           continue;
         }
-        this.hurt(s.power ?? 1);
+        this.hurt((s.power ?? 1) * through);
         this.say('hit', s.x, s.y);
       }
     }
