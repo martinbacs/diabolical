@@ -62,11 +62,11 @@ What the zone teaches, in order. Each thing is met alone first, then under press
 
 | Where | s | What happens |
 |---|---|---|
-| After the reveal | 665..885 | Two wounds with a strip of flesh between them, and a well beating in each, in turns (`WELLS`), so both jumps have to be timed. |
+| After the reveal | 672..1142 | Four wounds in a row, 74 wide, with strips of 66, 58 and 50 between them. The arm's heart beats and the fire stands up out of them one after the other (`FIRES`): whoever sets off as the first goes out finds each of the others just out as he gets there, but each has burned longer and comes back sooner. Whoever waits on the second or third strip is spat at by the fire ahead, always onto the middle of the strip, never its edges. A cantor sings over the last of them. Same fire as the furnace at the end of act 1 (the user, 2027-01-02). A dash goes through fire. |
 | Offering | 60..590 | The hound, alone, then two; the cantor. The reveal waits until they are dead. |
 | Swat | 900..1295 | Three slaps: four fingers, stand between them. Its vermin come from both sides meanwhile (`CROWD`), and it strikes them too. Then the hand lies down flat ahead of him and wipes the road clean, no gaps (`WIPE`). He hangs from the ring above, wound up short with W, and it passes under him. |
 | Turning | 1337..1693 | Six waves; from the fourth on the next comes before the last is dead. Who dies in the second half starts there again (`HALF`). |
-| Scraping | 1790..3300 | Two wounds too wide to jump, taken with the hook while the hand is behind him. A well in each. |
+| Scraping | 1790..3300 | Two wounds too wide to jump, taken with a sprint or a dash while the hand is behind him. A column of fire in the middle of each. |
 | Crown | halo | The same flat palm comes back, and hooks hang from the fingers of the crown. |
 | Swallowed | throat | No creatures: they made it hard to tell what to dodge. |
 
@@ -142,7 +142,7 @@ The hand on the climb is its own size, `HAND` (.62) in Climb.ts, with `FINGERTIP
 
 The user's note: the road threw everything at him at once. Now each thing is met alone, and they are only joined further in.
 
-1. Ticks, then a cantor, then the look back. 2. The blood gap, and nobody there. 3. A stretch with creatures only. 4. When the last one is dead and it is quiet (`SWAT.quiet`), the claw, once. The camera steps back only when the hand is already on its way. 5. The raised arm: each wave adds a kind. Half way (`HALF`) the flat hand sweeps the road, alone; its ring hangs there from the start. In the last two waves the claw comes among the creatures. 6. The hand from behind comes in two turns (`RAKE.turns`), with few creatures ahead, and lets go between them so that he can stand and shoot.
+1. Ticks, then a cantor, then the look back. 2. The four fires. 3. A stretch with creatures only. 4. When the last one is dead and it is quiet (`SWAT.quiet`), the claw, once. The camera steps back only when the hand is already on its way. 5. The raised arm: each wave adds a kind. Half way (`HALF`) the flat hand sweeps the road, alone; its ring hangs there from the start. In the last two waves the claw comes among the creatures. 6. The hand from behind comes in two turns (`RAKE.turns`), with few creatures ahead, and lets go between them so that he can stand and shoot.
 
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
 
@@ -187,7 +187,7 @@ Why: the head is so huge that standing in front of it and shooting feels silly. 
 
 ## Fifth pass: the climb instead of the raised arm
 
-The user's choice on 2027-01-02. The road now goes: palm, look back, blood gap with nobody there, creatures, the claw once, two stretches with one new kind at a time (`LEVEL` in Climb.ts), the hand that chases in two turns, a moment of quiet, and then the arm tips (`Climb.TOP`).
+The user's choice on 2027-01-02. The road now goes: palm, look back, the four fires, creatures, the claw once, two stretches with one new kind at a time (`LEVEL` in Climb.ts), the hand that chases in two turns, a moment of quiet, and then the arm tips (`Climb.TOP`).
 
 - **The seam.** `Colossus.tips` makes an `Ascent` (`ascent/`) and plays it until its hand has thrown him onto the halo; scene `'ascent'`. Everything about the climb is its own: hero, kit, camera, lives, halts. `Colossus.ascend` only passes on what the page and the admin mode need, and translates the names of its sounds. What he carries goes in and comes out again.
 - **The film of the tip** (`TIP`, `Road` in Ascent.ts) goes on from the picture of the road without a cut. He loses his footing and falls back along all of the arm that he has run, which is why the climb begins at its wrist. It is shown once: who dies begins at a resting point of the climb. Checkpoints from `CHECKPOINTS.length` on are those.
@@ -198,6 +198,6 @@ The user's choice on 2027-01-02. The road now goes: palm, look back, blood gap w
 
 Until then the giant raised its arm under him, and he fought six waves on it: the arena, the skipping rope, the hand that wipes the road, the claw among the creatures, and the chase on the steep arm. Nothing of it is gone. It plays with `new Colossus(level, { raised: true })`, from the start screen under WIP as "The raised arm", and from the admin mode as "In store". In the code it is everything behind `raised` in Climb.ts and Colossus.ts: `ARENA`, `WAVES`, `WIPE`, `SPAWNS`, `RAISED`, `RAKE.raised`, `BENDS`. Its tests still run (tests/rope.test.ts and those with `raised` in tests/colossus.test.ts).
 
-**The hook claw** went out of the game on the same day, also the user's choice. The wide wounds of the road became ones that a jump, a sprint or a dash crosses: the blood gap is two wounds with a strip of flesh between them and a well beating in each, in turns; the two later ones are about 100 wide. Before that they were [665, 885], [2440, 2600] and [2850, 3010], with iron rings over them at 775 (128 high), 2520 and 2930 (132 high). Without the claw the hand that wipes the road stays away from the raised arm, because nobody could hang over it; `HOOK` in Climb.ts brings it and its ring (`HANGS`) back.
+**The hook claw** went out of the game on the same day, also the user's choice. The wide wounds of the road became ones that a jump, a sprint or a dash crosses: the blood gap became four narrow ones with fire in them; the two later ones are about 100 wide. Before that they were [665, 885], [2440, 2600] and [2850, 3010], with iron rings over them at 775 (128 high), 2520 and 2930 (132 high). Without the claw the hand that wipes the road stays away from the raised arm, because nobody could hang over it; `HOOK` in Climb.ts brings it and its ring (`HANGS`) back.
 
 To bring it back as the road, turn the default of `raised` in `Colossus` round. To throw it out, delete what is named here.
