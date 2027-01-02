@@ -798,6 +798,7 @@ export class Swarm implements World {
     if (arriving || this.ending > 4.8) keys = {};
     this.move(dt, keys);
     this.fly(dt);
+    H.slant = this.pitch;
     H.step(dt, this.prey, !this.dying && !arriving && !this.ending && !this.spider);
     if (H.part > this.checkpoint && !this.spider) {
       this.checkpoint = H.part;

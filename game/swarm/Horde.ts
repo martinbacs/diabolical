@@ -137,8 +137,8 @@ export const KINDS: Record<
     ring: 118,
   },
   cow: { hp: 4.5, r: 12, slow: 34, fast: 50, rise: 0.5, split: 1e9, ring: 46 },
-  king: { hp: 90, r: 19, slow: 30, fast: 42, rise: 0.6, split: 1e9, ring: 130 },
-  reaper: { hp: 110, r: 17, slow: 0, fast: 50, rise: 1.5, split: 1e9, ring: 130 },
+  king: { hp: 130, r: 19, slow: 30, fast: 42, rise: 0.6, split: 1e9, ring: 130 },
+  reaper: { hp: 130, r: 17, slow: 0, fast: 50, rise: 1.5, split: 1e9, ring: 130 },
   hunter: { hp: 9, r: 11, slow: 92, fast: 64, rise: 0.8, split: 1e9, ring: 50 },
   spitter: {
     hp: 7,
@@ -193,6 +193,18 @@ export const IMPACT = {
   reels: 0.32,
   through: 0.4,
 };
+/** What a shot meets of a creature, as it is drawn: a rounded rod from its legs to its head, for each end how far towards where it looks, how high, and how thick, in the picture's units at its own size. open: the same while it strikes. Spindly legs, tails and blades stand outside of it. */
+type Trunk = [number, number, number, number, number, number];
+export const TRUNKS: Partial<Record<Kind, { is: Trunk; open?: Trunk; dives?: Trunk }>> = {
+  shade: { is: [0, 6, 9, -2, 13, 7] },
+  cow: { is: [0, 7, 9, 3, 28, 11] },
+  king: { is: [0, 11, 12, 4, 48, 16] },
+  reaper: { is: [2, 12, 17, 4, 54, 11] },
+  hunter: { is: [0, 12, 11, 4, 30, 10], open: [0, 12, 11, 2, 47, 11], dives: [0, 4, 9, 4, 10, 8] },
+  spitter: { is: [-2, 14, 12, 5, 36, 8], open: [-2, 14, 12, -3, 36, 8] },
+};
+/** How high his shots fly over the field. */
+export const FLIES = 9;
 /** One ladder for the whole act. He is 41 high. The crawlers are half of that, nothing in the hunt is taller than he is but what leads a part, and the spider is the biggest of all. */
 export const SIZES: Record<Kind, number> = {
   gnaw: 0.85,
@@ -354,6 +366,33 @@ export const rakes = (f: Foe) => ({
   z: f.z + f.dz * PACK.reach,
   r: PACK.broad,
 });
+/** Which way it is drawn, 1 or -1: where it strikes, or else towards him. */
+export const faces = (f: Foe, x: number) =>
+  f.dive ||
+  f.act === 'coil' ||
+  f.act === 'strike' ||
+  (f.act === 'rest' && (f.kind === 'hunter' || f.kind === 'spitter'))
+    ? f.dx < 0
+      ? -1
+      : 1
+    : x < f.x
+      ? -1
+      : 1;
+/** What of it can be hit in this step. */
+export const trunk = (f: Foe): Trunk | null => {
+  const t = TRUNKS[f.kind];
+  if (!t || f.state === 'under') return null;
+  const q =
+    f.dive === 2 || f.dive === 3
+      ? t.dives!
+      : t.open && (f.kind === 'hunter' ? gaping(f) : f.act === 'coil')
+        ? t.open
+        : t.is;
+  if (f.state === 'up') return q;
+  // It is still climbing out of the ground.
+  const k = min(1, 0.35 + (max(0, f.t) * f.at) / KINDS[f.kind].rise);
+  return [q[0], q[1], q[2], q[3], max(q[1], q[4] * k), q[5]];
+};
 /** Whether the light in its chest lies open. */
 export const bare = (f: Foe) => f.kind !== 'reaper' || (f.state === 'up' && f.act !== 'walk');
 /** Where its blades cut: in front of it, or all of it while it flies. */
@@ -523,6 +562,10 @@ const LINKS = 6;
 const PRESS = { first: 3, slow: 1.1, quick: 0.6, full: 14 };
 export const MOST = 420,
   FAR = 400;
+/** What each splinter of a cone does to one that leads a part, next to what it does to others. */
+const SPLINTERS = 0.65;
+/** How far behind its feet, seen from him, the head of the tallest lies on the field. */
+const REACH = 72;
 const CELL = 24,
   BLOCK = 190;
 /** A ram that has charged and stands there. */
@@ -534,6 +577,8 @@ export class Horde {
     return this.parts[this.part];
   }
   foes: Foe[] = [];
+  /** How steeply one looks down on them, in radians. */
+  slant = 0.95;
   bolts: Bolt[] = [];
   rings: Ring[] = [];
   crests: Crest[] = [];
@@ -965,6 +1010,42 @@ export class Horde {
       }
     this.ring(x, z, r + 30, 0);
   }
+  /** How far a shot is from what one sees of a creature, under 0 inside. Shots fly low and the creatures stand high above the field, which one sees at a slant: so both are laid into the picture, and a shot hits what it is over there. */
+  gap(f: Foe, x: number, z: number, high: number, him: number): number {
+    const t = trunk(f);
+    if (!t) return hypot(f.x - x, f.z - z) - KINDS[f.kind].r;
+    const X = (x - f.x) * faces(f, him),
+      Y = high * cos(this.slant) - (z - f.z) * sin(this.slant),
+      a = t[3] - t[0],
+      b = t[4] - t[1],
+      u = max(0, min(1, ((X - t[0]) * a + (Y - t[1]) * b) / (a * a + b * b || 1)));
+    return hypot(X - t[0] - a * u, Y - t[1] - b * u) - t[2] - (t[5] - t[2]) * u;
+  }
+  /** The first creature a shot has met on its way through this step. */
+  private meets(s: Shot & { high?: number }, dt: number, him: number): Foe | null {
+    const w = (s.wide ?? 0) + 2,
+      n = max(1, Math.ceil((hypot(s.vx, s.vy) * dt) / 5));
+    for (let i = n - 1; i >= 0; i--) {
+      const x = s.x - (s.vx * dt * i) / n,
+        z = s.y - (s.vy * dt * i) / n,
+        R = 24 + w;
+      let hit: Foe | null = null,
+        best = w;
+      // The tall ones stand nearer to the eye than the place one sees them over.
+      for (let a = floor((x - R) / CELL); a <= floor((x + R) / CELL); a++)
+        for (let b = floor((z - R) / CELL); b <= floor((z + R + REACH) / CELL); b++)
+          for (const f of this.grid.get(a * 65536 + b) ?? []) {
+            if (f.hp <= 0) continue;
+            const d = this.gap(f, x, z, s.high ?? FLIES, him);
+            if (d < best) {
+              best = d;
+              hit = f;
+            }
+          }
+      if (hit) return hit;
+    }
+    return null;
+  }
   private near(x: number, z: number, r: number, each: (f: Foe) => void) {
     for (let i = floor((x - r) / CELL); i <= floor((x + r) / CELL); i++)
       for (let j = floor((z - r) / CELL); j <= floor((z + r) / CELL); j++) {
@@ -986,21 +1067,12 @@ export class Horde {
     }
     for (const s of p.shots) {
       if (s.dead) continue;
-      const w = (s.wide ?? 0) + 2;
-      let hit: Foe | null = null,
-        best = 1e9;
-      this.near(s.x, s.y, 20 + w, f => {
-        if (f.hp <= 0) return;
-        const d = hypot(f.x - s.x, f.z - s.y);
-        if (d < KINDS[f.kind].r + w && d < best) {
-          best = d;
-          hit = f;
-        }
-      });
+      const hit = this.meets(s, dt, p.x);
       if (hit) {
-        const f = hit as Foe,
+        const f = hit,
           was = f.state;
-        const power = s.power ?? 1,
+        // A cone of splinters finds its whole body at once.
+        const power = (s.power ?? 1) * (s.gun?.tight && (f.kind === 'reaper' || f.kind === 'king') ? SPLINTERS : 1),
           had = f.hp;
         this.struck(f, s.vx, s.vy);
         this.hurt(f, power);
