@@ -92,8 +92,6 @@ const head: Shape = (x, y, z, r) => {
   limb(r, x, y, z, 1);
   r.add(ell(x - J[1][0], y - J[1][1], z, 13.5, 13.5, 13), BONE, 8);
   r.add(ell(x + 8, y - 4, z, 24, 15, 14), BONE, 9);
-  // cheeks: two blades that sweep back
-  curve(r, x, y, abs(z), [-6, -3, 11], [-36, -15, 20], [-66, -25, 19], 6, 1, 2, 5);
   // what holds the jaws together
   r.add(ell(x - 7, y - 2, z, 19, 11.5, 9.5), SINEW, 4);
   for (const s of [-1, 1]) {
@@ -120,6 +118,21 @@ const head: Shape = (x, y, z, r) => {
     );
   }
   grain(r, x, y, z);
+};
+/** Two blades that sweep back from its cheeks. It spreads them as it breathes. */
+const cheek: Shape = (x, y, z, r) => {
+  curve(r, x, y, abs(z), [-6, -3, 11], [-36, -15, 20], [-66, -25, 19], 6, 1, 2, 5);
+  grain(r, x, y, z, 0.7);
+};
+/** What lives in it: one wet sac between blade and jaws, tied off in lobes, with a thick vessel back into the finger. */
+const heart: Shape = (x, y, z, r) => {
+  const X = x - 19,
+    Y = y + 1;
+  r.add(ell(X - 2, Y, z, 19, 14.5, 14), SINEW);
+  r.add(ell(X + 9, Y - 6, z - 3, 10, 9, 10), SINEW, 3);
+  r.add(ell(X + 5, Y + 7, z + 2, 11, 8, 10.5), SINEW, 3);
+  r.add(cone(x, y, z, [6, 3, 0], [-10, 6, 0], 9, 7), SINEW, 5);
+  if (r.d < 4) r.d += 1.1 * sin(X * 0.42 + 2 * sin(Y * 0.3) + z * 0.2) * sin(Y * 0.5 + z * 0.35);
 };
 /** The great blade and its crest, one lever. */
 const blade: Shape = (x, y, z, r) => {
@@ -182,9 +195,11 @@ const stump: Shape = (x, y, z, r) => {
 };
 export const SCYTHES: Record<string, Part> = {
   'scythe-head': { shape: head, lo: [-150, -48, -34], hi: [46, 62, 34], cell: 2.3 },
+  'scythe-cheek': { shape: cheek, lo: [-72, -36, -30], hi: [6, 12, 30], cell: 2 },
+  'scythe-heart': { shape: heart, lo: [-22, -24, -20], hi: [44, 24, 20], cell: 1.7 },
   'scythe-blade': { shape: blade, lo: [-122, -34, -36], hi: [124, 84, 36], cell: 2.3 },
   'scythe-jaw': { shape: jaw, lo: [-30, -44, -26], hi: [92, 10, 26], cell: 2 },
-  /** The whole hand, far away, when he has broken all four. */
-  palm: { shape: slapper(true), lo: [-560, -90, -1060], hi: [320, 460, 90], cell: 10 },
+  /** The whole hand, far away, without the finger that he has broken. */
+  palm: { shape: slapper(1), lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 },
   'scythe-stump': { shape: stump, lo: [-232, 0, -60], hi: [-92, 372, 44], cell: 3.2 },
 };

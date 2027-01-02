@@ -15,6 +15,7 @@ uniform vec2 uFog;
 uniform float uT, uFar, uUnit, uTile, uDim, uPale, uOwn, uGlow, uBloody, uKeen, uCastLight, uBoss, uHalf, uNeat;
 uniform vec4 uCast[4], uCastUp, uQuick[3];
 uniform vec3 uCold;
+uniform vec4 uChar; // the claw: see Deep.ts
 uniform vec4 uVein, uVeinB;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
@@ -329,16 +330,85 @@ void surface() {
     gl *= 1.0 - dark;
   }
   if (vTense.z > 0.01) {
-    /* The ridge is exactly as wide as what hurts, WAVE.r in the ascent's rules, and its two edges are drawn per pixel so that they never blur: a burning line where it begins and one where it ends, pale stretched skin between them, and dark skin around it. */
+    /* A muscle that rolls under the skin. What hurts is WAVE.r in the ascent's rules to each side of its crest, and there the skin is stretched thin: paler than anything round it, drawn out in fibres, and it tears open over the heat below, here and there and never in a line. Round it the skin sinks into shadow. */
     float d = min(abs(vTense.x), abs(vTense.y)),
-      ridge = 1.0 - smoothstep(6.6, 7.4, d),
-      line = ridge * smoothstep(4.9, 5.6, d),
-      near = (1.0 - ridge) * (1.0 - smoothstep(8.0, 34.0, d));
-    al = mix(al, al * 1.5 + vec3(0.34, 0.15, 0.09), ridge * vTense.z);
-    al *= 1.0 - 0.8 * near * vTense.z;
-    ao = mix(ao, 1.0, 0.6 * ridge * vTense.z);
-    float hot = (line * (0.55 + 0.45 * smoothstep(0.2, 0.8, vAO)) + 0.3 * ridge * smoothstep(0.8, 0.3, vAO)) * vTense.z;
+      side = abs(vTense.x) < abs(vTense.y) ? vTense.x : vTense.y,
+      rag = vn3(vec3(vO.x * 0.07, side > 0.0 ? 3.0 : 17.0, vO.z * 0.05)) - 0.5,
+      edge = d + 2.2 * rag,
+      ridge = 1.0 - smoothstep(6.3, 7.5, edge),
+      near = (1.0 - ridge) * (1.0 - smoothstep(7.5, 30.0, edge)),
+      fibre = vn3(vec3(vO.x * 0.42 + 0.05 * side, side * 0.05 + uT * 0.4, vO.z * 0.1)),
+      tear = abs(vn3(vec3(vO.x * 0.075 + 0.02 * side, side * 0.15, uT * 0.5)) - 0.5),
+      where_ = smoothstep(0.36, 0.62, vn3(vec3(vO.x * 0.03, 5.0, uT * 0.35))),
+      seam = abs(edge - 5.6) + 2.5 * (vn3(vec3(vO.x * 0.16, side * 0.1, uT * 0.6 + 9.0)) - 0.35);
+    float k = ridge * vTense.z;
+    vec3 taut =
+      mix(vec3(0.17, 0.035, 0.022), vec3(0.5, 0.17, 0.085), smoothstep(0.25, 0.75, fibre)) *
+      (1.0 - 0.55 * smoothstep(1.5, 7.0, d)) *
+      (0.75 + 0.5 * smoothstep(0.3, 0.7, r));
+    c = mix(c, taut, 0.8 * k);
+    al = mix(al, mix(vec3(1), al, 0.6), k);
+    /* the skin is dragged into it from both sides, in folds */
+    float folds = vn3(vec3(vO.x * 0.2, side * 0.03, 4.0)),
+      pull = near * (1.0 - smoothstep(7.0, 22.0, edge)) * vTense.z;
+    c = mix(c, taut * 1.1, 0.75 * pull * smoothstep(0.42, 0.66, folds));
+    al *= 1.0 - (0.78 - 0.45 * smoothstep(0.5, 0.72, folds)) * near * vTense.z;
+    on *= 1.0 - 0.35 * k;
+    ao = mix(ao, 1.0, 0.7 * k);
+    gl = mix(gl, 0.9, k);
+    float crack = smoothstep(0.05, 0.012, tear) * (0.4 + 0.6 * where_),
+      hot = k * max(crack, 0.8 * smoothstep(1.1, 0.2, seam) * (0.35 + 0.65 * where_)) * (0.6 + 0.35 * fibre);
+    c *= 1.0 - 0.7 * smoothstep(0.1, 0.4, hot);
     if (hot > em) em = hot, fl = 0.0;
+  }
+  if (uChar.y >= 1.0) {
+    /* The sac: taut wet skin, lit from deep inside, with the dark net of its vessels over it. Its light is its own colour, not fire (comp.glsl), so that it says where to aim and never what hurts. */
+    float full = uChar.y - 1.0,
+      struck = clamp(full - 1.0, 0.0, 1.0),
+      a = abs(vn3(vO * 0.13 + 1.3 * vn3(vO * 0.09 + 4.0)) - 0.5),
+      b = abs(vn3(vO * 0.3 + 15.0) - 0.5),
+      vein = max(smoothstep(0.055, 0.015, a), 0.55 * smoothstep(0.045, 0.01, b)),
+      face = max((n * uCamera).z, 0.0),
+      deep = smoothstep(0.25, 1.0, face) * (0.6 + 0.4 * vn3(vO * 0.11 + vec3(0, 0, uT * 0.5)));
+    c = mix(vec3(0.1, 0.0, 0.012), vec3(0.8, 0.022, 0.014), deep * deep);
+    c = mix(c, vec3(0.07, 0.0, 0.03), 0.85 * vein);
+    c = mix(vec3(0.05, 0.022, 0.022), c, min(full * 1.3, 1.0));
+    c = mix(c, vec3(1.0, 0.7, 0.6), struck);
+    em = max(min(full, 1.0) * (0.08 + 0.5 * deep * deep) * (1.0 - 0.85 * vein), 0.8 * struck);
+    fl = 0.0;
+    al = vec3(1);
+    on = vec3(0);
+    n = normalize(n + 0.5 * (vec3(vn3(vO * 0.2), vn3(vO * 0.2 + 30.0), 0.5) - 0.5));
+    ao = mix(1.0, 0.6, vein);
+    gl = 0.3 + 0.7 * min(full, 1.0);
+  } else if (uChar.x > 0.0) {
+    if (m == 4) {
+      /* Nail: yellowed and brown where it grows out, scratched along its length, and pale only towards the point. */
+      float u = smoothstep(uChar.z, uChar.w, vO.x + 14.0 * (vn3(vO * 0.09) - 0.5)),
+        line = vn3(vec3(vO.x * 0.05, vO.y * 0.3 + vO.x * 0.12, vO.z * 0.45));
+      vec3 w = mix(vec3(0.045, 0.02, 0.014), vec3(0.2, 0.1, 0.045), smoothstep(0.05, 0.5, u));
+      w = mix(w, vec3(0.5, 0.39, 0.23), smoothstep(0.45, 1.0, u));
+      c = w * (0.55 + 0.75 * smoothstep(0.25, 0.7, line));
+      c *= 1.0 - 0.6 * smoothstep(0.62, 0.72, line) * (1.0 - u);
+      al = vec3(0.75);
+      on *= 0.45;
+      gl = 0.3;
+    } else if (m != 5) {
+      /* Burnt: coal in plates, grey along their edges, and in the cracks between them it still glows. */
+      float a = abs(vn3(vO * 0.085 + 1.6 * vn3(vO * 0.05 + 9.0)) - 0.5),
+        b = abs(vn3(vO * 0.19 + 21.0) - 0.5),
+        crack = max(smoothstep(0.06, 0.012, a), 0.7 * smoothstep(0.04, 0.008, b)),
+        draw_ = 0.5 + 0.5 * sin(uT * 1.5 - vO.x * 0.035 + 5.0 * vn3(vO * 0.02)),
+        where_ = smoothstep(0.62 - 0.34 * uChar.x, 0.8, vn3(vO * 0.034 + vec3(0, -uT * 0.07, 3.0)));
+      c = mix(vec3(0.012, 0.01, 0.013), vec3(0.04, 0.034, 0.038), r2 * r2);
+      c += vec3(0.03, 0.025, 0.026) * smoothstep(0.16, 0.07, a) * (1.0 - crack);
+      c *= 1.0 - 0.85 * crack;
+      al = mix(vec3(dot(al, vec3(0.33))), vec3(1), 0.35);
+      gl = 0.4 * (1.0 - crack);
+      ao *= 1.0 - 0.5 * crack;
+      float hot = crack * where_ * uChar.x * (0.35 + 0.65 * draw_);
+      if (hot > em) em = hot, fl = 0.0;
+    }
   }
   n = normalize(n + on * 1.05);
   vec3 e = n * uCamera;
@@ -384,15 +454,17 @@ void surface() {
   o2 = vec4(
     em,
     clamp(ao, 0.0, 1.0),
-    float(
-      uPale > 0.5
-        ? 4
-        : uBloody > 0.5 &&
-        ((uOwn > 0.0 && m != 8 || uKeen > 0.0) && em > 0.0 || gate && m == 8 || uVeinB.w > 0.0 && uVein.z > 0.0)
-          ? 5
-          : m
-    ) /
-      8.0,
+    uChar.y >= 1.0
+      ? 0.8125
+      : float(
+        uPale > 0.5
+          ? 4
+          : uBloody > 0.5 &&
+          ((uOwn > 0.0 && m != 8 || uKeen > 0.0) && em > 0.0 || gate && m == 8 || uVeinB.w > 0.0 && uVein.z > 0.0)
+            ? 5
+            : m
+      ) /
+        8.0,
     fl
   );
 }

@@ -65,7 +65,11 @@ void main() {
   if (uBend.x == 5.0) {
     vec2 d = (p.y - uBend.yz) / vec2(11.0),
       e = exp(-d * d);
-    float k = uBend.w * smoothstep(-120.0, -10.0, p.z);
+    /* not one even roll but bundles that lie beside each other */
+    float k =
+      uBend.w *
+      smoothstep(-120.0, -10.0, p.z) *
+      (0.86 + 0.16 * sin(p.x * 0.085 + 1.0) + 0.1 * sin(p.x * 0.19 + uBend.y * 0.03));
     p.z += k * (e.x + e.y);
     vTense = vec3(vO.y - uBend.yz, smoothstep(-60.0, -10.0, vO.z) * smoothstep(0.0, 1.0, uBend.w));
     n = normalize(vec3(n.x, n.y + n.z * k * dot(e, 2.0 * d) / 11.0, n.z));

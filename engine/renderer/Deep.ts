@@ -37,6 +37,8 @@ export interface Mesh {
   own?: number;
   /** How hot its bones burn, for the part of a small creature that hurts right now. */
   glow?: number;
+  /** The giant's claw: a charred shell with embers in its cracks, how hot; over 1 it is the wet sac in it instead, and how full of light; and from where to where along x its nail goes from stained to clean. */
+  char?: number[];
   /** 1: it is where he is and can hurt: calm surface, pale nails, a cold edge. */
   keen?: number;
   /** 1: part of the boss, for what happens to him between his phases. */
@@ -444,6 +446,7 @@ export class Deep {
           uGlow: m.glow ?? 0,
           uKeen: m.keen ?? 0,
           uBoss: m.boss ?? 0,
+          uChar: m.char ?? OFF,
           uNeat: look.neat ?? 0,
           uVein: m.vein ? [...m.vein.lumps, m.vein.wide, m.vein.swell] : OFF,
           uVeinB: m.vein ? [m.vein.sag, m.vein.writhe, m.vein.phase, m.vein.lit] : OFF,

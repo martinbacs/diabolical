@@ -308,9 +308,9 @@ const grip: Shape = (x, y, z, r) => {
 };
 
 // ---------- the slapping hand. Its fingers lie across the road along z; their undersides rest on y=0
-/** cut: without its fingers, as he leaves it at the end of the ascent. */
+/** cut: which finger is missing, as he leaves the other hand at the end of the ascent; -1 for none. */
 export const slapper =
-  (cut: boolean): Shape =>
+  (cut: number): Shape =>
   (x, y, z, r) => {
     r.add(ell(x, y - 175, z + 430, 262, 118, 250) * 0.85, SINEW);
     r.add(muscle(x, y, z, [0, 190, -560], [0, 250, -1000], 170, 150, 130, 16), SINEW, 70);
@@ -320,8 +320,8 @@ export const slapper =
         b: P = [f, 205 - 10 * abs(o), -120],
         c: P = [f, FINGER + 62, 30],
         e: P = [f, FINGER - 14, 104];
-      if (cut) {
-        /* Snapped off above the first joint, each at a height of its own. Hollow bone stands out of it, and it burns inside. */
+      if (i === cut) {
+        /* Snapped off above the first joint. Hollow bone stands out of it, and it burns inside. */
         const l = 40 + 34 * ((i * 2 + 1) % 4),
           q = hypot(x - f, y - 200),
           an = atan2(y - 200, x - f),
@@ -402,7 +402,7 @@ export const slapper =
       );
     rough(r, x, y, z, 0.025, 11, 30);
   };
-const claw = slapper(false);
+const claw = slapper(-1);
 // ---------- the flat hand, dragged nails first. The nails end at x=0, the wrist is at -440; the halo is y=0 and its back, where he rides, is y=32 around z=0
 const drag: Shape = (x, y, z, r) => {
   const TOP = 32;

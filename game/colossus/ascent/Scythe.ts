@@ -27,6 +27,14 @@ export interface Held {
   /** Right, up and towards us, for the finger as it was sculpted. */
   axes?: [V3, V3, V3];
   size?: number;
+  /** How hot its cracks are, 0 cold to 1. */
+  ember?: number;
+  /** The sac between its jaws, where it can be hurt: how full of light it is, 0 dead to 1, and above 1 struck. Left out, it shows none. */
+  flesh?: number;
+  /** How far the sac swells, its cheeks spread and its jaws twitch. None of it moves the blade. */
+  swell?: number;
+  flare?: number;
+  twitch?: number;
 }
 const turned = ([x, y]: [V3, V3], a: number): [V3, V3] => [
   add([x[0] * cos(a), x[1] * cos(a), x[2] * cos(a)], y, sin(a)),
@@ -37,25 +45,44 @@ const FLAT: [V3, V3, V3] = [
   [0, 1, 0],
   [0, 0, 1],
 ];
-const LOOK = { tile: 46 };
-/** Its four pieces. parts: which; loose: the hand's end of it, when it is no longer where it belongs. */
+const TILE = 46;
+/** Where on a piece its nail begins, still old and stained, and where it is clean. */
+const NAILS: Record<string, [number, number]> = { 'scythe-blade': [58, 118], 'scythe-jaw': [40, 86] };
+const look = (mesh: string, ember = 0.25): Pick<Mesh, 'tile' | 'char'> => ({
+  tile: TILE,
+  char: [0.05 + ember, 0, ...(NAILS[mesh] ?? [0, 1])],
+});
+/** What the cheeks turn about, and the middle of the sac. */
+const CHEEK: P2 = [-6, -3],
+  SAC: P2 = [16, -1];
+/** Its pieces. parts: which; loose: the hand's end of it, when it is no longer where it belongs. */
 export function scythe(h: Held, parts: 'whole' | 'head' = 'whole'): Mesh[] {
   const A = h.axes ?? FLAT,
     k = h.size ?? SIZE,
     [x, y] = turned([A[0], A[1]], h.lean),
     t = round(SCYTHE.tip, WIDE[0] * h.open),
     o = add(add(h.p, x, -t[0] * k), y, -t[1] * k),
-    piece = (mesh: string, a: number): Mesh => {
+    piece = (mesh: string, a: number, [hx, hy]: P2 = SCYTHE.hinge): Mesh => {
       const [u, v] = turned([x, y], a),
-        [hx, hy] = SCYTHE.hinge,
         q = a ? add(add(add(add(o, x, hx * k), y, hy * k), u, -hx * k), v, -hy * k) : o;
-      return { mesh, model: Giant.place(q, u, v, A[2], [k, k, k]), ...LOOK };
+      return { mesh, model: Giant.place(q, u, v, A[2], [k, k, k]), ...look(mesh, h.ember) };
     };
   const out = [
     piece('scythe-head', 0),
     piece('scythe-blade', WIDE[0] * h.open),
-    piece('scythe-jaw', -WIDE[1] * h.open),
+    piece('scythe-jaw', -WIDE[1] * h.open + (h.twitch ?? 0)),
+    piece('scythe-cheek', -(h.flare ?? 0), CHEEK),
   ];
+  if (h.flesh !== undefined) {
+    const s = k * (1 + (h.swell ?? 0)),
+      [a, b] = SAC;
+    out.push({
+      mesh: 'scythe-heart',
+      model: Giant.place(add(add(o, x, a * (k - s)), y, b * (k - s)), x, y, A[2], [s, s, s]),
+      tile: TILE,
+      char: [0, 1 + h.flesh, 0, 1],
+    });
+  }
   if (parts === 'whole') out.push(piece('scythe-stump', 0));
   return out;
 }
@@ -66,6 +93,6 @@ export function stump(knuckle: V3, lean: number, size = SIZE): Mesh {
   return {
     mesh: 'scythe-stump',
     model: Giant.place(add(add(knuckle, x, -a * size), y, -b * size), x, y, FLAT[2], [size, size, size]),
-    ...LOOK,
+    ...look('scythe-stump'),
   };
 }

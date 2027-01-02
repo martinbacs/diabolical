@@ -149,9 +149,11 @@ vec3 shade(vec4 g0, vec4 g1, vec4 g2, vec2 p, float live, float k0) {
     em *
     (k0 < 0.5
       ? vec3(0.09, 0.8, 1.0)
-      : live < 0.5 && abs(g2.z * 8.0 - 5.0) < 0.5
-        ? mix(uBloodC, vec3(1.0, 0.74, 0.42), step(0.9, g2.w))
-        : mix(uFire, vec3(1.0, 0.42, 0.12), step(0.99, g2.w) * step(1.01, g0.w))) *
+      : live < 0.5 && abs(g2.z * 8.0 - 6.5) < 0.25
+        ? al * 1.5 // lit from inside, in its own colour
+        : live < 0.5 && abs(g2.z * 8.0 - 5.0) < 0.5
+          ? mix(uBloodC, vec3(1.0, 0.74, 0.42), step(0.9, g2.w))
+          : mix(uFire, vec3(1.0, 0.42, 0.12), step(0.99, g2.w) * step(1.01, g0.w))) *
     (live > 0.5
       ? 0.75 + 0.35 * sin(uT * 2.2 + g2.w * 30.0) + uBeat * 0.9
       : 1.1) *

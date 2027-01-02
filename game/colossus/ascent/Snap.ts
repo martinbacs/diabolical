@@ -84,7 +84,18 @@ export function snapping(
     sx = w.x + Q[0] - cos(a) * d - leaves,
     sy = w.y + Q[1] - sin(a) * d + 1.2 * leaves,
     turn = w.lean + 0.3 * sin(min(u * 9, 2)) * exp(-1.5 * u),
-    meshes = scythe({ p: on(h.x, h.y), lean: h.lean, open: h.open }, 'head');
+    meshes = scythe(
+      {
+        p: on(h.x, h.y),
+        lean: h.lean,
+        open: h.open,
+        ember: 0.3 + 0.7 * exp(-0.9 * u),
+        flesh: off ? 0.8 * exp(-2.2 * u) : 0.8 + 0.2 * sin(t * 15),
+        swell: off ? -0.25 * ease(u / 0.8) : 0.05 * sin(t * 15),
+        flare: off ? 0 : 0.25,
+      },
+      'head',
+    );
   if (u < 1.6) meshes.push(stump(on(sx, sy), turn));
   /* What still holds: first only a crack that glows, then a few threads that hang through and grow thin. */
   const px = -sin(a),
@@ -130,7 +141,7 @@ export function snapping(
 }
 /** What stays in the arm for good. */
 export function remains(y: number, on: (x: number, y: number, z?: number) => V3): Mesh[] {
-  return scythe({ p: on(7, y), lean: SAG, open: 0.34 }, 'head');
+  return scythe({ p: on(7, y), lean: SAG, open: 0.34, ember: 0.15, flesh: 0, swell: -0.25 }, 'head');
 }
 /** The picture goes in on the knuckle, holds still, and comes back. y: how high above him the blade sits. */
 export function shot(t: number, base: Shot, y: number, still: boolean): Shot {

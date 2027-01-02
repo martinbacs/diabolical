@@ -2,7 +2,7 @@
 import type { Ascent } from '../game/colossus/ascent/Ascent';
 import type { Keys } from '../game/player/Hero';
 import { TOP } from '../game/colossus/ascent/shape';
-import { OFF, HIGH } from '../game/colossus/ascent/Flank';
+import { OFF } from '../game/colossus/ascent/Flank';
 import { copy, target } from './bot';
 const MOVES: Keys[] = [
   { up: true },
@@ -76,8 +76,7 @@ function aside(w: Ascent, i: number, shoots: boolean): Keys {
         for (const cut of [10, 24, 40]) {
           const q = structuredClone({ ...f, soft: null }) as any;
           Object.setPrototypeOf(q, Object.getPrototypeOf(f));
-          q.soft = (x: number, y: number) =>
-            x > -40 && y > 1386 && y < 2874 && !q.plates.some((p: any) => p.off < 0 && Math.abs(y - p.y) < HIGH);
+          q.soft = (x: number, y: number) => x > -40 && y < q.goal;
           const p = copy(h);
           p.grip = (_x, y) => (q.soft(0, y) ? 'wall' : null);
           p.floor = () => -Infinity;
@@ -92,9 +91,9 @@ function aside(w: Ascent, i: number, shoots: boolean): Keys {
           });
           for (; n < 90 && !hit; n++) {
             p.update(1 / 60, n < cut ? a : b, 300, n / 60);
-            q.step(1 / 60, t, false, true, []);
+            q.step(1 / 60, t, true, []);
           }
-          const v = n * 100 + p.y * 2 + p.stamina * 4;
+          const v = n * 100 + p.y * (q.dead ? 2 : 0.02) + p.stamina * 30;
           if (v > top) {
             top = v;
             held = a;

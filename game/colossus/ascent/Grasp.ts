@@ -83,7 +83,7 @@ const turn = (a: number): [V3, V3, V3] => [
   [0, -sin(a), -cos(a)],
   [0, cos(a), -sin(a)],
 ];
-/** Its free hand: behind him while it rises, over him as it falls, round him, and under him when it opens. It has no fingers any more: what covers the sun is a palm with four stumps that burn. */
+/** Its free hand: behind him while it rises, over him as it falls, round him, and under him when it opens. One finger of it is a stump that burns. */
 export function hand(t: number, fist: Spot, him: V3): Mesh[] {
   const sh: V3 = [1700, 4080, 0],
     K = 1.9;

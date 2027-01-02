@@ -979,6 +979,7 @@ export class Hero {
   /** Where the rifle is: the frame that holds it, and how far that frame is moved. */
   private barrel(fire: boolean): [string, number, number] {
     if (this.prone) return ['prone', 0, this.crawling ? 1.4 : 0];
+    if (this.out) return [fire ? 'armOutFire' : 'armOut', 0, 0];
     if (this.split) return [fire ? 'armFire' : 'arm', ...this.arm];
     if (this.twin) return [this.hand ? 'twinFar' : 'twinNear', ...this.waist()];
     return [this.torso(fire), ...this.waist()];
@@ -1089,6 +1090,10 @@ export class Hero {
   private get split() {
     return !!this.on || this.curled;
   }
+  /** He hangs on a wall seen from the side and aims away from it: his whole body is turned out then. */
+  private get out() {
+    return this.on === 'wall' && this.side !== 0 && this.dir === -this.side;
+  }
   private get arm(): [number, number] {
     const o = ARMS[this.on ?? 'spin'] ?? ARMS.spin;
     if (this.on !== 'rope') return o;
@@ -1153,6 +1158,7 @@ export class Hero {
     if (this.split) {
       const i = (this.on ? this.crept : this.air * 22) / 8,
         flank = this.on === 'wall' && this.side !== 0,
+        out = this.out,
         body = flank
           ? 'scale'
           : this.on
@@ -1160,25 +1166,19 @@ export class Hero {
             : 'ball',
         q = round(this.shown),
         a = (q * PI) / 8,
-        gun = (hand: number) => clip(this.fire > 0.45 && this.hand === hand ? 'armFire' : 'arm', q + 4),
+        gun = (hand: number) =>
+          clip((out ? 'armOut' : 'arm') + (this.fire > 0.45 && this.hand === hand ? 'Fire' : ''), q + 4),
+        [ax, ay] = out ? [0, 0] : this.arm,
         [u, v] = TWIN_AIR;
       return this.on || this.armed > 0
         ? [
             ...(this.twin
-              ? [
-                  one(
-                    gun(1),
-                    this.arm[0] + u * cos(a) - v * sin(a),
-                    this.arm[1] + u * sin(a) + v * cos(a),
-                    this.dir,
-                    34,
-                  ),
-                ]
+              ? [one(gun(1), ax + u * cos(a) - v * sin(a), ay + u * sin(a) + v * cos(a), this.dir, 34)]
               : []),
             this.on
-              ? one(turning(body, i), 0, 0, flank ? this.side : this.dir)
+              ? one(turning(out ? 'scaleOut' : body, i), 0, 0, flank && !out ? this.side : this.dir)
               : one(turning(body, i), 0, 4, this.roll),
-            one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ...this.arm, this.dir, 50),
+            one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ax, ay, this.dir, 50),
           ]
         : [one(turning('spin', i), 0, 4, this.roll)];
     }
