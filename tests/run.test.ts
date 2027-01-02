@@ -85,7 +85,7 @@ const learn = (level: 'normal' | 'hard' | 'nightmare', wait: number, how = (_r: 
   const r = new Run(level),
     hurts: number[] = [];
   let i = 0,
-    flung = false;
+    bounced = false;
   for (; i < wait; i++) r.step(DT, {}, 192);
   for (; i < 60 * 90 && r.hero.x < 330; i++) {
     const h = r.hero,
@@ -103,12 +103,13 @@ const learn = (level: 'normal' | 'hard' | 'nightmare', wait: number, how = (_r: 
     if (h.grounded && h.x > -165 && h.x < -136 && r.vent(-120) > 0.9 && r.vent(-120) < 2.4) k.right = false;
     k.sprint = wide;
     k.jump = h.grounded ? floorAt(h.x + 8, h.y + 1, r.time) === -Infinity : h.vy > 0;
+    // Steers at the lung, and on from it at once: it burns behind him.
     if (h.x > 170 && h.x < 300 && !h.grounded) {
-      if (h.vy > 300) flung = true;
-      k.right = flung || h.x < 234;
-      k.left = !flung && h.x > 240;
+      if (r.lungs[0].burn >= 0) bounced = true;
+      k.right = bounced || h.x < 234;
+      k.left = !bounced && h.x > 240;
       k.jump = true;
-    } else flung = false; /* he waits on the lung until it throws him */
+    } else bounced = false;
     r.step(DT, how(r, k), 192);
     for (const e of r.heard) if (e.kind === 'hurt') hurts.push(Math.round(e.x));
     r.heard.length = 0;

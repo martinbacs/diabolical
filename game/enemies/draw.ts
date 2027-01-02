@@ -25,6 +25,7 @@ export const heat = (f: Foe) =>
   f.mode === 'open' ||
   f.mode === 'tear' ||
   f.mode === 'rear' ||
+  f.mode === 'spew' ||
   f.mode === 'lean'
     ? ease(f.t / 0.3)
     : f.mode === 'dive' || f.mode === 'leap' || f.mode === 'spit' || f.mode === 'swoop' || f.mode === 'far'
@@ -107,8 +108,14 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
       z = 44 - f.depth * 330,
       dive = f.mode === 'dive',
       lock = f.mode === 'lock' ? ease(f.t / 0.3) : 0,
-      flap = dive ? -0.75 : sin(t * (f.mode === 'lock' ? 26 : 13) + f.id) * 0.62 + 0.15 + lock * 0.4,
-      tilt = dive ? atan2(f.vy, abs(f.vx)) : lock * -0.3 + sin(t * 3 + f.id) * 0.12,
+      /* one that spits hangs upright under wide, slow wings */
+      hang = f.mode === 'hover' ? 0.55 : f.mode === 'spew' ? 0.55 + 0.5 * ease(f.t / 0.3) : 0,
+      flap = hang
+        ? sin(t * 6.5 + f.id) * 0.34 + 0.42
+        : dive
+          ? -0.75
+          : sin(t * (f.mode === 'lock' ? 26 : 13) + f.id) * 0.62 + 0.15 + lock * 0.4,
+      tilt = dive ? atan2(f.vy, abs(f.vx)) : hang + lock * -0.3 + sin(t * 3 + f.id) * 0.12,
       X = x + hurt;
     put('wing', X - d * 2, y + 3 * near, flap, z - 6, 1, S * 1.35);
     put('wing', X - d * 2, y + 3 * near, -flap, z - 6, -1, S * 1.35);

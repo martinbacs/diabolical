@@ -20,7 +20,7 @@ import { Clear, missed } from './clear';
 import { FAIR, type Cheats } from './admin/cheats';
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level';
-import { BEARER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
+import { BEARER, SPITTER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
 import { arm, drawFoe, heat, putter } from './enemies/draw';
 import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
@@ -1094,6 +1094,12 @@ export class Run implements World {
       for (const b of this.yard.bolts)
         if (b.g) m.coal(b.x + ox, G + b.y, 5.6, 0, b.vx);
         else m.bolt(b.x + ox, G + b.y, b.vx, b.vy, 3.5);
+      // The coal that swells under a moth before it spits.
+      for (const f of this.yard.foes)
+        if (f.mode === 'spew') {
+          const k = ease(f.t / (SPITTER.rear * LEVELS[this.level].warn));
+          m.coal(f.x + ox, G + f.y - SPITTER.belly, 1.5 + 3 * k, 0, 0);
+        }
       for (const f of this.yard.foes)
         if (f.kind === 'bearer' && f.mode !== 'spent' && Math.abs(f.x + ox) < 230) {
           const long = BEARER.lean * LEVELS[this.level].warn,
@@ -1150,7 +1156,12 @@ export class Run implements World {
         const s = this.lungs[i],
           f = Lungs.swell(q, t, s),
           dead = s.flat >= 0 ? ease(s.flat / 0.1) : 0,
-          hot = s.cough >= 0 ? 1 - s.cough / Lungs.ASH.wait : s.ash >= 0 ? 1 : 0,
+          hot =
+            s.cough >= 0
+              ? 1 - s.cough / Lungs.ASH.wait
+              : s.ash >= 0
+                ? 1
+                : Math.min(1, Lungs.scorch(s) / Lungs.SCORCH.low),
           shake = hot * Math.sin(t * 60) * 0.03,
           Y = G + Lungs.top(q, t, s) - 29 * (0.84 + 0.2 * f) * (1 - 0.1 * s.dent) - 5 * s.dent - 12 * dead;
         this.lung(X, G + Lungs.top(q, t, s), f, s.dent, dead, shake, put);
@@ -1176,6 +1187,16 @@ export class Run implements World {
           );
         const h2 = Lungs.ashes(s);
         if (h2 > 0.02) m.fire(X, G + Lungs.top(q, t, s) - 4, 11, Lungs.ASH.high * h2, q.x);
+        const h3 = Lungs.scorch(s);
+        if (h3 > 1)
+          for (const k of [-1, 1, 0])
+            m.fire(
+              X + k * 17,
+              G + Lungs.top(q, t, s) - 4 - Math.abs(k) * 3,
+              11,
+              (h3 + 8) * (k ? 0.85 : 1.1),
+              q.x + k * 7,
+            );
       });
       // Checkpoints: a candle grown from a finger. Unlit until he passes.
       Zone.CHECKPOINTS.forEach((x, i) => {
@@ -1253,7 +1274,7 @@ export class Run implements World {
         }
         Zone.LUNGS.forEach((q, i) => {
           const s = this.lungs[i],
-            a = Lungs.ashes(s);
+            a = Math.max(Lungs.ashes(s), (0.7 * Lungs.scorch(s)) / Lungs.SCORCH.high);
           burn(q.x + ox, G + Lungs.top(q, t, s) + 12, 0.95 * a * flick, 230, 14);
         });
         Zone.CHECKPOINTS.forEach((x, i) => {

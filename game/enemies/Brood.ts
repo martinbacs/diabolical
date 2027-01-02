@@ -23,6 +23,8 @@ export interface Foe {
   depth: number;
   /** hangs on the cord of the matron with this id, and dies with her */
   tied?: number;
+  /** a moth that stays up and spits: how many it has left before it dives like the others */
+  spits?: number;
   gone?: boolean;
   slain?: boolean;
 }
@@ -75,6 +77,8 @@ export const reared = (f: Foe, level: Level) => {
       ? ease(f.t / (long * 0.55)) * (1 - ease((f.t - long + 0.1) / 0.1))
       : 0;
 };
+/** A moth with fire in its belly hangs higher up than the others, hardly beating its wings. It rears upright, the coal swells under it, and it spits that straight at where he is; three times, and then it dives. every: seconds between two, rear: seconds upright first, high: how far over him it hangs, side: how far beside him, speed: of the spit. */
+export const SPITTER = { many: 3, every: 0.9, rear: 0.7, high: 122, side: 92, speed: 135, belly: 9 };
 /** A cocoon is let down on its cord from above the picture, this far. */
 const LOWERED = 80;
 /** A husk that leaps up out of a pit, and how fast it comes: high enough over the edge, and down where it was sent. */
@@ -111,7 +115,9 @@ const born = (id: number, s: Spawn, hero: number): Foe => ({
         : s.kind === 'husk'
           ? 'run'
           : s.kind === 'moth'
-            ? 'drift'
+            ? s.hover
+              ? 'hover'
+              : 'drift'
             : s.kind === 'throat'
               ? 'shut'
               : 'hang',
@@ -123,6 +129,7 @@ const born = (id: number, s: Spawn, hero: number): Foe => ({
   pain: 0,
   ground: false,
   depth: s.deep ? 1 : 0,
+  ...(s.hover ? { spits: SPITTER.many, cool: 0.7 } : {}),
 });
 /** One moth of a flock that flies left, low between a and b. */
 export const flier = (id: number, x: number, low: number, a: number, b: number, speed: number): Foe => ({
@@ -296,7 +303,7 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
         f.cool = 1.2;
         f.vy = 120;
         f.vx = f.dir * 60;
-        go('drift');
+        go(f.spits ? 'hover' : 'drift');
       }
       return;
     }
@@ -310,7 +317,41 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       if (f.x < a - 210) f.gone = true;
       if (touches(h, f.x, f.y, 5.5)) h.blow(f.x, 'Flock');
     } else {
-      if (f.mode === 'drift') {
+      if (f.mode === 'hover' || f.mode === 'spew') {
+        const S = SPITTER,
+          /* it stays on the side it is on, so that its spit always comes slanting */ side = Math.sign(f.x - h.x) || 1,
+          still = f.mode === 'spew' ? 0.25 : 1,
+          tx = h.x + side * (S.side + (f.id % 3) * 12 + 10 * Math.sin(f.t * 0.9 + f.id)),
+          ty = Math.min(150, Math.max(h.y, 0) + S.high) + Math.sin(f.t * 1.7 + f.id) * 6;
+        f.vx += clamp(clamp((tx - f.x) * 1.5, -115, 115) * still - f.vx, -240 * dt, 240 * dt);
+        f.vy += clamp((ty - f.y) * 2 * still - f.vy, -240 * dt, 240 * dt);
+        f.dir = Math.sign(h.x - f.x) || 1;
+        if (f.mode === 'hover') {
+          if (f.cool <= 0 && Math.abs(h.x - f.x) < 150) {
+            go('spew');
+            say('enemyWake');
+          }
+        } else {
+          const long = S.rear * L.warn;
+          if (f.t < long - 0.1) f.aim = [h.x, h.y + 14];
+          if (f.t > long) {
+            const y = f.y - S.belly,
+              a = Math.atan2(f.aim[1] - y, f.aim[0] - f.x);
+            w.bolts.push({
+              x: f.x,
+              y,
+              vx: Math.cos(a) * S.speed,
+              vy: Math.sin(a) * S.speed,
+              r: 2.8,
+              what: 'Spat ember',
+            });
+            say('enemyShot', f.x, y);
+            f.spits!--;
+            f.cool = f.spits ? S.every * L.rest : 0.9;
+            go(f.spits ? 'hover' : 'drift');
+          }
+        }
+      } else if (f.mode === 'drift') {
         const side = f.id % 2 ? 1 : -1,
           tx = h.x + side * (78 + 16 * Math.sin(f.t * 1.3)),
           ty = Math.max(h.y, 0) + 92 + Math.sin(f.t * 3.1 + f.id) * 10;

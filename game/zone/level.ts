@@ -22,6 +22,8 @@ export interface Spawn {
   y?: number;
   /** a moth that comes out of the background */
   deep?: boolean;
+  /** a moth that hangs higher up and spits before it dives */
+  hover?: boolean;
   /** comes from behind the hero */
   behind?: boolean;
   /** comes so many seconds into its wave, or when the others are dead */
@@ -98,7 +100,7 @@ export const SPAWNS: Spawn[] = [
   { kind: 'husk', x: 1655 },
   { kind: 'husk', x: 1700 },
   { kind: 'bearer', x: 1725 },
-  { kind: 'moth', x: 1735, behind: true },
+  { kind: 'moth', x: 1735, behind: true, hover: true },
   { kind: 'husk', x: 1760 },
   { kind: 'husk', x: 2085 },
   { kind: 'moth', x: 2110, deep: true },
@@ -111,10 +113,10 @@ export const SPAWNS: Spawn[] = [
   { kind: 'husk', x: 3575 },
   { kind: 'moth', x: 3615, deep: true },
   { kind: 'matron', x: 3690 },
-  { kind: 'moth', x: 3700 },
+  { kind: 'moth', x: 3700, hover: true },
   { kind: 'husk', x: 3725 },
   { kind: 'bearer', x: 3770 },
-  { kind: 'moth', x: 4070 },
+  { kind: 'moth', x: 4070, hover: true },
   { kind: 'husk', x: 4080 },
   { kind: 'husk', x: 4105 },
   { kind: 'husk', x: 4548, out: 4430 },
@@ -122,7 +124,7 @@ export const SPAWNS: Spawn[] = [
   { kind: 'bearer', x: 4560 },
   { kind: 'husk', x: 4590 },
   { kind: 'cocoon', x: 4598, y: 158 },
-  { kind: 'moth', x: 4600 },
+  { kind: 'moth', x: 4600, hover: true },
   { kind: 'husk', x: 4618 },
   { kind: 'moth', x: 4625, behind: true },
   { kind: 'husk', x: 4640 },
@@ -132,54 +134,72 @@ export const SPAWNS: Spawn[] = [
 export const AMBUSHES: Ambush[] = [
   {
     x: 1828,
-    left: [0, 1, 2, 0, 0],
+    left: [2, 3, 2, 0, 0],
     waves: [
       // He learns where they come from: one side, then the other.
       [
         { kind: 'husk', x: 2043 },
-        { kind: 'husk', x: 1613, late: 1 },
-        { kind: 'husk', x: 2053, late: 1.8 },
-        { kind: 'moth', x: 1628, late: 2.4 },
+        { kind: 'husk', x: 1613, late: 0.9 },
+        { kind: 'husk', x: 2053, late: 1.6 },
+        { kind: 'moth', x: 1628, late: 2.1 },
+        { kind: 'husk', x: 1613, late: 2.7 },
+        { kind: 'husk', x: 2053, late: 3.1 },
       ],
-      // Something that throws, behind what runs.
+      // Something that throws, behind what runs, and something that hangs over it all and spits.
       [
         { kind: 'bearer', x: 2035 },
-        { kind: 'husk', x: 1613, late: 0.6 },
-        { kind: 'moth', x: 1778, late: 1.2, deep: true },
-        { kind: 'husk', x: 2053, late: 1.8 },
-        { kind: 'husk', x: 2053, late: 2.3 },
-        { kind: 'moth', x: 2028, late: 3 },
+        { kind: 'husk', x: 1613, late: 0.4 },
+        { kind: 'husk', x: 2053, late: 0.9 },
+        { kind: 'moth', x: 1778, late: 1.3, deep: true },
+        { kind: 'moth', x: 2028, late: 1.7, hover: true },
+        { kind: 'husk', x: 2053, late: 2.1 },
+        { kind: 'husk', x: 1613, late: 2.5 },
+        { kind: 'bearer', x: 1625, late: 2.9 },
+        { kind: 'husk', x: 2053, late: 3.3 },
       ],
       // From above, on both sides of him.
       [
         { kind: 'cocoon', x: 1753, y: 172 },
         { kind: 'cocoon', x: 1903, y: 172 },
         { kind: 'throat', x: 1986 },
-        { kind: 'husk', x: 1613, late: 1.5 },
-        { kind: 'moth', x: 1628, late: 2.5 },
+        { kind: 'husk', x: 1613, late: 0.8 },
+        { kind: 'moth', x: 1628, late: 1.3, hover: true },
+        { kind: 'husk', x: 2053, late: 1.7 },
+        { kind: 'husk', x: 1613, late: 2.1 },
+        { kind: 'moth', x: 1868, late: 2.6, deep: true },
         { kind: 'husk', x: 2053, late: 3 },
+        { kind: 'moth', x: 2028, late: 3.4, hover: true },
+        { kind: 'husk', x: 1613, late: 3.8 },
       ],
       [{ kind: 'matron', x: 2043 }],
       // All of it, without a pause to stand still in.
       [
         { kind: 'husk', x: 2053 },
-        { kind: 'husk', x: 1613, late: 0.4 },
+        { kind: 'husk', x: 1613, late: 0.3 },
+        { kind: 'husk', x: 2053, late: 0.7 },
         { kind: 'moth', x: 1868, late: 1, deep: true },
-        { kind: 'husk', x: 2053, late: 1.6 },
-        { kind: 'bearer', x: 2043, late: 2 },
-        { kind: 'husk', x: 1613, late: 2.6 },
-        { kind: 'cocoon', x: 1828, late: 3, y: 172 },
-        { kind: 'moth', x: 2028, late: 3.4 },
-        { kind: 'husk', x: 2053, late: 4 },
-        { kind: 'moth', x: 1778, late: 5.6, deep: true },
+        { kind: 'moth', x: 1628, late: 1.2, hover: true },
+        { kind: 'husk', x: 1613, late: 1.5 },
+        { kind: 'bearer', x: 2043, late: 1.8 },
+        { kind: 'husk', x: 2053, late: 2.1 },
+        { kind: 'husk', x: 1613, late: 2.5 },
+        { kind: 'cocoon', x: 1828, late: 2.8, y: 172 },
+        { kind: 'moth', x: 2028, late: 3.1 },
+        { kind: 'husk', x: 2053, late: 3.4 },
+        { kind: 'bearer', x: 1625, late: 3.7 },
+        { kind: 'husk', x: 1613, late: 4.1 },
+        { kind: 'moth', x: 2028, late: 4.4, hover: true },
+        { kind: 'moth', x: 1778, late: 4.8, deep: true },
+        { kind: 'husk', x: 2053, late: 5.1 },
+        { kind: 'husk', x: 1613, late: 5.4 },
+        { kind: 'husk', x: 2053, late: 5.8 },
         { kind: 'husk', x: 1613, late: 6.2 },
-        { kind: 'husk', x: 1613, late: 7 },
       ],
     ],
   },
 ];
 /** No more than this many at once in an ambush: the rest wait outside until there is room. */
-export const CROWD = 6;
+export const CROWD = 9;
 /** The choir throws burning coals out of the picture while the hero is between these. */
 export const RAINS: { from: number; to: number }[] = [
   { from: 1508, to: 1648 },
@@ -208,11 +228,11 @@ export interface Flight {
   birds: { low: number; late: number }[];
 }
 export const FLIGHTS: Flight[] = [
-  { lung: 1, speed: 165, ahead: 250, birds: [{ low: 48, late: 0 }] },
+  { lung: 1, speed: 165, ahead: 310, birds: [{ low: 48, late: 0 }] },
   {
     lung: 2,
     speed: 175,
-    ahead: 250,
+    ahead: 310,
     birds: [
       { low: 40, late: 0 },
       { low: 66, late: 0.5 },
@@ -221,7 +241,7 @@ export const FLIGHTS: Flight[] = [
   {
     lung: 3,
     speed: 185,
-    ahead: 250,
+    ahead: 310,
     birds: [
       { low: 62, late: 0 },
       { low: 36, late: 0.4 },

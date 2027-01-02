@@ -157,7 +157,7 @@ it('no bird shows itself before he has landed on a lung, then one, two and three
   expect(r.foes.length).toBe(0);
   expect([land(1), land(2), land(3)]).toEqual([1, 2, 3]);
 });
-it('over the pit with the birds, whoever runs on blindly is struck, and whoever waits for the lungs and shoots mostly is not', () => {
+it('over the pit with the birds, whoever runs on blindly is struck, and whoever shoots mostly is not', () => {
   for (const l of levels) {
     expect(clean(all(l, PIT, () => blind(false)))).toBeLessThan(6);
     expect(clean(all(l, PIT, () => armed()))).toBeGreaterThanOrEqual(15);
@@ -277,4 +277,52 @@ it('a shot lung chokes first, then coughs burning ash', () => {
   }
   const at = (k: string) => kinds.find(e => e[0] === k)![1];
   expect(at('lungCough') - at('lungHurt')).toBeCloseTo(0.35, 1);
+});
+
+it('a lung burns when he comes back to it: the first bounce never hurts, the second costs one hit and still carries him', () => {
+  for (const l of levels)
+    for (let k = 0; k < 12; k++) {
+      const r = new Run(l) as any,
+        x = LUNGS[2].x;
+      for (const f of FLIGHTS) r.flown.add(f.lung);
+      let burnt = 0,
+        other = 0;
+      Object.assign(r, {
+        coming: [],
+        fought: 1,
+        rain: 1e9,
+        slams: 3,
+        health: 99,
+        checkpoint: 3,
+        time: 5 + (k / 12) * BREATH,
+      });
+      r.cheats = { ...r.cheats, struck: (w: string) => (w === 'Burning lung' ? burnt++ : other++) };
+      r.hero.x = r.cam = x;
+      r.hero.y = 70;
+      r.hero.grounded = false;
+      let n = 0,
+        was = 0;
+      for (let i = 0; i < 300 && n < 3; i++) {
+        const h = r.hero;
+        r.step(DT, { right: h.x < x - 3, left: h.x > x + 3 }, 192);
+        if (h.vy > 150 && was <= 0) {
+          n++;
+          expect([l, k, n, burnt]).toEqual([l, k, n, n - 1 ? burnt : 0]);
+        }
+        was = h.vy;
+      }
+      expect([l, k, n, other]).toEqual([l, k, 3, 0]);
+      expect(burnt, `${l} ${k}`).toBeGreaterThan(0);
+      expect(burnt).toBeLessThan(3);
+    }
+});
+it('one bounce always reaches the next lung, walking or sprinting, whenever he lands', () => {
+  for (const sprint of [false, true])
+    for (const w of [-8, 0, 8]) {
+      const c = () => {
+        const q = new Crosser();
+        return ((h: Hero) => ({ ...q.keys(h, sprint, w), sprint })) as Way;
+      };
+      expect([sprint, w, clean(all('normal', PIT, c, 24, false))]).toEqual([sprint, w, 24]);
+    }
 });

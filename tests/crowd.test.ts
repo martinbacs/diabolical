@@ -32,7 +32,7 @@ it('after the opening he is never long without something to shoot, and nothing a
   }
   expect(r.scene).not.toBe('road');
   expect(longest).toBeLessThan(2);
-  expect(most).toBeGreaterThan(3);
+  expect(most).toBeGreaterThan(4);
 });
 it('the ambush climbs: the first wave is the smallest and the last the largest', () => {
   for (const a of AMBUSHES) {
@@ -60,4 +60,35 @@ it('what leaps out of a pit starts under the road and lands where it was sent', 
     }
     expect([f.ground, f.y, Math.abs(f.x - s.x) < 8]).toEqual([true, 0, true]);
   }
+});
+
+it('a moth that hovers stays up in reach of his gun and spits three times before it dives: whoever stands still is hit, whoever runs in under the ember once it flies is not', () => {
+  for (const level of ['normal', 'hard', 'nightmare'] as const)
+    for (const move of [false, true]) {
+      const r = new Run(level, { checkpoint: 3 }),
+        what: string[] = [];
+      r.cheats = { ...r.cheats, struck: w => what.push(w) };
+      Object.assign(r, { coming: [], rain: 1e9, health: 99, fought: 1 });
+      r.hero.x = r.cam = 1800;
+      r.hero.y = 0;
+      r.hero.grounded = true;
+      const f = hatch(900, { kind: 'moth', x: 1950, hover: true }, 1800);
+      (r.foes as Foe[]).push(f);
+      let spat = 0,
+        left = f.spits!;
+      for (let i = 0; i < 900 && f.mode !== 'dive' && f.mode !== 'drift' && f.mode !== 'lock'; i++) {
+        r.step(DT, move ? (r.bolts[0] ? (r.bolts[0].vx < 0 ? { right: true } : { left: true }) : {}) : {}, 192);
+        if (f.spits! < left) spat++;
+        left = f.spits!;
+        if (i > 90) {
+          expect(f.y).toBeGreaterThan(85);
+          expect(f.y).toBeLessThan(160);
+          expect(Math.abs(f.x - r.hero.x)).toBeLessThan(190);
+        }
+      }
+      for (let i = 0; i < 30; i++)
+        r.step(DT, move && r.bolts[0] ? (r.bolts[0].vx < 0 ? { right: true } : { left: true }) : {}, 192);
+      expect(spat).toBe(3);
+      expect([level, move, what.includes('Spat ember')]).toEqual([level, move, !move]);
+    }
 });

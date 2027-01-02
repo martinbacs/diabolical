@@ -126,6 +126,8 @@ function road(r: Run): Shape[] {
   Zone.LUNGS.forEach((l, i) => {
     const s = r.lungs[i],
       y = Lungs.top(l, r.time, s);
+    const high = Lungs.scorch(s);
+    if (high > 0) out.push(spot('Burning lung', l.x, Lungs.SCORCH.half, y - 8, y + Math.max(high - 4, 1), high <= 4));
     if (s.ash >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high * Lungs.ashes(s)));
     else if (s.cough >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high, true));
   });
