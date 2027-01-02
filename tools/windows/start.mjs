@@ -44,6 +44,7 @@ const PLACES = [
   'The spider',
   'The shaft',
   'The chosen',
+  'The raised arm',
 ];
 for (const n of PLACES.keys()) {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } }),

@@ -12,7 +12,7 @@ const DT = 1 / 60,
   X = ARENA.x,
   LEVELS: Level[] = ['normal', 'hard', 'nightmare'];
 function alone(level: Level, kind: Kind, dx: number, y?: number) {
-  const w = new Colossus(level, { checkpoint: 2 });
+  const w = new Colossus(level, { raised: true, checkpoint: 2 });
   w.climb.wave = 0;
   Object.assign(w.climb, { pause: 1e9, slaps: 1 });
   w.hero.rise(X, 0);

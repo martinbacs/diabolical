@@ -4,6 +4,7 @@
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO, vW, vN, vON;
 in float vAO, vTooth;
+in vec3 vTense;
 flat in int vM;
 uniform sampler2D uHA, uHB, uHC;
 uniform mat3 uCamera;
@@ -14,7 +15,8 @@ uniform vec2 uFog;
 uniform float uT, uFar, uUnit, uTile, uDim, uPale, uOwn, uGlow, uBloody, uKeen, uCastLight, uBoss, uHalf, uNeat;
 uniform vec4 uCast[4], uCastUp, uCut, uQuick[3];
 uniform vec3 uCold;
-uniform vec4 uVein, uVeinB;
+uniform vec4 uChar; // the claw: see Deep.ts
+uniform vec4 uVein, uVeinB, uBend;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
@@ -77,9 +79,11 @@ void surface() {
     f1,
     f2,
     f3;
-  bool plain = m == 5 || m == 7 || m == 8; // A gate in the throat is bare muscle, so that its shape reads at once.
-  bool gate = uDim > 1.0;
-  float kt = (m == 4 ? 0.25 : m == 3 ? 0.4 : 1.0) * (gate ? 0.3 : 1.0);
+  bool plain = m == 5 || m == 7 || m == 8;
+  bool gate = uDim > 1.0,
+    way = abs(uDim - 1.3) < 0.01 && uOwn <= 0.0; // What stands in the way down the throat has the same skin as its walls, only paler and wetter. Its dim is its mark (WAY in throat.ts).
+  float kt =
+    (m == 4 ? way ? 0.65 : uBloody > 0.5 && uDim < 0.7 ? 0.55 : 0.25 : m == 3 ? 0.4 : 1.0) * (gate && !way ? 0.3 : 1.0);
   // Each size fades in as its details become larger than a pixel.
   if (!plain) {
     on = lay(uTile, kt * 0.95 * smoothstep(uTile * 0.05, uTile * 0.012, px), on, ao, al, gl, f1);
@@ -103,11 +107,17 @@ void surface() {
     c = mix(c, vec3(0.05, 0.03, 0.04), smoothstep(0.55, 0.8, r2) * 0.5);
     gl = max(gl, 0.45);
     if (m == 6) c *= 0.5;
-  } else if (gate && m == 2) c = mix(vec3(0.17, 0.026, 0.065), vec3(0.42, 0.12, 0.17), r2), gl = 0.95;
+  } else if (gate && !way && m == 2) c = mix(vec3(0.17, 0.026, 0.065), vec3(0.42, 0.12, 0.17), r2), gl = 0.95;
   else if (m == 2) {
     c = mix(vec3(0.03, 0.016, 0.026), vec3(0.14, 0.045, 0.05), r2);
     c = mix(c, vec3(0.2, 0.13, 0.12), smoothstep(0.6, 0.8, r) * 0.35);
     gl = 0.85;
+    if (way)
+      c = mix(
+        mix(vec3(0.17, 0.07, 0.06), vec3(0.46, 0.2, 0.15), r2) * mix(0.4, 1.5, vAO * vAO),
+        c * 0.5,
+        smoothstep(185.0, 265.0, length(vO.xy))
+      ); /* out at the wall it is the wall */
   } else if (m == 3) {
     c = mix(vec3(0.02, 0.02, 0.028), vec3(0.09, 0.085, 0.1), r);
     gl = 0.95;
@@ -301,7 +311,8 @@ void surface() {
       float level = 1.0 - smoothstep(12.0, 30.0, abs(y));
       if (level <= 0.0) continue;
       d -= uCastUp.xyz * y;
-      float l = length(vec2(dot(d, uCamera[0]), 0.4 * dot(d, uCamera[2])));
+      /* On a wall that faces us a shadow is round; on the ground it is seen from the side. */
+      float l = uCastUp.z > 0.7 ? length(d) : length(vec2(dot(d, uCamera[0]), 0.4 * dot(d, uCamera[2])));
       near = min(near, l + 130.0 * (1.0 - level));
       dark = max(dark, level * uCast[i].w * smoothstep(uCastUp.w * 1.25, uCastUp.w * 0.7, l + 7.0 * (r2 - 0.5)));
     }
@@ -312,8 +323,96 @@ void surface() {
     ao *= 1.0 - dark;
     gl *= 1.0 - dark;
   }
+  if (vTense.z > 0.01) {
+    /* A muscle that rolls under the skin. What hurts is WAVE.r in the ascent's rules to each side of its crest, and there the skin is stretched thin: paler than anything round it, drawn out in fibres, and it tears open over the heat below, here and there and never in a line. Round it the skin sinks into shadow. */
+    float d = min(abs(vTense.x), abs(vTense.y)),
+      side = abs(vTense.x) < abs(vTense.y) ? vTense.x : vTense.y,
+      rag = vn3(vec3(vO.x * 0.07, side > 0.0 ? 3.0 : 17.0, vO.z * 0.05)) - 0.5,
+      edge = d + 2.2 * rag,
+      ridge = 1.0 - smoothstep(6.3, 7.5, edge),
+      near = (1.0 - ridge) * (1.0 - smoothstep(7.5, 30.0, edge)),
+      fibre = vn3(vec3(vO.x * 0.42 + 0.05 * side, side * 0.05 + uT * 0.4, vO.z * 0.1)),
+      tear = abs(vn3(vec3(vO.x * 0.075 + 0.02 * side, side * 0.15, uT * 0.5)) - 0.5),
+      where_ = smoothstep(0.36, 0.62, vn3(vec3(vO.x * 0.03, 5.0, uT * 0.35))),
+      seam = abs(edge - 5.6) + 2.5 * (vn3(vec3(vO.x * 0.16, side * 0.1, uT * 0.6 + 9.0)) - 0.35);
+    float k = ridge * vTense.z;
+    vec3 taut =
+      mix(vec3(0.17, 0.035, 0.022), vec3(0.5, 0.17, 0.085), smoothstep(0.25, 0.75, fibre)) *
+      (1.0 - 0.55 * smoothstep(1.5, 7.0, d)) *
+      (0.75 + 0.5 * smoothstep(0.3, 0.7, r));
+    c = mix(c, taut, 0.8 * k);
+    al = mix(al, mix(vec3(1), al, 0.6), k);
+    /* the skin is dragged into it from both sides, in folds */
+    float folds = vn3(vec3(vO.x * 0.2, side * 0.03, 4.0)),
+      pull = near * (1.0 - smoothstep(7.0, 22.0, edge)) * vTense.z;
+    c = mix(c, taut * 1.1, 0.75 * pull * smoothstep(0.42, 0.66, folds));
+    al *= 1.0 - (0.78 - 0.45 * smoothstep(0.5, 0.72, folds)) * near * vTense.z;
+    on *= 1.0 - 0.35 * k;
+    ao = mix(ao, 1.0, 0.7 * k);
+    gl = mix(gl, 0.9, k);
+    float crack = smoothstep(0.05, 0.012, tear) * (0.4 + 0.6 * where_),
+      hot = k * max(crack, 0.8 * smoothstep(1.1, 0.2, seam) * (0.35 + 0.65 * where_)) * (0.6 + 0.35 * fibre);
+    c *= 1.0 - 0.7 * smoothstep(0.1, 0.4, hot);
+    if (hot > em) em = hot, fl = 0.0;
+  }
+  if (uChar.y >= 1.0) {
+    /* The sac: taut wet skin, lit from deep inside, with the dark net of its vessels over it. Its light is its own colour, not fire (comp.glsl), so that it says where to aim and never what hurts. */
+    float full = uChar.y - 1.0,
+      struck = clamp(full - 1.0, 0.0, 1.0),
+      a = abs(vn3(vO * 0.13 + 1.3 * vn3(vO * 0.09 + 4.0)) - 0.5),
+      b = abs(vn3(vO * 0.3 + 15.0) - 0.5),
+      vein = max(smoothstep(0.055, 0.015, a), 0.55 * smoothstep(0.045, 0.01, b)),
+      face = max((n * uCamera).z, 0.0),
+      deep = smoothstep(0.25, 1.0, face) * (0.6 + 0.4 * vn3(vO * 0.11 + vec3(0, 0, uT * 0.5)));
+    c = mix(vec3(0.1, 0.0, 0.012), vec3(0.8, 0.022, 0.014), deep * deep);
+    c = mix(c, vec3(0.07, 0.0, 0.03), 0.85 * vein);
+    c = mix(vec3(0.05, 0.022, 0.022), c, min(full * 1.3, 1.0));
+    c = mix(c, vec3(1.0, 0.7, 0.6), struck);
+    em = max(min(full, 1.0) * (0.08 + 0.5 * deep * deep) * (1.0 - 0.85 * vein), 0.8 * struck);
+    fl = 0.0;
+    al = vec3(1);
+    on = vec3(0);
+    n = normalize(n + 0.5 * (vec3(vn3(vO * 0.2), vn3(vO * 0.2 + 30.0), 0.5) - 0.5));
+    ao = mix(1.0, 0.6, vein);
+    gl = 0.3 + 0.7 * min(full, 1.0);
+  } else if (uChar.x > 0.0) {
+    if (m == 4) {
+      /* Nail: yellowed and brown where it grows out, scratched along its length, and pale only towards the point. */
+      float u = smoothstep(uChar.z, uChar.w, vO.x + 14.0 * (vn3(vO * 0.09) - 0.5)),
+        line = vn3(vec3(vO.x * 0.05, vO.y * 0.3 + vO.x * 0.12, vO.z * 0.45));
+      vec3 w = mix(vec3(0.045, 0.02, 0.014), vec3(0.2, 0.1, 0.045), smoothstep(0.05, 0.5, u));
+      w = mix(w, vec3(0.5, 0.39, 0.23), smoothstep(0.45, 1.0, u));
+      c = w * (0.55 + 0.75 * smoothstep(0.25, 0.7, line));
+      c *= 1.0 - 0.6 * smoothstep(0.62, 0.72, line) * (1.0 - u);
+      al = vec3(0.75);
+      on *= 0.45;
+      gl = 0.3;
+    } else if (m != 5) {
+      /* Burnt: coal in plates, grey along their edges, and in the cracks between them it still glows. */
+      float a = abs(vn3(vO * 0.085 + 1.6 * vn3(vO * 0.05 + 9.0)) - 0.5),
+        b = abs(vn3(vO * 0.19 + 21.0) - 0.5),
+        crack = max(smoothstep(0.06, 0.012, a), 0.7 * smoothstep(0.04, 0.008, b)),
+        draw_ = 0.5 + 0.5 * sin(uT * 1.5 - vO.x * 0.035 + 5.0 * vn3(vO * 0.02)),
+        where_ = smoothstep(0.62 - 0.34 * uChar.x, 0.8, vn3(vO * 0.034 + vec3(0, -uT * 0.07, 3.0)));
+      c = mix(vec3(0.012, 0.01, 0.013), vec3(0.04, 0.034, 0.038), r2 * r2);
+      c += vec3(0.03, 0.025, 0.026) * smoothstep(0.16, 0.07, a) * (1.0 - crack);
+      c *= 1.0 - 0.85 * crack;
+      al = mix(vec3(dot(al, vec3(0.33))), vec3(1), 0.35);
+      gl = 0.4 * (1.0 - crack);
+      ao *= 1.0 - 0.5 * crack;
+      float hot = crack * where_ * uChar.x * (0.35 + 0.65 * draw_);
+      if (hot > em) em = hot, fl = 0.0;
+    }
+  }
   n = normalize(n + on * 1.05);
   vec3 e = n * uCamera;
+  // The walls of the throat: every hoop of gristle stands out pale, and the folds between two lie in the dark, so that the way down reads ring by ring.
+  if (uBend.x == 3.0 && uDim < 1.0) {
+    float hoop = (vO.z + 160.0) / 62.0;
+    hoop = exp(-hoop * hoop);
+    c *= mix(0.48, 1.8, hoop);
+    ao *= mix(0.55, 1.0, hoop);
+  }
   if (uOwn > 0.0 && m != 8) {
     float q = 1.0 - max(e.z, 0.0);
     float edge = uOwn * 0.42 * q * q * smoothstep(-0.3, 0.7, e.y);
@@ -371,15 +470,17 @@ void surface() {
   o2 = vec4(
     em,
     clamp(ao, 0.0, 1.0),
-    float(
-      uPale > 0.5
-        ? 4
-        : uBloody > 0.5 &&
-        ((uOwn > 0.0 && m != 8 || uKeen > 0.0) && em > 0.0 || gate && m == 8 || uVeinB.w > 0.0 && uVein.z > 0.0)
-          ? 5
-          : m
-    ) /
-      8.0,
+    uChar.y >= 1.0
+      ? 0.8125
+      : float(
+        uPale > 0.5
+          ? 4
+          : uBloody > 0.5 &&
+          ((uOwn > 0.0 && m != 8 || uKeen > 0.0) && em > 0.0 || gate && m == 8 || uVeinB.w > 0.0 && uVein.z > 0.0)
+            ? 5
+            : m
+      ) /
+        8.0,
     fl
   );
 }

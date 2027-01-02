@@ -1,4 +1,5 @@
 // A world only gets the sculptures it asks for, so everything it draws has to be among them.
+import { readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { SPOTS } from '../game/admin/spots';
 import { Ride } from '../game/flight/Ride';
@@ -29,4 +30,11 @@ it('every place draws only sculptures it has asked for', () => {
 it('the Saint stands in act 1 alone', () => {
   for (const s of SPOTS) expect(s.start('normal').places.includes('body' as never), s.name).toBe(s.zone === 0);
   expect(Run.PLACES).toContain('body');
+});
+
+it('no two sculptures that are shown together share a name', () => {
+  const names = (at: string) =>
+    readdirSync(new URL(`../assets/${at}`, import.meta.url)).filter(n => n.endsWith('.bin'));
+  const giant = names('colossus');
+  expect(names('ascent').filter(n => giant.includes(n))).toEqual([]);
 });

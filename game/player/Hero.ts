@@ -74,6 +74,8 @@ const clip = (name: string, i: number) => {
   const [at, n] = HERO.clips[name];
   return at + max(0, min(n - 1, floor(i)));
 };
+/** A movement that goes round: k runs 0..1 through it, and on. However many pictures it has, its speed is the same. */
+const turning = (name: string, k: number) => clip(name, (((k % 1) + 1) % 1) * HERO.clips[name][1]);
 export class Hero {
   x = -96;
   y = 0;
@@ -132,6 +134,12 @@ export class Hero {
   on: 'wall' | 'bar' | 'fall' | 'flung' | 'rope' | null = null;
   private slip = 0;
   private crept = 0;
+  /** He climbs by digging his own claws in: hand over hand, with weight, faster on Shift for as long as he has breath, and a fall that is caught rakes down before it stops. */
+  claws = false;
+  /** The wall he climbs is seen from the side: 1 it is to his right, -1 to his left, 0 he is seen from behind. */
+  side: -1 | 0 | 1 = 0;
+  /** Seconds since his claws caught hold after a leap or a fall, and how fast he was. */
+  caught = { t: 9, v: 0 };
   private drift = 0;
   state: State = 'free';
   /** seconds in this state */
@@ -791,8 +799,15 @@ export class Hero {
       else return false;
       this.grounded = false;
       this.drift = 0;
+      this.caught = { t: 0, v: Math.hypot(this.vx, this.vy) };
     }
-    this.catchBreath(dt);
+    const hurry = this.claws && !!k.sprint && !!(w || v) && !k.hold && !this.winded && this.stamina > 0;
+    if (hurry) {
+      this.stamina = max(0, this.stamina - dt / 1.8);
+      this.breath = 0.45;
+      if (!this.stamina) this.winded = true;
+    } else this.catchBreath(dt);
+    this.caught.t += dt;
     const wall = this.on === 'wall',
       [cx, cy] = this.carry?.(this.x, this.y + (wall ? 26 : HANG)) ?? [0, 0],
       at = (x: number, y: number) => {
@@ -801,7 +816,7 @@ export class Hero {
       };
     if (this.want > 0) {
       this.on = null;
-      this.slip = 0.28;
+      this.slip = this.claws ? 0.36 : 0.28;
       this.want = 0;
       this.air = 0;
       this.open = !!k.down;
@@ -814,6 +829,14 @@ export class Hero {
     }
     let ux = k.hold ? 0 : w * (wall ? 62 : 68),
       uy = k.hold || !wall ? 0 : v > 0 ? 62 : v < 0 ? -84 : 0;
+    if (this.claws && wall) {
+      /* Each pull is a heave: quickest when the arm has just caught, slowest when the other one reaches. */
+      const heave = (hurry ? 1.55 : 1.08) * (1 + 0.34 * Math.cos((this.crept * PI) / 2)) * (w && v ? 0.8 : 1),
+        slow = ux || uy ? 900 : this.caught.t < 0.35 ? 620 : 1300,
+        near = (a: number, b: number) => a + sign(b - a) * min(abs(b - a), slow * dt);
+      ux = near(this.vx, ux * heave);
+      uy = near(this.vy, uy * heave);
+    }
     this.x += cx * dt;
     this.y += cy * dt;
     if (!at(this.x, this.y)) {
@@ -951,6 +974,7 @@ export class Hero {
   /** Where the rifle is: the frame that holds it, and how far that frame is moved. */
   private barrel(fire: boolean): [string, number, number] {
     if (this.prone) return ['prone', 0, this.crawling ? 1.4 : 0];
+    if (this.out) return [fire ? 'armOutFire' : 'armOut', 0, 0];
     if (this.split) return [fire ? 'armFire' : 'arm', ...this.arm];
     if (this.twin) return [this.hand ? 'twinFar' : 'twinNear', ...this.waist()];
     return [this.torso(fire), ...this.waist()];
@@ -1065,6 +1089,10 @@ export class Hero {
   private get split() {
     return !!this.on || this.curled;
   }
+  /** He hangs on a wall seen from the side and aims away from it: his whole body is turned out then. */
+  private get out() {
+    return this.on === 'wall' && this.side !== 0 && this.dir === -this.side;
+  }
   private get arm(): [number, number] {
     const o = ARMS[this.on ?? 'spin'] ?? ARMS.spin;
     if (this.on !== 'rope') return o;
@@ -1128,26 +1156,28 @@ export class Hero {
     // The somersault never stops for a shot: the body turns with his flight, the rifle stays on the target.
     if (this.split) {
       const i = this.on ? this.crept % 8 : (this.air * 22) % 8,
-        body = this.on ? { wall: 'climb', bar: 'hang', fall: 'plunge', flung: 'flungBall' }[this.on] : 'ball',
+        flank = this.on === 'wall' && this.side !== 0,
+        out = this.out,
+        body = flank
+          ? 'scale'
+          : this.on
+            ? { wall: 'climb', bar: 'hang', fall: 'plunge', flung: 'flungBall' }[this.on]
+            : 'ball',
         q = round(this.shown),
         a = (q * PI) / 8,
-        gun = (hand: number) => clip(this.fire > 0.45 && this.hand === hand ? 'armFire' : 'arm', q + 4),
+        gun = (hand: number) =>
+          clip((out ? 'armOut' : 'arm') + (this.fire > 0.45 && this.hand === hand ? 'Fire' : ''), q + 4),
+        [ax, ay] = out ? [0, 0] : this.arm,
         [u, v] = TWIN_AIR;
       return this.on || this.armed > 0
         ? [
             ...(this.twin
-              ? [
-                  one(
-                    gun(1),
-                    this.arm[0] + u * cos(a) - v * sin(a),
-                    this.arm[1] + u * sin(a) + v * cos(a),
-                    this.dir,
-                    34,
-                  ),
-                ]
+              ? [one(gun(1), ax + u * cos(a) - v * sin(a), ay + u * sin(a) + v * cos(a), this.dir, 34)]
               : []),
-            this.on ? one(clip(body, i)) : one(clip(body, i), 0, 4, this.roll),
-            one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ...this.arm, this.dir, 50),
+            this.on
+              ? one(out ? turning('scaleOut', i / 8) : clip(body, i), 0, 0, flank && !out ? this.side : this.dir)
+              : one(clip(body, i), 0, 4, this.roll),
+            one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ax, ay, this.dir, 50),
           ]
         : [one(clip('spin', i), 0, 4, this.roll)];
     }
