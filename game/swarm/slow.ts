@@ -7,7 +7,7 @@ import type { Keys } from '../player/Hero';
 const { PI, max, min, sin, cos, atan2, hypot } = Math,
   mix = (a: number, b: number, k: number) => a + (b - a) * k;
 /** from: on the clock of her coming. lasts: seconds of the one who watches. stops, goes: how long time takes to stop and to go on. rate: how fast it runs in between. */
-export const SLOW = { from: CROSS.tears + 0.6, lasts: 5, stops: 0.55, goes: 0.3, rate: 0.022 };
+export const SLOW = { from: CROSS.tears + 0.6, lasts: 4.2, stops: 0.55, goes: 0.3, rate: 0.022 };
 /** So many pictures of him, from all sides: see tools/hero/clips.ts. */
 export const ROUND = 96;
 /** u: 0..1 through the moment. How far the camera has gone round him, how far he has turned towards her, and how much he has been torn off his feet. */
