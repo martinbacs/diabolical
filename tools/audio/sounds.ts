@@ -728,11 +728,7 @@ export const SOUNDS: Record<string, Sound> = {
       ),
   },
   // ---- The zone
-  enemyWake: {
-    takes: 3,
-    level: -19,
-    make: v => all(0.7, [crunch(0.5, 26, 750, v + 64), 0.8], [demon(0.6, 47 + v * 5, v + 65, 0.15), 0.8]),
-  },
+  enemyWake: { takes: 3, level: -19, make: RECORDED.enemyWake },
   scrabble: {
     takes: 3,
     level: -27,
@@ -747,31 +743,7 @@ export const SOUNDS: Record<string, Sound> = {
         ),
       ),
   },
-  enemyDive: {
-    takes: 2,
-    level: -17,
-    make: v =>
-      warm(
-        all(
-          0.6,
-          [
-            lowpass(
-              throat(0.5, t => (92 + v * 9) * (1 + 0.3 * sin(t * 41)), [520, 1150, 2100], hold(0.45, 0.02, 0.25), {
-                rough: 0.9,
-                breath: 1.4,
-                seed: v + 80,
-                drive: 9,
-              }),
-              2800,
-            ),
-            0.9,
-          ],
-          [air(0.5, 620, 0.6, swell(0.5, 1.3), v + 81), 1.4],
-          [crunch(0.16, 12, 1200, v + 82), 0.8],
-        ),
-        3,
-      ),
-  },
+  enemyDive: { takes: 2, level: -17, make: RECORDED.enemyDive },
   enemyOpen: {
     takes: 2,
     level: -20,
@@ -783,46 +755,8 @@ export const SOUNDS: Record<string, Sound> = {
         [demon(0.6, 41, v + 85, 0.25), 0.5],
       ),
   },
-  enemyShot: {
-    takes: 3,
-    level: -18,
-    make: v =>
-      lowpass(
-        warm(
-          all(
-            0.3,
-            [blast(0.2, 3400, 330, 0.02, 0.035, v + 86), 2],
-            [thump(54 + v * 3, 0.065, 90), 0.8],
-            [demon(0.2, 84 + v * 6, v + 87, 0.05), 0.6],
-          ),
-          7,
-        ),
-        4200,
-      ),
-  },
-  enemyDie: {
-    takes: 3,
-    level: -16.5,
-    soft: 0.5,
-    lean: true,
-    make: v =>
-      room(
-        warm(
-          all(
-            0.8,
-            [crunch(0.7, 80, 850, v + 59), 1.3],
-            [thump(42, 0.15, 110), 1.7],
-            [blast(0.4, 3000, 160, 0.03, 0.07, v + 60), 1.4],
-            [demon(0.5, 58, v + 61, 0.12), 0.35],
-          ),
-          4,
-        ),
-        0.2,
-        0.9,
-        0.3,
-        1200,
-      ),
-  },
+  enemyShot: { takes: 3, level: -18, make: RECORDED.enemyShot },
+  enemyDie: { takes: 3, level: -16.5, make: RECORDED.enemyDie },
   cocoon: {
     takes: 1,
     level: -16,
@@ -4654,43 +4588,9 @@ export const SOUNDS: Record<string, Sound> = {
       ),
   },
   /** Out of the field and at him: a slap of air with a tooth in it. */
-  leap: {
-    takes: 3,
-    level: -22.5,
-    soft: 0.45,
-    make: v =>
-      highpass(
-        warm(
-          all(
-            0.26,
-            [bone(0.72 + v * 0.08, v + 2010), 0.9],
-            [air(0.24, path([0, 420], [0.1, 1050 + v * 90], [0.24, 480]), 0.8, swell(0.24, 1.3), v + 2013), 2.4],
-          ),
-          3,
-        ),
-        80,
-      ),
-  },
+  leap: { takes: 3, level: -22.5, make: RECORDED.leap },
   /** The small ones, a hundred times: a knuckle crushed, and a breath of the wave it goes back to. Nothing low in it. */
-  gnawDie: {
-    takes: 5,
-    level: -17,
-    soft: 0.45,
-    make: v =>
-      highpass(
-        warm(
-          all(
-            0.34,
-            [crunch(0.13, 18, 980 + ((v * 2) % 5) * 110, v + 2016, 1.5), 1.4],
-            [bone(0.5 + ((v * 3) % 5) * 0.06, v + 2022), 0.9],
-            [thump(86 + ((v * 2) % 5) * 7, 0.035, 90), 0.8],
-            [lowpass(air(0.3, path([0, 800], [0.3, 260]), 0.7, fall(0.07, 0.03), v + 2028), 1100), 1.4, 0.02],
-          ),
-          4,
-        ),
-        76,
-      ),
-  },
+  gnawDie: { takes: 5, level: -17, make: RECORDED.gnawDie },
   /** A great many of them under the floor at once, coming closer: a deep wave with knuckles in it. */
   flood: {
     takes: 2,
@@ -7370,47 +7270,8 @@ export const SOUNDS: Record<string, Sound> = {
         3,
       ),
   },
-  crawlLeap: {
-    takes: 3,
-    level: -21,
-    lean: true,
-    soft: 0.45,
-    make: v =>
-      warm(
-        all(
-          0.34,
-          [crunch(0.05, 9, 1100 + v * 90, v + 3221), 1.4],
-          [bone(0.44 + v * 0.05, v + 3224), 0.9],
-          [air(0.3, path([0, 300], [0.12, 760 + v * 60], [0.3, 320]), 0.7, swell(0.3, 1.2), v + 3227), 2.4],
-          [crunch(0.28, 26, 820, v + 3230, 1), 0.8, 0.03],
-        ),
-        3,
-      ),
-  },
-  crawlDie: {
-    takes: 5,
-    level: -17.5,
-    moves: [
-      [0, 0],
-      [0.08, -2],
-      [0.14, -6],
-      [0.4, -10],
-    ],
-    lean: true,
-    soft: 0.45,
-    make: v =>
-      warm(
-        all(
-          0.46,
-          [crunch(0.07, 15, 980 + ((v * 2) % 5) * 90, v + 3241), 1.7],
-          [bone(0.36 + ((v * 3) % 5) * 0.05, v + 3246), 1.1],
-          [thump(80 + ((v * 2) % 5) * 6, 0.05, 90), 1.2],
-          [flesh(0.16, 380 + v * 20, 0.04, v + 3251), 1.2],
-          [crunch(0.4, 34, 760 + (v % 3) * 80, v + 3256, 1.5), 1.1, 0.05],
-        ),
-        3.5,
-      ),
-  },
+  crawlLeap: { takes: 3, level: -21, make: RECORDED.crawlLeap },
+  crawlDie: { takes: 5, level: -17.5, make: RECORDED.crawlDie },
   /** The one that leads them, half man, half crawler. It climbs out of the field on bent legs, and its head catches fire. */
   reaperCome: {
     takes: 1,
@@ -7681,81 +7542,11 @@ export const SOUNDS: Record<string, Sound> = {
       ),
   },
   /** It crouches, and its chest splits open. Quiet again before it jumps at 0.58. */
-  hunterDraw: {
-    takes: 3,
-    level: -19,
-    moves: [
-      [0, 0],
-      [0.05, -2],
-      [0.3, -5],
-      [0.5, -9],
-    ],
-    lean: true,
-    soft: 0.42,
-    make: v =>
-      warm(
-        all(
-          0.5,
-          [crunch(0.05, 10, 1250 + v * 80, v + 3371), 1.8],
-          [flesh(0.34, 320 + v * 40, 0.1, v + 3374), 1.9, 0.02],
-          [grind(0.36, 430 + v * 40, t => min(1, t / 0.1) * clamp((0.36 - t) / 0.12, 0, 1), v + 3377), 1.6],
-          [thump(70, 0.06, 90), 1],
-        ),
-        3.5,
-      ),
-  },
+  hunterDraw: { takes: 3, level: -19, make: RECORDED.hunterDraw },
   /** A long low leap, blades first. */
-  hunterLeap: {
-    takes: 3,
-    level: -19,
-    lean: true,
-    soft: 0.42,
-    make: v =>
-      warm(
-        all(
-          0.48,
-          [thump(66, 0.07, 120), 1.3],
-          [crunch(0.05, 8, 1000, v + 3381), 1.1],
-          [
-            air(
-              0.42,
-              path([0, 280], [0.17, 900 + v * 70], [0.42, 300]),
-              0.7,
-              t => min(1, t / 0.06) * exp(-max(0, t - 0.12) / 0.1),
-              v + 3384,
-            ),
-            3,
-          ],
-          [grind(0.3, 620, t => min(1, t / 0.05) * exp(-t / 0.08), v + 3387), 1, 0.04],
-        ),
-        3.5,
-      ),
-  },
+  hunterLeap: { takes: 3, level: -19, make: RECORDED.hunterLeap },
   /** Thick glass breaks, and there was meat in it. */
-  hunterDie: {
-    takes: 4,
-    level: -16.5,
-    moves: [
-      [0, 0],
-      [0.1, -2],
-      [0.3, -6],
-      [0.6, -10],
-    ],
-    lean: true,
-    soft: 0.45,
-    make: v =>
-      warm(
-        all(
-          0.7,
-          [crunch(0.06, 16, 1300 - v * 60, v + 3391), 2.1],
-          [bone(0.28 + ((v * 3) % 4) * 0.04, v + 3395), 1.3],
-          [thump(62 + ((v * 3) % 4) * 4, 0.1, 130), 1.7],
-          [flesh(0.3, 270 + v * 20, 0.08, v + 3399), 1.8, 0.01],
-          [crunch(0.6, 44, 1000, v + 3403, 1.5), 1, 0.06],
-        ),
-        4,
-      ),
-  },
+  hunterDie: { takes: 4, level: -16.5, make: RECORDED.hunterDie },
   select: { takes: 1, level: -25, make: () => all(0.1, [crunch(0.05, 4, 1300, 150), 1], [thump(78, 0.02, 50), 0.5]) },
   confirm: {
     takes: 1,
@@ -7894,7 +7685,7 @@ const EDGE: [RegExp, number][] = [
   [/^(hit|bone|clotHit)$/, 1.15],
   [/^(rocketBoom|rocket|blocked)$/, 0.8],
   // Not the great ones: they are loud, long and alone, and would be sharp.
-  [/^(scatter|seekerHit|lungHurt|(clot|blister|moon)Pop|tickBurst|(gnaw|young|crawl|hunter|stilt|ram)Die)$/, 1.3],
+  [/^(scatter|seekerHit|lungHurt|(clot|blister|moon)Pop|tickBurst|(young|stilt|ram)Die)$/, 1.3],
 ];
 /** Lets the top of a sound through for a moment wherever it is struck: where it jumps up to near its loudest. */
 const struckAt = (b: Mono): Mono => {
@@ -7919,6 +7710,14 @@ const struckAt = (b: Mono): Mono => {
   const early = floor(0.003 * SR);
   return o.map((_, i) => o[min(o.length - 1, i + early)]);
 };
+/** What he hits, hundreds of times in a fight: after the front of the blow its noise shuts within a few hundredths of a second, or the blows run together into one long hiss. */
+const SHUTS = /^(hit|bone)$/;
+const shut = (b: Mono): Mono => {
+  const top = (t: number) => 600 + 5000 * exp(-max(0, t - 0.006) / 0.006),
+    o = svf(svf(b, 'lp', top), 'lp', t => top(t) * 1.3),
+    n = min(o.length, floor(0.15 * SR));
+  return o.slice(0, n).map((x, i) => x * exp(-max(0, i / SR - 0.02) / 0.028));
+};
 /** One finished file: trimmed, faded, levelled. */
 export function makeSound(name: string, take: number): Mono {
   if (RECORDED[name]) return finish(RECORDED[name](take), ease(SOUNDS[name]).level);
@@ -7942,6 +7741,7 @@ export function makeSound(name: string, take: number): Mono {
   }
   const under = lowpass(b, s.deep ? 70 : 105);
   for (let i = 0; i < b.length; i++) b[i] -= under[i] * (s.deep ? (level < s.level ? 0.8 : 0.55) : 0.72);
+  if (SHUTS.test(name)) b = shut(b);
   const top = peak([b, b]);
   let end = b.length;
   while (end > 480 && abs(b[end - 1]) < top * 0.0015) end--;
