@@ -210,7 +210,7 @@ it('rolls tightly folded, about his own middle', () => {
     for (const [, , w, h, left, bottom] of HERO.frames.slice(at, at + n)) {
       const t = HERO.texel;
       // the middle he turns about is AXIS in tools/hero/clips.ts
-      expect(Math.max(-left, left + w * t, 21 - bottom, bottom + h * t - 21)).toBeLessThan(15);
+      expect(Math.max(-left, left + w * t, 21 - bottom, bottom + h * t - 21)).toBeLessThan(13);
     }
   }
 });

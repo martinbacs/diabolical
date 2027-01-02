@@ -55,7 +55,9 @@ export const COST = 0.4;
 export const PUSH = 0.28;
 /** Where the far rifle lies when he holds two, seen from the near one: along the barrel, and above it. As TWIN in tools/hero/poses.ts. */
 const TWIN = [2.5, 6.4],
-  TWIN_AIR = [8, 3.6];
+  TWIN_AIR = [8, 3.6],
+  /** Turns a second in a somersault: one of his 16 pictures with every step of the game. */
+  TURNS = 3.75;
 /** Height of his gripping hand above his feet when he hangs. */
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
@@ -1156,7 +1158,7 @@ export class Hero {
     if (this.state === 'dash') return [one(clip('dash', 0), 0, 0, this.roll)];
     // The somersault never stops for a shot: the body turns with his flight, the rifle stays on the target.
     if (this.split) {
-      const i = (this.on ? this.crept : this.air * 22) / 8,
+      const i = this.on ? this.crept / 8 : this.air * TURNS,
         flank = this.on === 'wall' && this.side !== 0,
         out = this.out,
         body = flank

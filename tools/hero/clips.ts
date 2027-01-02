@@ -79,18 +79,18 @@ const AXIS = 21;
 // Folded like a machine: back round, chin in, thighs to his chest, shins locked under them, rifle clamped along them.
 const tuck = (spin: number): Pose =>
   P({
-    hip: [-4.8, AXIS - 2.3],
-    pivot: [4.8, 2.3],
-    pelLean: 22 * D,
-    lean: -58 * D,
-    spine: 7,
-    headTilt: -36 * D,
-    footN: [-4, 12.5, -14 * D],
-    footF: [-2.2, 13.1, -14 * D],
-    bendN: 16 * D,
-    bendF: 22 * D,
-    aim: -78 * D,
-    reach: -3.4,
+    hip: [-5.2, AXIS - 0.4],
+    pivot: [5.2, 0.4],
+    pelLean: 10 * D,
+    lean: -74 * D,
+    spine: 5.6,
+    headTilt: -74 * D,
+    footN: [-3.4, 16, -6 * D],
+    footF: [-1.6, 16.6, -6 * D],
+    bendN: -6 * D,
+    bendF: 2 * D,
+    aim: -104 * D,
+    reach: -1.2,
     spin,
   });
 const kneel: Partial<Pose> = {
@@ -361,7 +361,7 @@ export const CLIPS: Record<string, Clip> = {
     poses: Array.from({ length: 16 }, (_, i) => ({
       ...tuck(-i * 22.5 * D),
       gun: false,
-      handF: [6.2, -6.4, 4] as [number, number, number],
+      handF: [5.4, -3.4, 2] as [number, number, number],
     })),
   },
   arm: { ...torso({}, false), part: 'arm' },
