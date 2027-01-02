@@ -327,19 +327,23 @@ export class Body {
           ? 1
           : a === 'whirl'
             ? 0.5
-            : a === 'dart' && s.t < 0
-              ? 1
-              : a === 'sink'
+            : a === 'root'
+              ? s.beats < s.roots.slams
+                ? 0.1
+                : 1
+              : a === 'dart' && s.t < 0
                 ? 1
-                : a === 'turn'
-                  ? 0.75
-                  : a === 'stab'
-                    ? 0.2
-                    : a === 'stalk'
-                      ? 0.55
-                      : a === 'feint'
-                        ? 0.8
-                        : 0;
+                : a === 'sink'
+                  ? 1
+                  : a === 'turn'
+                    ? 0.75
+                    : a === 'stab'
+                      ? 0.2
+                      : a === 'stalk'
+                        ? 0.55
+                        : a === 'feint'
+                          ? 0.8
+                          : 0;
     // It rages at its web with its blades in the air, and when it has missed it hangs there and tears at what holds it.
     if (a === 'rage') {
       this.tilt += dt * 7 * (0.1 + 0.07 * sin(this.time * 11));
@@ -354,7 +358,7 @@ export class Body {
     this.yaw += Math.atan2(sin(q), cos(q)) * min(1, dt * 16);
     this.low = to(this.low, crouch, 13);
     this.form = form;
-    this.clench = to(this.clench, s.locked ? 1 : 0, 12);
+    this.clench = to(this.clench, s.locked || s.shut ? 1 : 0, 12);
     this.tuck = to(this.tuck, s.locked ? 1 : 0, 9);
     const hold = s.locked ? (s.t - s.shift.back) / (s.shift.blow - s.shift.back) : 0;
     this.tilt = to(this.tilt, 0, 7) + hold * 0.035 * sin(this.time * 71);
@@ -385,7 +389,25 @@ export class Body {
         const [x, , z] = this.home(s, i);
         return { x: s.x + (x - s.x) * 0.5, y: 0, z: s.z + (z - s.z) * 0.5, from: [0, 0, 0], to: [0, 0, 0], t: 9 };
       });
+    const r = s.roots;
     this.feet.forEach((f, i) => {
+      // All of them high, then all of them through the floor at once; and there they drag at it.
+      if (a === 'root' && s.beats > r.rises) {
+        const [x, , z] = this.home(s, i),
+          up = ease((s.beats - r.rises - 0.06 * (i % 4)) / ((r.slams - r.rises) * 0.7)),
+          falls = ease((s.beats - r.slams + 0.22) / 0.22),
+          q =
+            1 +
+            0.22 * up -
+            0.3 * min(1, max(0, (s.beats - r.slams) / 4)) +
+            (falls >= 1 ? 0.012 * sin(this.time * 70 + i * 2) : 0),
+          k = min(1, dt * 30);
+        f.x += (s.x + (x - s.x) * q - f.x) * k;
+        f.z += (s.z + (z - s.z) * q - f.z) * k;
+        f.y = (up * (i % 4 === 0 ? 74 : 54) + up * 1.5 * sin(this.time * 37 + i * 3)) * (1 - falls);
+        f.t = 9;
+        return;
+      }
       const [x, , z] = this.home(s, i),
         b = s.stabs.find(b => b.leg === i);
       if (b) {

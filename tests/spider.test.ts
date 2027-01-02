@@ -166,7 +166,7 @@ it('a quick player beats its later forms too', () => {
 it('the whole floor burns but its eddies: no place is safe to stand still in, near or far, and who rides only one is stabbed out of it', () => {
   for (const r of [0, 60, 108, 162, 260])
     for (let n = 0; n < 6; n++) {
-      const { s, H } = until(1, s => !!s.pool);
+      const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool);
       let met = 0,
         last = -9,
         t = 0;
@@ -184,7 +184,7 @@ it('the whole floor burns but its eddies: no place is safe to stand still in, ne
       for (; t < 20; t += DT) s.step(DT, p, H);
       expect(met, `${r} ${n}`).toBeGreaterThan(7);
     }
-  const { s, H } = until(1, s => !!s.pool),
+  const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool),
     p = him();
   let stabbed = 0;
   p.blow = () => {
@@ -199,7 +199,7 @@ it('the whole floor burns but its eddies: no place is safe to stand still in, ne
 });
 it('her leg comes down only when he can still get away to another eddy', () => {
   for (let first = 0; first < 8; first++) {
-    const { s, H } = until(1, s => !!s.pool),
+    const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool),
       g = s.pool!,
       p = him();
     let on = first,
@@ -228,8 +228,38 @@ it('her leg comes down only when he can still get away to another eddy', () => {
     expect(seen).toBeGreaterThan(5);
   }
 });
+it('the whirlpool swirls open where he stands and hurts nobody before it burns; who has seen it waits less', () => {
+  const lasted = [false, true].map(known => {
+    const { s, H } = until(1, s => s.act === 'root'),
+      p = him({ x: s.x + 70, z: s.z + 60 }),
+      hp = s.hp,
+      said: string[] = [];
+    s.known = known;
+    let hits = 0,
+      t = 0;
+    p.blow = () => {
+      hits++;
+      return true;
+    };
+    for (; s.dawns && t < 12; t += DT) {
+      if (s.act === 'root') s.hurt(1);
+      s.step(DT, p, H);
+      said.push(...s.events.map(e => e.kind));
+      s.events.length = 0;
+      if (s.act === 'root') expect(s.hp).toBe(hp);
+    }
+    expect(hits).toBe(0);
+    expect(said).toContain('spiderTears');
+    expect(s.known).toBe(true);
+    // He never moved, and stands in one of them while it is still dark.
+    expect(s.pool!.eddies.some(e => e.off)).toBe(true);
+    return t;
+  });
+  expect(lasted[0]).toBeLessThan(7);
+  expect(lasted[1]).toBeLessThan(lasted[0] - 2);
+});
 it('each layer of the whirlpool waits until she has bled for it, and comes in the end without that', () => {
-  const { s, H } = until(1, s => !!s.pool),
+  const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool),
     p = him();
   for (let i = 0; i < 60 * 8; i++) s.step(DT, p, H);
   expect(s.pool!.layer).toBe(0);

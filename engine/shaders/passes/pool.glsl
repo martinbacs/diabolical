@@ -1,6 +1,53 @@
 /* Her whirlpool, see game/swarm/boss/pool.ts. uFig 0: how hot, how much, beat, way run. 1: where, how far it reaches. 2: low rings. 3: her last blow: where, beats since. uList: the eddies: where, how wide, which way. */
 uniform vec4 uFig[4];
 uniform vec4 uList[8];
+uniform vec3 uWring; /* her web before it is the whirlpool: how far it has run round her, how much of it has gone over into it, how it glows */
+// Where the web that lies here now came from. Every eddy opens in it like an iris: the threads are pushed aside, crowd round the hole and wind up, and no thread is ever cut. Then all of it runs round her, the nearer the faster.
+vec2 wound(vec2 P) {
+  if (uWring.x <= 0.0) return P;
+  vec2 p = P - uFig[1].xy,
+    o = p;
+  for (int i = 0; i < 8; i++) {
+    vec2 w = p - uList[i].xy;
+    float r = uList[i].z,
+      d = max(length(w), 0.01),
+      e = max(d - r, 0.0),
+      k = min(r / 30.0, 1.0),
+      a = 6.5 * k * exp(-e / 21.0) * uList[i].w,
+      c = cos(a),
+      s = sin(a);
+    o +=
+      mat2(c, s, -s, c) *
+        w *
+        mix(1.0, sqrt(max(d * d - r * r, 0.0)) / d, exp(-e / 45.0)) *
+        (1.0 + 1.7 * k * exp(-e / 32.0)) -
+      w;
+  }
+  float a = 7.0 * uWring.x * exp(-length(p) / 150.0),
+    c = cos(a),
+    s = sin(a);
+  return uFig[1].xy + mat2(c, s, -s, c) * o;
+}
+// It glows where it is wound tight, and inside the eddies there is nothing.
+vec3 strain(vec3 c, vec2 P) {
+  vec2 p = P - uFig[1].xy;
+  float R = length(p),
+    edge = 1e3,
+    tight = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float r = uList[i].z,
+      d = length(p - uList[i].xy) - r;
+    if (r < 0.3) continue;
+    edge = min(edge, d);
+    tight = max(tight, min(r / 12.0, 1.0) * exp(-max(d, 0.0) / 20.0));
+  }
+  float heat = max(uWring.z, 0.22 + 0.4 * min(uWring.x, 1.0)) * step(0.0005, uWring.x) * exp(-R / 210.0);
+  c =
+    c * (1.0 + 9.0 * heat + 7.0 * tight) +
+    uRose * dot(c, vec3(1.0)) * (9.0 * heat + 13.0 * tight) +
+    uRose * 0.05 * tight * tight;
+  return c * smoothstep(-1.5, 1.0, edge) * (1.0 - uWring.y);
+}
 // How far the nearest thread is, in units; f counts one turn for each of them.
 float strand(float f, float px, out float tight) {
   vec2 w = vec2(cos(f), sin(f));

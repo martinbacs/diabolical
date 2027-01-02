@@ -19,6 +19,7 @@ export type Act =
   | 'sink'
   | 'rise'
   | 'turn'
+  | 'root'
   | 'whirl'
   | 'reel'
   | 'rage'
@@ -81,6 +82,11 @@ export const STALK = {
   },
   /** A spring it breaks off. */
   FEINT = { out: 0.16, far: 48, holds: 0.3 };
+/** How the whirlpool comes to be, in beats of the music: it goes quiet, it lifts every leg and drives them all into the floor at once. The web under his feet begins to wind and swirls open round him, then others all over it, and all of it runs round her, faster and faster, until it is the whirlpool and catches fire. Nothing hurts either of them before. The second is for who has seen it. */
+export const ROOT = [
+  { rises: 1.2, slams: 3, opens: 3.5, others: 5, ends: 7 },
+  { rises: 0.3, slams: 1, opens: 1.1, others: 1.5, ends: 3 },
+];
 /** What follows the first blow out of the dark, hunt by hunt; after the last it begins again at the second. */
 export const HUNTS: ('strike' | 'feint')[][] = [
   ['strike'],
@@ -188,7 +194,7 @@ export const ORDER: Act[][][] = [
     ['stab', 'dart', 'dart', 'dart', 'sink'],
     ['dart', 'stab', 'dart', 'stab', 'sink'],
   ],
-  [['dart', 'whirl']],
+  [['dart', 'root']],
   [['rage']],
 ];
 export interface Young {
@@ -406,7 +412,7 @@ export class Spider {
   /** He has just died: what he still has in the air can't end a form, so it never falls and then stands there again. */
   private spared = false;
   hurt(n: number) {
-    if (!this.solid || this.hp <= 0) return;
+    if (!this.solid || this.shut || this.hp <= 0) return;
     this.hp -= n * (this.open ? TURN.open : 1);
     this.flash = 1;
     if (this.spared) this.hp = max(0.5, this.hp);
@@ -504,7 +510,7 @@ export class Spider {
     this.spared = p.dead;
     this.t += dt;
     this.flash = max(0, this.flash - dt * 9);
-    if (this.pool && this.act !== 'whirl') this.loose += dt;
+    if (this.pool && this.act !== 'whirl' && this.act !== 'root') this.loose += dt;
     const live = !p.dead;
     for (const s of p.shots) {
       if (s.dead) continue;
@@ -519,6 +525,10 @@ export class Spider {
       const through = this.meets(s, w, dt);
       if (through) {
         s.dead = true;
+        if (this.shut) {
+          this.say('stone', s.x, s.y);
+          continue;
+        }
         this.hurt((s.power ?? 1) * through);
         this.say('hit', s.x, s.y);
       }
@@ -533,7 +543,8 @@ export class Spider {
       if (this.birth === null || this.birth > BIRTH.lands) this.face(p, dt, 4);
       else this.yaw = 0;
       if (this.birth !== null) this.emerge();
-    } else if (a === 'whirl') this.whirl(dt, p);
+    } else if (a === 'root') this.digs(dt, p);
+    else if (a === 'whirl') this.whirl(dt, p);
     else if (a === 'rage') this.rave(dt, p, H);
     else if (a === 'hide') this.hide(dt, p);
     else if (a === 'lunge') this.lunge(dt, p);
@@ -972,16 +983,73 @@ export class Spider {
   get still() {
     return min(1, this.loose / 1.1);
   }
+  /** He has seen how the whirlpool comes to be. */
+  known = false;
+  /** From when it goes quiet until the whirlpool burns. */
+  get dawns() {
+    return this.act === 'root' || (this.act === 'whirl' && this.beats < POOL.lit);
+  }
+  get roots() {
+    return ROOT[+this.known];
+  }
+  /** It lets nothing through while it digs itself in. */
+  get shut() {
+    return this.act === 'root';
+  }
+  /** How far the web has run round her: slowly at first, then faster and faster. */
+  get wound() {
+    const r = this.roots,
+      b = this.act === 'whirl' ? r.ends + this.beats - POOL.torn : this.beats;
+    return b > r.ends + 2 ? 0 : 0.001 + max(0, (b - r.others) / (r.ends + 2 - r.others)) ** 1.5;
+  }
+  private digs(dt: number, p: Prey) {
+    const r = this.roots;
+    if (!this.set) {
+      this.set = true;
+      this.pool = null;
+      this.loose = 0;
+      this.holes = [];
+      this.beats = this.tune ?? 0;
+      this.say('hushed');
+      this.say('spiderShut', this.x, this.z, 0.6);
+    }
+    const was = this.beats;
+    this.count(dt);
+    const b = this.beats,
+      at = (t: number) => was < t && b >= t,
+      X = this.x - p.x,
+      Z = this.z - p.z,
+      d = hypot(X, Z) || 1;
+    // Slowly to where it will stand: so far from him that he is on its near ring.
+    if (b < r.rises) this.walk(p.x + (X / d) * POOL.near, p.z + (Z / d) * POOL.near * 0.9, 70, dt);
+    else this.walk(this.x, this.z, 0, dt);
+    if (b < r.slams) this.face(p, dt, 3);
+    if (at(r.rises)) this.say('spiderRear');
+    if (at(r.slams)) {
+      this.pool = new Pool(this.x, this.z, atan2(-X, -Z));
+      this.say('spiderStomp');
+      this.say('spiderGrip');
+    }
+    this.pool?.unfold((b - r.opens) / (r.others - r.opens + 0.3), (b - r.others) / (r.ends - r.others));
+    if (at(r.opens)) this.say('spiderHeave', this.x, this.z, 0.8);
+    for (let n = 1; n < 8; n++)
+      if (at(r.others + (n - 1) * 0.1 * (r.ends - r.others) + 0.1))
+        this.say('spiderGrip', this.x, this.z, 0.25 + 0.05 * n);
+    // Until it opens, the place goes where he goes.
+    if (b < r.opens) this.pool?.under(p.x, p.z, POOL.torn);
+    if (b >= r.ends && this.pool) {
+      this.pool.open = [];
+      this.go('whirl');
+      this.beats = POOL.torn;
+    }
+  }
   /** It stands low in the middle and stabs, until this form is over. */
   private whirl(dt: number, p: Prey) {
     if (!this.set) {
       this.set = true;
-      const a = atan2(p.x - this.x, p.z - this.z);
-      this.pool = new Pool(p.x - sin(a) * POOL.near, p.z - cos(a) * POOL.near, a);
-      this.beats = -1;
+      this.pool ??= new Pool(this.x, this.z, atan2(p.x - this.x, p.z - this.z));
+      this.beats = POOL.torn;
       this.loose = 0;
-      this.holes = [];
-      this.say('spiderRear');
     }
     const s = this.pool!,
       was = this.beats;
@@ -996,7 +1064,11 @@ export class Spider {
       q = had ? max(6, d - STAB.reach) : 8;
     this.walk(s.x + (X / d) * q, s.z + (Z / d) * q, b < 0 ? 150 : 85, dt);
     this.face({ x: to[0], z: to[1] }, dt, had ? 7 : 2.2);
-    if (was < POOL.lit && b >= POOL.lit) this.say('spiderStomp');
+    if (was < POOL.lit && b >= POOL.lit) {
+      this.known = true;
+      this.say('spiderTears');
+      this.say('spiderStomp');
+    }
     const now = s.step(b, p.x, p.z, this.share);
     if (now.lifts) this.say('spiderLift', this.x, this.z, 0.7);
     for (const a of s.aims) {

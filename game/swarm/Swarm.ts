@@ -1,4 +1,5 @@
 // Under the cloth, as a World: seen from above, he runs in every direction. Moves him and the camera, and draws; the rules of the horde are in Horde.ts, the cloth in Cloth.ts.
+import { POOL } from './boss/pool';
 import { Arsenal, type Field, type Thing } from '../Arsenal';
 import { GUNS, loosen, NUKE, seek, type Shot as Pulse } from '../weapons';
 import { bombLook, drawKit, kitLights } from '../player/shots';
@@ -225,6 +226,8 @@ export class Swarm implements World {
   private edge = 0;
   /** How far he has sped up in this jump, 0..1. */
   private surge = 0;
+  /** He has seen her tear the floor: the next time it goes quickly. */
+  private rooted = false;
   /** Where he last stood out of reach of them all. */
   private safe: [number, number] = [0, 0];
   private imps = new Float32Array(MOST_IMPS * 12);
@@ -492,6 +495,7 @@ export class Swarm implements World {
         this.ending ||
         String(s?.act) === 'play' /* her dance has the beat to itself */ ||
         s?.act === 'change' ||
+        s?.act === 'root' ||
         s?.act === 'come'
           ? 0
           : s
@@ -817,7 +821,9 @@ export class Swarm implements World {
     }
     this.motes = this.motes.filter(m => m.t < m.life);
     const turning = this.spider?.act === 'change';
-    this.hush += ((this.spider?.hidden ? 1 : 0) - this.hush) * min(1, dt * (this.spider?.hidden ? 5 : 14));
+    const w = this.spider,
+      dim = w?.hidden ? 1 : w?.act === 'root' ? (w.beats < w.roots.slams ? 0.9 : 0.5) : 0;
+    this.hush += (dim - this.hush) * min(1, dt * (dim > this.hush ? 5 : 14));
     this.hell +=
       ((turning && this.spider!.born < 0 ? 0 : this.ending ? 1 : H.flood >= 0 ? 0.82 : H.now.hell) - this.hell) *
       min(1, dt * (turning ? 5 : 0.8));
@@ -844,6 +850,20 @@ export class Swarm implements World {
   }
   /** For testing: it begins with its dance. */
   straight = false;
+  /** Her whirlpool, for the eye, and what comes before it. Until it tears its time stands still. */
+  private get pool() {
+    const s = this.spider;
+    if (!s?.pool || s.still >= 1) return undefined;
+    return s.pool.show(s.act === 'root' ? POOL.torn : s.beats, s.still);
+  }
+  private get wring(): [number, number, number] | undefined {
+    const s = this.spider;
+    if (!s?.pool) return undefined;
+    if (s.act === 'whirl')
+      return s.beats < 7 ? [s.wound, min(s.pool.over(s.beats), 1 - ease((s.beats - 5) / 2)), 0] : undefined;
+    // Where the legs go through, the whole web lights up once.
+    return s.act === 'root' ? [s.wound, 0, 0.9 * Math.exp(-2.5 * (s.beats - s.roots.slams))] : undefined;
+  }
   /** The harp it plays, for the eye. */
   private get harp() {
     const s = this.spider;
@@ -1204,6 +1224,17 @@ export class Swarm implements World {
       this.cloth.drum(e.x, e.y, 14, 4);
       this.cloth.tear(e.x, e.y, 26);
     }
+    if (k === 'spiderHeave') {
+      this.jolt = max(this.jolt, 2 + 3 * (e.level ?? 1));
+      this.cloth.drum(e.x, e.y, -9, 9);
+    }
+    if (k === 'spiderTears') {
+      this.halt.hold(8);
+      this.jolt = 13;
+      this.glow = 0.9;
+      this.cloth.drum(e.x, e.y, 16, 7);
+      this.shocks.push({ x: e.x, z: e.y, t: 0, push: 12 });
+    }
     if (k === 'spiderTorn') {
       this.halt.hold(7);
       this.jolt = 9;
@@ -1286,13 +1317,17 @@ export class Swarm implements World {
       w = this.spider,
       show = !!w && w.act === 'come' && this.coming < this.comes - 0.7,
       born = w && w.act === 'come' && w.birth !== null && w.birth > -1.3 ? w.birth : null,
+      digs = w?.act === 'root' && !w.known ? ease(w.beats / w.roots.slams) : 0,
       turns = w?.act === 'change' && w.t < w.shift.lasts - 0.6,
       wait = turns
         ? [(w.x - this.x) * 0.75, (w.z - this.z) * 0.75 - (w.born > 0 && w.shift.snaps.length ? 34 : 0)]
         : born !== null
           ? [(w!.x - this.x) * 0.8, (w!.z - this.z) * 0.7 - (born > BIRTH.out ? 34 : 24)]
           : w && !e
-            ? [clamp((w.x - this.x) * 0.2, -24, 24), clamp((w.z - this.z) * 0.2, -18, 14)]
+            ? [
+                clamp((w.x - this.x) * (0.2 + 0.3 * digs), -24 - 60 * digs, 24 + 60 * digs),
+                clamp((w.z - this.z) * (0.2 + 0.3 * digs), -18 - 50 * digs, 14 + 50 * digs),
+              ]
             : [0, 0],
       want = e
         ? SIGHT.fight + (SIGHT.show - SIGHT.fight) * ease((e - 0.3) / 2.4)
@@ -1307,9 +1342,9 @@ export class Swarm implements World {
               ? 142 - 14 * ease(born / BIRTH.out)
               : 168 + 30 * sinks(this.cross)
             : w
-              ? show
+              ? show || (w.act === 'whirl' && w.beats < POOL.lit)
                 ? SIGHT.show
-                : SIGHT.fight
+                : SIGHT.fight - 34 * digs
               : this.since < 0.5 && !this.deaths && !this.checkpoint
                 ? 124
                 : this.gaze.holds
@@ -1322,7 +1357,9 @@ export class Swarm implements World {
       q = min(1, dt * 7);
     this.eye[0] += (X - this.eye[0]) * q;
     this.eye[1] += (Z - this.eye[1]) * q;
-    this.half += (want - this.half) * min(1, dt * (e ? 3 : turns ? (w!.born < 0 ? 3 : 7) : 1.4));
+    this.half +=
+      (want - this.half) *
+      min(1, dt * (e ? 3 : turns ? (w!.born < 0 ? 3 : 7) : w?.act === 'whirl' && w.beats < 3 ? 6 : 1.4));
     this.pitch +=
       ((e ? 1.12 : turns ? 0.74 : this.steep ? ANGLES.high : ANGLES.low) - this.pitch) *
       min(1, dt * (e ? 1.2 : turns ? 2.6 : 3));
@@ -1371,6 +1408,7 @@ export class Swarm implements World {
         s.birth = null;
       }
     }
+    if (this.rooted) s.known = true;
     s.tune = this.told > 0 ? (this.bar * 4) % 1 : null;
     s.step(dt, this.prey, this.horde);
     if (this.straight && s.solid && !s.dances) s.climb();
@@ -1378,6 +1416,7 @@ export class Swarm implements World {
       this.horde.events.push(e);
       if (e.kind === 'spiderGrip' || e.kind === 'spiderBurst')
         this.jolt = max(this.jolt, e.kind === 'spiderBurst' ? 13 : 5);
+      if (e.kind === 'spiderTears') this.rooted = true;
       if (e.kind === 'spiderForm') {
         this.checkpoint = LAIR + s.phase;
         this.health = this.max;
@@ -1624,10 +1663,8 @@ export class Swarm implements World {
         rifts: this.spider?.rifts
           .slice(-8)
           .flatMap(r => [r.x, r.z, ease(r.t / 0.14) * (1 - ease((r.t - 0.8) / 0.9)), (r.x * 0.37) % 7]),
-        pool:
-          this.spider?.pool && this.spider.still < 1
-            ? this.spider.pool.show(this.spider.beats, this.spider.still)
-            : undefined,
+        wring: this.wring,
+        pool: this.pool,
         ...this.web,
         burst: this.burst ?? undefined,
         feet: s?.act === 'change' ? this.body.soles : undefined,

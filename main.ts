@@ -54,6 +54,8 @@ const CLOTH_SOUND: Record<string, string> = {
   shadeGrip: 'crawlLeap',
   spiderProwl: 'spiderTurn',
   spiderCall: 'spiderRage',
+  spiderHeave: 'spiderLock',
+  spiderTears: 'webLock',
   spiderFeint: 'spiderDraw',
   eyeOpen: 'greatOpen',
 };
@@ -309,7 +311,8 @@ document.addEventListener('visibilitychange', () => {
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function each() {
   const hidden = run instanceof Swarm && run.spider?.act === 'hide';
-  audio.hush(hidden);
+  const roots = run instanceof Swarm && !!run.spider?.dawns;
+  audio.hush(hidden || roots);
   audio.heat((run.hero.prey ?? []).some(p => Math.hypot(p[0] - run!.hero.x, p[1] - run!.hero.y) < 260));
   audio.near(
     'holeHum',
