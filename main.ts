@@ -54,6 +54,8 @@ const CLOTH_SOUND: Record<string, string> = {
   spiderProwl: 'spiderTurn',
   spiderFeint: 'spiderDraw',
   eyeOpen: 'greatOpen',
+  eyeStir: 'ramUnder',
+  eyeCrack: 'stone',
   /* Borrowed until they have their own. */
   hunterDive: 'ramUnder',
   hunterSwell: 'hunterDraw',

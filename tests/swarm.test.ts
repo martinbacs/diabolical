@@ -694,6 +694,7 @@ it('the first part ends on time, whether the reaper lives or not', () => {
   while (w.horde.part === 0 && t < 60) {
     w.step(DT, {}, 192);
     t += DT;
+    /* The eye takes its time first. */ if (w.horde.clock < 0) t = 0;
     met ||= w.horde.foes.some(f => f.kind === 'reaper');
   }
   expect(met).toBe(true);
@@ -781,11 +782,11 @@ it('the field dances a little to the kick: a wave for each, calmer in the fight,
     w.cheats = { ...w.cheats, immune: true };
     set(w);
     let most = 0;
-    for (let i = 0; i < 60 * 14; i++) {
+    for (let i = 0; i < 60 * 23; i++) {
       w.hear((i * DT) / 2.4, kick);
       w.step(DT, {}, 192);
       w.heard.length = 0;
-      if (i > 60 * 8) {
+      if (i > 60 * 17) {
         most = Math.max(most, ...w.kicks.map(k => k[3]), 0);
         expect(w.kicks.length).toBeLessThanOrEqual(4);
       }
@@ -853,6 +854,8 @@ it('the eye opens before every part, blinks once for each thing that comes, has 
     } else if (w.horde.clock > 3 && w.horde.flood < 0) bright = Math.max(bright, w.gaze.picture(false).at[3]);
   }
   expect(seen).toEqual([
+    'eyeStir',
+    'eyeCrack',
     'eyeOpen',
     'eyeCrawler',
     'eyeOpen',
@@ -1135,4 +1138,29 @@ it('a blade hits whoever stays in front of it or right at its feet, and nobody w
           );
         expect(n > 0, `${kind} ${d} ${aside}`).toBe(!aside);
       }
+});
+
+it('act 3 begins on an empty field, the eye comes up slowly and opens last, and after a death none of that again', () => {
+  const w = new Swarm('normal', 5);
+  w.blind = true;
+  const at: Record<string, number> = {};
+  for (let i = 0; i < 60 * 20; i++) {
+    w.step(DT, { right: true }, 192);
+    for (const e of w.heard) at[e.kind] ??= i / 60;
+    w.heard.length = 0;
+    const p = w.gaze.picture(false);
+    if (i < 60 * 4) expect(p.at[3]).toBe(0);
+    if (w.gaze.holds) expect(w.horde.foes.some(f => f.state === 'up')).toBe(false);
+    if (at.eyeStir && !at.eyeCrack) expect(p.lid[0]).toBe(0);
+  }
+  expect(w.x).toBeGreaterThan(300);
+  expect(at.eyeStir).toBeGreaterThan(4);
+  expect(at.eyeCrack - at.eyeStir).toBeGreaterThan(3);
+  expect(at.eyeOpen).toBeGreaterThan(at.eyeCrack);
+  expect(at.eyeOpen).toBeLessThan(10);
+  expect(w.horde.foes.length).toBeGreaterThan(0);
+  (w as any).restart(0);
+  expect(w.horde.clock).toBeGreaterThanOrEqual(0);
+  for (let i = 0; i < 120; i++) w.step(DT, {}, 192);
+  expect(w.gaze.t).toBe(-1);
 });
