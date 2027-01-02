@@ -1,5 +1,5 @@
 // What he carries, what enemies leave behind, and the nuke. Every zone owns one and calls step after its own rules. No drawing, no clock; chance comes from a seed.
-import { DEATH, DROPS, GUNS, NUKE, THUD, RAIN, WEAPONS, type Gun, hasten } from './weapons';
+import { DEATH, DROPS, FINDS, NUKE, THUD, RAIN, WEAPONS, type Gun, hasten } from './weapons';
 import type { Event } from './combat';
 import type { Hero, Keys } from './player/Hero';
 export type Thing = Gun | 'nuke';
@@ -166,7 +166,7 @@ export class Arsenal {
   }
   /** Before a boss: one weapon that he doesn't hold lies there and waits. Dying takes his weapons, and the fight should not be twice as long for it. */
   lay(x: number, y: number) {
-    const guns = GUNS.filter(w => w !== 'rifle' && !this.has(w));
+    const guns = FINDS.filter(w => !this.has(w));
     this.drops.push({ what: guns[Math.floor(this.chance() * guns.length)], x, y, vy: 0, t: 0, stays: true });
   }
   private fell(x: number, y: number, rain = false) {
@@ -178,7 +178,7 @@ export class Arsenal {
       }
       this.luck = RAIN.chance;
       this.pause = RAIN.pause;
-      const guns = GUNS.filter(w => w !== 'rifle' && !this.drops.some(d => d.what === w));
+      const guns = FINDS.filter(w => !this.drops.some(d => d.what === w));
       this.leave(
         this.chance() < RAIN.nuke && this.nukes < NUKE.most ? 'nuke' : guns[Math.floor(this.chance() * guns.length)],
         x,
@@ -194,7 +194,7 @@ export class Arsenal {
     this.luck = DROPS.chance;
     this.pause = DROPS.pause;
     const lie = (w: Thing) => this.has(w) || this.drops.some(d => d.what === w),
-      guns = GUNS.filter(w => !lie(w));
+      guns = FINDS.filter(w => !lie(w));
     this.leave(
       (this.chance() < DROPS.nuke && this.nukes < NUKE.most) || !guns.length
         ? 'nuke'

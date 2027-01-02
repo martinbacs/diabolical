@@ -61,6 +61,7 @@ export const WEAPONS: Record<Gun, Weapon> = {
     life: 0.62,
     wide: [2, 12],
     ripe: 1.2,
+    boss: 0.87,
     sound: 'flame',
     every: 0.12,
   },
@@ -95,6 +96,8 @@ export const spread = ([, near, far]: [number, number, number], d = 110) => {
   return near + (far - near) * Math.sqrt(k);
 };
 export const GUNS = Object.keys(WEAPONS) as Gun[];
+/** What can lie somewhere for him to find. Never the rifle: everybody starts with it. */
+export const FINDS = GUNS.filter(g => g !== 'rifle');
 /** How hard the picture jolts when a missile bursts: the first one, those that follow while it still rings, and for how many seconds that is. One after the other with the same force shook it without end. */
 export const THUD = { first: 1, next: 0.45, rings: 0.9 };
 /** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. weight: how long before that its sound begins, so that the heavy part falls with it. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
@@ -112,9 +115,9 @@ export const NUKE = {
   lasts: 1.5,
 };
 /** chance: for the first enemy after a drop; more: added for each one that leaves nothing. pause: seconds between two. nuke: how many of them are nukes. lies: seconds before one fades. */
-export const DROPS = { chance: 0.1, more: 0.06, pause: 5, nuke: 0.14, lies: 16, most: 3, reach: 17 };
+export const DROPS = { chance: 0.08, more: 0.042, pause: 5.8, nuke: 0.14, lies: 16, most: 3, reach: 17 };
 /** In a horde: weapons rain, he takes one by running over it, and for so many seconds a weapon he has just taken makes all he holds fire faster, by this share of the pause between two shots. */
-export const RAIN = { chance: 0.05, more: 0.012, pause: 4.2, nuke: 0.12, hot: 9, gap: 0.58 };
+export const RAIN = { chance: 0.04, more: 0.0077, pause: 5.25, nuke: 0.12, hot: 9, gap: 0.58 };
 /** The same weapon, firing faster: k is the share of the pause between two shots that is left. What can't fire any faster hits harder instead. */
 export const hasten = (w: Weapon, k: number): Weapon => {
   const gap = Math.max(w.gap * k, Math.min(w.gap, 2 / 60));

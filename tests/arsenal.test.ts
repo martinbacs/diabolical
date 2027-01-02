@@ -179,6 +179,20 @@ describe('what enemies leave', () => {
     expect(b.kit.nukes).toBe(5);
     expect(b.kit.drops.some(d => d.what === 'nuke')).toBe(true);
   });
+  it('is never the rifle, not even for one who has swapped his away', () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const b = bench(seed);
+      b.kit.give(0, 'flame');
+      b.kit.give(1, 'fan');
+      b.f.rain = seed % 2 > 0;
+      b.kit.lay(900, 0);
+      for (let i = 0; i < 40; i++) {
+        b.die(500);
+        b.go(1);
+        expect(b.kit.drops.some(d => d.what === 'rifle')).toBe(false);
+      }
+    }
+  });
   it('lies there for a while and then goes', () => {
     const b = bench();
     b.kit.leave('flame', 200, 0);
@@ -238,7 +252,7 @@ describe('the weapons', () => {
   it('do three times as much on the road and twice as much to a boss, and so does what a missile tears off around it', () => {
     expect(MIGHT).toEqual({ mobs: 3, bosses: 2 });
     for (const g of ['rifle', 'flame', 'missile', 'seeker'] as const)
-      expect(does(g, [[60, 24, 20]]) / does(g, [[60, 24, 20]], true)).toBeCloseTo(1.5, 1);
+      expect(does(g, [[60, 24, 20]]) / does(g, [[60, 24, 20]], true)).toBeCloseTo(1.5 / (WEAPONS[g].boss ?? 1), 1);
   });
   it('grow softer in a long burst, and are themselves again after a pause', () => {
     const b = bench(),
@@ -326,6 +340,13 @@ describe('the weapons', () => {
     expect(rate('rifle')).toBeGreaterThan(rate('seeker'));
     expect(WEAPONS.missile.gap).toBeGreaterThan(WEAPONS.rifle.gap);
     expect(WEAPONS.flame.speed * WEAPONS.flame.life!).toBeLessThan(145);
+  });
+  it('are strongest as a flame close up, but not by much', () => {
+    for (const at of [30, 60, 100]) {
+      const k = does('flame', [[at, 24, 16]], true) / does('missile', [[at, 24, 16]], true);
+      expect(k).toBeGreaterThan(1);
+      expect(k).toBeLessThan(1.2);
+    }
   });
   it('fire the flames only as far as they reach', () => {
     const b = bench();

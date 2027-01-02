@@ -58,6 +58,10 @@ const TWIN = [2.5, 6.4],
   TWIN_AIR = [8, 3.6],
   /** Lying down, from the near muzzle to the far one. */
   TWIN_LOW = [5, 5],
+  /** Where the gun points in the first picture of the roll in which he holds it close. As `tuck` in tools/hero/clips.ts. */
+  TUCKED = (-104 * PI) / 180,
+  /** How far the roll is drawn above where it was carved. */
+  LIFT = 2,
   /** Turns a second in a somersault: one of his 16 pictures with every step of the game. */
   TURNS = 3.75;
 /** Height of his gripping hand above his feet when he hangs. */
@@ -1098,6 +1102,10 @@ export class Hero {
   private get curled() {
     return !this.grounded && !this.open && this.state === 'free' && this.air > 0.07 && this.vy > -290;
   }
+  /** His picture in the roll while he holds the gun close. */
+  private get balled() {
+    return turning('spin', this.air * TURNS);
+  }
   /** The arm with the rifle is drawn apart from his body. */
   private get split() {
     return !!this.on || this.curled;
@@ -1210,7 +1218,7 @@ export class Hero {
               : one(turning(body, i), 0, 2, this.roll),
             one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ax, ay, this.dir, 50),
           ]
-        : [one(turning('spin', i), 0, 2, this.roll)];
+        : [one(this.balled, 0, LIFT, this.roll)];
     }
     const [x, y] = this.waist();
     return [
@@ -1253,11 +1261,22 @@ export class Hero {
     r.n = 0;
     const d = this.dir;
     /* as the gun is drawn, which turns a little later than he aims */ const a =
-        ((this.prone ? 0 : this.shown) * PI) / 8,
-      [mx, my] = this.muzzle(this.shown),
-      m: V = [ox + this.x + mx, G + this.y + my, 60],
+      ((this.prone ? 0 : this.shown) * PI) / 8;
+    let [mx, my] = this.muzzle(this.shown),
       ux = cos(a) * d,
       uy = sin(a);
+    const idle = this.armed <= 0 && this.state === 'free';
+    // When he doesn't fire he rolls with the gun held close, and what sits at its mouth rolls with it.
+    if (idle && this.curled && !this.on) {
+      const i = this.balled,
+        f = HERO.frames[i],
+        [at, n] = HERO.clips.spin,
+        b = TUCKED - ((i - at) / n) * 2 * PI;
+      [mx, my] = [f[8] * SIZE * this.roll, (f[9] + LIFT) * SIZE];
+      ux = cos(b) * this.roll;
+      uy = sin(b);
+    }
+    const m: V = [ox + this.x + mx, G + this.y + my, 60];
     // What fires fast keeps one small flame at its mouth that only shivers. A flash with every shot would make the whole picture blink.
     if (
       (this.weapons[this.hand]?.id === 'missile' ? this.fire > 0.35 : this.pressed > 0.04) &&
@@ -1287,7 +1306,7 @@ export class Hero {
             1,
           );
     }
-    if (this.state === 'free' && !this.falling && !this.blink)
+    if (this.state === 'free' && !this.falling && !this.blink && !(idle && this.on === 'flung'))
       drawLoaded(r, this.weapons[this.hand] ?? this.weapons[0], m, ux, uy, (this.breathing += 0.016));
     if (this.claw) {
       const [x, y] = this.fist;

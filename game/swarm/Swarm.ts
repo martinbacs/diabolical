@@ -1,6 +1,6 @@
 // Under the cloth, as a World: seen from above, he runs in every direction. Moves him and the camera, and draws; the rules of the horde are in Horde.ts, the cloth in Cloth.ts.
 import { Arsenal, type Field, type Thing } from '../Arsenal';
-import { GUNS, loosen, NUKE, ripen, seek, type Shot as Pulse } from '../weapons';
+import { FINDS, loosen, NUKE, ripen, seek, type Shot as Pulse } from '../weapons';
 import { bombLook, blaze, blazeLights, drawKit, glow, kitLights } from '../player/shots';
 import type { World } from '../../engine/core/Stage';
 import type { Look } from '../../engine/renderer/settings';
@@ -423,7 +423,7 @@ export class Swarm implements World {
       this.horde.done = true;
       this.summon(this.deaths ? COMES[1] : COMES[0], min(n - LAIR, PHASES.length - 1));
       if (!this.kit.drops.length && !this.hero.weapons[1])
-        this.kit.leave(GUNS[Math.floor(this.chance() * GUNS.length)], this.x - 34, this.z + 6);
+        this.kit.leave(FINDS[Math.floor(this.chance() * FINDS.length)], this.x - 34, this.z + 6);
     } else this.supply();
     this.look();
   }
@@ -675,7 +675,7 @@ export class Swarm implements World {
   /** At the start of a part a weapon he doesn't hold lies near him; before the storm a nuke as well. */
   private supply() {
     const has = (g: string) => this.hero.weapons.some(q => q?.id === g),
-      free = GUNS.filter(g => !has(g)),
+      free = FINDS.filter(g => !has(g)),
       put = (w: Thing, a: number) => {
         const q = { x: this.x + cos(a) * 52, z: this.z + sin(a) * 40 };
         this.horde.clear(q, 14);
@@ -1341,7 +1341,7 @@ export class Swarm implements World {
       this.jolt = 9;
       this.halt.hold(7);
       const has = (g: string) => this.hero.weapons.some(q => q?.id === g) || this.kit.drops.some(d => d.what === g),
-        free = GUNS.filter(g => !has(g));
+        free = FINDS.filter(g => !has(g));
       if (free.length) this.kit.leave(free[Math.floor(this.chance() * free.length)], e.x, e.y);
     }
     if (k === 'reaperDie' || k === 'kingDie') {
@@ -1349,7 +1349,7 @@ export class Swarm implements World {
       this.cloth.drum(e.x, e.y, 20, 5);
       this.jolt = 9;
       this.halt.hold(8);
-      const free = GUNS.filter(
+      const free = FINDS.filter(
         g => !this.hero.weapons.some(q => q?.id === g) && !this.kit.drops.some(d => d.what === g),
       );
       if (free.length) this.kit.leave(free[Math.floor(this.chance() * free.length)], e.x, e.y);
