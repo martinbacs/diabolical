@@ -511,7 +511,8 @@ export class Ascent implements World {
     if (k.aim) {
       const [x, y] = k.aim;
       if (abs(y) > 14) this.along = Math.sign(y);
-      if (x > -6) k.aim = [-6, this.along * max(60, abs(y))];
+      /* not nearer to the wall than his rifle is when it points straight along it */
+      if (x > -22) k.aim = [-22, this.along * max(60, abs(y))];
     }
     if (held) {
       k.right = k.left = false;
