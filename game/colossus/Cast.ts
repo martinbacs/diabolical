@@ -58,8 +58,9 @@ export const flung = (t: number): Spot => ({ p: path(t), t: [1, 0, 0], u: [0, 1,
 /** He turns over as he flies, and is upright again when he comes down. */
 export const spin = (t: number) =>
   -PI * 6 * (t < HANG ? 0.62 * (1 - (1 - t / HANG) ** 2) : 0.62 + 0.38 * ease((t - HANG) / (LAND - 0.25 - HANG)));
-const HALF = 108 / SMALL,
-  CLOSE: Shot = { half: 80, x: 26, y: 44, yaw: -0.24, pitch: 0.04, roll: 0 };
+/** The first picture of the road, as near as act 1's. */
+export const CLOSE: Shot = { half: 112, x: 26, y: 62, yaw: -0.16, pitch: 0.05, roll: 0 };
+const HALF = 108 / SMALL;
 /** Seconds, and what the camera wants to see from there on. */
 const KEYS: [number, Shot][] = [
   [0, { half: HALF, x: (-GAP[0] * HALF) / 108, y: (-(GAP[1] - 108) * HALF) / 108, yaw: YAW, pitch: -0.05, roll: 0 }],
