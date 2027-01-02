@@ -30,8 +30,6 @@ const BINDS: Record<string, Exclude<keyof Keys, 'aim'>> = {
   ShiftRight: 'sprint',
   KeyV: 'hold',
   KeyQ: 'hold',
-  KeyE: 'claw',
-  KeyU: 'claw',
   KeyR: 'swap',
   KeyG: 'nuke',
 };
