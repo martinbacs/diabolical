@@ -16,7 +16,12 @@ const button = (text: string, run: () => void, cls = '') => {
   return b;
 };
 
-const ABOUT: Record<TrackName, string> = { zone: 'The road', boss: 'The bosses', gates: 'Act 3' };
+const ABOUT: Record<TrackName, string> = {
+  zone: 'The road',
+  boss: 'The bosses',
+  gates: 'Act 3',
+  menu: 'The start screen',
+};
 const PLACES: [number, string][] = [
   [0, 'Intro'],
   [4, 'Drums'],
@@ -551,6 +556,7 @@ $('board').children[3].lastElementChild!.append(bed);
 let fight = 0,
   beat = 0;
 const SCRIPT: Record<TrackName, [number, SoundName, number][]> = {
+  menu: [],
   zone: [
     [4, 'enemyWake', 150],
     [22, 'jump', -40],

@@ -62,6 +62,7 @@ describe('audio files', () => {
       'bass.mp3',
       'drums.mp3',
       'tune.mp3',
+      'menu.mp3',
       'ambience.mp3',
       ...readdirSync('assets/audio/sfx').map(x => `sfx/${x}`),
     ])

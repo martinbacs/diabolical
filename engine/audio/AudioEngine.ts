@@ -266,8 +266,8 @@ export class AudioEngine {
     e.live.clear();
   }
 
-  /** Starts a song from its first section, which leads into the second and repeats that. Null stops the music. */
-  async music(id: string | null, song: Song | null, fade = 0.6) {
+  /** Starts a song from its first section, which leads into the second and repeats that; or straight from another one. Null stops the music. */
+  async music(id: string | null, song: Song | null, fade = 0.6, from = 0) {
     const ticket = ++this.wanted;
     if (!song || !id) {
       this.drop(fade);
@@ -292,7 +292,14 @@ export class AudioEngine {
       return;
     }
     this.drop(fade);
-    this.begin(id, song, files, this.ctx.currentTime + 0.05, 0, Math.min(1, song.sections.length - 1));
+    this.begin(
+      id,
+      song,
+      files,
+      this.ctx.currentTime + 0.05,
+      song.sections[from].from,
+      Math.max(from, Math.min(1, song.sections.length - 1)),
+    );
   }
   /** Silence, with the song running on underneath. The next call of `music` brings it back where it would have been. */
   rest(fade = 0.6) {
