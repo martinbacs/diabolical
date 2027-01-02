@@ -2,20 +2,7 @@
 import { SLOW } from '../game/swarm/slow';
 import { expect, it } from 'vitest';
 import { FINALE, LAIR, Swarm } from '../game/swarm/Swarm';
-import {
-  CRAWL,
-  DANCE,
-  HOLE,
-  HUNTS,
-  RIP,
-  SCORE,
-  STALK,
-  STOMP,
-  Spider,
-  adds,
-  spike,
-  type Surf,
-} from '../game/swarm/boss/Spider';
+import { CRAWL, DANCE, HOLE, HUNTS, RIP, SCORE, STALK, Spider, spike } from '../game/swarm/boss/Spider';
 import { FALL, Fall } from '../game/swarm/boss/fall';
 import { BIRTH, torn } from '../game/swarm/boss/birth';
 import { CREST, Horde, type Prey } from '../game/swarm/Horde';
@@ -58,7 +45,7 @@ it('a quick player beats it', () => {
     if (w.finished) won++;
   }
   expect(won).toBeGreaterThan(3);
-});
+}, 20000);
 it('is over for someone who stands still or only runs in circles', () => {
   for (const s of ['still', 'circle'] as const) {
     const { w } = fight(s);
@@ -71,7 +58,7 @@ it('is harder for someone slow than for someone quick', () => {
     quick = n('good');
   expect(slow).toBeGreaterThan(3);
   expect(quick).toBeLessThan(slow);
-});
+}, 20000);
 it('comes after the last wave, and dying there brings him back to it', () => {
   const w = new Swarm('normal', 1, 2);
   w.blind = true;
@@ -177,28 +164,85 @@ it('a quick player beats its later forms too', () => {
     expect(won, `form ${phase + 1}`).toBeGreaterThan(1);
   }
 });
-it('nothing gets through while it stamps, and four of its young killed tear it open', () => {
-  const { s, H } = until(1, s => s.shut),
-    was = s.hp;
-  s.hurt(50);
-  expect(s.hp).toBe(was);
-  let killed = 0;
-  for (let i = 0; i < 60 * 12 && s.act === 'stomp'; i++) {
-    s.step(DT, him(), H);
-    for (const y of [...s.young])
-      if (y.act !== 'rise' && y.hp > 0) {
-        s.blast(y.x, y.z, 1, 99);
-        killed++;
-      }
+it('the whole floor burns but its eddies: no place is safe to stand still in, near or far, and who rides only one is stabbed out of it', () => {
+  for (const r of [0, 60, 108, 162, 260])
+    for (let n = 0; n < 6; n++) {
+      const { s, H } = until(1, s => !!s.pool);
+      let met = 0,
+        last = -9,
+        t = 0;
+      const p = him({
+        x: s.pool!.x + Math.sin(n * 1.05) * r,
+        z: s.pool!.z + Math.cos(n * 1.05) * r,
+        blow: () => {
+          if (t - last > 1) {
+            met++;
+            last = t;
+          }
+          return false;
+        },
+      });
+      for (; t < 20; t += DT) s.step(DT, p, H);
+      expect(met, `${r} ${n}`).toBeGreaterThan(7);
+    }
+  const { s, H } = until(1, s => !!s.pool),
+    p = him();
+  let stabbed = 0;
+  p.blow = () => {
+    stabbed++;
+    return true;
+  };
+  for (let i = 0; i < 60 * 9; i++) {
+    [p.x, p.z] = s.pool!.at(0, s.beats);
+    s.step(DT, p, H);
   }
-  expect(killed).toBe(STOMP.need);
-  expect(s.act).toBe('reel');
-  s.hurt(10);
-  expect(was - s.hp).toBeCloseTo(17);
+  expect(stabbed).toBeGreaterThan(0);
+});
+it('her leg comes down only when he can still get away to another eddy', () => {
+  for (let first = 0; first < 8; first++) {
+    const { s, H } = until(1, s => !!s.pool),
+      g = s.pool!,
+      p = him();
+    let on = first,
+      seen = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      s.hp = s.full * (1 - i / 1900);
+      [p.x, p.z] = g.at(on, s.beats);
+      const was = g.aims.length;
+      s.step(DT, p, H);
+      if (!was && g.aims.length) {
+        seen++;
+        // From the time he has seen it until it falls: somewhere another one passes that is not struck as well.
+        const a = g.aims[0];
+        let way = -1;
+        for (let b = s.beats + 0.5; b < a.b && way < 0; b += 0.05)
+          way = g.eddies.findIndex((_, j) => {
+            if (g.aims.some(q => q.i === j) || g.wide(j, b + 1) < 15) return false;
+            const [X, Z] = g.at(a.i, b),
+              [U, V] = g.at(j, b);
+            return Math.hypot(U - X, V - Z) - g.wide(a.i, b) - g.wide(j, b) < 30;
+          });
+        expect(way, `from ${first}, beat ${s.beats}`).toBeGreaterThan(-1);
+        on = way;
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
+  }
+});
+it('each layer of the whirlpool waits until she has bled for it, and comes in the end without that', () => {
+  const { s, H } = until(1, s => !!s.pool),
+    p = him();
+  for (let i = 0; i < 60 * 8; i++) s.step(DT, p, H);
+  expect(s.pool!.layer).toBe(0);
+  s.hp = s.full * 0.7;
+  for (let i = 0; i < 60 * 2; i++) s.step(DT, p, H);
+  expect(s.pool!.layer).toBe(1);
+  for (let i = 0; i < 60 * 30; i++) s.step(DT, p, H);
+  expect(s.pool!.layer).toBe(3);
 });
 it('the first change draws all it has been into it, the second breaks its iron twice before it is free', () => {
   for (const phase of [0, 1]) {
-    const { s, H } = until(phase, s => s.round > 0 && s.solid && !s.shut);
+    const { s, H } = until(phase, s => s.round > 0 && s.solid);
     const said: string[] = [],
       p = him({ x: s.x, z: s.z });
     s.hurt(999);
@@ -381,58 +425,6 @@ it('a strand trembles long before it tears, and hurts only on it, and not in the
   p.up = 0;
   s.step(DT, p, H);
   expect(hit).toContain('A strand of its web');
-});
-it('while it stamps no place is safe to stand still in, near or far', () => {
-  for (const r of [25, 60, 110, 200, 300])
-    for (let n = 0; n < 8; n++) {
-      const { s, H } = until(1, s => s.shut);
-      let met = 0,
-        was = false,
-        now = false;
-      const p = him({
-        x: s.x + Math.sin(n * 0.785) * r,
-        z: s.z + Math.cos(n * 0.785) * r,
-        blow: () => {
-          now = true;
-          return false;
-        },
-      });
-      for (let i = 0; i < 720 && s.act === 'stomp'; i++) {
-        s.young = [];
-        now = false;
-        s.step(DT, p, H);
-        if (now && !was) met++;
-        was = now;
-      }
-      expect(met, `${r} ${n}`).toBeGreaterThan(5);
-    }
-});
-it('who stands in a gap can walk on into the next one, and from anywhere near it he gets to where two waves can be jumped at once', () => {
-  const turn = (w: number): Surf => ({ x: 0, z: 0, d: 0, turn: w }),
-    /* so far he walks between two stamps */ far = 116 * STOMP.beat,
-    from = (r: number, a: number, good: (x: number, z: number) => boolean) => {
-      for (let i = 0; i < 32; i++)
-        for (const q of [0, 0.25, 0.5, 0.75, 1])
-          if (
-            good(Math.sin(a) * r + Math.sin(i * 0.19635) * far * q, Math.cos(a) * r + Math.cos(i * 0.19635) * far * q)
-          )
-            return true;
-      return false;
-    };
-  for (const r of [60, 90, 120])
-    for (let n = 0; n < 48; n++) {
-      const a = (n / 48) * 2 * Math.PI,
-        x = Math.sin(a) * r,
-        z = Math.cos(a) * r;
-      if (adds(turn(0), x, z) < STOMP.gap)
-        for (const by of [0.36, -0.5])
-          expect(
-            from(r, a, (X, Z) => adds(turn(by), X, Z) < STOMP.gap),
-            `gap ${r} ${n}`,
-          ).toBe(true);
-      const low = (X: number, Z: number) => Math.max(adds(turn(0), X, Z), adds(turn(Math.PI / 2), X, Z)) < STOMP.peak;
-      expect(from(r, a, low), `low ${r} ${n}`).toBe(true);
-    }
 });
 it('each time it runs round him it comes nearer and waits less, and a feint never hurts', () => {
   for (let i = 1; i < STALK.r.length; i++) {

@@ -12,6 +12,7 @@ uniform vec2 uRest;
 #include "../common/noise.glsl"
 #include "./hers.glsl"
 uniform float uBass; /* -1..1: her web swells and sinks with the bass */
+#include "./pool.glsl"
 uniform vec3 uEye;
 uniform vec4 uLane;
 /* where her harp has its middle, how its first strands run, how much of it is there */
@@ -215,5 +216,15 @@ void main() {
   }
   if (uLane.w > 0.0) c = c * (1.0 - 0.9 * uLane.w) + harp(vP);
   c = rift(c, vP);
+  if (uFig[0].y > 0.0) {
+    float px = max(fwidth(vP.x), fwidth(vP.y));
+    vec3 s = pool(vP - g * 5.0 / (1.0 + bend), px, 1.0);
+    // It hangs twice more in the deep.
+    for (int i = 1; i < 3; i++) {
+      float z = (uEye.y + 110.0 * float(i * i)) / uEye.y;
+      s += pool(uEye.xz + (vP - uEye.xz) * z, px * z, 0.0) * (i == 1 ? 0.26 : 0.1);
+    }
+    c = c * (1.0 - 0.6 * uFig[0].y) + s * uFig[0].y;
+  }
   o = vec4(c * edge, 1.0);
 }

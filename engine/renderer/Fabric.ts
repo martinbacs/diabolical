@@ -19,6 +19,8 @@ import overF from '../shaders/passes/over.glsl';
 import { BeastPass, type Beast } from './Beast';
 import type { Loaded } from './Deep';
 /** data: per point its height, light, danger and how torn it is. at: the first cell and how wide a cell is. imps: twelve numbers each, the farthest first; the first `behind` of them stand behind him. */
+const NOFIG = new Array(16).fill(0),
+  NOLIST = new Array(32).fill(0);
 const NONE = [0, 0, 0, 0],
   KEYS = new Array(12).fill(0),
   DARK = new Array(16).fill(1e5),
@@ -52,6 +54,8 @@ export interface Fabric {
   };
   /** Where her web is torn open from below, up to eight: x, z, how wide 0..1, a number of its own. */
   rifts?: number[];
+  /** Her whirlpool, see pool.glsl. */
+  pool?: { fig: number[]; list: number[] };
   /** What gets out between them before it breaks. */
   leak?: number;
   /** 0 it is cold, 1 it burns. */
@@ -411,6 +415,8 @@ export class Weaver {
       uRift: Array.from({ length: 32 }, (_, i) => f.rifts?.[i] ?? 0),
       uLane: f.harp?.lane ?? NONE,
       uKey: f.harp?.keys ?? KEYS,
+      uFig: f.pool?.fig ?? NOFIG,
+      uList: f.pool?.list ?? NOLIST,
       uEmber: f.ember ?? 0,
       uWeb: web,
       uBass: f.field.bass ?? 0,
@@ -524,10 +530,19 @@ export class Weaver {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     some(under, Math.min(n, f.behind));
     gl.bindVertexArray(this.quad);
-    this.over.use({ uLit: lit, uH0: hero });
+    this.over.use({ uLit: lit, uH0: hero, uMuch: 1 });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (f.beast) {
       this.beast.put(f.beast, to, true, w);
+      // Where he has to keep his footing he shows through her.
+      if (f.pool) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(this.quad);
+        this.over.use({ uLit: lit, uH0: hero, uMuch: 0.6 });
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

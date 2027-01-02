@@ -2,7 +2,8 @@
 import type { Swarm } from '../game/swarm/Swarm';
 import type { Keys } from '../game/player/Hero';
 import { BURROW, CREST, KINDS, SPEW, cleaves, cuts, REAP, PACK, PULL, ahead } from '../game/swarm/Horde';
-import { DANCE, SCORE, lead, DIVE, HOLE, STAB, RIP, STOMP, Spider, adds, SLAMS } from '../game/swarm/boss/Spider';
+import { POOL } from '../game/swarm/boss/pool';
+import { DANCE, SCORE, lead, DIVE, HOLE, STAB, RIP, Spider } from '../game/swarm/boss/Spider';
 export type Skill = 'still' | 'circle' | 'poor' | 'fair' | 'good' | 'human' | 'masher';
 const { hypot, cos, sin, PI, abs, atan2 } = Math;
 /** No hole where a dash that way would end. */
@@ -28,6 +29,76 @@ const before = (w: Swarm): Spider => {
   if (P.length > HUMAN.late) P.shift();
   return P[0];
 };
+const rides = new WeakMap<Swarm, { way: number; jump: boolean; air: number; will: { way: number; jump: boolean }[] }>();
+const WAYS = Array.from({ length: 16 }, (_, i) => [cos((i / 8) * PI), sin((i / 8) * PI)]).concat([[0, 0]]);
+/** He sees the whirlpool, makes up his mind ten times a second, and does it so much later. */
+function ride(w: Swarm, skill: Skill, k: Keys, m: { n: number }): Keys {
+  const s = w.spider!,
+    g = s.pool!,
+    late = { good: 0, fair: 1, poor: 4, human: 3, masher: 0, still: 0, circle: 0 }[skill],
+    V = 112;
+  if (skill === 'masher') {
+    const a = Math.floor(m.n / 30) * 2.4;
+    return {
+      ...k,
+      right: cos(a) > 0.38,
+      left: cos(a) < -0.38,
+      down: sin(a) > 0.38,
+      up: sin(a) < -0.38,
+      jump: m.n % 50 < 12,
+      dash: m.n % 45 === 20,
+    };
+  }
+  let r = rides.get(w);
+  if (!r) rides.set(w, (r = { way: 16, jump: false, air: 99, will: [] }));
+  const R = r;
+  R.air += 1 / 60;
+  if (w.hero.grounded && R.air > 0.3) R.air = 99;
+  if (m.n % 6 === 1) {
+    const up = (t: number) => (t > 0.06 && t < 0.66 ? 30 : 0);
+    let best = 1e9,
+      go = { way: 16, jump: false },
+      x0 = w.x,
+      z0 = w.z;
+    for (const a of R.will) {
+      x0 += WAYS[a.way][0] * V * 0.1;
+      z0 += WAYS[a.way][1] * V * 0.1;
+    }
+    for (let d = 0; d < 17; d++)
+      for (const j of R.air > 5 && !R.will.some(a => a.jump) ? [false, true] : [false])
+        for (const stop of [0.2, 0.45, 0.8]) {
+          let c = (d === R.way ? 0 : 1) + (j ? 6 : 0);
+          for (let t = 0; t <= 1; t += 0.05) {
+            const q = Math.min(t, stop),
+              x = x0 + WAYS[d][0] * V * q,
+              z = z0 + WAYS[d][1] * V * q,
+              b = s.beats + (t + late * 0.1) / POOL.beat,
+              h = j ? up(t) : R.air < 5 ? up(R.air + late * 0.1 + t) : 0,
+              e = g.hurts(x, z, b, 3);
+            if (b < POOL.lit && g.on(x, z, POOL.lit) < 0) c += 2;
+            if (e && h < e) c += 30 / (0.25 + t);
+            for (const a of g.aims) {
+              const [X, Z] = g.at(a.i, b);
+              if (h < 6 && b > a.b - 0.25 && hypot(x - X, z - Z) < g.wide(a.i, a.b - 0.01)) c += 25;
+            }
+            for (const y of s.young) c += Math.max(0, 26 - hypot(x - y.x, z - y.z)) * 0.4;
+            c += Math.max(0, 45 - hypot(x - s.x, z - s.z)) * 0.1;
+          }
+          if (c < best) {
+            best = c;
+            go = { way: d, jump: j };
+          }
+        }
+    R.will.push(go);
+    if (R.will.length > late) {
+      const a = R.will.shift()!;
+      R.way = a.way;
+      if (a.jump && R.air > 5) R.air = 0;
+    }
+  }
+  const [X, Z] = WAYS[R.way];
+  return { ...k, right: X > 0.38, left: X < -0.38, down: Z > 0.38, up: Z < -0.38, jump: R.air < 0.3 };
+}
 /** Against the spider. It knows what a player has learned after a few tries: where the dart goes, that the ripple stands still before it comes up, and that a ridge that stands is about to come back. */
 function duel(
   w: Swarm,
@@ -37,7 +108,7 @@ function duel(
   const s = skill === 'human' || skill === 'masher' ? before(w) : w.spider!,
     k: Keys = {},
     y = s.young
-      .filter(y => hypot(y.x - w.x, y.z - w.z) < (s.shut ? 200 : 75))
+      .filter(y => hypot(y.x - w.x, y.z - w.z) < (s.act === 'whirl' ? 110 : 75))
       .sort((a, b) => hypot(a.x - w.x, a.z - w.z) - hypot(b.x - w.x, b.z - w.z))[0],
     at = y ?? s,
     p = w.see(at.x + at.vx * 0.1, at.z + at.vz * 0.1, 9),
@@ -48,7 +119,7 @@ function duel(
           ? 9 * sin(m.n * 0.11)
           : 0;
   k.aim = w.aim([p.x + wob, p.y - wob * 0.6]);
-  k.strike = !!y || (s.solid && !s.shut);
+  k.strike = !!y || s.solid;
   if (skill === 'still') return k;
   const steer = (x: number, z: number) => {
     if (x > 0.38) k.right = true;
@@ -82,25 +153,6 @@ function duel(
           if (along > -10 && off < 26) v -= 30 - off;
         }
         if (s.act === 'rise' && s.t < DIVE.hurts && d < DIVE.r + 9) v -= s.set || s.t > -0.5 ? 40 - d * 0.5 : 8;
-        // Its next wave: into a gap if he gets there, and never where it is too high to jump.
-        for (const q of w.spider!.surf) {
-          const D = hypot(x - q.x, z - q.z),
-            at = (hypot(w.x - q.x, w.z - q.z) - q.d) / STOMP.speed;
-          if (at < -0.05 || at > 0.75 || D < 5 || T > 0.13) continue;
-          const u = Math.max(0.05, at),
-            k = adds(q, w.x + X * 116 * u, w.z + Z * 116 * u);
-          v -= k > STOMP.peak - 0.03 ? 40 : k > STOMP.gap - 0.05 ? 12 : 0;
-        }
-        // Who has learnt its dance knows how it will stand when it strikes next, and is out of the way by then.
-        if (s.act === 'stomp' && s.stamps < SLAMS.length && T < 0.13 && skill !== 'masher') {
-          const n = s.stamps,
-            soon = (SLAMS[n][0] - s.beats) * STOMP.beat,
-            q = { x: s.x, z: s.z, d: 0, turn: w.spider!.lands },
-            far = 116 * Math.min(0.4, soon + 0.1),
-            k = adds(q, w.x + X * far, w.z + Z * far);
-          if (soon < 0.5) v -= k > STOMP.peak - 0.03 ? 26 : k > STOMP.gap - 0.05 ? 6 : 0;
-        }
-        if (s.act === 'stomp' && d > 90) v -= (d - 90) * 0.12;
         for (const y of s.young) {
           if (y.act === 'coil' || y.act === 'leap') {
             const along = (x - y.x) * y.dx + (z - y.z) * y.dz,
@@ -132,6 +184,8 @@ function duel(
       }
     }
   }
+  // The floor whirls: he rides an eddy and leaves it before her leg comes down.
+  if (s.act === 'whirl' && w.spider!.pool) return ride(w, skill, k, m);
   // It plays: into the lane that lies still when the next strands snap, and already towards the one after that. Who mashes only dashes about.
   if (s.act === 'play') {
     // Her young come over the strands: whoever can spare a look shoots the nearest.
@@ -207,10 +261,6 @@ function duel(
   if (soon && s.act !== 'hide' && m.dash < 0 && skill !== 'poor' && clear(w, m.way)) {
     k.dash = true;
     m.dash = 30;
-  }
-  for (const q of w.spider!.surf) {
-    const at = (hypot(w.x - q.x, w.z - q.z) - q.d - STOMP.half) / STOMP.speed;
-    if (at > 0 && at < (skill === 'good' ? 0.16 : 0.2) && adds(q, w.x, w.z) > STOMP.gap - 0.04) k.jump = true;
   }
   if (
     w.horde.crests.some(c => {

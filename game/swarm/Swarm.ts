@@ -166,7 +166,6 @@ const SHOVE: Record<string, [number, number]> = {
   spiderRise: [70, 260],
   spiderStomp: [60, 220],
   spiderGone: [170, 340],
-  spiderShut: [80, -110],
   spiderLock: [90, -160],
   spiderLunge: [120, 380],
   spiderRip: [60, 200],
@@ -666,8 +665,8 @@ export class Swarm implements World {
     this.mid = [this.mid[0] + (this.x - this.mid[0]) * m, this.mid[1] + (this.z - this.mid[1]) * m];
     this.ring = [this.ring[0], this.ring[1], this.ring[2] + dt, this.ring[3]];
     this.glow +=
-      ((this.spider && this.spider.act !== 'come' ? (this.spider.surf.length ? 0.2 : 0.42) : 0.85) - this.glow) *
-      min(1, dt * (this.spider?.surf.length ? 2 : 0.8));
+      ((this.spider && this.spider.act !== 'come' ? (this.spider.act === 'whirl' ? 0.2 : 0.42) : 0.85) - this.glow) *
+      min(1, dt * (this.spider?.act === 'whirl' ? 2 : 0.8));
   }
   /** At the start of a part a weapon he doesn't hold lies near him; before the storm a nuke as well. */
   private supply() {
@@ -966,7 +965,6 @@ export class Swarm implements World {
         pulses: this.burst?.[3]
           ? [{ x: this.burst[0], z: this.burst[1], d: this.burst[2], k: 1.3 * this.burst[3] }]
           : [],
-        surf: this.spider?.surf,
         storm: this.storm,
         time: this.time,
       });
@@ -1051,9 +1049,7 @@ export class Swarm implements World {
     h.prey = [
       ...this.horde.foes.filter(q => q.state !== 'under').map(q => [q.x, q.z]),
       ...(this.spider?.young.map(q => [q.x, q.z]) ?? []),
-      ...(this.spider?.shut ? [] : this.spider?.solid ? [this.spider.hull?.heart ?? this.spider.targets[0]] : []).map(
-        q => [q[0], q[1]],
-      ),
+      ...(this.spider?.solid ? [this.spider.hull?.heart ?? this.spider.targets[0]] : []).map(q => [q[0], q[1]]),
     ] as typeof h.prey;
     h.update(dt, { ...k, up: false, down: false, claw: false, aim, right: side > 0, left: side < 0 }, 1e6, this.time);
     if ((h.state === 'slide' || h.state === 'dash') && was !== h.state) {
@@ -1870,6 +1866,10 @@ export class Swarm implements World {
         rifts: this.spider?.rifts
           .slice(-8)
           .flatMap(r => [r.x, r.z, ease(r.t / 0.14) * (1 - ease((r.t - 0.8) / 0.9)), (r.x * 0.37) % 7]),
+        pool:
+          this.spider?.pool && this.spider.still < 1
+            ? this.spider.pool.show(this.spider.beats, this.spider.still)
+            : undefined,
         ...this.web,
         burst: this.burst ?? undefined,
         feet: s?.act === 'change' ? this.body.soles : undefined,
@@ -1998,13 +1998,6 @@ export class Swarm implements World {
     }
     if (w) for (const y of w.young) if (y.act !== 'rise') shade(y.x, y.z, 9, 0.7);
     const under = n;
-    if (w?.act === 'stomp')
-      for (const y of w.young)
-        if (y.tied)
-          for (let i = 0; i < 9; i++) {
-            const q = (i / 9 + t * 0.7) % 1;
-            put(y.x + (w.x - y.x) * q, y.z + (w.z - y.z) * q, 5 + 12 * sin(q * PI), 4, [0.55, 0, 1, 0], [0, 0, 0, 0]);
-          }
     if (!this.fell) shade(this.x, this.z, 10 - min(4, this.hero.y * 0.05), 0.8);
     for (const f of H.foes)
       if (f.state === 'up' && !((f.dive ?? 0) === 2 || f.dive === 3)) shade(f.x, f.z, KINDS[f.kind].r * 1.15, 0.75);
