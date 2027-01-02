@@ -79,6 +79,8 @@ export interface Stir {
 /** web: where her web has its middle, seconds since her blow (0: not yet), how bright it is. mood: tide, something beneath, storm, flood. mid: where they turn, and how far they have come. ring: one that runs out from here, for so many seconds, so strong. */
 export interface Field {
   web: number[];
+  /** How far the bass makes her web swell, -1..1. */
+  bass?: number;
   mood: number[];
   mid: number[];
   ring: number[];
@@ -406,6 +408,7 @@ export class Weaver {
       uKey: f.harp?.keys ?? KEYS,
       uEmber: f.ember ?? 0,
       uWeb: web,
+      uBass: f.field.bass ?? 0,
       uEye: f.field.eye,
     });
     gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
@@ -445,14 +448,17 @@ export class Weaver {
         uCalm: calm * (1 - rest[0] * 0.35),
       },
       S = 14;
+    /* Her web has settled everywhere one can see: no points are left to draw. */
+    const gone = web[2] - (Math.hypot(f.hero[0] - web[0], f.hero[1] - web[1]) + 500) / 250 > 2.6;
     this.field.use(points);
-    gl.drawArraysInstanced(
-      gl.TRIANGLE_STRIP,
-      0,
-      4,
-      Math.ceil((f.nx * f.at[2]) / S) * (Math.ceil((f.nz * f.at[2]) / S) + 1),
-    );
-    if (f.field.themes?.some(t => t[0] > 0)) {
+    if (!gone)
+      gl.drawArraysInstanced(
+        gl.TRIANGLE_STRIP,
+        0,
+        4,
+        Math.ceil((f.nx * f.at[2]) / S) * (Math.ceil((f.nz * f.at[2]) / S) + 1),
+      );
+    if (!gone && f.field.themes?.some(t => t[0] > 0)) {
       this.field.use({ ...points, uFine: 1 });
       gl.drawArraysInstanced(
         gl.TRIANGLE_STRIP,

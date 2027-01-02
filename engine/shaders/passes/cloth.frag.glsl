@@ -11,6 +11,7 @@ uniform vec3 uRose, uBack;
 uniform vec2 uRest;
 #include "../common/noise.glsl"
 #include "./hers.glsl"
+uniform float uBass; /* -1..1: her web swells and sinks with the bass */
 uniform vec3 uEye;
 uniform vec4 uLane;
 /* where her harp has its middle, how its first strands run, how much of it is there */
@@ -81,12 +82,12 @@ vec3 blood(vec2 P, float e, vec2 bend) {
     core *= core * min(1.0, 0.62 * S / px + 0.3);
     float glow = exp(-d / (5.5 * S)),
       pu = pow(0.5 + 0.5 * sin(r * 0.02 / S - uT * 1.15 + fi), 5.0),
-      heat = clamp(0.25 + 0.55 * gl + 0.75 * pu, 0.0, 1.3);
+      heat = clamp(0.25 + 0.55 * gl + 0.75 * pu + 0.3 * uBass, 0.0, 1.5);
     vec3 dark = vec3(0.07, 0.0022, 0.006),
       lit = vec3(0.36, 0.02, 0.032);
     c +=
       (mix(dark, lit, heat * 0.8) * core * (0.35 + 0.9 * heat) * 1.15 +
-        vec3(0.03, 0.0006, 0.002) * glow * (0.12 + 0.95 * pu) +
+        vec3(0.03, 0.0006, 0.002) * glow * (0.12 + 0.95 * pu + 0.55 * max(0.0, uBass)) +
         vec3(0.7, 0.22, 0.18) * core * e * 0.35) *
       sure *
       k *

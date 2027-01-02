@@ -304,7 +304,8 @@ export class Cloth {
           const i4 = i * 4;
           a += run[i4] * c1 + run[i4 + 1] * s1 + run[i4 + 2] * c2 + run[i4 + 3] * s2;
         }
-        if (w.arms) {
+        /* only where one sees it: this is asked of every cell, and that took a quarter of a picture's time */
+        if (w.arms && abs(X - x) < 260 && abs((j + this.oz + 0.5) * CELL - z) < 190) {
           const o = abs(w.arms(X, Z));
           if (o < 24) {
             a += 21 * (1 - o / 24) ** 1.5;

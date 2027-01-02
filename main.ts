@@ -23,6 +23,7 @@ import { fullscreen } from './game/ui/fullscreen';
 import { gate } from './game/ui/gate';
 import { Controls } from './game/ui/controls';
 import { playIdent } from './branding/marbac-games/ident';
+import { bass } from './game/audio/bass';
 import { GameAudio, TRACKS, type TrackName } from './game/audio/GameAudio';
 /** What the third zone's events sound like where they share a sound with something else. */
 const DEEP_SOUND: Record<string, string> = {
@@ -328,7 +329,7 @@ function each() {
     audio.view(run.ear, 230);
     audio.gaze(run.loud ? 1 : 0);
     const tune = audio.engine?.where();
-    if (tune?.id.startsWith('gates')) run.hear(tune.bar, kick(tune.bar));
+    if (tune?.id.startsWith('gates')) run.hear(tune.bar, kick(tune.bar), bass(tune.bar));
   } else if (run instanceof Unseen) {
     audio.view(run.ear, 260);
     audio.gaze(run.room.held);

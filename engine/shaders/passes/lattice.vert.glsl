@@ -77,6 +77,8 @@ void main() {
     q.y += 9.0 * smoothstep(-0.12, 0.0, t) * sin(uT * 70.0 + h21(home + 3.0) * 6.0);
     left = uLeave > 1.5 ? smoothstep(0.0, 0.5, T0) * on : 1.0 - smoothstep(0.0, 0.06, t);
   }
+  /* Where her web hangs there are no points any more: single ones would only blink in its gaps. */
+  left *= 1.0 - k;
   float low;
   vec2 way1 = part(q.xz, low);
   q.xz += way1;

@@ -37,6 +37,7 @@ import {
 } from './Horde';
 import { CELL, Cloth, NX, NZ, type Ripple } from './Cloth';
 import { DANCE, LUNGE, RIP, torn, DIVE, PHASES, Spider } from './boss/Spider';
+import { Hull, rods } from './boss/hull';
 import { Body, FILES } from './boss/body';
 import { BIRTH } from './boss/birth';
 import { FALL, Fall } from './boss/fall';
@@ -452,12 +453,28 @@ export class Swarm implements World {
   bar = 0;
   private told = 0;
   tune = [0, 0, 9, 0];
-  hear(bar: number, /** how much of it is playing in this beat, 0..1 */ loud = 1) {
+  hear(
+    bar: number,
+    /** how much of it is playing in this beat, 0..1 */
+    loud = 1,
+    /** how hard the bass is played now, 0..1 */
+    low?: number,
+  ) {
+    this.low = low ?? null;
     this.bar = bar;
     this.told = 0.2;
     this.loudness = loud;
   }
   private loudness = 1;
+  private low: number | null = null;
+  /** How far the bass makes her web swell, -1..1. Only a little while her strands burn: there light means harm. */
+  private bass = 0;
+  private swell(dt: number) {
+    const s = this.spider,
+      v = this.told > 0 && this.low !== null ? this.low : 0.5 - 0.35 * Math.cos((this.bar * 4 - 0.2) * 2 * PI),
+      much = !s || this.still || this.ending || s.act === 'change' ? 0 : s.act === 'play' ? 0.35 : 1;
+    this.bass += ((v * 2 - 1) * much - this.bass) * min(1, dt * 16);
+  }
   /** What the field does to the music: a soft wave from him on every kick, and the long waves breathe with the bar. Nobody has to read anything in it, so it steps back for whatever does want to be read. */
   kicks: [number, number, number, number][] = [];
   breath = 1;
@@ -481,6 +498,7 @@ export class Swarm implements World {
               : H.clock < 0 || this.since < 3 || (H.flood >= 0 && H.flood < FLOOD.swells)
                 ? 0.85
                 : 0.5;
+    this.swell(dt);
     this.groove += (goal - this.groove) * min(1, dt * (goal < this.groove ? 5 : 2));
     for (const k of this.kicks) k[2] += dt;
     if (this.kicks[0]?.[2] > 1.5) this.kicks.shift();
@@ -895,7 +913,9 @@ export class Swarm implements World {
     h.prey = [
       ...this.horde.foes.filter(q => q.state !== 'under').map(q => [q.x, q.z]),
       ...(this.spider?.young.map(q => [q.x, q.z]) ?? []),
-      ...(this.spider?.shut ? [] : (this.spider?.targets ?? [])).slice(0, 1).map(q => [q[0], q[1]]),
+      ...(this.spider?.shut ? [] : this.spider?.solid ? [this.spider.hull?.heart ?? this.spider.targets[0]] : []).map(
+        q => [q[0], q[1]],
+      ),
     ] as typeof h.prey;
     h.update(dt, { ...k, up: false, down: false, claw: false, aim, right: side > 0, left: side < 0 }, 1e6, this.time);
     if ((h.state === 'slide' || h.state === 'dash') && was !== h.state) {
@@ -1396,6 +1416,7 @@ export class Swarm implements World {
     if (snaps && u >= 0 && u < 1.75) this.body.play('scream', min(1, u / 0.7));
     else if (s.act !== 'dead') this.body.play(null);
     this.body.step(dt, s, form * 1.02);
+    s.hull = s.solid ? new Hull(rods(this.body.bones(s)), this.camera.eye, this.camera.back[1], TARGET) : null;
     for (const [x, z] of this.body.falls) this.cloth.drum(x, z, 1.8, 1.6);
     for (const h of s.holes) this.cloth.tear(h.x, h.z, 7);
     if (s.act === 'dart') {
@@ -1553,6 +1574,7 @@ export class Swarm implements World {
         storm: this.storm,
         field: {
           web: [this.blow3[0], this.blow3[1], this.blow3[2] < 0 ? 0 : this.time - this.blow3[2] + 0.001, this.glow],
+          bass: this.bass,
           mood: this.mood,
           mid: [...this.mid, this.tide],
           ring: this.ring,
