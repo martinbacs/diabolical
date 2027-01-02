@@ -335,12 +335,16 @@ export const takes = (name: string) =>
 const DESK: Record<Bus, number> = { music: 0.49, effects: 1, ambience: 0.4 };
 /** How loud each layer of the song is: on the empty road, with something to fight there, and everywhere else. */
 export const MIX = {
-  calm: { bass: 1, tune: 0.45, drums: 0 },
-  fight: { bass: 1, tune: 0.6, drums: 0.9 },
-  all: { bass: 1, tune: 1, drums: 1 },
+  calm: { bass: 1, tune: 0.45, drums: 0, menu: 0.5 },
+  fight: { bass: 1, tune: 0.6, drums: 0.9, menu: 0.5 },
+  all: { bass: 1, tune: 1, drums: 1, menu: 0.5 },
 };
 /** Milliseconds the drums stay after the last creature. */
 const LINGERS = 5000;
+/** And how long they wait when a run begins. */
+const STRIDE = 9000;
+/** Seconds until the song has opened up by itself when nothing comes near. */
+const RISES = 18;
 const KEY = 'diabolical-sound';
 export interface Volumes {
   master: number;
@@ -401,8 +405,21 @@ export class GameAudio {
   /** The road's track, the bosses', act 3's, or none. They are one song at three speeds, so it runs on when they change. */
   music(name: TrackName | null, fade = 0.6) {
     this.song = name;
+    this.calmTill = 0;
+    this.engine?.daybreak();
     if (name) void this.start(name, fade);
     else void this.engine?.music(null, null, fade);
+  }
+  /** When a run begins: low and dull out of silence, opening up while he gets moving. The drums wait, and with them the song stands at full strength. */
+  rise(name: TrackName) {
+    this.song = name;
+    this.hot = false;
+    this.cool = 0;
+    this.calmTill = Infinity;
+    void this.start(name, 0)?.then(() => {
+      this.calmTill = performance.now() + STRIDE;
+      if (this.song === name) this.engine?.dawn(name === 'zone' ? RISES : 6);
+    });
   }
   /** A silence in the game. The music runs on unheard, and `music` brings it back. */
   rest(fade = 0.6) {
@@ -427,14 +444,16 @@ export class GameAudio {
   }
   private hot = false;
   private cool = 0;
+  private calmTill = 0;
   private blend = '';
   /** Once per drawn frame: is there something near that he can fight? On the road the drums come with it, and stay a while after it is gone. Elsewhere the whole song always plays. */
   heat(on: boolean) {
     const t = performance.now();
-    if (on) this.cool = t + LINGERS;
+    if (on && t > this.calmTill) this.cool = t + LINGERS;
     const hot = t < this.cool;
     if (hot !== this.hot) {
       this.hot = hot;
+      if (hot) this.engine?.daybreak();
       this.mix();
     }
   }

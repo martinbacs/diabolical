@@ -5,6 +5,7 @@ import { Stage, type World } from '../../engine/core/Stage';
 import { BLOCKED } from '../../engine/renderer/gl';
 import type { Look } from '../../engine/renderer/settings';
 import poster from '../../assets/poster.jpg';
+import type { Front } from './front';
 const KEY = 'diabolical-running';
 const note = (v: string | null) => {
   try {
@@ -29,14 +30,17 @@ export interface GateOptions {
   intro?: string;
   /** One more button, after the two that start. */
   also?: HTMLElement;
+  /** The game's own start screen, in place of the plain one. */
+  front?: Front<any>;
 }
 export function gate(view: HTMLElement, look: Look, onStage: (s: Stage) => void, o: GateOptions = {}) {
-  const make = <K extends 'div' | 'p' | 'button' | 'progress'>(t: K, c = '') => {
-    const e = document.createElement(t);
-    e.className = c;
-    return e;
-  };
-  const box = make('div', 'gate'),
+  const { front } = o,
+    make = <K extends 'div' | 'p' | 'button' | 'progress'>(t: K, c = '') => {
+      const e = document.createElement(t);
+      e.className = c;
+      return e;
+    };
+  const box = front?.box ?? make('div', 'gate'),
     text = make('p'),
     bar = make('progress'),
     row = make('div', 'gate-row'),
@@ -48,20 +52,26 @@ export function gate(view: HTMLElement, look: Look, onStage: (s: Stage) => void,
   text.setAttribute('role', 'status');
   bar.max = 1;
   bar.setAttribute('aria-label', 'Loading');
-  box.style.backgroundImage = `url("${poster}")`;
-  row.append(go, soft);
-  if (o.also) row.append(o.also);
-  box.append(text, bar);
-  if (o.extra) box.append(o.extra);
-  box.append(row);
+  if (!front) {
+    box.style.backgroundImage = `url("${poster}")`;
+    row.append(go, soft);
+    if (o.also) row.append(o.also);
+    box.append(text, bar);
+    if (o.extra) box.append(o.extra);
+    box.append(row);
+  }
   view.append(box);
   let stage: Stage | null = null,
     calm = 0;
   const idle = (message: string, gentle: boolean) => {
+    row.hidden = false;
+    if (front) {
+      front.idle(message, gentle, start);
+      return;
+    }
     box.hidden = false;
     box.classList.remove('fade');
     bar.hidden = true;
-    row.hidden = false;
     if (o.extra) o.extra.hidden = false;
     text.textContent = message;
     go.textContent = gentle ? 'Start in light mode' : 'Start';
@@ -94,6 +104,8 @@ export function gate(view: HTMLElement, look: Look, onStage: (s: Stage) => void,
       text.textContent = '';
       await o.before();
     }
+    await front?.leave();
+    front?.loading(0, 'Preparing the shaders');
     bar.hidden = false;
     bar.value = 0;
     text.textContent = 'Preparing the shaders';
@@ -127,6 +139,7 @@ export function gate(view: HTMLElement, look: Look, onStage: (s: Stage) => void,
           row.hidden = true;
           bar.hidden = false;
           box.classList.toggle('fade', p === 1);
+          front?.loading(p, text.textContent);
           if (p === 1) {
             document.body.dataset.ok = '1';
             clearTimeout(calm);
@@ -144,7 +157,7 @@ export function gate(view: HTMLElement, look: Look, onStage: (s: Stage) => void,
   idle(
     last
       ? `Last time this stopped while ${last}. Light mode is the safer choice.`
-      : (o.intro ?? 'Nothing runs on your graphics card until you start.'),
+      : (o.intro ?? (front ? '' : 'Nothing runs on your graphics card until you start.')),
     !!last,
   );
 }

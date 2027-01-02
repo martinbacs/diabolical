@@ -35,7 +35,7 @@ const watch = () => {
     return g;
   };
 };
-// In the start screen's order. The last four stand under its WIP tab, hidden until that is pressed, but can be chosen all the same.
+// In the start screen's order: first those under Levels, then those under In progress. They can be chosen while they are still hidden.
 const PLACES = [
   'The Procession',
   'The One Who Kneels',
@@ -55,19 +55,34 @@ for (const n of PLACES.keys()) {
   await page.addInitScript(watch);
   await page.goto(url);
   await page.waitForTimeout(1000);
-  const zone = page.locator('[aria-label="Zone"] button').nth(n),
-    name = await zone.textContent();
+  // The cover has shaders of its own, and nothing may use the graphics card before the first press.
+  if (n === 0) {
+    const early = await page.evaluate(() => window.draws ?? 0);
+    await page.keyboard.press('Enter');
+    const woke = await page
+      .waitForFunction(() => window.draws > 30 && !document.querySelector('.front-menu').hidden, null, {
+        timeout: 60000,
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: `${out}/start.png` });
+    const alive = await page.evaluate(() => !document.querySelector('.front-frame canvas').hidden);
+    console.log(`${early || !woke || !alive ? 'FAIL' : 'ok  '} start screen`);
+    if (early || !woke || !alive) bad++;
+  }
+  const zone = page.locator(':is([aria-label="Levels"], [aria-label="In progress"]) button[title]').nth(n),
+    name = (await zone.textContent()) ?? '';
   if (!name.startsWith(PLACES[n])) {
     console.log(`FAIL place ${n + 1} on the start screen is "${name}", not ${PLACES[n]}`);
     bad++;
     await page.close();
     continue;
   }
-  await zone.dispatchEvent('click');
   const t = Date.now();
-  await page.locator('#start').dispatchEvent('click');
-  await page.waitForTimeout(1500);
-  await page.keyboard.press('Space');
+  await zone.dispatchEvent('click');
   const up = await page
       .waitForFunction(() => document.body.dataset.ok === '1', null, { timeout: 240000, polling: 200 })
       .then(
