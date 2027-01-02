@@ -2,7 +2,20 @@
 import { expect, it } from 'vitest';
 import { Colossus, type From } from '../game/colossus/Colossus';
 import { climber } from './climber';
-import { BACK, FINGERTIPS, HAND, SWAT, WIDE, floorAt, HALF, HOOK, TOP, WAVES } from '../game/colossus/Climb';
+import {
+  BACK,
+  FINGERTIPS,
+  HAND,
+  FIRES,
+  SWAT,
+  WIDE,
+  blazeAt,
+  floorAt,
+  HALF,
+  HOOK,
+  TOP,
+  WAVES,
+} from '../game/colossus/Climb';
 import * as Fall from '../game/colossus/Fall';
 import { slap } from '../game/colossus/giant';
 import { FINGER, HANGS, WOUNDS } from '../game/colossus/shape';
@@ -111,6 +124,68 @@ it('every narrow wound can be jumped at a run', () => {
     expect(lowest, `wound at ${a}`).toBe(0);
     expect(h.x).toBeGreaterThan(b);
     expect(floorAt(b + 2)).toBe(0);
+  }
+});
+/** Over the fires at the start, up to where the road holds again. late: seconds after the first has gone out that he sets off. wait: he stops at every edge until the fire there has just gone out. */
+function fires(level: Level, late: number, wait = false) {
+  const w = new Colossus(level, { checkpoint: 1 }),
+    h = w.hero,
+    c = w.climb;
+  let hit = '',
+    i = 0,
+    off = false;
+  c['coming'] = [];
+  w['lose'] = ((why: string) => (hit ||= `${why} at ${Math.round(h.x)}`)) as never;
+  for (let n = 0; i < 60 * 30 && h.x < 1170 && !hit; i++) {
+    const at = FIRES.findIndex(f => f.a > h.x),
+      f = FIRES[at],
+      d = f.a - h.x,
+      /* seconds since this one went out */ out = (((c.tide - f.at) % f.every) + f.every) % f.every;
+    if (at !== n) ((n = at), (off = false));
+    if (h.grounded && d < 20 && (wait ? out > 0.15 && out < 0.3 : at > 0 || (out >= late && out < late + 0.1)))
+      off = true;
+    const hold = h.grounded && d < 20 && !off;
+    w.step(
+      DT,
+      hold
+        ? { right: d > 9 && h.vx < 30, left: d < 3 || h.vx > 45 }
+        : { right: true, jump: h.grounded ? d < 9 : h.vy > 0 },
+      192,
+    );
+  }
+  return { hit, time: i / 60 };
+}
+it('the fires at the start: who runs on behind the pulse gets through, and so does who waits at each edge', () => {
+  for (const level of ['normal', 'hard', 'nightmare'] as Level[]) {
+    for (const late of [0.1, 0.25, 0.4]) expect(fires(level, late).hit, `${level}, ${late} late`).toBe('');
+    expect(fires(level, 0, true).hit, `${level}, waiting`).toBe('');
+  }
+  expect(fires('normal', 1).hit).toContain('Fire from the wound');
+});
+it('who pays no heed to the fires burns, whenever he sets off, and nobody can stand still between the later ones', () => {
+  let burnt = 0;
+  for (let n = 0; n < 10; n++) {
+    const w = new Colossus('normal', { checkpoint: 1 }),
+      h = w.hero;
+    let hit = false;
+    w.climb['coming'] = [];
+    w['lose'] = (() => (hit = true)) as never;
+    for (let i = 0; i < n * 15; i++) w.step(DT, {}, 192);
+    for (let i = 0; i < 60 * 12 && h.x < 1170 && !hit; i++) {
+      const next = FIRES.find(f => f.a > h.x)!;
+      w.step(DT, { right: true, jump: h.grounded ? next.a - h.x < 12 : h.vy > 0 }, 192);
+    }
+    burnt += +hit;
+  }
+  expect(burnt).toBeGreaterThan(4);
+  for (const x of [915, 1043]) {
+    const w = new Colossus('normal', { checkpoint: 1 });
+    let hit = '';
+    w.climb['coming'] = [];
+    w['lose'] = ((why: string) => (hit = why)) as never;
+    w.hero.x = x;
+    for (let i = 0; i < 60 * 6 && !hit; i++) w.step(DT, {}, 192);
+    expect(hit).toBe('Coal from the wound');
   }
 });
 it('between two fingers there is room, and time to get there', () => {
