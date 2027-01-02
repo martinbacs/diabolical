@@ -1047,6 +1047,9 @@ export class Run implements World {
       air: 0.16,
     });
     for (const [x, y, range, k, air] of shotLights(h)) l.push({ at: [x + ox, G + y, 58], range, color: c(cy), k, air });
+    const shots = l.length - 1,
+      sure: Light[] =
+        []; /* What tells him where to stand or what strikes. The picture takes eight lights, and these are always among them. */
     if (road) {
       const drift = 40 * Math.sin(this.cam * 0.0016);
       C.win[0] = 30 - drift;
@@ -1555,6 +1558,7 @@ export class Run implements World {
         // What lights the hall itself, for the look that lets its air live: the heart behind its ribs, the hand or the skull that is hot, and what burns on the floor.
         const strike = Math.max(burns[-1] ?? 0, burns[1] ?? 0),
           H = this.hush,
+          held = offer && offer.n < offer.times! ? ease(offer.t / 0.5) : 0,
           full = Math.min(1, f.bolts.length / 8 + (f.fires.length + f.waves.length ? 0.45 : 0));
         H[0] += (full - H[0]) * (1 - Math.exp(-5 * Math.max(0, Math.min(0.1, t - H[1]))));
         H[1] = t;
@@ -1588,8 +1592,20 @@ export class Run implements World {
                   (f.won ? 1 - ease((this.wait - 0.6) / 2) : 1) /* dead, he takes the light down with him */ *
                   (1 - 0.6 * strike) *
                   (1 - 0.7 * swell(bite)) *
+                  (1 - 0.9 * held) *
                   (1 - 0.8 * H[0]) *
                   (1 + 0.9 * night + (this.still ? 0.3 : 1.2) * (this.tearing?.pull ?? 0)),
+          });
+        // The hand he holds out is the brightest thing in the hall, and lights the floor under it: there, and only there, is it safe.
+        if (held)
+          B.push({
+            x: f.hands[Math.sign(offer!.x)].x,
+            y: G + f.hands[Math.sign(offer!.x)].y + 6,
+            z: 92,
+            reach: 190,
+            wide: 7,
+            color: c('#ffe9cf'),
+            k: 3 * held,
           });
         for (const d of [-1, 1])
           if (burns[d])
@@ -1648,18 +1664,14 @@ export class Run implements World {
       }
       for (const d of [-1, 1]) {
         const k = swell(sweep ?? grip(d));
-        if (k > 0.1) {
-          if (l.length > 7) l.splice(1, 1);
-          l.push(palm(d, k));
-        }
+        if (k > 0.1) sure.push(palm(d, k));
       }
       // The hand he holds out shines pale: the one place under him that is not about to be crushed.
       if (offer && offer.n < offer.times!) {
         const d = Math.sign(offer.x);
-        if (l.length > 7) l.splice(1, 1);
-        l.push({
-          at: [f.hands[d].x, G + f.hands[d].y + 2, 64],
-          range: 120,
+        sure.push({
+          at: [f.hands[d].x, G + f.hands[d].y + 2, 84],
+          range: 130,
           color: c('#ffd9a8'),
           k: 5 * swell(offer) * flick,
           air: 0.7,
@@ -1806,7 +1818,7 @@ export class Run implements World {
         big = m.data[i * 8 + 3];
         danger = i;
       }
-    if (danger >= 0 && l.length < 8)
+    if (danger >= 0 && l.length + sure.length < 8)
       l.push({
         at: [m.data[danger * 8 + 1], m.data[danger * 8 + 2], 62],
         range: 70 + big * 6,
@@ -1816,7 +1828,9 @@ export class Run implements World {
       });
     const busy = !!this.fight?.attacks.some(a => a.kind !== 'spit' && a.kind !== 'alms' && a.kind !== 'litany'),
       j = this.still ? 0 : this.jolt;
-    l.unshift(
+    // His own shots are bright enough without lamps: theirs are the first to go.
+    const own = l.splice(1, shots);
+    own.unshift(
       ...kitLights(this.kit, h).map(([x, y, range, k, air]): Light => ({
         at: [x + ox, G + y, 60],
         range,
@@ -1846,7 +1860,7 @@ export class Run implements World {
       limbs: this.limbs,
       foes: F,
       sprites: this.taken(h.sprites(t, G, ox)),
-      lights: l,
+      lights: [...sure, ...l, ...own].slice(0, 8),
       colours: C,
       hurt: Math.min(1, Math.max(this.hurt, this.sore)),
       beat,
