@@ -1,4 +1,4 @@
-// The skipping rope on the raised arm: when it hurts, when the others come, and where a new try begins.
+// In store: the skipping rope on the raised arm: when it hurts, when the others come, and where a new try begins.
 import { expect, it } from 'vitest';
 import { Colossus } from '../game/colossus/Colossus';
 import { ARENA, HALF } from '../game/colossus/Climb';
@@ -9,7 +9,7 @@ const DT = 1 / 60,
   CHEATS = { immune: true, power: 0, breath: false };
 /** At the raised arm, with the hand already past and the rope next. */
 function half() {
-  const w = new Colossus('normal', { checkpoint: 2 });
+  const w = new Colossus('normal', { raised: true, checkpoint: 2 });
   Object.assign(w.climb, { since: HALF, swept: true, turn: ARENA.turn });
   w.cheats = { ...CHEATS };
   return w;
@@ -74,7 +74,7 @@ it('whoever dies after the arm has risen does not see it rise again', () => {
     }
   };
   for (const wave of [1, 2, 3, 4, 5]) {
-    const w = new Colossus('normal', { checkpoint: 2 });
+    const w = new Colossus('normal', { raised: true, checkpoint: 2 });
     Object.assign(w.climb, { wave, turn: 3, swept: wave >= HALF });
     die(w);
     expect(w.climb.turn).toBe(ARENA.turn);
@@ -93,7 +93,7 @@ it('whoever dies after the arm has risen does not see it rise again', () => {
   }
 });
 it('the first time the arm rises, nobody comes before the picture is back and he has stood still a moment', () => {
-  const w = new Colossus('normal', { checkpoint: 2 });
+  const w = new Colossus('normal', { raised: true, checkpoint: 2 });
   w.cheats = { immune: true, power: 1, breath: false };
   let checked = false;
   for (let i = 0; i < 60 * 90 && !checked; i++) {

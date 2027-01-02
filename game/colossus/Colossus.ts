@@ -37,7 +37,9 @@ import * as Tip from './Tip';
 import * as Turns from './Turns';
 import * as Stands from './Stands';
 import * as Cast from './Cast';
-import { HALO_Y, RING, RINGS, THROAT, TILE, TILES, WOUNDS } from './shape';
+import { Ascent, FILES, SOUND, UP as TIPPED } from './ascent/Ascent';
+import { AT as GRASP } from './ascent/Grasp';
+import { HALO_Y, RING, HANGS, THROAT, TILE, TILES, WOUNDS } from './shape';
 import {
   CROWN_SHOT,
   Camera,
@@ -88,6 +90,7 @@ const spread = (hand: Mesh[]) => {
 export const SKIES: Sky[] = ['storm', 'throat'];
 export type Scene =
   | 'climb'
+  | /** the arm has tipped, and he climbs it: see ascent/ */ 'ascent'
   | 'throw'
   | 'crown'
   | 'swallow'
@@ -99,7 +102,12 @@ export type Scene =
   | /** out of the bursting church */ 'cast';
 /** For starting anywhere: a checkpoint of the climb, an eye phase of the fight, the fall, a phase of the last fight, or its end. */
 export interface From {
+  /** From Up.CHECKPOINTS.length on they are the resting points of the ascent. */
   checkpoint?: number;
+  /** Where the arm tips, or where its hand falls on him at the top of the climb. */
+  arm?: 'tips' | 'ends';
+  /** The stretch in store instead of the climb: it raises its arm under him, and he fights on it. */
+  raised?: boolean;
   crown?: number;
   fall?: boolean;
   heart?: number;
@@ -128,11 +136,17 @@ export class Colossus implements World {
   pointer: [number, number] | null = null;
   onHit: (x: number, y: number, /** 1 and 2: his own shots. 3: its blood. */ cold?: 1 | 2 | 3 | 4) => void = () => {};
   readonly places = [...Object.keys(BROOD), 'hide'];
-  readonly meshes = Giant.FILES;
+  readonly meshes = FILES;
   readonly skies = SKIES;
   hero = new Hero();
   /** His weapons, nukes, and what enemies leave behind. */
-  readonly kit: Arsenal;
+  kit: Arsenal;
+  /** While he climbs the tipped arm, this plays. It has a hero and a kit of its own, which are then the ones here too. */
+  ascent: Ascent | null = null;
+  private own: { hero: Hero; kit: Arsenal };
+  /** What the road cost him, before the climb. */
+  private before = { seconds: 0, deaths: 0 };
+  private raised: boolean;
   private field: Field;
   scene: Scene = 'climb';
   health: number;
@@ -195,6 +209,8 @@ export class Colossus implements World {
       me = this;
     h.bounds = [-1e9, 1e9];
     this.kit = new Arsenal(h, from.seed);
+    this.own = { hero: h, kit: this.kit };
+    this.raised = !!from.raised;
     this.field = {
       hero: h,
       events: this.events,
@@ -237,12 +253,13 @@ export class Colossus implements World {
         return me.cheats.power;
       },
     };
-    this.climb = new Up.Climb(level);
+    this.climb = new Up.Climb(level, 0, this.raised);
     if (from.cast) this.hurl(from.cast === 'skip' ? Cast.SKIPPED : 0);
     else if (from.blast) this.burst();
     else if (from.heart !== undefined) this.open(from.heart);
     else if (from.fall) this.plunge();
     else if (from.crown !== undefined) this.enter(from.crown);
+    else if (from.arm) this.tips(from.arm === 'ends' ? { end: true } : undefined);
     else this.restart(from.checkpoint ?? 0);
   }
   get max() {
@@ -265,6 +282,7 @@ export class Colossus implements World {
   }
   /** Which track belongs here. */
   get song(): 'zone' | 'boss' | null {
+    if (this.ascent) return this.ascent.song;
     const tip = Tip.at(this.heart);
     if (this.scene === 'chest' && tip !== null && tip < Tip.AT.end - 0.6) return null;
     if (this.rising) return null;
@@ -309,6 +327,7 @@ export class Colossus implements World {
   }
   aim(p: [number, number]): [number, number] {
     const h = this.hero;
+    if (this.ascent) return this.ascent.aim(p);
     if (this.scene === 'fall') {
       const k = DEEP.half / 108;
       return [p[0] * k - h.x, (p[1] - 108) * k - h.y];
@@ -328,6 +347,7 @@ export class Colossus implements World {
   }
   /** Where a point of the road is on the stage. */
   place(x: number, y: number): [number, number] {
+    if (this.ascent) return this.ascent.place(x, y);
     const p = this.scene === 'fall' ? this.camera.see([x, y, 0]) : this.show(x, y);
     return [p.x, p.y];
   }
@@ -437,7 +457,7 @@ export class Colossus implements World {
     h.falling = null;
     h.gust = 0;
     h.sight = scene === 'crown' ? 460 : scene === 'chest' ? 360 : 300;
-    h.hooks = scene === 'climb' ? HOOKS : null;
+    h.hooks = scene === 'climb' && this.rings.length ? this.rings : null;
     h.carry = null;
     this.keeper.clear();
     this.yard = {
@@ -449,16 +469,85 @@ export class Colossus implements World {
       next: () => this.born++,
     };
   }
-  private restart(checkpoint: number) {
+  /** The ring over the raised arm, for the hook claw: both are in store. */
+  private get rings() {
+    return this.raised && this.climb.claw ? HOOKS : [];
+  }
+  /** The arm tips, and he climbs. Without a place to begin he comes from the road: then the picture goes on from what it showed, and he keeps what he carries. */
+  private tips(at?: { rest?: number; end?: boolean }) {
+    if (!at && this.hero.x < Up.TOP) {
+      this.restart(Up.CHECKPOINTS.length - 1);
+      this.hero.x = this.camS = Up.TOP;
+    }
     const h = this.hero,
-      x = Up.CHECKPOINTS[checkpoint];
+      a = new Ascent(this.level, {
+        ...at,
+        film: !at,
+        seed: Math.round(this.time * 60) + 1,
+        road: at ? undefined : { x: h.x, cam: this.camS, shot: this.shot, dir: h.dir },
+      });
+    a.time = this.time;
+    a.kit.load(this.kit.save());
+    a.hero.stamina = h.stamina;
+    this.fresh('ascent');
+    this.ascent = a;
+    this.before = { seconds: this.seconds, deaths: this.deaths };
+    this.hero = a.hero;
+    this.kit = a.kit;
+    this.health = a.health;
+    this.checkpoint = Up.CHECKPOINTS.length + a.checkpoint;
+  }
+  /** Everything about the climb is its own. Here it is only passed on, until its hand has thrown him onto the halo. */
+  private ascend(dt: number, keys: Keys, half: number) {
+    const a = this.ascent!;
+    a.cheats = this.cheats;
+    a.still = this.still;
+    a.onHit = this.onHit;
+    a.pointer = this.pointer;
+    a.health = this.health;
+    a.step(dt, keys, half);
+    this.seconds = this.before.seconds + a.seconds;
+    this.deaths = this.before.deaths + a.deaths;
+    this.time = a.time;
+    this.since = a.since;
+    this.health = a.health;
+    this.checkpoint = Up.CHECKPOINTS.length + a.checkpoint;
+    for (const e of a.heard) this.heard.push({ ...e, kind: SOUND[e.kind] ?? e.kind });
+    a.heard.length = 0;
+    if (a.ending && a.since >= GRASP.land) {
+      const { hero, kit } = this.own;
+      kit.load(a.kit.save());
+      hero.stamina = a.hero.stamina;
+      hero.winded = a.hero.winded;
+      hero.dir = a.hero.dir;
+      hero.state = 'free';
+      this.ascent = null;
+      this.hero = hero;
+      this.kit = kit;
+      hero.rise(0, 0);
+      hero.grounded = true;
+      this.camS = 0;
+      this.shot = RING_SHOT;
+      this.jolt = 7;
+      this.dark = 0;
+      this.climb.pose = TIPPED;
+      this.enter(0, true);
+    }
+  }
+  private restart(checkpoint: number) {
+    if (!this.raised && checkpoint >= Up.CHECKPOINTS.length) {
+      this.tips({ rest: checkpoint - Up.CHECKPOINTS.length });
+      return;
+    }
+    const h = this.hero,
+      x = (this.raised ? Up.RAISED : Up.CHECKPOINTS)[checkpoint];
     this.checkpoint = checkpoint;
     this.fresh('climb');
     this.fight = null;
     this.tall = null;
     // Whoever has seen the arm rise finds it risen, and the hand does not wipe over him a second time.
-    const past = checkpoint === 2 ? this.climb : null;
-    this.climb = new Up.Climb(this.level, checkpoint);
+    const past = this.raised && checkpoint === 2 ? this.climb : null;
+    this.climb = new Up.Climb(this.level, checkpoint, this.raised);
     if (past) this.climb.again(past);
     h.floor = a => Up.floorAt(a);
     h.rise(x, 0);
@@ -761,6 +850,10 @@ export class Colossus implements World {
   /** A narrow window must not hide what fights him. */
   private fit = 1;
   step(dt: number, keys: Keys, half: number) {
+    if (this.ascent) {
+      this.ascend(dt, keys, half);
+      return;
+    }
     this.fit = fit(half);
     this.omen.step(dt);
     this.hero.whole = !!this.omen.kind;
@@ -795,8 +888,10 @@ export class Colossus implements World {
     this.jolt *= 1 - 6 * dt;
     if (this.scene === 'climb') this.keeper.step(this.yard.foes, dt, this.hurt);
     this.dark = Math.max(0, this.dark - dt * 1.4);
-    if (e === 'climb') this.rise(dt);
-    else if (e === 'crown') this.ring(dt);
+    if (e === 'climb') {
+      this.rise(dt);
+      if (this.ascent) return;
+    } else if (e === 'crown') this.ring(dt);
     else if (e === 'throw') {
       h.x = 0;
       h.y = -24 * (1 - ease((this.since - THROW + 0.5) / 0.5));
@@ -898,8 +993,17 @@ export class Colossus implements World {
       part = c.part;
     c.step(dt, this.target, this.yard, !this.dying);
     this.pit(x => c.out(x));
-    if (c.part !== part && !this.dying) {
-      const i = c.part === 'swat' ? 1 : c.part === 'turning' ? 2 : c.part === 'scraping' ? 3 : 0;
+    if ((c.part !== part || c.part === 'scraping') && !this.dying) {
+      const i =
+        c.part === 'swat'
+          ? 1
+          : c.part === 'turning'
+            ? 2
+            : c.part === 'scraping'
+              ? this.raised || h.x > Up.CHECKPOINTS[3]
+                ? 3
+                : 2
+              : 0;
       if (i > this.checkpoint) {
         this.checkpoint = i;
         this.health = this.max;
@@ -908,7 +1012,8 @@ export class Colossus implements World {
     }
     if (c.rake !== null) this.jolt = Math.max(this.jolt, 1.1);
     if (c.locked && c.turn > 0 && c.turn < Up.ARENA.turn) this.jolt = Math.max(this.jolt, 0.8);
-    if (c.done && this.scene === 'climb') {
+    if (c.done && !this.raised) this.tips();
+    else if (c.done && this.scene === 'climb') {
       this.from = onArm(h.x, c.pose);
       this.fresh('throw');
       this.checkpoint = 4;
@@ -1368,7 +1473,8 @@ export class Colossus implements World {
     if (p.k > 0.3) this.onHit(p.x, p.y, 3);
   }
 
-  frame(look: Look, _half: number): Frame {
+  frame(look: Look, half: number): Frame {
+    if (this.ascent) return this.ascent.frame(look, half);
     this.blaze.length = 0;
     const T = THEMES.giant,
       C = colours('giant'),
@@ -1818,7 +1924,7 @@ export class Colossus implements World {
       }
     }
     if (!wide)
-      for (const q of HOOKS)
+      for (const q of this.rings)
         if (Math.abs(q.x - this.camS) < reach)
           drawRing(
             F,
@@ -1877,11 +1983,7 @@ export class Colossus implements World {
         w.landed
       ) {
         if (moving) this.scratch(w.x + 10 + Up.WIPE.wide * Math.random());
-        G.scar(
-          w.x + Up.WIPE.wide - 10,
-          Math.min(w.x + Up.WIPE.wide + 230, RINGS[1][0] + Up.WIPE.ahead + Up.WIPE.wide),
-          1,
-        );
+        G.scar(w.x + Up.WIPE.wide - 10, Math.min(w.x + Up.WIPE.wide + 230, HANGS[0] + Up.WIPE.ahead + Up.WIPE.wide), 1);
       }
       const q = this.show(w.x, 50);
       if (q.k > 0.1)
@@ -2219,7 +2321,7 @@ export class Colossus implements World {
 /** Its sound cracks at once and lands a moment later. */
 const BLAST_LEAD = Beyond.BURST - 0.12;
 /** The iron rings on the climb, for his claw. */
-const HOOKS = RINGS.map(([x, y], id) => ({ id, x, y }));
+const HOOKS = [{ id: 1, x: HANGS[0], y: HANGS[1] }];
 const NAMES: Record<string, string> = {
   slam: 'handSlap',
   lie: 'handSlap',
