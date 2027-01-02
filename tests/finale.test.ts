@@ -48,7 +48,7 @@ for (const level of ['normal', 'hard', 'nightmare'] as const) {
         expect(r.w.heart!.phase > heart || r.w.heart!.won).toBe(true);
       }, 120000);
 }
-it('bursts, and ends on white by itself or with a new press of jump', () => {
+it('bursts, and ends on white by itself or when jump is held, never by a press', () => {
   const a = play('normal', { blast: true }, w => w.scene === 'won', 12);
   expect(a.t).toBeGreaterThan(7.5);
   expect(a.t).toBeLessThan(9);
@@ -58,8 +58,12 @@ it('bursts, and ends on white by itself or with a new press of jump', () => {
   const w = new Colossus('normal', { blast: true });
   let i = 0;
   for (; i < 600 && w.scene === 'blast'; i++) w.step(1 / 60, { jump: i > 90 }, 192);
-  expect(i).toBeLessThan(130);
+  expect(i).toBeGreaterThan(160);
+  expect(i).toBeLessThan(210);
   const v = new Colossus('normal', { blast: true });
   for (let i = 0; i < 180; i++) v.step(1 / 60, { jump: true }, 192);
-  expect(v.scene).toBe('blast');
+  expect(v.scene, 'held from before').toBe('blast');
+  const q = new Colossus('normal', { blast: true });
+  for (let i = 0; i < 330; i++) q.step(1 / 60, { jump: i % 20 < 12 }, 192);
+  expect(q.scene, 'pressing jump skips nothing').toBe('blast');
 });

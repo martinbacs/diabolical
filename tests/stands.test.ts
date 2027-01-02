@@ -48,13 +48,16 @@ it('nothing can hurt him while it stands up, no heart comes back, and the fight 
   for (let i = 0; i < 400 && !f.attacks.length; i++) w.step(DT, {}, 192);
   expect(f.attacks.length).toBeGreaterThan(0);
 });
-it('jump has it over, but not the jump he was already making', () => {
+it('holding jump has it over, but not the jumps he makes', () => {
   const w = shot();
   for (let i = 0; i < 60; i++) w.step(DT, { jump: true }, 192);
   expect(w.tall!).toBeLessThan(1.5);
   w.step(DT, {}, 192);
   for (let i = 0; i < 20; i++) w.step(DT, { jump: true }, 192);
-  expect(w.tall!).toBeGreaterThan(Stands.SKIPPED);
+  w.step(DT, {}, 192);
+  expect(w.tall!).toBeLessThan(1.5);
+  for (let i = 0; i < 80; i++) w.step(DT, { jump: true }, 192);
+  expect(w.tall!).toBeGreaterThanOrEqual(Stands.SKIPPED);
   expect(w.heard.map(e => e.kind)).toContain('standLook');
   for (let i = 0; i < 90; i++) w.step(DT, {}, 192);
   expect(w.rising).toBe(false);
