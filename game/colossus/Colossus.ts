@@ -1675,6 +1675,29 @@ export class Colossus implements World {
         a[i + 3] *= q.k;
       }
   }
+  /** The fire in a wound: embers far down, a glow that climbs to the brim, and then it stands over the road. The same fire as the furnace at the end of act 1, because it is the same place. */
+  private fire(a: number, b: number, l: Light[], m: Marks, flick: number, reach: number) {
+    const x = (a + b) / 2;
+    if (Math.abs(x - this.camS) > reach) return;
+    const w = Up.FIRES.find(f => f.a >= a && f.b <= b),
+      n = Math.round((b - a) / 15),
+      over = w ? Up.blazeAt(w, this.climb.tide) : -1,
+      hot = ease((over + 1) / 0.6),
+      top = (k: number) => (k > 0 ? Up.FIRE.high : 42) * k;
+    for (let i = 0; i < n; i++) {
+      const at = a + 15 + ((b - a - 30) * i) / (n - 1),
+        k = w && at > w.a - 1 && at < w.b + 1 ? over : -1;
+      m.fire(at, -66, 13, 66 + top(k) + 7 * Math.sin(this.time * 7 + i * 2.3), a + i * 4.1);
+    }
+    const q = this.show(x, Math.min(0, top(over)) - 4);
+    l.push({
+      at: [q.x, q.y, 50],
+      range: (95 + 75 * hot) * q.k,
+      color: lin(THEMES.ossuary.fire),
+      k: (0.7 + 2.6 * hot) * flick,
+      air: 0.15 + 0.25 * hot,
+    });
+  }
   private arm(l: Light[], m: Marks, F: Limbs, meshes: Mesh[], flick: number) {
     const c = this.climb,
       h = this.hero,
@@ -1683,23 +1706,7 @@ export class Colossus implements World {
       fire = lin(THEMES.giant.blood!),
       wide = this.shot.half > 600,
       reach = this.shot.half * 2.1;
-    if (!wide)
-      for (const w of Up.WELLS)
-        if (Math.abs(w.x - this.camS) < reach) {
-          const k = Up.swell(w, c.tide),
-            u = (((c.tide - w.at) % w.every) + w.every) % w.every;
-          G.clot(w.x, -39 + 8 * k, 11 + 12 * k, k, true, w.x);
-          if (u < 0.45 && c.tide > w.at) G.spout(w.x, -40, 11, 74 * Math.sin((u / 0.45) * Math.PI) ** 0.7, w.x);
-        }
-    const near = WOUNDS.map(w => (w[0] + w[1]) / 2)
-      .sort((a, b) => Math.abs(a - h.x) - Math.abs(b - h.x))
-      .slice(0, 2);
-    if (!wide)
-      for (const x of near) {
-        const q = this.show(x, -12);
-        if (q.k > 0.2 && Math.abs(q.x) < 240)
-          l.push({ at: [q.x, q.y, 40], range: 95 * q.k, color: fire, k: 0.7, air: 0.05 });
-      }
+    if (!wide) for (const [a, b] of WOUNDS) this.fire(a, b, l, m, flick, reach);
     if (!wide) {
       meshes.push(...this.keeper.draw(x => this.at(x), [h.x, h.y], t, this.level));
       bleed(this.yard.foes, G, t, this.level);
@@ -1743,7 +1750,8 @@ export class Colossus implements World {
             h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
           );
     for (const [i, b] of this.yard.bolts.entries())
-      if (b.y > -26) G.drop(b.x, b.y, b.vx, b.vy, b.r + 1.5, b.what === 'Blood from the wound' ? b.x : i);
+      if (b.what === 'Coal from the wound') m.coal(b.x, b.y, b.r + 1.5, 0, b.r);
+      else if (b.y > -26) G.drop(b.x, b.y, b.vx, b.vy, b.r + 1.5, i);
     const K = Up.HAND,
       s = c.slap;
     if (s) {
