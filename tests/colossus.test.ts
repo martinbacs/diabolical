@@ -1,5 +1,6 @@
 // The second zone: it can be finished, every gap and gate can be passed, and nothing depends on luck.
 import { expect, it } from 'vitest';
+import { isBat } from '../game/colossus/vermin/Flock';
 import { Colossus, type From } from '../game/colossus/Colossus';
 import { climber } from './climber';
 import {
@@ -7,6 +8,7 @@ import {
   FINGERTIPS,
   HAND,
   FIRES,
+  FLIGHT,
   SWAT,
   WIDE,
   blazeAt,
@@ -135,6 +137,7 @@ function fires(level: Level, late: number, wait = false) {
     i = 0,
     off = false;
   c['coming'] = [];
+  c['flights'] = [];
   w['lose'] = ((why: string) => (hit ||= `${why} at ${Math.round(h.x)}`)) as never;
   for (let n = 0; i < 60 * 30 && h.x < 1170 && !hit; i++) {
     const at = FIRES.findIndex(f => f.a > h.x),
@@ -169,6 +172,7 @@ it('who pays no heed to the fires burns, whenever he sets off, and nobody can st
       h = w.hero;
     let hit = false;
     w.climb['coming'] = [];
+    w.climb['flights'] = [];
     w['lose'] = (() => (hit = true)) as never;
     for (let i = 0; i < n * 15; i++) w.step(DT, {}, 192);
     for (let i = 0; i < 60 * 12 && h.x < 1170 && !hit; i++) {
@@ -272,9 +276,11 @@ it('the same keys give the same zone', () => {
   };
   expect(go()).toBe(go());
 });
-it('on the road nobody is at the blood gap, the one claw comes when all is quiet, and there is air after it and between the two chases', () => {
+it('on the road the first bats leave him a moment after the look back, the one claw comes when all is quiet, and there is air after it and between the two chases', () => {
   const w = new Colossus('normal', {});
+  const known = new Set<number>();
   let slaps = 0,
+    bats = 0,
     chases = 0,
     was = [false, false];
   w.cheats = { ...w.cheats, immune: true };
@@ -282,7 +288,12 @@ it('on the road nobody is at the blood gap, the one claw comes when all is quiet
     w.step(DT, climber(w, i), 192);
     const c = w.climb,
       now = [!!c.slap, c.rake !== null];
-    if (w.hero.x > 640 && w.hero.x < 780) expect(w.foes.length).toBe(0);
+    /* After the look back he gets a moment to himself before the first bats. */ if (
+      c.part === 'swat' &&
+      c['back'] < FLIGHT.calm
+    )
+      expect(w.foes.length).toBe(0);
+    bats = Math.max(bats, w.foes.filter(f => isBat(f.kind)).length);
     if (now[0] && !was[0]) {
       slaps++;
       expect(w.foes.length).toBe(0);
@@ -293,10 +304,12 @@ it('on the road nobody is at the blood gap, the one claw comes when all is quiet
     /* Nobody appears in the picture. */
     if (c.part === 'scraping')
       for (const f of w.foes)
-        if (f.t < DT * 1.5 && f.mode === 'crawl') expect(Math.abs(f.x - w.hero.x)).toBeGreaterThan(200);
+        if (!known.has(f.id) && f.mode === 'crawl') expect(Math.abs(f.x - w.hero.x)).toBeGreaterThan(200);
+    for (const f of w.foes) known.add(f.id);
     was = now;
   }
   expect([slaps, chases]).toEqual([1, 2]);
+  expect(bats).toBeGreaterThan(3);
 });
 it('in store, layer upon layer: nobody at the blood gap, one blow in the open and only when all is quiet, the wipe alone, and time to shoot between the two chases', () => {
   const w = new Colossus('normal', { raised: true });

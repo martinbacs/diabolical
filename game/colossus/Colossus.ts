@@ -25,6 +25,8 @@ import { KEPT, MENDS, caught, mend } from '../life';
 import { heart, scorch, type Yard } from '../enemies/Brood';
 import { bleed, menace } from './vermin/draw';
 import { Keeper } from './vermin/bodies';
+import { Flock } from './vermin/wings';
+import { isBat } from './vermin/Flock';
 import { putter } from '../enemies/draw';
 import { ARM } from './ascent/carvings';
 import { drawRing } from '../player/claw';
@@ -200,6 +202,7 @@ export class Colossus implements World {
   private was = { ground: true, stride: 0, dash: false, winded: false };
   private keeper = new Keeper();
   private dead = new Dead();
+  private flock = new Flock();
   private straight = new Depths.Straight();
   private skip = new Skip();
   private thrown = 0;
@@ -470,6 +473,7 @@ export class Colossus implements World {
     h.hooks = scene === 'climb' && this.rings.length ? this.rings : null;
     h.carry = null;
     this.keeper.clear();
+    this.flock.clear();
     this.yard = {
       foes: [],
       bolts: [],
@@ -897,7 +901,10 @@ export class Colossus implements World {
     this.clear.step(dt);
     this.hush += (+(e === 'climb' && this.yard.foes.length > 0) * 0.5 - this.hush) * Math.min(1, dt * 1.5);
     this.jolt *= 1 - 6 * dt;
-    if (this.scene === 'climb') this.keeper.step(this.yard.foes, dt, this.hurt);
+    if (this.scene === 'climb') {
+      this.keeper.step(this.yard.foes, dt, this.hurt);
+      this.flock.step(this.yard.foes, dt);
+    }
     this.dark = Math.max(0, this.dark - dt * 1.4);
     if (e === 'climb') {
       this.rise(dt);
@@ -1546,7 +1553,7 @@ export class Colossus implements World {
           { at: [-210, 215, 85], range: 430, color: c(T.key), k: 1.1 * lit, air: 0.0001 },
           { at: [240, 40, -10], range: 360, color: c(T.fill), k: 1.9, air: 0.04 },
         );
-        if (this.scene === 'climb') this.arm(l, m, F, meshes, flick);
+        if (this.scene === 'climb') this.arm(l, m, F, meshes, flick, pieces);
         else if (this.scene === 'crown') this.crown(l, m, F, meshes, flick);
         else this.between(l, meshes, m, flick);
       }
@@ -1890,7 +1897,7 @@ export class Colossus implements World {
     if (Math.abs(x - this.camS) > reach) return;
     const w = Up.FIRES.find(f => f.a >= a && f.b <= b),
       n = Math.round((b - a) / 15),
-      over = w ? Up.blazeAt(w, this.climb.tide) : -1,
+      over = w ? this.climb.blaze(w) : -1,
       hot = ease((over + 1) / 0.6),
       top = (k: number) => (k > 0 ? Up.FIRE.high : 42) * k;
     for (let i = 0; i < n; i++) {
@@ -1907,7 +1914,7 @@ export class Colossus implements World {
       air: 0.15 + 0.25 * hot,
     });
   }
-  private arm(l: Light[], m: Marks, F: Limbs, meshes: Mesh[], flick: number) {
+  private arm(l: Light[], m: Marks, F: Limbs, meshes: Mesh[], flick: number, pieces: Piece[]) {
     const c = this.climb,
       h = this.hero,
       t = this.time,
@@ -1927,6 +1934,7 @@ export class Colossus implements World {
       meshes.push(...this.keeper.draw(x => this.at(x), [h.x, h.y], t, this.level));
       bleed(this.yard.foes, G, t, this.level);
       this.keeper.bleed(F);
+      this.flock.draw(pieces, G, t, this.level);
       // The rope's light runs over the ground before the rope is there.
       for (const f of this.yard.foes) {
         const m = f.kind === 'twin' && mate(f, this.yard.foes);
@@ -1949,7 +1957,11 @@ export class Colossus implements World {
             at: [q.x, q.y, 62],
             range: (big ? 58 : 105) * q.k,
             color: lin(menace(f) > 0.5 && !big ? '#ffb060' : '#fff2e0'),
-            k: big ? 1.6 : 2.9 + f.pain * 1.5 + 1.8 * menace(f) * flick,
+            k: big
+              ? 1.6
+              : /* a black rag, and only its throat burns */ isBat(f.kind)
+                ? 0.9 + f.pain * 1.5 + 2 * menace(f) * flick
+                : 2.9 + f.pain * 1.5 + 1.8 * menace(f) * flick,
             air: big ? 0.01 : 0.03 + 0.09 * menace(f),
           });
       }

@@ -200,7 +200,7 @@ export function climber(w: Colossus, i: number): Keys {
     // A fire that will stand up before he is over: he waits for it at the very edge, where the coals don't land.
     const fire = h.grounded && Up.FIRES.find(f => f.b > h.x && f.a - h.x < 24);
     if (fire) {
-      const free = (u: number) => Up.blazeAt(fire, c.tide + u) < -0.2,
+      const free = (u: number) => (fire.shy && chased) || Up.blazeAt(fire, c.tide + u) < -0.2,
         d = fire.a - h.x;
       if (![0.1, 0.3, 0.5, 0.7, 0.8].every(free)) {
         k.jump = false;

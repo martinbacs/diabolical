@@ -2,6 +2,7 @@
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../combat';
 import type { Kind, Spawn } from '../zone/level';
 import { FIRST, VERMIN_HP, isPest, stir, weakness } from '../colossus/vermin/Vermin';
+import { FLOCK_HP, body, flap, isBat } from '../colossus/vermin/Flock';
 export interface Foe {
   id: number;
   kind: Kind;
@@ -42,7 +43,16 @@ export interface Bolt {
   /** can be shot apart, and by how much */
   hp?: number;
 }
-const HP: Record<Kind, number> = { husk: 3, moth: 3, throat: 22, cocoon: 9, bearer: 5, matron: 64, ...VERMIN_HP };
+const HP: Record<Kind, number> = {
+  husk: 3,
+  moth: 3,
+  throat: 22,
+  cocoon: 9,
+  bearer: 5,
+  matron: 64,
+  ...VERMIN_HP,
+  ...FLOCK_HP,
+};
 /** How large they are, against how they were first carved. Two sizes of body: the starved ones are small and fall at once, the heavy ones look heavy and take it. */
 export const SMALL = 0.8,
   LEAN = 0.68;
@@ -108,19 +118,23 @@ const born = (id: number, s: Spawn, hero: number): Foe => ({
   hp: HP[s.kind],
   mode: isPest(s.kind)
     ? FIRST[s.kind]
-    : s.kind === 'bearer' || s.kind === 'matron'
-      ? 'walk'
-      : s.deep
-        ? 'far'
-        : s.kind === 'husk'
-          ? 'run'
-          : s.kind === 'moth'
-            ? s.hover
-              ? 'hover'
-              : 'drift'
-            : s.kind === 'throat'
-              ? 'shut'
-              : 'hang',
+    : isBat(s.kind)
+      ? s.kind === 'swift'
+        ? 'cross'
+        : 'hover'
+      : s.kind === 'bearer' || s.kind === 'matron'
+        ? 'walk'
+        : s.deep
+          ? 'far'
+          : s.kind === 'husk'
+            ? 'run'
+            : s.kind === 'moth'
+              ? s.hover
+                ? 'hover'
+                : 'drift'
+              : s.kind === 'throat'
+                ? 'shut'
+                : 'hang',
   t: 0,
   cool: 0,
   n: 0,
@@ -149,6 +163,7 @@ export const chaser = (id: number, x: number, low: number, climb: number, high: 
 /** Where a foe can be hurt, and whether it is open now. */
 export function heart(f: Foe): [number, number, number, boolean] | null {
   if (isPest(f.kind)) return weakness(f);
+  if (isBat(f.kind)) return body(f);
   if (f.depth > 0.12) return null;
   if (f.kind === 'husk') return [f.x, f.y + 13, 11, true];
   if (f.kind === 'bearer') return [f.x, f.y + 22, 11.5, true];
@@ -230,6 +245,7 @@ export function scorch(w: Pick<Yard, 'foes' | 'events'>, x: number, y: number, r
 }
 export function live(f: Foe, h: Target, w: Yard, dt: number) {
   if (isPest(f.kind)) return stir(f, h, w, dt);
+  if (isBat(f.kind)) return flap(f, h, w, dt);
   const L = LEVELS[w.level],
     say = (kind: string, x = f.x, y = f.y) => w.events.push({ kind, x, y }),
     go = (m: string) => {

@@ -15,7 +15,9 @@ export type Kind =
   | 'blister'
   | 'cantor'
   | 'twin'
-  | 'glutton';
+  | 'glutton'
+  | /* see game/colossus/vermin/Flock.ts */ 'lavabat'
+  | 'swift';
 export interface Spawn {
   kind: Kind;
   x: number;

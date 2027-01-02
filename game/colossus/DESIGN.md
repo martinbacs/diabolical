@@ -144,6 +144,10 @@ The user's note: the road threw everything at him at once. Now each thing is met
 
 1. Ticks, then a cantor, then the look back. 2. The four fires. 3. A stretch with creatures only. 4. When the last one is dead and it is quiet (`SWAT.quiet`), the claw, once. The camera steps back only when the hand is already on its way. 5. The raised arm: each wave adds a kind. Half way (`HALF`) the flat hand sweeps the road, alone; its ring hangs there from the start. In the last two waves the claw comes among the creatures. 6. The hand from behind comes in two turns (`RAKE.turns`), with few creatures ahead, and lets go between them so that he can stand and shoot.
 
+**The flock (since 2027-01-02, the user wanted far more in the air here).** The fires throw lava bats out (`FLIGHTS` in Climb.ts, rules in vermin/Flock.ts, drawn in vermin/wings.ts). `swift` sweeps across and lets a lump fall where he is about to be, never into a wound; `lavabat` hangs above and spits at him. Two never breathe in at once. They let go of him before the claw.
+
+**The hand that chases** is faster than he runs (`RAKE.speed` 120 against 105), so he has to sprint at the right moments. Two more wounds lie in its stretches, and ticks and swifts come at him from the front. tests/flock.test.ts proves that both can be played unhurt with a third of a second's reaction; tests/chased.ts is the tool for that.
+
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
 
 **The raised arm, after the user's play on 2027-01-01.** Nothing hard straight after a scene: nobody comes before the picture is back and he has stood still a moment (`ARENA.still`). The rope comes alone, the two cantors one after the other when he has its beat (`late`). Everyone who walks or flies comes in from outside the picture. Who dies after the arm has risen finds it risen (`Climb.again`), so no scene is seen twice; only the first try shows it.

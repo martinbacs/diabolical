@@ -9,6 +9,7 @@ const { sin, cos } = Math;
 export function menace(f: Foe): number {
   if (f.kind === 'tick')
     return f.mode === 'clench' ? ease(f.t / 0.3) : f.mode === 'burst' ? 1 : f.mode === 'dive' ? 0.6 : 0;
+  if (f.kind === 'lavabat' || f.kind === 'swift') return f.mode === 'swell' ? 0.9 : 0;
   if (f.kind === 'cantor') return f.mode === 'throw' ? 0.8 : 0;
   if (f.kind === 'glutton')
     return f.mode === 'gape' ? ease(f.t / 0.4) : f.mode === 'inhale' || f.mode === 'full' ? 1 : 0;

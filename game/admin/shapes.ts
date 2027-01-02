@@ -34,6 +34,7 @@ import * as Down from '../colossus/Fall';
 import { OVER } from '../colossus/throat';
 import * as Heart from '../colossus/Heart';
 import { isPest } from '../colossus/vermin/Vermin';
+import { isBat } from '../colossus/vermin/Flock';
 import { pests } from '../colossus/vermin/shapes';
 import { HANGS } from '../colossus/shape';
 export type Point = [number, number];
@@ -77,37 +78,39 @@ const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'nor
   ...foes.flatMap(f =>
     isPest(f.kind)
       ? pests(f, level, foes)
-      : f.kind === 'husk'
-        ? limbs(f, level).flatMap(b => bone('Husk', b))
-        : f.kind === 'bearer'
-          ? limbs(f, level).flatMap(b => bone('Bearer', b))
-          : f.kind === 'matron'
-            ? [
-                ...limbs(f, level).flatMap(b => bone('Matron', b)),
-                ...(f.mode === 'rear'
-                  ? [
-                      spot(
-                        "The matron's hands",
-                        f.x + f.dir * MATRON.reach,
-                        MATRON.half,
-                        -80,
-                        f.y + MATRON.high,
-                        f.t < MATRON.rear * LEVELS[level].warn - 0.05,
-                      ),
-                    ]
-                  : []),
-              ]
-            : f.kind === 'throat'
-              ? [ball('Throat', f.x, f.y + 11, 8)]
-              : f.kind === 'cocoon'
-                ? [ball('Cocoon', f.x, f.y - 21, 9.5)]
-                : f.mode === 'swoop'
-                  ? [ball('Flock', f.x, f.y, 5.5)]
-                  : f.mode !== 'far'
-                    ? [ball('Moth', f.x, f.y, 5.5)]
-                    : f.depth < 0.45
-                      ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)]
-                      : [],
+      : isBat(f.kind)
+        ? [ball('Lava bat', f.x, f.y, 7)]
+        : f.kind === 'husk'
+          ? limbs(f, level).flatMap(b => bone('Husk', b))
+          : f.kind === 'bearer'
+            ? limbs(f, level).flatMap(b => bone('Bearer', b))
+            : f.kind === 'matron'
+              ? [
+                  ...limbs(f, level).flatMap(b => bone('Matron', b)),
+                  ...(f.mode === 'rear'
+                    ? [
+                        spot(
+                          "The matron's hands",
+                          f.x + f.dir * MATRON.reach,
+                          MATRON.half,
+                          -80,
+                          f.y + MATRON.high,
+                          f.t < MATRON.rear * LEVELS[level].warn - 0.05,
+                        ),
+                      ]
+                    : []),
+                ]
+              : f.kind === 'throat'
+                ? [ball('Throat', f.x, f.y + 11, 8)]
+                : f.kind === 'cocoon'
+                  ? [ball('Cocoon', f.x, f.y - 21, 9.5)]
+                  : f.mode === 'swoop'
+                    ? [ball('Flock', f.x, f.y, 5.5)]
+                    : f.mode !== 'far'
+                      ? [ball('Moth', f.x, f.y, 5.5)]
+                      : f.depth < 0.45
+                        ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)]
+                        : [],
   ),
   ...bolts.map(b => ball(b.what ?? 'Throat spit', b.x, b.y, b.r)),
 ];
@@ -212,7 +215,7 @@ function climb(w: Colossus): Shape[] {
     s = c.slap;
   for (const f of Up.FIRES)
     if (Math.abs(f.a - w.hero.x) < 420) {
-      const k = Up.blazeAt(f, c.tide);
+      const k = c.blaze(f);
       if (k > -0.99)
         out.push({
           name: 'Fire from the wound',

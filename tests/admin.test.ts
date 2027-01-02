@@ -13,7 +13,7 @@ import { hatch, type Foe } from '../game/enemies/Brood';
 import { bot } from './bot';
 import type { Keys } from '../game/player/Hero';
 const DT = 1 / 60,
-  FALLS = ['Fell into a pit', 'Fell off', 'Fell where nobody looked'];
+  FALLS = ['Fell into a pit', 'Fell off', 'Fell where nobody looked', 'Lost his grip'];
 /** Plays badly on purpose, and checks that every hit came from a shape with its name. */
 function watch(w: Run | Colossus | Unseen | Swarm, seconds: number, keys: (i: number) => Keys, power = 1) {
   const seen = new Map<string, number>(),
