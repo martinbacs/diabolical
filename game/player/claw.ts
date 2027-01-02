@@ -26,15 +26,25 @@ export const CLAW = {
   speed: 1150,
   /** what it flies when there is nothing to bite */
   miss: 125,
+  /** One haul when it bites, until his feet clear the ground, or up to `short` while he keeps the key for up pressed. */
   reel: 460,
-  /** by hand: up, down */
-  wind: 290,
-  unwind: 150,
-  short: 34,
-  pump: 460,
-  top: 262,
+  haul: 0.35,
+  /** by hand, slowly: up, down, and how fast that gets going */
+  wind: 75,
+  unwind: 95,
+  heave: 300,
+  short: 40,
+  /** What his legs add when he swings the way he is already going, and what they take when he works against it. Gravity is 620: he can't hold himself off to one side. */
+  pump: 190,
+  brake: 90,
+  /** How high his own swinging gets him, as a share of the cable: about 70 degrees. */
+  high: 0.66,
+  /** what the swing loses per second: while he works at it, and while he just hangs */
+  drag: 0.22,
+  calm: 0.5,
+  top: 300,
   /** speed he must at least leave with, sideways and up */
-  leave: 170,
+  leave: 140,
   up: 135,
 };
 /** The hook he means: the one he points at, otherwise the best one ahead of him and above. from: his shoulder. way: where he wants to go. */

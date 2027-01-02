@@ -210,7 +210,7 @@ it('rolls tightly folded, about his own middle', () => {
     for (const [, , w, h, left, bottom] of HERO.frames.slice(at, at + n)) {
       const t = HERO.texel;
       // the middle he turns about is AXIS in tools/hero/clips.ts
-      expect(Math.max(-left, left + w * t, 21 - bottom, bottom + h * t - 21)).toBeLessThan(15);
+      expect(Math.max(-left, left + w * t, 21 - bottom, bottom + h * t - 21)).toBeLessThan(13);
     }
   }
 });
@@ -498,7 +498,7 @@ it('steers through a long fall inside its circle, and leaves the shots to the le
   expect(h.state).toBe('dash');
   expect(h.immune).toBe(true);
   play(9, () => ({ left: true, down: true }), h);
-  expect(h.x).toBeLessThan(15);
+  expect(h.x).toBeLessThan(13);
   expect(h.x).toBeCloseTo(h.y);
   play(10, () => ({}), h);
   expect(h.on).toBe('fall');
@@ -587,6 +587,47 @@ it('hangs still over the ground, shoots, winds himself up and down, and is hit o
   play(90, () => ({}), h);
   expect(h.claw).toBe(null);
   expect(h.grounded).toBe(true);
+});
+it('hangs like a weight on a cable: it takes him through the middle and back, and no key holds him off to one side', () => {
+  /* degrees from straight down, sixty times a second */
+  const swing = (keys: (h: Hero) => Keys, x = -60) => {
+      const h = new Hero(),
+        out: number[] = [];
+      h.x = x;
+      h.y = 20;
+      h.grounded = false;
+      h.floor = () => -Infinity;
+      h.bounds = [-600, 600];
+      h.hooks = [{ id: 1, x: 0, y: 150 }];
+      for (let i = 0; i < 600; i++) {
+        h.update(1 / 60, { claw: i === 0, ...keys(h) }, 400, i / 60);
+        if (i > 20) out.push((Math.atan2(h.x, 150 - h.y - 22) * 180) / Math.PI);
+      }
+      return out;
+    },
+    ups = (a: number[]) => a.filter((v, i) => i && v > 0 !== a[i - 1] > 0).length;
+  const free = swing(() => ({}));
+  expect(ups(free)).toBeGreaterThan(4);
+  expect(Math.abs(Math.max(...free.slice(-120)))).toBeLessThan(8);
+  const held = swing(() => ({ right: true }), 0);
+  expect(ups(held)).toBeGreaterThan(4);
+  expect(Math.max(...held)).toBeLessThan(75);
+  // Working in time with it takes him higher, a little each time, and never over the top.
+  const timed = swing(h => ({ right: h.vx >= 0, left: h.vx < 0 }), 0);
+  expect(Math.max(...timed.slice(0, 120))).toBeLessThan(Math.max(...timed) - 5);
+  expect(Math.max(...timed)).toBeGreaterThan(50);
+  expect(Math.max(...timed)).toBeLessThan(80);
+});
+it('winds slowly by hand once the first haul is over', () => {
+  const h = new Hero();
+  h.hooks = [{ id: 1, x: 0, y: 150 }];
+  h.x = 0;
+  play(1, () => ({ claw: true }), h);
+  play(120, () => ({}), h);
+  const y = h.y;
+  play(30, () => ({ up: true }), h);
+  expect(h.y - y).toBeGreaterThan(15);
+  expect(h.y - y).toBeLessThan(40);
 });
 it('holds on for as long as the key is kept down, and goes from hook to hook', () => {
   const h = wound(400, -20);

@@ -55,7 +55,9 @@ export const COST = 0.4;
 export const PUSH = 0.28;
 /** Where the far rifle lies when he holds two, seen from the near one: along the barrel, and above it. As TWIN in tools/hero/poses.ts. */
 const TWIN = [2.5, 6.4],
-  TWIN_AIR = [8, 3.6];
+  TWIN_AIR = [8, 3.6],
+  /** Turns a second in a somersault: one of his 16 pictures with every step of the game. */
+  TURNS = 3.75;
 /** Height of his gripping hand above his feet when he hangs. */
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
@@ -104,6 +106,11 @@ export class Hero {
   clawed: 'throw' | 'bite' | 'miss' | 'leave' | null = null;
   private rope = 0;
   private slack = 0;
+  /** how fast the cable gets longer by his hand, and whether the haul after the bite still goes on */
+  private paying = 0;
+  private hauling = false;
+  /** how long the cable is once he hangs clear of the ground */
+  private clear = 0;
   private tilt = 0;
   private wantClaw = 0;
   private kept = 0;
@@ -448,7 +455,7 @@ export class Hero {
     }
     this.loose = false;
   }
-  /** The hook claw. A press throws it. On the cable he swings; left and right give it more, up and down wind it. Space leaps off, another press goes on to the next hook, and if he kept the key down, letting go lets go. True while he hangs. */
+  /** The hook claw. A press throws it. On the cable he swings like a weight; left and right add a little each time, up and down wind it slowly. Space leaps off, another press goes on to the next hook, and if he kept the key down, letting go lets go. True while he hangs. */
   private reel(dt: number, k: Keys, w: number, v: number, was: Keys): boolean {
     this.yanked = null;
     this.clawed = null;
@@ -569,36 +576,41 @@ export class Hero {
       Y = this.y + MID - hy;
     const under = this.floor(hx, hy),
       low = under > -1e4 ? hy - under - MID - 10 : 1e9;
-    // At first the claw winds itself in until his feet clear the ground.
-    if (this.slack > 0 && !(v > 0 && this.slack < 30)) {
-      const s = min(this.slack, CLAW.reel * dt);
+    // When it bites, the claw hauls him in once: until his feet clear the ground, and on for as long as he holds up from the start. After that he winds by hand, and that is slow.
+    if (this.hauling) this.slack = max(0, this.rope - (v > 0 ? CLAW.short : this.clear));
+    if (v < 0 && this.slack < 30) this.slack = 0;
+    if (!this.slack && q.t > CLAW.haul) this.hauling = false;
+    if (this.slack > 0) {
+      const s = min(this.slack, min(CLAW.reel, 60 + this.slack * 14) * dt);
       this.rope -= s;
       this.slack -= s;
-    } else if (v && !k.hold)
-      ((this.slack = 0),
-        (this.rope = max(
-          CLAW.short,
-          min(
-            REACH,
-            max(this.rope, low) === this.rope ? this.rope : low,
-            this.rope - v * (v > 0 ? CLAW.wind : CLAW.unwind) * dt,
-          ),
-        )));
+      if (this.slack < 0.5) this.slack = 0;
+      this.paying = 0;
+    } else {
+      const goal = k.hold ? 0 : v > 0 ? -CLAW.wind : v < 0 ? CLAW.unwind : 0;
+      this.paying += max(-CLAW.heave * dt, min(CLAW.heave * dt, goal - this.paying));
+      const to = max(CLAW.short, min(REACH, max(this.rope, low), this.rope + this.paying * dt));
+      if (to === this.rope) this.paying = 0;
+      this.rope = to;
+    }
     const R0 = max(1, hypot(X, Y)),
       tx = -Y / R0,
       ty = X / R0;
-    let along = this.vx * tx + this.vy * ty,
-      push = 0;
+    let along = this.vx * tx + this.vy * ty;
+    // A pendulum. He can only swing his weight along with it, a little each time, or slow it down.
+    let push = 0;
     if (w && Y < 0) {
-      const goal = sign(tx) * w;
-      push = CLAW.pump * goal * max(0, -Y / R0) * (abs(along) > CLAW.top && sign(along) === goal ? 0 : 1);
+      const goal = sign(tx) * w,
+        same = max(0, min(1, (along * goal + 25) / 50)),
+        height = ((along * along) / (2 * max(1, G)) + R0 + Y) / R0;
+      push = goal * (CLAW.brake + (CLAW.pump - CLAW.brake) * same) * max(0, -Y / R0);
+      if (along * goal > 0) push *= max(0, min(1, (CLAW.high - height) / 0.15));
     }
     this.vx += push * tx * dt;
     this.vy += push * ty * dt - G * dt;
-    if (!w) {
-      const calm = abs(X) < R0 * 0.45 ? 2.6 : 0.5;
-      this.vx *= 1 - calm * dt;
-    }
+    const drag = w ? CLAW.drag : CLAW.calm;
+    this.vx *= 1 - drag * dt;
+    this.vy *= 1 - drag * dt;
     this.vx += this.gust * dt;
     X += this.vx * dt;
     Y += this.vy * dt;
@@ -642,13 +654,16 @@ export class Hero {
     this.wantClaw = 0;
     this.on = 'rope';
     this.rope = R;
-    this.slack = max(0, R - max(CLAW.short, min(low, 118, R * 0.86)));
+    this.clear = max(CLAW.short, min(low, 118, R * 0.86));
+    this.slack = max(0, R - this.clear);
+    this.paying = 0;
+    this.hauling = true;
     this.kept = 0;
     this.grounded = false;
     this.drift = 0;
     this.tilt = lean2(X, -Y);
-    // It jerks him off his feet: he keeps his speed, and gets some if he had none.
-    const w = (k.right ? 1 : 0) - (k.left ? 1 : 0) || -sign(X) * +(abs(X) > 20);
+    // It jerks him off his feet, the way he wants to go. Without that he just swings from where he stood.
+    const w = (k.right ? 1 : 0) - (k.left ? 1 : 0);
     if (w && this.vx * w < 150) this.vx = 150 * w;
     if (this.swift || abs(this.vx) > RUN) this.vx *= 1.12;
   }
@@ -1156,7 +1171,7 @@ export class Hero {
     if (this.state === 'dash') return [one(clip('dash', 0), 0, 0, this.roll)];
     // The somersault never stops for a shot: the body turns with his flight, the rifle stays on the target.
     if (this.split) {
-      const i = (this.on ? this.crept : this.air * 22) / 8,
+      const i = this.on ? this.crept / 8 : this.air * TURNS,
         flank = this.on === 'wall' && this.side !== 0,
         out = this.out,
         body = flank

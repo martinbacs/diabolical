@@ -10,7 +10,7 @@ A sculpture in GLSL (`engine/shaders/sculpt/hero.glsl`) is posed by a small skel
 
 Three pictures side by side: normal and depth, colour, then gloss, glow and hollows. Blue 0 in the first picture means empty. The first row is the lowest row of each frame. A frame is `[u, v, width, height, left, bottom, hipX, hipY, muzzleX, muzzleY]`: texels first, then sculpture units.
 
-Legs and torso are separate frames that sort by depth, so he can run, land or fall while aiming at any of nine angles. The torso follows the hip point of the current leg frame. Somersault, prone, slide, dash, hurt and death are whole-body frames. While he shoots in a somersault, `ball` (his body without the near arm) keeps turning and `arm` (that arm with the rifle) is laid over it at the angle he aims. He rolls folded like a machine and turns about his own middle (`pivot`), so no frame of the roll reaches further than 15 units from it.
+Legs and torso are separate frames that sort by depth, so he can run, land or fall while aiming at any of nine angles. The torso follows the hip point of the current leg frame. Somersault, prone, slide, dash, hurt and death are whole-body frames. While he shoots in a somersault, `ball` (his body without the near arm) keeps turning and `arm` (that arm with the rifle) is laid over it at the angle he aims. He rolls folded like a machine and turns about his own middle (`pivot`), so no frame of the roll reaches further than 13 units from it.
 
 ## In the game
 
@@ -47,4 +47,4 @@ All of these are off until a level sets them.
 | `yanked` | id of a `light` hook torn loose in this step |
 | `clawed` | `throw`, `bite`, `miss` or `leave` in this step, for sound |
 
-A ring 125 above the middle carries him over a gap of 200 from a run, landing at about 190 a second. With W held after the bite his feet are above 85 in under half a second when the ring hangs at 150. `drawRing` draws a ring.
+A ring 125 above the middle carries him over a gap of 200 from a run, landing at about 190 a second. With W held after the bite his feet are above 85 in under half a second when the ring hangs at 150. He hangs in it like a weight: left and right add a little each time he swings that way, and no key holds him off to one side. The claw hauls him in once when it bites, further while W is held from the start; after that he winds by hand, at about 75 a second. Numbers: `CLAW`. `drawRing` draws a ring.
