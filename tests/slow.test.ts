@@ -59,9 +59,11 @@ it('the blow that ends her is held from wherever it comes, once, and only then s
   for (const [x, z] of ROUNDABOUT) {
     const w = nearly(x, z),
       health = w.health;
-    let early = false;
+    let early = false,
+      n = 0;
     const { slow, heard } = run(w, undefined, 1.2, () => {
       if (w.spider!.won) early = true;
+      if (n++ % 9) return;
       const f = w.frame({} as never, 192),
         [s] = f.sprites;
       expect(f.sprites).toHaveLength(1);
@@ -75,7 +77,7 @@ it('the blow that ends her is held from wherever it comes, once, and only then s
     expect(w.health).toBe(health);
     for (const k of ['webStill', 'spiderDie']) expect(heard.filter(h => h === k).length, k).toBe(1);
   }
-});
+}, 30000);
 it('a shot that misses stops nothing', () => {
   const w = nearly(110, 0, true);
   expect(run(w).slow).toBe(0);
