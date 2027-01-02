@@ -3311,26 +3311,7 @@ export const SOUNDS: Record<string, Sound> = {
         4,
       ),
   },
-  tickBurst: {
-    takes: 2,
-    level: -14,
-    make: v =>
-      warm(
-        all(
-          0.55,
-          [crunch(0.05, 9, 1700, v + 712), 1.8],
-          [flesh(0.35, 640 + v * 50, 0.08, v + 714), 1.6, 0.01],
-          [thump(50, 0.08, 140), 1.5],
-          ...[0.03, 0.055, 0.085].map((d, i): [Mono, number, number] => [
-            bone(0.6 + i * 0.16, v * 3 + i + 716),
-            0.7,
-            d,
-          ]),
-          [crunch(0.4, 24, 1000, v + 722), 0.6, 0.06],
-        ),
-        5,
-      ),
-  },
+  tickBurst: { takes: 2, level: -14, make: RECORDED.tickBurst },
   /** Wet only, no bone in it: a lid unsticking, slowly. 0.8 s before the beam. */
   styOpen: {
     takes: 2,
@@ -3429,21 +3410,7 @@ export const SOUNDS: Record<string, Sound> = {
         1100,
       ),
   },
-  lashCrack: {
-    takes: 3,
-    level: -13,
-    make: v =>
-      warm(
-        all(
-          0.32,
-          [blast(0.1, 11000, 900, 0.008, 0.014, v + 764), 2.2],
-          [crunch(0.05, 7, 2000 + v * 150, v + 767), 1.4],
-          [thump(58, 0.05, 150), 1.2],
-          [flesh(0.2, 600, 0.04, v + 770), 0.8, 0.012],
-        ),
-        6,
-      ),
-  },
+  lashCrack: { takes: 3, level: -13, make: RECORDED.lashCrack },
   /** Enamel on enamel, clenching. 0.45 s before it leaps. */
   molarCrouch: {
     takes: 2,
@@ -3459,21 +3426,7 @@ export const SOUNDS: Record<string, Sound> = {
         5,
       ),
   },
-  molarLand: {
-    takes: 3,
-    level: -15,
-    make: v =>
-      warm(
-        all(
-          0.36,
-          [bone(0.36 + v * 0.03, v + 780), 1.2],
-          [bone(0.58, v + 783), 0.6, 0.012],
-          [thump(46 + v * 2, 0.1, 130), 1.7],
-          [crunch(0.25, 20, 900, v + 786), 0.9],
-        ),
-        4,
-      ),
-  },
+  molarLand: { takes: 3, level: -15, make: RECORDED.molarLand },
   /** One drop, as heavy as a head, letting go. */
   blisterDrip: {
     takes: 3,
@@ -3492,22 +3445,7 @@ export const SOUNDS: Record<string, Sound> = {
         2200,
       ),
   },
-  blisterPop: {
-    takes: 2,
-    level: -14,
-    make: v =>
-      warm(
-        all(
-          0.85,
-          [blast(0.12, 6000, 500, 0.012, 0.02, v + 796), 1.6],
-          [flesh(0.8, 460 + v * 50, 0.24, v + 798), 2.1, 0.01],
-          [thump(44, 0.12, 110), 1.6],
-          [lowpass(air(0.6, path([0, 1100], [0.6, 300]), 0.6, fall(0.16, 0.01), v + 800), 2400), 1.6, 0.02],
-          [flesh(0.3, 300, 0.1, v + 802), 1, 0.42],
-        ),
-        4,
-      ),
-  },
+  blisterPop: { takes: 2, level: -14, make: RECORDED.blisterPop },
   /** A drop of heavy blood pulled back out of its circle: something thick stretching. 0.4 s before it is thrown. */
   moonDraw: {
     takes: 1,
@@ -3525,36 +3463,9 @@ export const SOUNDS: Record<string, Sound> = {
         2200,
       ),
   },
-  moonThrow: {
-    takes: 2,
-    level: -18,
-    make: v =>
-      warm(
-        all(
-          0.34,
-          [flesh(0.16, 700 + v * 60, 0.04, v + 1305), 1.6],
-          [thump(66 - v * 3, 0.06, 90), 1.3],
-          [lowpass(air(0.3, path([0, 1300], [0.3, 380]), 0.7, fall(0.09, 0.01), v + 1308), 2000), 1.5],
-        ),
-        4,
-      ),
-  },
+  moonThrow: { takes: 2, level: -18, make: RECORDED.moonThrow },
   /** A drop shot to pieces: a slap and a few falling bits. */
-  moonPop: {
-    takes: 2,
-    level: -17,
-    make: v =>
-      warm(
-        all(
-          0.42,
-          [blast(0.1, 5200, 500, 0.01, 0.02, v + 1311), 1.4],
-          [flesh(0.3, 620 + v * 70, 0.08, v + 1314), 1.7],
-          [thump(58, 0.06, 100), 1.1],
-          [flesh(0.12, 360, 0.03, v + 1317), 0.8, 0.22],
-        ),
-        4,
-      ),
-  },
+  moonPop: { takes: 2, level: -17, make: RECORDED.moonPop },
   moonFill: {
     takes: 1,
     level: -23,
@@ -3634,44 +3545,9 @@ export const SOUNDS: Record<string, Sound> = {
         4,
       ),
   },
-  gluttonSpit: {
-    takes: 2,
-    level: -14,
-    make: v =>
-      warm(
-        all(
-          0.85,
-          [demon(0.6, 60 + v * 6, v + 1350, 0.16), 1.2],
-          [flesh(0.75, 420, 0.22, v + 1352), 2],
-          [blast(0.2, 2600, 260, 0.03, 0.05, v + 1354), 1.4],
-          [thump(44, 0.12, 120), 1.5],
-        ),
-        5,
-      ),
-  },
+  gluttonSpit: { takes: 2, level: -14, make: RECORDED.gluttonSpit },
   /** It dies with its mouth open: all of it goes in after it, and then nothing comes out but a knock. */
-  implode: {
-    takes: 1,
-    level: -12,
-    deep: true,
-    make: () =>
-      room(
-        warm(
-          all(
-            1,
-            [reverse(blast(0.6, 6000, 200, 0.1, 0.16, 1360)), 2.2],
-            [reverse(crunch(0.55, 60, 1100, 1361)), 1.4],
-            [thump(30, 0.3, 190), 2.8, 0.58],
-            [flesh(0.3, 300, 0.09, 1362), 1.4, 0.58],
-          ),
-          5,
-        ),
-        0.25,
-        1.4,
-        0.6,
-        1400,
-      ),
-  },
+  implode: { takes: 1, level: -12, make: RECORDED.implode },
   /** The surface of a wound swelling. 0.9 s before it throws. */
   wellSwell: {
     takes: 2,
@@ -7685,7 +7561,7 @@ const EDGE: [RegExp, number][] = [
   [/^(hit|bone|clotHit)$/, 1.15],
   [/^(rocketBoom|rocket|blocked)$/, 0.8],
   // Not the great ones: they are loud, long and alone, and would be sharp.
-  [/^(scatter|seekerHit|lungHurt|(clot|blister|moon)Pop|tickBurst|(young|stilt|ram)Die)$/, 1.3],
+  [/^(scatter|seekerHit|lungHurt|clotPop|(young|stilt|ram)Die)$/, 1.3],
 ];
 /** Lets the top of a sound through for a moment wherever it is struck: where it jumps up to near its loudest. */
 const struckAt = (b: Mono): Mono => {
