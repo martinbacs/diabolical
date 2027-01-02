@@ -1110,3 +1110,29 @@ it('a shot hits what it is over in the picture: the chest and the head of every 
       }
   }
 });
+
+it('a blade hits whoever stays in front of it or right at its feet, and nobody who steps aside', () => {
+  for (const kind of ['cow', 'reaper'] as const)
+    for (const d of [4, 14, 28, 44])
+      for (const aside of [0, 45]) {
+        if (kind === 'cow' && d > 30) continue;
+        const h = new Horde(),
+          f = Object.assign(h.add(kind, 0, 0), { state: 'up', act: 'strike', way: 'slash', dx: 1, dz: 0 });
+        f.at = kind === 'cow' ? CLEAVE.lasts : REAP.slash.lasts;
+        let n = 0;
+        for (let i = 0; i < 12 && f.act === 'strike'; i++)
+          h.step(
+            DT,
+            him({
+              x: d,
+              z: aside,
+              blow: () => {
+                n++;
+                return true;
+              },
+            }),
+            false,
+          );
+        expect(n > 0, `${kind} ${d} ${aside}`).toBe(!aside);
+      }
+});

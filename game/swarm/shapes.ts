@@ -77,7 +77,9 @@ export function dangers(w: Swarm): Shape[] {
   for (const f of H.foes)
     if ((f.kind === 'cow' || f.kind === 'king') && (f.act === 'coil' || f.act === 'strike')) {
       const c = cleaves(f);
-      ring(f.kind === 'king' ? 'The one that leads the herd' : 'A butcher', c.x, c.z, c.r, 22, f.act === 'coil');
+      const name = f.kind === 'king' ? 'The one that leads the herd' : 'A butcher';
+      ring(name, c.x, c.z, c.r, 22, f.act === 'coil');
+      if (f.act === 'strike') ring(name, (c.x + f.x) / 2, (c.z + f.z) / 2, c.r, 22);
     }
   for (const f of H.foes)
     if (f.kind === 'reaper' && f.way !== 'call' && (f.act === 'coil' || f.act === 'strike')) {
@@ -85,7 +87,10 @@ export function dangers(w: Swarm): Shape[] {
         name = 'What the crawlers grow into';
       if (f.way === 'pounce' && f.act === 'coil')
         lane(name, f.x, f.z, f.dx, f.dz, REAP.pounce.speed * REAP.pounce.lasts, c.r);
-      else ring(name, c.x, c.z, c.r, 22, f.act === 'coil');
+      else {
+        ring(name, c.x, c.z, c.r, 22, f.act === 'coil');
+        if (f.act === 'strike') ring(name, (c.x + f.x) / 2, (c.z + f.z) / 2, c.r, 22);
+      }
     }
   for (const f of H.foes)
     if (f.kind === 'hunter' && f.state === 'up') {
