@@ -122,6 +122,42 @@ export const RECORDED: Record<string, (v: number) => Mono> = {
   crawlLeap: v => snarl(v, 'zombie4', [1, 1.08, 0.92][v], 0.05, 0.26, 1),
   hunterDraw: v => snarl(v, 'zombie3', [0.62, 0.67, 0.58][v], 0, 0.44, 0.7, 0.7),
   hunterLeap: v => snarl(v, 'zombie4', [0.74, 0.8, 0.7][v], 0.06, 0.34, 0.8),
+  // Act 2: what tells him how to dodge (the lash's high and low, the crouch, the lids) keeps its own material. Only the blows and the deaths are these.
+  tickBurst: v => dies(v, 'zombie3', [1.1, 1.02][v], 0.26, 1.15, 0.4),
+  lashCrack: v =>
+    hp(
+      blow(
+        all(
+          0.22,
+          [cut(v, 0.95, 0.05), 0.6],
+          [knock(v, 0.9, 0.06), 0.7],
+          [fist(v, 1, 0.14), 0.9, 0.008],
+          [cut(v + 1, 0.6, 0.06), 0.25, 0.05],
+        ),
+      ),
+      70,
+    ),
+  molarLand: v => hp(all(0.34, [fall(v, 0.72), 1], [fist(v + 1, 0.5, 0.26), 0.6, 0.012]), 60),
+  moonThrow: v => snarl(v, 'zombie5', [0.72, 0.66][v], 0.05, 0.3, 0.8, 0.55),
+  moonPop: v => hp(all(0.26, [fall(v, 1.1), 1], [cut(v, 0.55, 0.06), 0.2, 0.02]), 65),
+  blisterPop: v => dies(v, 'zombie4', [0.52, 0.47][v], 0.7, 0.85, 0.5),
+  gluttonSpit: v => snarl(v, 'zombie3', [0.5, 0.46][v], 0, 0.6, 0.6, 0.8),
+  implode: v =>
+    room(
+      hp(
+        all(
+          1.1,
+          [dies(v, 'zombie4', 0.6, 0.46).reverse(), 0.8],
+          [fall(v, 0.6), 1.1, 0.58],
+          [fist(1, 0.42, 0.36), 0.8, 0.59],
+        ),
+        55,
+      ),
+      0.2,
+      1,
+      0.5,
+      900,
+    ),
 };
 /** A cow, slowed down. `rate` may change while it plays: what falls, dies. */
 const low = (sec: number, rate: (t: number) => number, from: number, up: number, down: number): Mono => {
