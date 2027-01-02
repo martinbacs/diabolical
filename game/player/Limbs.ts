@@ -1,6 +1,6 @@
 // Tapered shapes drawn on the sprite grid: cloth, shots and sparks.
 export type V = [number, number, number];
-export const MATS = ['#000000', '#15121c', '#6a5a4c', '#d8cdb0', '#4a0d14', '#17545c', '#5ff2ff', '#05040a'];
+export const MATS = ['#000000', '#15121c', '#6a5a4c', '#d8cdb0', '#4a0d14', '#17545c', '#5ff2ff', '#05040a', '#c4142a'];
 export class Limbs {
   data: Float32Array;
   n = 0;

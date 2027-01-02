@@ -2,7 +2,14 @@
 import { NUKE, WEAPONS, type Gun } from '../weapons';
 import type { Arsenal } from '../Arsenal';
 import type { Hero } from '../player/Hero';
-const INK: Record<string, string> = { '#': '#1d2530', '+': '#5a7482', o: '#d8cdb0', c: '#5ff2ff', w: '#e9fdff' };
+const INK: Record<string, string> = {
+  '#': '#1d2530',
+  '+': '#5a7482',
+  o: '#d8cdb0',
+  c: '#5ff2ff',
+  r: '#c41a2e',
+  w: '#e9fdff',
+};
 /** The weapons as small drawings, 24 by 10. */
 const ART: Record<Gun | 'nuke', string[]> = {
   rifle: [
@@ -56,14 +63,14 @@ const ART: Record<Gun | 'nuke', string[]> = {
   seeker: [
     '.................cccc...',
     '.++..............c....c.',
-    '++#+######oo...c...cc..c',
-    'cw####cc###ooo.c..cwwc.c',
-    '++#+######oo...c...cc..c',
+    '++r+rrrrrroo...c...cc..c',
+    'cwrrrrccrrrooo.c..cwwc.c',
+    '++r+rrrrrroo...c...cc..c',
     '.++..............c....c.',
     '.......++........cccc...',
-    '......+#+######oo.......',
-    '.....cw####cc###ooo.....',
-    '......+#+######oo.......',
+    '......+r+rrrrrroo.......',
+    '.....cwrrrrccrrrooo.....',
+    '......+r+rrrrrroo.......',
   ],
   nuke: [
     '....o....',
