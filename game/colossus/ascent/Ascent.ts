@@ -382,7 +382,8 @@ export class Ascent implements World {
     if (this.scene === 'tip') this.slide(dt, keys);
     else {
       /* Falling along the skin he catches hold by himself, unless he wants down. */
-      const falls = !this.leapt && !h.on && !h.grounded && h.vy < -60 && h.state === 'free' && !keys.down;
+      const falls =
+        !this.leapt && !h.on && !h.grounded && h.vy < -60 && h.state === 'free' && (!!this.flank || !keys.down);
       if (this.scene === 'climb') {
         h.update(
           dt,
@@ -485,7 +486,7 @@ export class Ascent implements World {
   /** What he can do on the side: he aims out into the air, or up and down along the arm, never into it, and a leap carries him away from it. */
   private outward(keys: Keys, falls: boolean): Keys {
     const h = this.hero,
-      k: Keys = falls ? { ...keys, up: true } : { ...keys },
+      k: Keys = falls ? { ...keys, up: true, down: false } : { ...keys },
       held = h.on === 'wall';
     if (k.aim) {
       const [x, y] = k.aim;
@@ -498,7 +499,10 @@ export class Ascent implements World {
         this.leapt = true;
         k.left = true;
       }
-    } else if (this.leapt && k.right && h.x > WALL - 38) k.up = true;
+    } else if (this.leapt) {
+      if (!k.right) k.left = true;
+      else if (h.x > WALL - 38) k.up = true;
+    }
     this.pressed = !!keys.jump;
     return k;
   }
@@ -792,7 +796,11 @@ export class Ascent implements World {
       this.cam[0] += (h.x * (0.45 + 0.55 * k) - this.cam[0]) * min(1, dt * 6);
       const y0 = this.cam[1];
       /* When he has jumped off, the picture stays where he was. */
-      if (!this.leapt) this.cam[1] += (h.y - this.cam[1]) * min(1, dt * (h.on ? 4 : 2.4));
+      const f = this.flank,
+        /* It turns a little towards the claw, so that both are always in it. */
+        both = f && !f.dead && f.mode !== 'come' ? clamp((f.y - h.y - 23) * 0.5, -62, 50) : 0;
+      this.beside += (both - this.beside) * min(1, dt * 2.5);
+      if (!this.leapt) this.cam[1] += (h.y + this.beside - this.cam[1]) * min(1, dt * (h.on ? 4 : 2.4));
       if (this.scene !== 'twist') this.climbs(this.cam[1] - y0);
       const to = mixShot(mixShot(NEAR, SIDE_SHOT, k), { half: 330, x: 0, y: 40, yaw: 0, pitch: -0.05, roll: 0 }, out);
       this.shot = mixShot(this.shot, to, min(1, dt * (this.scene === 'twist' ? 9 : 3)));
@@ -809,6 +817,7 @@ export class Ascent implements World {
     const g = this.flank?.goal ?? Infinity;
     return g < Infinity ? g : SUMMIT;
   }
+  private beside = 0;
   /** How high up on the giant he is, for what lies behind him. */
   private rise = 0;
   /** His height and that one, when the claw was broken. */

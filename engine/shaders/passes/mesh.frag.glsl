@@ -356,11 +356,11 @@ void surface() {
       vein = max(smoothstep(0.055, 0.015, a), 0.55 * smoothstep(0.045, 0.01, b)),
       face = max((n * uCamera).z, 0.0),
       deep = smoothstep(0.25, 1.0, face) * (0.6 + 0.4 * vn3(vO * 0.11 + vec3(0, 0, uT * 0.5)));
-    c = mix(vec3(0.17, 0.0, 0.03), vec3(0.95, 0.03, 0.055), deep);
+    c = mix(vec3(0.1, 0.0, 0.012), vec3(0.8, 0.022, 0.014), deep * deep);
     c = mix(c, vec3(0.07, 0.0, 0.03), 0.85 * vein);
     c = mix(vec3(0.05, 0.022, 0.022), c, min(full * 1.3, 1.0));
     c = mix(c, vec3(1.0, 0.7, 0.6), struck);
-    em = max(min(full, 1.0) * (0.12 + 0.5 * deep) * (1.0 - 0.8 * vein), 0.8 * struck);
+    em = max(min(full, 1.0) * (0.08 + 0.5 * deep * deep) * (1.0 - 0.85 * vein), 0.8 * struck);
     fl = 0.0;
     al = vec3(1);
     on = vec3(0);

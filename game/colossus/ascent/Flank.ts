@@ -31,8 +31,10 @@ export const STAB = {
 export const REAP = { far: 84, speed: 118, r: 13 };
 /** How long it hangs there, and comes out again. */
 export const SPENT = { lasts: 1.35, last: 1.7, free: 0.55 };
+/** Further than this it doesn't let him out of its reach: it wrenches itself loose. */
+const FAR = 135;
 /** What each temper stands: a second of rifle fire is 12. */
-export const LIFE = [105, 125, 140],
+export const LIFE = [150, 190, 215],
   FLESH = { r: 25, spent: 2 };
 /** What it does, temper by temper: how it plays, how often, how many blows follow, and whether they tear. */
 export interface Turn {
@@ -146,9 +148,11 @@ export class Flank {
     this.start = this.out;
   }
   /** It climbs after him. */
-  private follow(dt: number, to: number, quick = PROWL.follow) {
+  private follow(dt: number, to: number, quick = PROWL.follow, pull = 9) {
     const d = to - this.y;
-    this.y += clamp(d * Math.min(1, dt * 9), -quick * dt, quick * dt);
+    /* Whoever gets away from it has it after him all the faster: it never falls out of the picture. */
+    quick = Math.max(quick, Math.abs(d) * 2.6);
+    this.y += clamp(d * Math.min(1, dt * pull), -quick * dt, quick * dt);
   }
   /** How it holds itself. Its jaws never shut over the flesh, but for the moment before a blow. */
   private pose(dt: number, lean: number, open: number, k = 9) {
@@ -262,13 +266,14 @@ export class Flank {
       const pulls = Math.max(0, Math.sin(this.t * 9)) * ease(this.t / 0.4);
       this.out = 0;
       this.pose(dt, -0.14 - 0.06 * pulls, 0.95, 9);
-      if (this.t > (this.turn.blows > 1 ? SPENT.last : SPENT.lasts)) {
+      if (this.t > (this.turn.blows > 1 ? SPENT.last : SPENT.lasts) || (this.t > 0.5 && Math.abs(at - this.y) > FAR)) {
         say('handGone', -60, this.y);
         this.count++;
         this.go('free');
       }
     } else if (this.mode === 'free') {
       this.out = PROWL.wait * ease(this.t / SPENT.free) ** 1.3;
+      this.follow(dt, at);
       this.pose(dt, 0.1, 0.5, 8);
       if (this.t > SPENT.free) this.go('prowl');
     } else if (this.mode === 'writhe') {
@@ -291,7 +296,12 @@ export class Flank {
   ) {
     const [warn, lock] = this.sign,
       u = this.t - warn;
-    if (u < -lock) this.follow(dt, at + this.speed * (lock - 0.1), 165);
+    if (u < -lock)
+      /* Where he will be if he goes on as he does, and a little low: down is his quickest way out. */ this.follow(
+        dt,
+        at - 7 + this.speed * (lock + 0.1),
+        190,
+      );
     if (now(warn - lock)) say('nailDraw', -STAB.back, this.y);
     const back = this.start + (STAB.back - this.start) * ease(this.t / (warn - lock * 0.8));
     this.out = back * (1 - clamp((u + STAB.thrust) / STAB.thrust, 0, 1) ** 2);

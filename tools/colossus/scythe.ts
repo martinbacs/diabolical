@@ -199,7 +199,7 @@ export const SCYTHES: Record<string, Part> = {
   'scythe-heart': { shape: heart, lo: [-22, -24, -20], hi: [44, 24, 20], cell: 1.7 },
   'scythe-blade': { shape: blade, lo: [-122, -34, -36], hi: [124, 84, 36], cell: 2.3 },
   'scythe-jaw': { shape: jaw, lo: [-30, -44, -26], hi: [92, 10, 26], cell: 2 },
-  /** The whole hand, far away, when he has broken all four. */
-  palm: { shape: slapper(true), lo: [-560, -90, -1060], hi: [320, 460, 90], cell: 10 },
+  /** The whole hand, far away, without the finger that he has broken. */
+  palm: { shape: slapper(1), lo: [-560, -90, -1060], hi: [320, 460, 190], cell: 10 },
   'scythe-stump': { shape: stump, lo: [-232, 0, -60], hi: [-92, 372, 44], cell: 3.2 },
 };

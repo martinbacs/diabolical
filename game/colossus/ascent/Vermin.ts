@@ -151,8 +151,8 @@ export function crawl(f: Climber, all: Climber[], h: Target, level: Level, dt: n
 export const FLYER = {
   hp: 4.5,
   at: [
-    [-206, 104],
-    [-150, -62],
+    [-138, 112],
+    [-236, -64],
   ] as [number, number][],
   first: 1.3,
   every: 2.9,
