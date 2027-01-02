@@ -36,7 +36,12 @@ export function reach(f: Flank, t: number, on: (x: number, y: number, z?: number
       calm = u < -n.lock ? 1 : 0,
       /* In the flesh it stops a little inside the skin. */
       x = 5 - back - 300 * torn * torn,
-      y = n.y + (n.y0 - n.y) * (1 - ease(n.t / 0.28)) + 2.4 * sin(t * 2.6 + n.i) * calm + tense * 0.9 * sin(t * 70) - 260 * torn * torn,
+      y =
+        n.y +
+        (n.y0 - n.y) * (1 - ease(n.t / 0.28)) +
+        2.4 * sin(t * 2.6 + n.i) * calm +
+        tense * 0.9 * sin(t * 70) -
+        260 * torn * torn,
       j = f.joint(n);
     out.push({
       f: finger(
@@ -66,7 +71,10 @@ export function reach(f: Flank, t: number, on: (x: number, y: number, z?: number
       /* While it stabs its point is at his height. */
       go = u < 0 ? 0 : ease(u / FEINT.draw) * (1 - ease((u - FEINT.every + 0.12) / 0.12)),
       rest = slot(i, f.handY) + 22 * q * shut - 46 * shut + 3 * sin(t * 2.1 + i) * (1 - shut) * (f.waits ? 0.2 : 1),
-      x = u < 0 ? -TAUNT.out + 62 * (1 - draw) - 240 * (1 - come) - away - 10 * Math.abs(q) + 20 * beat : -feint(u) - 10 * Math.abs(q) * (1 - go);
+      x =
+        u < 0
+          ? -TAUNT.out + 62 * (1 - draw) - 240 * (1 - come) - away - 10 * Math.abs(q) + 20 * beat
+          : -feint(u) - 10 * Math.abs(q) * (1 - go);
     out.push({
       f: finger(
         on(x, rest + (f.handY - rest) * go - 26 * beat, -10 * (1 - go)),
