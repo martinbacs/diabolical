@@ -77,9 +77,17 @@ const ART: Record<Gun | 'nuke', string[]> = {
     '....o....',
   ],
 };
-const draw = (c: HTMLCanvasElement, what: Gun | 'nuke') => {
-  const a = ART[what],
-    p = c.getContext('2d')!;
+/** How many nukes he has, beside the one that is drawn: an x and a figure, 4 by 7. */
+const FIGURES: Record<number, string[]> = {
+    2: ['ooo.', '...o', '...o', '.oo.', 'o...', 'o...', 'oooo'],
+    3: ['ooo.', '...o', '...o', '.oo.', '...o', '...o', 'ooo.'],
+    4: ['o..o', 'o..o', 'o..o', 'oooo', '...o', '...o', '...o'],
+    5: ['oooo', 'o...', 'o...', 'ooo.', '...o', '...o', 'ooo.'],
+  },
+  TIMES = ['.....', '.....', 'o...o', '.o.o.', '..o..', '.o.o.', 'o...o'];
+const count = (n: number) => TIMES.map((row, y) => `${row}..${FIGURES[n][y]}`);
+const draw = (c: HTMLCanvasElement, a: string[]) => {
+  const p = c.getContext('2d')!;
   c.width = a[0].length + 2;
   c.height = a.length + 2;
   const on = (x: number, y: number) => (a[y]?.[x] ?? '.') !== '.';
@@ -122,16 +130,19 @@ export class Arms {
           s.replaceChildren();
           if (id) {
             const c = document.createElement('canvas');
-            draw(c, id);
+            draw(c, ART[id]);
             s.append(c);
             if (this.shown) c.className = 'new';
           }
         }
       });
+      const n = Math.min(k.nukes, NUKE.most);
       this.nukes.replaceChildren(
-        ...Array.from({ length: Math.min(k.nukes, NUKE.most) }, () => {
+        ...(n > 1 ? [ART.nuke, count(n)] : n ? [ART.nuke] : []).map(a => {
           const c = document.createElement('canvas');
-          draw(c, 'nuke');
+          draw(c, a);
+          // Both in pixels of the same size.
+          c.style.width = `${(2.5 / 11) * c.width}cqw`;
           return c;
         }),
       );
