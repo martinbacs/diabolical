@@ -177,7 +177,8 @@ export interface Frame {
   sprites: Sprite[];
   /** A sheet of his that will be needed soon. */
   soon?: Sheet;
-  marks: { data: Float32Array; n: number; cap: number };
+  /** face: see game/Marks.ts. */
+  marks: { data: Float32Array; n: number; cap: number; face: Float32Array };
   /** The giant's blood, see game/Blood.ts. */
   blood?: { data: Float32Array; n: number };
   lights: Light[];
@@ -1008,7 +1009,7 @@ export class Renderer {
           gl.bindVertexArray(this.markV);
           gl.bindBuffer(gl.ARRAY_BUFFER, this.markB);
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.marks.data, 0, Math.min(f.marks.n, 256) * 8);
-          p.mark.use({ uH0: null, uView: v, uRes: res, uFire: C.fire, uT: T, uGrid: res[1] });
+          p.mark.use({ uH0: null, uView: v, uRes: res, uFire: C.fire, uT: T, uGrid: res[1], uFace: f.marks.face });
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.marks.n, 256));
           gl.disable(gl.BLEND);
           gl.bindVertexArray(this.quad);
@@ -1245,7 +1246,15 @@ export class Renderer {
       gl.bindVertexArray(this.markV);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.markB);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.marks.data, 0, Math.min(f.marks.n, 256) * 8);
-      p.mark.use({ uH0: H.tex[0], uView: view, uRes: t.comp.res, uFire: C.fire, uT: T, uGrid: s.playerRes });
+      p.mark.use({
+        uH0: H.tex[0],
+        uView: view,
+        uRes: t.comp.res,
+        uFire: C.fire,
+        uT: T,
+        uGrid: s.playerRes,
+        uFace: f.marks.face,
+      });
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.marks.n, 256));
       gl.disable(gl.BLEND);
       gl.bindVertexArray(this.quad);

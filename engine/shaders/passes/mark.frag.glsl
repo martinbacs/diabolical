@@ -8,6 +8,7 @@ uniform vec4 uView;
 uniform vec2 uRes;
 uniform vec3 uFire;
 uniform float uT, uGrid;
+uniform vec4 uFace[2];
 uniform sampler2D uH0;
 float dz;
 vec3 warm, fire, core;
@@ -47,6 +48,45 @@ float holes(vec2 v, float scream) {
     edge = abs(v.y + 0.56 + scream * 0.16) / h;
   if (edge > 0.52 && tooth < 0.62) m = max(m, 1.1);
   return min(min(e, n), m);
+}
+// A face as wide as several flames. All of them know it, so together they make one. x: how hollow it is here, y: how hot its bones are, z: how much this belongs to it.
+// It is a gaunt head seen through fire, not a mask: no outline, nothing even, and its edges are the flames' own.
+vec3 visage(vec2 p, float T) {
+  vec2 v = rot(uFace[1].x) * (p - uFace[0].xy) / uFace[0].z;
+  // it is fire: it is pulled upwards in strands and never holds still
+  float strand = vn(vec2(p.x * 0.3, p.y * 0.035 - T * 2.6)) - 0.5,
+    lick = vn(vec2(p.x * 0.75 + 9.0, p.y * 0.07 - T * 4.0)) - 0.5;
+  v.x += (vn(vec2(v.y * 1.5 - T * 2.6, 3.7)) - 0.5) * 0.2;
+  v.y += strand * 0.15 + lick * 0.1;
+  float jaw = uFace[1].y,
+    side = v.x < 0.0 ? 1.0 : 0.86,
+    x = abs(v.x),
+    chin = -0.8 - 0.25 * jaw,
+    wide = v.y > 0.15 ? 0.6 : mix(0.6, 0.26, clamp((0.15 - v.y) / (0.15 - chin), 0.0, 1.0)),
+    skin = smoothstep(1.25, 0.6, x / wide) * smoothstep(chin - 0.2, chin + 0.15, v.y) * smoothstep(1.0, 0.45, v.y);
+  // deep sockets that sag outwards, one a little smaller
+  vec2 e = vec2(x - 0.27, v.y - 0.2) / side;
+  e.y -= 0.3 * e.x;
+  float eye = blob(e, vec2(0.17, 0.14 + 0.04 * jaw)),
+    nose = blob(vec2(x - 0.05, v.y + 0.15 - 0.5 * x), vec2(0.06, 0.12)),
+    // a long mouth that is torn open; what hangs in it are strands of the same fire
+    mouth = blob(vec2(v.x * (1.0 + 0.5 * max(0.0, v.y + 0.5)), v.y + 0.52 + 0.1 * jaw), vec2(0.2, 0.07 + 0.24 * jaw)),
+    cheek = blob(vec2(x - 0.42 + 0.25 * (v.y + 0.3), v.y + 0.3), vec2(0.1, 0.26));
+  float hollow = max(
+    smoothstep(1.15, 0.8, min(eye, nose)),
+    max(smoothstep(1.2, 0.7, mouth) * (1.0 - 0.7 * smoothstep(0.1, 0.3, lick)), 0.34 * smoothstep(1.2, 0.4, cheek))
+  );
+  float bone =
+    smoothstep(0.13, 0.0, abs(e.y - 0.23)) * smoothstep(0.34, 0.1, abs(e.x)) +
+    smoothstep(0.12, 0.0, abs(x - 0.38 + 0.5 * (v.y + 0.02))) * smoothstep(0.2, 0.04, abs(v.y + 0.06)) +
+    0.7 * smoothstep(0.07, 0.0, x) * smoothstep(0.22, 0.05, abs(v.y - 0.12));
+  // two flames over its brow lean outwards and curl back in: horns, for whoever looks
+  float up = clamp((v.y - 0.45) / 0.85, 0.0, 1.0),
+    horn =
+      smoothstep(1.0, 0.3, abs(x - 0.36 - 0.34 * sin(up * 2.5)) / (0.16 * (1.0 - up) + 0.02)) *
+      smoothstep(0.4, 0.55, v.y) *
+      smoothstep(1.3, 1.15, v.y);
+  return vec3(hollow * skin, max(bone * skin, 0.8 * horn), max(skin, 0.8 * horn)) * uFace[0].w;
 }
 // A hole burst through the stone: how deep it goes at x, in jagged steps, and how far the broken lip stands up.
 float burst(float x, float R, float s) {
@@ -270,6 +310,16 @@ void paint() {
     float hole = holes(v, 0.9);
     h += show * 0.3 * smoothstep(1.25, 0.5, blob(v - vec2(0.0, -0.1), vec2(0.75, 1.05)));
     h -= show * 1.0 * smoothstep(1.35, 0.75, hole);
+    if (uFace[0].w > 0.0) {
+      vec3 w = visage(p, T);
+      if (w.z > 0.0) {
+        // its skin is the same fire, held together a little
+        h =
+          max(h, mix(h, 0.42 + 1.0 * fbm(vec2(p.x * 0.2, p.y * 0.05 - T * 3.0)) - 0.12 * w.z, 0.85 * w.z)) + 0.34 * w.y;
+        // and what is hollow is soot: dark, but never a hole one could stand in
+        h = mix(h, 0.1, min(1.0, w.x));
+      }
+    }
     vec4 f = ramp(h);
     float sm = fbm(vec2(q.x * 0.09 + s * 19.0, q.y * 0.045 - T * 1.7)),
       sk = (sm - 0.45) * 2.2 - abs(q.x) / (r * 1.7) - pow(max(0.0, y - 0.95) * 1.9, 2.0) + 0.12;

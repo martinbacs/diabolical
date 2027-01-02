@@ -3,11 +3,14 @@
 export class Marks {
   data: Float32Array;
   n = 0;
+  /** A face in the fire: x, y, half its height, how much of it is there, tilt, jaw, -, -. It only shapes flames that burn there anyway. */
+  readonly face = new Float32Array(8);
   constructor(readonly cap = 256) {
     this.data = new Float32Array(cap * 8);
   }
   clear() {
     this.n = 0;
+    this.face.fill(0);
   }
   private add(kind: number, x: number, y: number, r: number, a = 0, b = 0, c = 0, seed = this.n * 0.618) {
     if (this.n < this.cap) {
