@@ -1,4 +1,4 @@
-// The game's own page: choose where to begin, press Start, play. The rules are in game/Run.ts; this only shows and hears them.
+// The game's own page: the start screen, then play. The rules are in game/Run.ts; this only shows and hears them.
 import { DEFAULTS, type Look } from './engine/renderer/settings';
 import type { Stage } from './engine/core/Stage';
 import { Looks } from './game/ui/looks';
@@ -22,8 +22,8 @@ import { Admin } from './game/admin/Admin';
 import { Arms } from './game/ui/arms';
 import { fullscreen } from './game/ui/fullscreen';
 import { gate } from './game/ui/gate';
+import { Front } from './game/ui/front';
 import { Controls } from './game/ui/controls';
-import { playIdent } from './branding/marbac-games/ident';
 import { bass } from './game/audio/bass';
 import { GameAudio, TRACKS, type TrackName } from './game/audio/GameAudio';
 /** What the third zone's events sound like where they share a sound with something else. */
@@ -67,7 +67,7 @@ const CLOTH_SOUND: Record<string, string> = {
   heave: 'knotWake',
 };
 type Zone = Run | Colossus | Unseen | Swarm | Ride | Chosen | Hold;
-/** Files each zone needs besides its own place's, so that they can load while the intro plays. */
+/** Files each zone needs besides its own place's, so that they can load early. */
 const SHAPES: Record<string, string>[] = [{}, CLIMB, UNSEEN, SPIDER, SHAFT, {}, HAND];
 const NEXT = { places: ARM, meshes: CLIMB };
 /** The sculptures each zone shows, and no others: act 1's alone are 15 MB. */
@@ -89,6 +89,8 @@ if (calm)
     distort: 0,
   });
 const audio = new GameAudio();
+/** What the start screen plays: the whole song, with its drums. */
+const FRONT_SONG: TrackName = 'boss';
 let song: TrackName | null = null;
 // The road has its track, the gate a breath of silence, the Saint its own. The unseen has one with a blurred and a sharp side, silent in the white. Under the cloth it is blurred until the first pack comes.
 const arms = new Arms(hud);
@@ -137,8 +139,7 @@ let stage: Stage | null = null,
   leaving = false,
   shown = '',
   said = 0,
-  ended = false,
-  introduced = false;
+  ended = false;
 const fresh = (from?: Zone) => {
   run =
     from ??
@@ -218,13 +219,6 @@ const PLACES: {
     wip: true,
   },
 ];
-const group = (name: string) => {
-  const d = document.createElement('div');
-  d.className = 'levels';
-  d.setAttribute('role', 'group');
-  d.setAttribute('aria-label', name);
-  return d;
-};
 const button = (name: string, act: () => void) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -232,41 +226,6 @@ const button = (name: string, act: () => void) => {
   b.onclick = act;
   return b;
 };
-const where = group('Zone'),
-  tabs = group('Show'),
-  marks: (() => void)[] = [];
-let place = PLACES[0];
-tabs.classList.add('tabs');
-const choose = (p: typeof place) => {
-  place = p;
-  zone = p.zone;
-  lair = !!p.lair;
-  raised = !!p.raised;
-  for (const mark of marks) mark();
-};
-for (const p of PLACES) {
-  const b = button(p.name, () => choose(p));
-  b.title = p.says;
-  marks.push(() => {
-    b.hidden = !p.wip !== !place.wip;
-    b.setAttribute('aria-pressed', String(p === place));
-  });
-  where.append(b);
-}
-for (const [name, wip] of [
-  ['Play', false],
-  ['WIP', true],
-] as const) {
-  const b = button(name, () => {
-    if (!!place.wip !== wip) choose(PLACES.find(p => !!p.wip === wip)!);
-  });
-  b.title = wip ? 'Unfinished places, to try out' : 'The game';
-  marks.push(() => b.setAttribute('aria-pressed', String(!!place.wip === wip)));
-  tabs.append(b);
-}
-choose(place);
-const choices = document.createElement('div');
-choices.append(tabs, where);
 /** Straight on to what comes next. */
 const onward = () => {
   const keep = run.kit.save();
@@ -614,7 +573,6 @@ addEventListener('keydown', e => {
 });
 /** What the keys do, in the place he is in or has chosen. Opened in the middle of a fight it pauses, and closing it plays on. */
 const controls = new Controls(view, () => (zone === 4 ? 'shaft' : zone === 3 ? 'above' : 'road'));
-const also = button('Controls', () => controls.show());
 $('controls-open').onclick = $('cover-controls').onclick = () => controls.show();
 fullscreen(view, $('fullscreen'));
 const hush = () => {
@@ -629,12 +587,73 @@ hush();
 addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) $('sound').click();
 });
-for (const k of ['music', 'effects'] as const) {
-  const i = $<HTMLInputElement>(`vol-${k}`);
-  i.value = String(audio.volumes[k]);
-  i.oninput = () => audio.set({ [k]: +i.value });
+/** The same two sliders stand in the pause screen and on the start screen, and always agree. */
+const sliders: (() => void)[] = [];
+const slide = (i: HTMLInputElement, k: 'music' | 'effects') => {
+  const show = () => {
+    i.value = String(audio.volumes[k]);
+    i.style.setProperty('--at', `${audio.volumes[k] * 100}%`);
+  };
+  show();
+  i.oninput = () => {
+    audio.set({ [k]: +i.value });
+    for (const f of sliders) f();
+  };
   if (k === 'effects') i.onchange = () => audio.play('hit');
-}
+  return show;
+};
+for (const k of ['music', 'effects'] as const) sliders.push(slide($<HTMLInputElement>(`vol-${k}`), k));
+const volume = (name: string, k: 'music' | 'effects') => {
+  const l = document.createElement('label'),
+    i = document.createElement('input');
+  i.type = 'range';
+  i.min = '0';
+  i.max = '1';
+  i.step = '.05';
+  i.setAttribute('aria-label', name);
+  l.append(name, i);
+  sliders.push(slide(i, k));
+  return l;
+};
+/** The buttons under the picture, as rows under Options. They say what the real ones say. */
+const twin = (id: string) => {
+  const real = $<HTMLButtonElement>(id),
+    b = button('', () => real.click()),
+    copy = () => {
+      b.textContent = real.textContent;
+      b.hidden = real.hidden;
+    };
+  copy();
+  new MutationObserver(copy).observe(real, { childList: true, characterData: true, subtree: true, attributes: true });
+  return b;
+};
+const lab = document.createElement('a');
+lab.href = './lab.html';
+lab.textContent = 'Visual Laboratory';
+const front = new Front({
+  places: PLACES,
+  still: calm,
+  choose: p => {
+    zone = p.zone;
+    lair = !!p.lair;
+    raised = !!p.raised;
+  },
+  // From here on sound is allowed. The song plays as it does in a pause: faint, as if through a wall, until the game begins.
+  wake: () => {
+    void audio.unlock();
+    audio.pause(true);
+    audio.music(FRONT_SONG, 2);
+    for (const n of ['ledge', 'frame', ...CARVED[0]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
+  },
+  kick: () => {
+    const bar = audio.engine?.ctx.state === 'running' && !audio.volumes.mute ? audio.engine.where()?.bar : undefined;
+    return bar === undefined ? 0 : kick(bar);
+  },
+  play: kind => audio.play(kind),
+  controls: () => controls.show(),
+  covered: () => controls.open,
+  options: [volume('Music', 'music'), volume('Effects', 'effects'), twin('sound'), twin('fullscreen'), lab],
+});
 gate(
   view,
   look,
@@ -652,6 +671,7 @@ gate(
     looks.recall();
     s.beforeDraw = () => {
       if (hud.hidden) {
+        audio.pause(false);
         hud.hidden = false;
         $('pause').hidden = false;
       }
@@ -665,25 +685,16 @@ gate(
   },
   {
     world: () => fresh(),
-    extra: choices,
-    also,
-    intro: 'A road of bone, and what waits at the end of it.',
-    // While the studio intro plays, files download. The graphics card gets the game afterwards.
+    front,
     before: async () => {
       void audio.unlock();
       for (const n of ['ledge', 'frame', ...CARVED[zone]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
-      if (introduced) return;
-      introduced = true;
       for (const u of Object.values(SHAPES[zone])) fetch(u, { priority: 'low' }).catch(() => {});
-      const ctx = audio.engine?.ctx;
-      if (ctx && ctx.state !== 'running')
-        await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]);
-      await playIdent(view, audio.volumes.mute ? {} : { audio: ctx }).done;
     },
   },
 );
 // Which version this is, on the start screen and while paused. Word and number come from tools/publish/site.sh.
-for (const at of [view.querySelector('.gate')!, cover]) {
+for (const at of [view.querySelector('.front-frame')!, cover]) {
   const v = document.createElement('div');
   v.className = 'version';
   v.textContent = import.meta.env.VITE_VERSION
