@@ -20,6 +20,7 @@ import { bombLook, drawKit, kitLights } from '../../player/shots';
 import * as Giant from '../giant';
 import { GAPS } from '../CrownFight';
 import { Camera, add, between, mixShot, onArm, type Pose, type Shot, type Spot, type V3 } from '../space';
+import { MENDS, mend } from '../../life';
 import { BATS, Flank, OFF } from './Flank';
 import { drawBat } from './beasts';
 import * as Grasp from './Grasp';
@@ -671,6 +672,7 @@ export class Ascent implements World {
       const shot = this.shot,
         cam = this.cam;
       this.hang(RESTS.length);
+      this.health = mend(this, MENDS.side);
       this.shot = shot;
       this.cam = cam;
       h.safe = 0;

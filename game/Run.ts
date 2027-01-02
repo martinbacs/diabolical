@@ -21,6 +21,7 @@ import { Clear, missed } from './clear';
 import { BLOW as BUILT, DARK, LASTS as TAKES, TEARS, Tearing } from './bosses/Tearing';
 import { FAIR, type Cheats } from './admin/cheats';
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
+import { KEPT, MENDS, mend } from './life';
 import * as Zone from './zone/level';
 import {
   BEARER,
@@ -647,14 +648,14 @@ export class Run implements World {
         else {
           this.ambush = null;
           this.fought++;
+          this.health = mend(this, MENDS.ambush);
           this.say('clear', h.x);
         }
       }
     }
     Zone.CHECKPOINTS.forEach((x, i) => {
-      if (i > this.checkpoint && h.x > x && h.grounded && !this.dying) {
+      if (i > this.checkpoint && KEPT.procession.includes(i) && h.x > x && h.y > -20 && !this.dying) {
         this.checkpoint = i;
-        this.health = this.max;
         this.say('checkpoint', x);
       }
     });
@@ -852,7 +853,7 @@ export class Run implements World {
     if (h.grounded && Zone.floorAt(h.x, 0, this.time) === 0 && !(h.x > row && h.x < C.at.at(-1)!)) this.safe = h.x;
     if (h.y < -75 && !this.dying) {
       h.safe = 0;
-      if (this.checkpoint) {
+      if (this.checkpoint || this.safe > Zone.CHECKPOINTS[1]) {
         /* knocked into it: that has cost enough */ if (this.knocked > 1.8) this.lose('Fell into a pit');
         else this.jolt = 3;
       } else {
@@ -1278,7 +1279,7 @@ export class Run implements World {
       });
       // Checkpoints: a candle grown from a finger. Unlit until he passes.
       Zone.CHECKPOINTS.forEach((x, i) => {
-        if (!i || Math.abs(x + ox) > 230) return;
+        if (!KEPT.procession.includes(i) || Math.abs(x + ox) > 230) return;
         const X = x + ox,
           lit = i <= this.checkpoint;
         F.part([X, G - 1, 20], 3.4, [X + 1, G + 9, 20], 2.1, 3, 3);
@@ -1356,7 +1357,7 @@ export class Run implements World {
           burn(q.x + ox, G + Lungs.top(q, t, s) + 12, 0.95 * a * flick, 230, 14);
         });
         Zone.CHECKPOINTS.forEach((x, i) => {
-          if (i && i <= this.checkpoint) burn(x + ox, G + 27, 0.3 * flick, 120, 6, c(cy));
+          if (KEPT.procession.includes(i) && i <= this.checkpoint) burn(x + ox, G + 27, 0.3 * flick, 120, 6, c(cy));
         });
       }
     } else {

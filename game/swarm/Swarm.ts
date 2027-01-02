@@ -12,6 +12,7 @@ import { ROUNDS } from '../player/sheet';
 import { DAWN, END, Gaze, SHOW, SLOWLY, lasts } from './Gaze';
 import { Camera, T as TAN, type V3 } from '../colossus/space';
 import { LEVELS, clamp, ease, type Event, type Level } from '../combat';
+import { MENDS, mend } from '../life';
 import { Halt } from '../halt';
 import { FAIR, type Cheats } from '../admin/cheats';
 import { colours } from '../Encounter';
@@ -823,7 +824,7 @@ export class Swarm implements World {
     H.step(dt, this.prey, !this.dying && !arriving && !this.ending && !this.spider);
     if (H.part > this.checkpoint && !this.spider) {
       this.checkpoint = H.part;
-      this.health = this.max;
+      this.health = mend(this, MENDS.parts[H.part]);
       this.supply();
       this.ring = [this.x, this.z, 0, 1];
       this.wake(H.now.shows, H.part / H.parts.length);

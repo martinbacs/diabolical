@@ -450,7 +450,10 @@ function each() {
     const life = $('life');
     while (life.children.length < run.max) life.append(document.createElement('i'));
     while (life.children.length > run.max) life.lastChild!.remove();
-    [...life.children].forEach((c, i) => c.classList.toggle('gone', i >= run.health));
+    [...life.children].forEach((c, i) => {
+      c.classList.toggle('back', i < run.health && (c.classList.contains('gone') || c.classList.contains('back')));
+      c.classList.toggle('gone', i >= run.health);
+    });
     life.classList.toggle('last', run.health === 1 && run.max > 1);
     life.setAttribute('aria-label', `${Math.max(0, run.health)} of ${run.max} hits left`);
     $('boss').hidden = !b;

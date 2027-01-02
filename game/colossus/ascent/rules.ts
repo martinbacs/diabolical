@@ -6,6 +6,7 @@
 // At the end it loses its temper, because it cannot get him: it stabs everywhere, faster and faster, goes quite still, and drives its claw so deep into its own arm that the arm throws itself round (Ascent.ts). There the arm goes on for as long as the rage lasts.
 import { missed } from '../../clear';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../../combat';
+import { KEPT } from '../../life';
 import { HALF, LEDGE, PIECE, RESTS, ROWS, TALL } from './shape';
 /** How high above his feet his claws hold on (Hero.cling). */
 export const GRIP = 26;
@@ -291,7 +292,7 @@ export class Ascent {
   wounds: Wound[] = [];
   waves: Wave[] = [];
   kind: Kind | null = null;
-  /** The highest rest he has reached. */
+  /** The highest rest he has reached of those that are kept. */
   rest = 0;
   done = false;
   /** Seconds into its rage, or -1. */
@@ -542,7 +543,7 @@ export class Ascent {
       this.skid = 0.24;
       say('skid', h.x, h.y + 38);
     }
-    while (this.rest < RESTS.length - 1 && h.y > RESTS[this.rest + 1] && alive) this.rest++;
+    if (alive) for (const i of KEPT.climb) if (i > this.rest && h.y > RESTS[i]) this.rest = i;
     // The muscles of the arm.
     for (const v of this.waves) {
       const was = v.y;

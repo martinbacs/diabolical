@@ -20,6 +20,7 @@ import { Halt } from '../halt';
 import { Omen } from '../omens';
 import { FAIR, type Cheats } from '../admin/cheats';
 import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat';
+import { KEPT, MENDS, caught, mend } from '../life';
 import { heart, scorch, type Yard } from '../enemies/Brood';
 import { bleed, menace } from './vermin/draw';
 import { Keeper } from './vermin/bodies';
@@ -497,6 +498,7 @@ export class Colossus implements World {
     a.time = this.time;
     a.kit.load(this.kit.save());
     a.hero.stamina = h.stamina;
+    if (!at) a.health = mend(this, MENDS.climb);
     this.fresh('ascent');
     this.ascent = a;
     this.before = { seconds: this.seconds, deaths: this.deaths };
@@ -940,7 +942,7 @@ export class Colossus implements World {
       this.heard.push({ kind: 'respawn', x: h.x, y: 0 });
       this.kit.lose();
       if (this.scene === 'chest') this.open(this.heart!.phase);
-      else if (this.fall && this.scene === 'fall') this.plunge(this.fall.t > 33 ? 32.2 : this.fall.t > 18.4 ? 17.9 : 0);
+      else if (this.fall && this.scene === 'fall') this.plunge(caught(this.fall.t));
       else if (this.fight) this.enter(this.fight.phase);
       else this.restart(this.checkpoint);
     }
@@ -1012,9 +1014,8 @@ export class Colossus implements World {
                 ? 3
                 : 2
               : 0;
-      if (i > this.checkpoint) {
+      if (i > this.checkpoint && (this.raised || KEPT.arm.includes(i))) {
         this.checkpoint = i;
-        this.health = this.max;
         if (i > 1) this.say('checkpoint', h.x);
       }
     }
