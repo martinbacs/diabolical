@@ -10,6 +10,7 @@ import { CHECKPOINTS, WATCH } from '../gaze/shape';
 import { PHASES as SAINT } from '../bosses/SaintFight';
 import { PHASES as GIANT } from '../colossus/CrownFight';
 import { PHASES as HEART } from '../colossus/Heart';
+import { CHECKPOINTS as ROAD } from '../colossus/Climb';
 /** The zones by number. The start screen has its own order: see PLACES in main.ts. */
 export const ZONES = ['The Procession', 'The One Who Kneels', 'The Unseen', 'Under the Cloth'] as const;
 /** What follows a zone when it is beaten. The Unseen is set aside for now, so the giant's black sun leads under the cloth. */
@@ -19,6 +20,8 @@ export interface Spot {
   zone: number;
   start: (level: Level) => Run | Colossus | Unseen | Swarm;
 }
+/** The resting points of act 2's climb come after those of its road. */
+const CLIMB = ROAD.length;
 const one = (name: string, from: ConstructorParameters<typeof Run>[1]): Spot => ({
     name,
     zone: 0,
@@ -54,13 +57,27 @@ export const SPOTS: Spot[] = [
   ].map((n, checkpoint) => one(n, { checkpoint })),
   ...SAINT.map((p, phase) => one(`Saint ${phase + 1}: ${p.name}`, { saint: true, phase })),
   two('Thrown out of the hall', { cast: 'whole' }),
-  ...['The palm and the pan out', 'The blood gap and the claw', 'The arm rises', 'The hand that chases'].map(
+  ...['The palm and the pan out', 'The blood gap and the claw', 'After the claw', 'The hand that chases'].map(
     (n, checkpoint) => two(n, { checkpoint }),
   ),
+  two('The arm tips', { arm: 'tips' }),
+  ...[
+    'The climb: first hold',
+    'The climb: above the first bone',
+    'The climb: half way up its front',
+    'The climb: its last stretch',
+    'Its side: the claw',
+    'Its side: the claw, angry',
+    'Its side: the claw, raging',
+  ].map((n, i) => two(n, { checkpoint: CLIMB + i })),
+  two('The hand covers the sun', { arm: 'ends' }),
   ...GIANT.map((p, crown) => two(`Head ${crown + 1}: ${p.name}`, { crown })),
   two('Down the throat', { fall: true }),
   ...HEART.map((p, heart) => two(`Heart ${heart + 1}: ${p.name}`, { heart })),
   two('It bursts', { blast: true }),
+  ...['In store: the arm rises', 'In store: the chase on the raised arm'].map((n, i) =>
+    two(n, { raised: true, checkpoint: 2 + i }),
+  ),
   ...['The arrival', 'The ground that needs a look', 'The hall', 'The sea', 'The Choir', 'The Watcher'].map((n, i) =>
     three(n, i),
   ),

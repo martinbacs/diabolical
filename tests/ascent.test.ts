@@ -133,7 +133,7 @@ test('he catches hold again after a leap, and dying never shows the film again',
   go(w, 1.5);
   expect(w.hero.on).toBe('wall');
   const v = new Ascent('normal', { film: true });
-  go(v, 5);
+  go(v, 6);
   expect(v.scene).toBe('climb');
   v.health = 1;
   (v as any).lose('test');

@@ -2,7 +2,7 @@
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { Ride } from '../flight/Ride';
-import { Ascent } from '../colossus/ascent/Ascent';
+import type { Ascent } from '../colossus/ascent/Ascent';
 import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
 import { REAP, STAB } from '../colossus/ascent/Flank';
 import { CLIMBER, FLYER } from '../colossus/ascent/Vermin';
@@ -22,7 +22,7 @@ import * as Vigil from '../gaze/Vigil';
 import * as Vow from '../gaze/Vow';
 import { hurts as watched, looks } from '../gaze/eye';
 import { bites } from '../gaze/Many';
-import type { Colossus } from '../colossus/Colossus';
+import { Colossus } from '../colossus/Colossus';
 import * as Zone from '../zone/level';
 import * as Lungs from '../zone/lungs';
 import * as Saint from '../bosses/SaintFight';
@@ -33,7 +33,7 @@ import { OVER } from '../colossus/throat';
 import * as Heart from '../colossus/Heart';
 import { isPest } from '../colossus/vermin/Vermin';
 import { pests } from '../colossus/vermin/shapes';
-import { RINGS } from '../colossus/shape';
+import { HANGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string;
@@ -192,7 +192,7 @@ function climb(w: Colossus): Shape[] {
       for (const f of Up.FINGERTIPS) out.push(spot('Slapping hand', s.x + f, Up.WIDE + 4, -80, TALL, u < 0));
   }
   const p = c.wipe;
-  if (p && p.t > p.warn * 0.4 && p.x > RINGS[1][0] - 420)
+  if (p && p.t > p.warn * 0.4 && p.x > HANGS[0] - 420)
     out.push({
       name: 'Wiping hand',
       by: 'feet',
@@ -276,8 +276,30 @@ function fall(f: Down.Fall): Shape[] {
     }
     return [{ ...area(edge), outside: true }];
   }
-  if (g.kind === 'rib') return [area(box(-Down.WIDE.rib, Down.WIDE.rib, -L, Down.WIDE.tip))];
-  if (g.kind === 'gush') return [area(box(-L, L, -Down.WIDE.gush, Down.WIDE.gush))];
+  // A rib: a bar that ends in a splinter.
+  const bone = (tip: number): Point[] => {
+    const w = Down.WIDE.rib,
+      d = (w - 9) / 0.28;
+    return [
+      [-w, -L],
+      [w, -L],
+      [w, tip - d],
+      [9, tip],
+      [-9, tip],
+      [-w, tip - d],
+    ];
+  };
+  if (g.kind === 'rib') return [area(bone(Down.WIDE.tip))];
+  if (g.kind === 'spokes')
+    return Array.from({ length: g.n! }, (_, i) => {
+      const a = (i / g.n!) * 2 * Math.PI;
+      return area(
+        bone(Down.WIDE.spoke).map(([x, y]): Point => [
+          x * Math.cos(a) - y * Math.sin(a),
+          x * Math.sin(a) + y * Math.cos(a),
+        ]),
+      );
+    });
   if (g.kind === 'clots')
     return g
       .parts!.filter(p => p.hp > 0)
@@ -447,14 +469,14 @@ function climbing(w: Ascent): Shape[] {
     }),
   ];
 }
-export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen | Ascent;
+export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen;
 export function dangers(w: World): Shape[] {
-  if (w instanceof Ascent) return climbing(w);
   if (w instanceof Chosen) return picked(w);
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.dangers(w);
   if (w instanceof Unseen) return unseen(w);
   if (w instanceof Run) return w.fight ? (w.fight.won ? [] : saint(w.fight)) : w.scene === 'road' ? road(w) : [];
+  if (w.ascent) return climbing(w.ascent);
   return w.scene === 'climb'
     ? climb(w)
     : w.scene === 'crown' && !w.fight!.won
@@ -467,7 +489,8 @@ export function dangers(w: World): Shape[] {
 }
 /** Circles his shots hurt right now. */
 export function weak(w: World): [number, number, number][] {
-  if (w instanceof Ascent || w instanceof Chosen) return w.soft();
+  if (w instanceof Chosen) return w.soft();
+  if (w instanceof Colossus && w.ascent) return w.ascent.soft();
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.weak(w);
   if (w instanceof Unseen) return w.room.soft();

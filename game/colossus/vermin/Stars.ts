@@ -28,11 +28,16 @@ export const TWIN = {
   speed: 112,
   /** seconds of the first turn, how much shorter each is, and the shortest */
   turn: 1.9,
-  faster: 0.93,
+  faster: 0.95,
   least: 1.12,
   hand: 27,
+  /** how far their hands rise and sink with it */
+  heave: 6,
   high: 78,
-  deep: 26,
+  /** the thread hangs over his head and then whips down: 0 would be an even turn */
+  whip: 0.11,
+  /** seconds from the start of its sound to the slap in it */
+  slap: 0.36,
   wide: 46,
   r: 3,
   stun: 1.6,
@@ -85,23 +90,32 @@ export interface Rope {
   points: [number, number, number][];
   /** in his plane and low: it hurts */
   bites: boolean;
+  /** How hot and near it is: 0 on its way up behind him, 1 as it sweeps the ground. */
+  heat: number;
+  /** How near the ground it is on its way down, 0 to 1: its light gets there before it does. */
+  falls: number;
 }
-/** The thread between two imps. The left one keeps the turn: from[0], 0 when it is over his head, half a turn when it sweeps the ground. */
+/** How far round the thread has come, in radians: 0 over his head, PI at the ground. */
+export const turned = (at: number) => PI * 2 * at - PI * 2 * TWIN.whip * sin(at * PI * 2);
+/** The thread between two imps. The left one keeps the turn: from[0], 0 when it is over his head, half a turn when it sweeps the ground. It hurts for as long as it is seen to lie along the ground, and never else. */
 export function rope(a: Foe, b: Foe): Rope {
-  const k = a.from[0] * PI * 2,
+  const k = turned(a.from[0]),
     up = cos(k),
     out = sin(k),
+    hand = TWIN.hand + TWIN.heave * up,
+    down = a.from[0] <= 0.5,
     points: Rope['points'] = [];
   for (let i = 0; i <= 14; i++) {
     const u = i / 7 - 1,
       belly = max0(1 - u * u) ** 0.55;
     points.push([
       a.x + ((b.x - a.x) * i) / 14,
-      Math.max(1.5, TWIN.hand + belly * up * (up > 0 ? TWIN.high : TWIN.deep)),
+      Math.max(1.5, hand + belly * up * (up > 0 ? TWIN.high : hand - 1)),
       belly * out * TWIN.wide,
     ]);
   }
-  return { points, bites: up < 0 && abs(out) < 0.26 };
+  const falls = down ? ease((1 - up) / 2) : ease(1 - (a.from[0] - 0.5) / 0.08);
+  return { points, bites: up < 0 && abs(out) < 0.5, heat: down ? 0.12 + 0.88 * falls : falls, falls };
 }
 const max0 = (v: number) => Math.max(0, v);
 /** The other imp, if it is still there. */
@@ -219,7 +233,7 @@ export function shine(f: Foe, h: Target, w: Yard, dt: number) {
     if (lead) {
       if (!f.ground) {
         f.ground = m.ground = true;
-        f.from[0] = m.from[0] = 0.1;
+        f.from[0] = m.from[0] = 0;
         f.vy = m.vy = TWIN.turn * (0.6 + 0.4 * L.warn);
         f.aim[1] = m.aim[1] = (f.x + m.x) / 2;
       }
@@ -237,7 +251,10 @@ export function shine(f: Foe, h: Target, w: Yard, dt: number) {
     if (lead && m.x - f.x > TWIN.half * 1.55 && m.x - f.x < TWIN.half * 2.6) {
       const was = f.from[0];
       f.from[0] += dt / f.vy;
-      if (was < 0.22 && f.from[0] >= 0.22) say('ropeSwing', (f.x + m.x) / 2, 20);
+      const call = 0.5 - TWIN.slap / f.vy;
+      if (was < call && f.from[0] >= call) say('ropeSwing', (f.x + m.x) / 2, 20);
+      if (was < 0.5 && f.from[0] >= 0.5)
+        for (let i = 2; i < 13; i += 2) say('ropeSlap', f.x + ((m.x - f.x) * i) / 14, 1);
       if (f.from[0] >= 1) {
         f.from[0] -= 1;
         f.vy = Math.max(TWIN.least * (0.55 + 0.45 * L.warn), f.vy * TWIN.faster);

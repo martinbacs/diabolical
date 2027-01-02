@@ -102,12 +102,12 @@ float shape(vec2 p, float px, float T) {
     if (x < -r * 0.5 || x > L + r * 0.4) return -1.0;
     y += (vn(vec2(x * 0.03 - T * 3.0, s * 9.0)) - 0.5) * r * 1.1 * min(1.0, u * 4.0);
     float lumps = vn(vec2(x * 0.055 - T * 7.0, s * 13.0)),
-      R = r * (0.25 + 0.45 * smoothstep(0.0, 0.3, u) + 0.75 * lumps * b.z * min(1.0, u * 5.0) + 0.4 * u * u);
+      R = r * (0.25 + 0.45 * smoothstep(0.0, 0.3, u) + 0.75 * lumps * max(b.z, 0.0) * min(1.0, u * 5.0) + 0.4 * u * u);
     h = (1.0 - abs(y) / R) * 1.15;
     for (int i = 0; i < 3; i++) {
       float j = float(i) - 1.0,
         Y = y - r * (1.15 * j + 0.35 * sin(x * 0.03 - T * 5.0 + j * 3.0 + s * 9.0)),
-        R2 = r * 0.2 * (0.3 + vn(vec2(x * 0.09 - T * 9.0, j * 7.0 + s * 5.0))) * b.z;
+        R2 = r * 0.2 * (0.3 + vn(vec2(x * 0.09 - T * 9.0, j * 7.0 + s * 5.0))) * max(b.z, 0.0);
       h = max(h, (1.0 - abs(Y) / max(R2, 0.2)) * 0.6);
     }
     h = min(h, (x + r * 0.5) / r + 0.05);
@@ -195,7 +195,10 @@ void paint() {
         ? flesh(cord(vec3((p - a.yz) * 0.17 + b.w * 9.0, 0.0), T), 0.35) * (0.2 + 0.75 * l)
         : l * vec3(0.45, 0.09, 0.1) + vec3(0.04, 0.004, 0.01);
   }
+  float heat = k == 2 ? 1.0 + min(b.z, 0.0) : 1.0; // a thread that cools loses its flames first, then its light
+  f.rgb *= mix(vec3(0.3, 0.16, 0.14), vec3(1), heat);
   if (f.a <= 0.0) {
+    if (heat < 0.3) discard;
     if (calm) {
       // What can be shot has a dark line round it, like every target.
       if (
@@ -212,7 +215,7 @@ void paint() {
     }
     vec2 up = k == 0 ? -vec2(cos(b.x), sin(b.x)) * b.y + vec2(0, 0.55) : vec2(0, 1);
     float len = k == 0 ? a.w * 2.2 : k == 2 ? a.w * 1.1 : k == 4 ? 17.0 : k == 3 ? 15.0 : a.w * 0.9 + 6.0;
-    len = clamp(len, 5.0, 24.0);
+    len = clamp(len, 5.0, 24.0) * heat;
     vec2 n = (p - a.yz + vec2(k == 4 ? b.y * a.w : 0.0, 0)) / len; // along the road for tiles, so that they fit together
     float t = T * 2.4,
       tongue = vn(vec2(n.x * 3.6 + b.w * 31.0 * float(k != 4), n.y * 1.1 - t)),

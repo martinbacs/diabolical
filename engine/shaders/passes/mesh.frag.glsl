@@ -79,9 +79,11 @@ void surface() {
     f1,
     f2,
     f3;
-  bool plain = m == 5 || m == 7 || m == 8; // A gate in the throat is bare muscle, so that its shape reads at once.
-  bool gate = uDim > 1.0;
-  float kt = (m == 4 ? 0.25 : m == 3 ? 0.4 : 1.0) * (gate ? 0.3 : 1.0);
+  bool plain = m == 5 || m == 7 || m == 8;
+  bool gate = uDim > 1.0,
+    way = abs(uDim - 1.3) < 0.01 && uOwn <= 0.0; // What stands in the way down the throat has the same skin as its walls, only paler and wetter. Its dim is its mark (WAY in throat.ts).
+  float kt =
+    (m == 4 ? way ? 0.65 : uBloody > 0.5 && uDim < 0.7 ? 0.55 : 0.25 : m == 3 ? 0.4 : 1.0) * (gate && !way ? 0.3 : 1.0);
   // Each size fades in as its details become larger than a pixel.
   if (!plain) {
     on = lay(uTile, kt * 0.95 * smoothstep(uTile * 0.05, uTile * 0.012, px), on, ao, al, gl, f1);
@@ -105,11 +107,17 @@ void surface() {
     c = mix(c, vec3(0.05, 0.03, 0.04), smoothstep(0.55, 0.8, r2) * 0.5);
     gl = max(gl, 0.45);
     if (m == 6) c *= 0.5;
-  } else if (gate && m == 2) c = mix(vec3(0.17, 0.026, 0.065), vec3(0.42, 0.12, 0.17), r2), gl = 0.95;
+  } else if (gate && !way && m == 2) c = mix(vec3(0.17, 0.026, 0.065), vec3(0.42, 0.12, 0.17), r2), gl = 0.95;
   else if (m == 2) {
     c = mix(vec3(0.03, 0.016, 0.026), vec3(0.14, 0.045, 0.05), r2);
     c = mix(c, vec3(0.2, 0.13, 0.12), smoothstep(0.6, 0.8, r) * 0.35);
     gl = 0.85;
+    if (way)
+      c = mix(
+        mix(vec3(0.17, 0.07, 0.06), vec3(0.46, 0.2, 0.15), r2) * mix(0.4, 1.5, vAO * vAO),
+        c * 0.5,
+        smoothstep(185.0, 265.0, length(vO.xy))
+      ); /* out at the wall it is the wall */
   } else if (m == 3) {
     c = mix(vec3(0.02, 0.02, 0.028), vec3(0.09, 0.085, 0.1), r);
     gl = 0.95;
