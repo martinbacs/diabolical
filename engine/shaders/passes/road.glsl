@@ -1,5 +1,6 @@
 #include "../common/noise.glsl"
 #include "../common/living.glsl"
+#include "../common/mouths.glsl"
 // A place that scrolls: two sideways-repeating sculptures at different speeds, behind a ledge that can have gaps.
 in vec2 uv;
 uniform sampler2D uFA, uFB, uFC, uMA, uMB, uMC, uLA, uLB, uLC;
@@ -7,6 +8,8 @@ uniform vec4 uView, uFBox, uMBox, uLBox;
 uniform vec2 uRes, uSeg[8];
 uniform float uX, uT, uGrid, uInner, uGround, uBreath;
 uniform int uSegs;
+// What stirs in the two places behind the road, see game/zone/haunt.ts: x, y, radius, how much. The first three are heads far away that turn, the others faces in the columns that open their mouths.
+uniform vec4 uStir[6];
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
@@ -61,10 +64,12 @@ void main() {
     }
   }
   vec2 o = vec2(floor(uX / px + 0.5) * px, -uGround);
-  if (
-    edge > 0.0 &&
-    layer(uLA, uLB, uLC, uLBox, S + o, br(P, 0.25 * smoothstep(uGround - 12.0, uGround - 40.0, P.y)) + o, 34.0, 26.0)
-  ) {
+  vec2 fs = S + o,
+    fc = br(P, 0.25 * smoothstep(uGround - 12.0, uGround - 40.0, P.y)) + o;
+  float eye = 0.0,
+    deep = edge > 0.0 ? gape(fs, fc, 34.0, uT, eye) : 0.0;
+  if (edge > 0.0 && layer(uLA, uLB, uLC, uLBox, fs, fc, 34.0, 26.0)) {
+    if (deep > 0.0) throat(eye, S.y, o0, o1, o2);
     float k = smoothstep(7.0, 0.0, edge);
     o0.xy = mix(o0.xy, vec2(side * 0.9, o0.y * 0.4), k);
     o2.y *= 1.0 - 0.45 * k;
@@ -72,9 +77,35 @@ void main() {
   }
   // Beyond an edge there is only the dark.
   o = vec2(floor(uX * 0.52 / px + 0.5) * px, -26.0);
-  if (layer(uMA, uMB, uMC, uMBox, br(S, 0.7) + o, br(P, 0.7) + o, 40.0, -95.0)) return;
+  vec2 a = br(S, 0.7) + o,
+    b = br(P, 0.7) + o,
+    d;
+  for (int i = 3; i < 6; i++) {
+    // a silent scream: the mouth grows, and the rest of the face gives way to it
+    d = (a - uStir[i].xy) / uStir[i].z;
+    float k = max(0.0, 1.0 - dot(d, d)) * uStir[i].w;
+    a -= (a - uStir[i].xy) * 0.62 * k;
+    b -= (b - uStir[i].xy) * 0.62 * k;
+  }
+  if (layer(uMA, uMB, uMC, uMBox, a, b, 40.0, -95.0)) return;
   o = vec2(floor(uX * 0.19 / px + 0.5) * px, -50.0);
-  if (layer(uFA, uFB, uFC, uFBox, br(S, 1.0) + o, br(P, 1.0) + o, 29.0, -300.0)) return;
+  a = br(S, 1.0) + o;
+  b = br(P, 1.0) + o;
+  float turn = 0.0;
+  for (int i = 0; i < 3; i++) {
+    // a head turns as if it were round: its middle moves, its edge stays
+    d = (a - uStir[i].xy) / uStir[i].z;
+    float k = max(0.0, 1.0 - dot(d, d));
+    k *= k * uStir[i].w;
+    vec2 m = vec2(0.36, 0.1 * abs(uStir[i].w)) * uStir[i].z * k;
+    a -= m;
+    b -= m;
+    turn += k;
+  }
+  if (layer(uFA, uFB, uFC, uFBox, a, b, 29.0, -300.0)) {
+    o0.x += turn * 0.35;
+    return;
+  }
   if (S.y < 40.0) {
     o0 = vec4(0, 0.2, -60.0, 1);
     o1 = vec4(0.03, 0.02, 0.04, 0.1);
