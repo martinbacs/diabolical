@@ -2,7 +2,7 @@
 import type { Run } from '../game/Run';
 import { Hero, type Keys } from '../game/player/Hero';
 import { heart } from '../game/enemies/Brood';
-import { floorAt, furnace, CHASE, FURNACE, LUNGS, RINGS, SEGMENTS } from '../game/zone/level';
+import { floorAt, CHASE, FURNACE, LUNGS, SEGMENTS, SLABS } from '../game/zone/level';
 import { THROW } from '../game/zone/lungs';
 import { step, targets, MOUTH } from '../game/bosses/SaintFight';
 import type { Target } from '../game/combat';
@@ -75,27 +75,23 @@ export class Crosser {
     return { right: d > 3, left: d < -3, jump, sprint: sprint && h.x > BRIDGE && h.x < CHASE.at.at(-1)! };
   }
 }
-/** Over the pits with iron rings: throws the claw from the edge, winds up, swings, and goes from ring to ring. Before the furnace he waits until it has just burned, unless told not to. */
-export function swing(r: Run, wait = true): Keys | null {
+/** From slab to slab over the last two pits. Before the furnace he waits until it has just burned, unless told not to, and if he is late he waits for the next on the high slab. */
+export function hop(r: Run, wait = true, sprint = true): Keys | null {
   const h = r.hero,
     i = SEGMENTS.findIndex(
-      ([a, b], n) => n >= SEGMENTS.length - 3 && n < SEGMENTS.length - 1 && h.x > b - 40 && h.x < SEGMENTS[n + 1][0],
+      ([, b], n) => n >= SEGMENTS.length - 3 && n < SEGMENTS.length - 1 && h.x > b - 40 && h.x < SEGMENTS[n + 1][0],
     );
   if (i < 0) return null;
   const a = SEGMENTS[i][1],
     b = SEGMENTS[i + 1][0],
-    hot = a === FURNACE.a;
-  if (h.on === 'rope') {
-    const ring = RINGS.find(q => q.id === h.claw!.id)!,
-      next = RINGS.find(q => q.x > ring.x && q.x < b),
-      far = h.x > ring.x + 25 && h.vx > 40,
-      k: Keys = { up: hot, claw: false, right: h.vx >= 0 || h.x < ring.x - 50, left: h.vx < 0 && h.x > ring.x - 50 };
-    if (next) return far && r.hero.aimed === next.id ? { right: true, up: true, claw: true } : { ...k, claw: false };
-    return far && b - h.x < 95 ? { right: true, jump: true } : k;
-  }
-  if (!h.grounded) return { right: true, jump: h.vy > 0, claw: h.y < 60 && !h.claw && h.x < b - 60 };
-  if (h.x < a - 12) return { right: true };
-  return hot && wait && furnace(r.time) > -0.97 ? {} : { claw: !h.claw, right: false };
+    hot = a === FURNACE.a && wait,
+    c = r.time % FURNACE.every,
+    left = FURNACE.every - FURNACE.burn - c,
+    to = SLABS.find(s => s.x > h.x - 8 && s.x > a && s.x < b)?.x ?? b + 15;
+  if (!h.grounded) return { right: h.x < to - 3, left: h.x > to + 8, jump: h.vy > 0, sprint };
+  if (floorAt(h.x + 12, h.y + 1, r.time) !== -Infinity) return { right: true, sprint };
+  if (hot && ((h.x < a && c > 0.5) || (h.y > 70 && left < 1.4))) return {};
+  return { right: true, jump: true, sprint };
 }
 let held: Keys = {},
   crosser = new Crosser();
@@ -170,7 +166,7 @@ export function bot(r: Run, i: number): Keys {
       (h.x > BRIDGE && h.x < CHASE.at.at(-1)!)
     )
       Object.assign(k, c);
-    const s = swing(r);
+    const s = hop(r);
     if (s) {
       delete k.right;
       delete k.left;

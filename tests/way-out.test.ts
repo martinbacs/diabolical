@@ -52,9 +52,10 @@ it('the hall closes, he walks until it breaks, and then the air has him', () => 
   expect(r.frame(look, 192).sprites).toHaveLength(0);
   expect(r.health).toBeGreaterThan(0);
 });
-it('takes him from an iron ring too', () => {
+it('takes him from his cable too, wherever there is a ring for it', () => {
   const r = until(dead(-70)),
     h = r.hero;
+  h.hooks = [{ id: 0, x: -104, y: 146 }];
   for (let i = 0; r.grasp!.t < BREACH - DT; i++)
     go(r, DT, { claw: h.on !== 'rope' && i % 30 < 3, aim: [-104 - h.x, 146 - h.y - 24], jump: false });
   expect(h.on).toBe('rope');

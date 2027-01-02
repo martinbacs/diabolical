@@ -2,7 +2,6 @@
 // with the hero's own movement in place of the test's stand-in. x -192..192, y is height above the floor.
 import sheet from '../audio/tracks.json';
 import * as Lungs from '../zone/lungs';
-import type { Hook } from '../player/claw';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Jumper, type Level, type Target } from '../combat';
 export const MOUTH: [number, number] = [0, 116],
   HEART: [number, number] = [0, 67],
@@ -34,7 +33,7 @@ export interface Cue {
   /** where the hole is in each ring of skulls */
   gaps?: Gap[];
 }
-/** low: somewhere on the floor. high: where he would hang from one of the iron rings. */
+/** low: somewhere on the floor. high: in the air, where a jump carries him through. */
 export type Gap = 'low' | 'high';
 /** A few bars that are always the same. Three parts of him play: mouth (spit, bite), heart (alms, litany) and hands (hand, sweep, toll). */
 export interface Bar {
@@ -164,12 +163,8 @@ const lead = (k: Attack, L: Rules) => wait(k, L) + (k === 'alms' ? FLY(L) : k ==
 /** Seconds between rings of skulls, and how fast one spreads. He has to find the hole and get there. */
 const RING = 4 * BEAT;
 export const SPREAD = 88;
-/** Two iron rings hang in his hall from the start, like the ones that hold him. Their straps are living hide: they stretch while he hangs in one, tear, and knit again. So nobody can stay up there, and a ring used now is gone for a while. hold, knit: seconds. body: how high the middle of the hero is when he has wound himself up. */
-export const RINGS: Hook[] = [
-    { id: 0, x: -104, y: 146 },
-    { id: 1, x: 104, y: 146 },
-  ],
-  STRAP = { hold: 3.2, knit: 4, body: 100, room: 31 };
+/** The leap: where a hole stands that is open to a jump, out from the middle of his hall and up, and how much room there is in it. Never higher than a plain jump from the floor carries him. */
+export const LEAP = { x: 105, y: 68, room: 30 };
 /** The skull that comes down: how far to each side its teeth crush, when its jaws let the first fire out, the time between fires, and how long it hangs still before it drops. */
 export const SKULL = { half: 34, first: 0.45, gap: 1.05, still: 0.45 };
 /** When the skull lets go of the floor, counted from the slam. */
@@ -185,7 +180,7 @@ export const jaws = (a: Act) => {
 };
 /** The Tide: a wall of ash he pushes across the floor. Too high to jump and too thick to dash through; the lungs that break through his floor throw him over it. */
 export const TIDE = { half: 65, high: 80, speed: 250, from: 257 };
-/** His own two lungs. They lie empty on the floor of his hall, on long windpipes, and fill when he draws breath for the Tide. A hand that falls on one crushes it, as on the bridge, and it stays flat through his next breath. Each fills so that whoever is on it is at the top of the throw when the wall passes under. */
+/** His own two lungs. They lie empty on the floor of his hall, on long windpipes, and fill when he draws breath for the Tide. A hand that falls on one crushes it, as on the bridge, and it stays flat through his next breath. The two share one windpipe: the air that is pressed out of one fills the other again, so one of them always carries. Each fills so that whoever is on it is at the top of the throw when the wall passes under. */
 export const LUNGS = [-95, 95],
   LUNG = { sunk: -10, top: 10, half: 26, before: 0.65, crush: 34 };
 /** The Offering: he lifts himself under the roof, and his whole weight comes down. Only the space under the hand he holds out is safe, first at one wall, then at the other: sprint. */
@@ -207,8 +202,8 @@ interface Open {
   angle: number;
   wide: number;
   x: number;
-  /** the iron ring it points at */
-  ring?: number;
+  /** it stands in the air, and he has to jump through it */
+  high?: boolean;
 }
 export interface Act {
   kind: Attack;
@@ -231,7 +226,7 @@ export interface Act {
   every?: number;
   open?: Open;
   gaps?: Gap[];
-  rings?: { x: number; at: number; ring?: number }[];
+  rings?: { x: number; at: number; high?: boolean }[];
 }
 export interface Fight {
   t: number;
@@ -260,9 +255,6 @@ export interface Fight {
   dents: number[];
   /** seconds since each was crushed, -1 while whole */
   flat: number[];
-  /** the straps of the iron rings: how far each has stretched, 0 to 1, and whether it has torn */
-  worn: number[];
-  torn: boolean[];
   /** how far the music is into its beat, 0 to 1, when there is any: a bar waits for the beat to begin */
   pulse: number | null;
   /** seconds it has waited for that */
@@ -305,8 +297,6 @@ export const begin = (level: Level = 'normal', phase = 0, only: Attack | null = 
   lungs: LUNGS.map(x => ({ x, y: LUNG.sunk, phase: 0, every: 4 * BEAT })),
   dents: [0, 0],
   flat: [-1, -1],
-  worn: [0, 0],
-  torn: [false, false],
   pulse: null,
   held: 0,
   late: 0,
@@ -359,14 +349,9 @@ function strike(s: Fight, kind: Attack, h: Target, extra: Partial<Act> = {}) {
 /** Where a ring's opening points: a floor position the hero can reach, never the spot they already stand on. */
 function opening(s: Fight, from: number, gap: Gap = 'low'): Open {
   if (gap === 'high') {
-    const free = RINGS.filter(r => !s.torn[r.id]).sort((a, b) => Math.abs(a.x - from) - Math.abs(b.x - from))[0];
-    if (free)
-      return {
-        x: free.x,
-        angle: Math.atan2(STRAP.body - HEART[1], free.x - HEART[0]),
-        wide: STRAP.room / Math.hypot(free.x, STRAP.body - HEART[1]),
-        ring: free.id,
-      };
+    const x = (from < 0 ? -1 : 1) * LEAP.x,
+      up = LEAP.y - HEART[1];
+    return { x, angle: Math.atan2(up, x), wide: LEAP.room / Math.hypot(x, up), high: true };
   }
   const at = (x: number) => Math.atan2(11 - HEART[1], x - HEART[0]),
     here = at(from);
@@ -430,6 +415,7 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
         s.lungs.forEach((l, i) => {
           if (s.flat[i] < 0 && Math.abs(l.x - m.x) < LUNG.crush) {
             s.flat[i] = 0;
+            s.flat[1 - i] = -1;
             say(s, 'lungCrushed', l.x);
           }
         });
@@ -490,11 +476,11 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     }
     a.done = u > 1 && a.t > a.warn + L.sweep + 0.6;
   },
-  // A ring in every direction with one opening: on the floor, or up where an iron ring hangs. It shows around his heart before the ring flies.
+  // A ring in every direction with one opening: on the floor, or as high as he jumps. It shows around his heart before the ring flies.
   litany(s, a, _L, h) {
     if (!a.open) {
       a.open = opening(s, h.x, a.gaps?.[0]);
-      a.rings = [{ x: a.open.x, at: a.warn, ring: a.open.ring }];
+      a.rings = [{ x: a.open.x, at: a.warn, high: a.open.high }];
     }
     const o = a.open;
     if (a.t >= a.warn + a.n * RING && a.n < a.rounds) {
@@ -515,7 +501,7 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
       }
       if (a.n < a.rounds) {
         a.open = opening(s, o.x, a.gaps?.[a.n]);
-        a.rings!.push({ x: a.open.x, at: a.warn + a.n * RING, ring: a.open.ring });
+        a.rings!.push({ x: a.open.x, at: a.warn + a.n * RING, high: a.open.high });
       }
     }
     a.done = a.t > a.warn + (a.rounds - 1) * RING + 0.15;
@@ -613,20 +599,6 @@ function breathe(s: Fight, h: Jumper, dt: number) {
       say(s, up ? 'lungThrow' : 'lung', l.x, y);
     }
   });
-}
-/** The straps of the iron rings, and which of them his claw can still bite. */
-function hang(s: Fight, h: Jumper, dt: number) {
-  for (const r of RINGS) {
-    const i = r.id;
-    if (!s.torn[i] && h.on === 'rope' && h.claw?.id === i) {
-      if ((s.worn[i] += dt / STRAP.hold) >= 1) {
-        s.worn[i] = 1;
-        s.torn[i] = true;
-        say(s, 'knotBurst', r.x, r.y);
-      }
-    } else if ((s.worn[i] = Math.max(0, s.worn[i] - dt / STRAP.knit)) === 0) s.torn[i] = false;
-  }
-  h.hooks = RINGS.filter(r => !s.torn[r.id]);
 }
 const AWAKE = Lungs.rest();
 /** Height of the top of a lung. */
@@ -760,7 +732,6 @@ export function step(s: Fight, hero: Target, dt: number, linger = false) {
   for (const l of s.lungs) l.y = LUNG.sunk + (LUNG.top - LUNG.sunk) * ease(s.rise);
   if (h.feet) {
     breathe(s, h.feet, dt);
-    hang(s, h.feet, dt);
   }
   if (s.change > 0) {
     s.change -= dt;

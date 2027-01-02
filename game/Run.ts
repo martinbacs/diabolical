@@ -23,7 +23,6 @@ import * as Zone from './zone/level';
 import { BEARER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
 import { arm, drawFoe, putter } from './enemies/draw';
 import { Carcasses } from './enemies/carcass';
-import { drawRing } from './player/claw';
 import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
 import * as Saint from './bosses/SaintFight';
@@ -94,7 +93,7 @@ export class Run implements World {
   private events: Event[] = [];
   private yard: Yard;
   private coming = [...Zone.SPAWNS];
-  private ambush: { at: number; wave: number; pause: number } | null = null;
+  private ambush: { at: number; wave: number; pause: number; into: number; later: Zone.Spawn[] } | null = null;
   private fought = 0;
   private rain = 0;
   coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = [];
@@ -149,8 +148,6 @@ export class Run implements World {
   private due: { at: number; foe: Foe }[] = [];
   /** seconds since something last struck him */
   private knocked = 9;
-  /** how long he has stood before the first ring without throwing his claw */
-  private puzzled = 0;
   private awake = Lungs.rest();
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
@@ -311,7 +308,7 @@ export class Run implements World {
     this.fallen.clear();
     y.bolts = [];
     this.coming = Zone.SPAWNS.filter(s => s.x > x + 60);
-    h.hooks = Zone.RINGS;
+    h.hooks = null;
     h.floor = (a, b) => Zone.floorAt(a, b, this.time);
     h.shots = [];
     h.rise(x, 0);
@@ -363,7 +360,7 @@ export class Run implements World {
     this.health = this.max;
     this.rise = again ? 0.7 : 0;
     h.floor = () => 0;
-    h.hooks = Saint.RINGS;
+    h.hooks = null;
     h.shots = [];
     h.rise(-150, 0);
     h.grounded = true;
@@ -607,21 +604,26 @@ export class Run implements World {
         (this.chase >= 0 && h.x < Zone.CHASE.at.at(-1)! ? 84 /* he has to see what comes to meet him */ : h.dir * 26);
     this.cam += (clamp(goal, Zone.START + 152, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
     this.coming = this.coming.filter(s => {
-      if (s.x > see) return true;
-      spawn(s);
+      if (Math.max(s.x, s.out ?? s.x) > see) return true;
+      spawn(s.behind ? { ...s, x: this.cam - 214 } : s);
       return false;
     });
     const next = Zone.AMBUSHES[this.fought];
     if (!this.ambush && next && h.x > next.x - 70 && !this.dying) {
-      this.ambush = { at: this.fought, wave: 0, pause: 0.7 };
+      this.ambush = { at: this.fought, wave: 0, pause: 0.7, into: 0, later: [] };
       this.say('warn', next.x);
     }
     if (this.ambush) {
-      const a = this.ambush;
-      if (!y.foes.some(f => f.x > this.cam - 260 && f.x < this.cam + 260) && (a.pause -= dt) <= 0) {
+      const a = this.ambush,
+        here = y.foes.filter(f => f.x > this.cam - 260 && f.x < this.cam + 260).length;
+      a.into += dt;
+      if (!here && a.later.length) a.into = Math.max(a.into, a.later[0].late!);
+      while (a.later.length && a.into >= a.later[0].late! && y.foes.length < Zone.CROWD) spawn(a.later.shift()!);
+      if (!a.later.length && here <= (next.left[a.wave] ?? 0) && (a.pause -= dt) <= 0) {
         const wave = next.waves[a.wave++];
-        a.pause = 0.8;
-        if (wave) wave.forEach(spawn);
+        a.pause = 0.5;
+        a.into = 0;
+        if (wave) a.later = wave.map(s => ({ ...s, late: s.late ?? 0 })).sort((p, q) => p.late - q.late);
         else {
           this.ambush = null;
           this.fought++;
@@ -733,15 +735,6 @@ export class Run implements World {
       if (Math.abs(X - h.x) < 230) {
         if (c >= at - F.swell && c - dt < at - F.swell) this.say('warnTide', X);
         if (c >= at && c - dt < at) this.say('vent', X);
-      }
-    }
-    // He can't see which key throws the claw. Whoever has stood before the first ring for a while is told that, and nothing more.
-    const first = Zone.RINGS[0].x;
-    if (this.puzzled >= 0 && h.x > first - 175 && h.x < first - 90 && h.grounded) {
-      if (h.claw) this.puzzled = -1;
-      else if ((this.puzzled += dt) > 4) {
-        this.puzzled = -1;
-        this.say('clawKey', h.x);
       }
     }
     // Along the bridge the hand comes after him. Crushed lungs stay flat until he has to start again.
@@ -1139,18 +1132,6 @@ export class Run implements World {
           if (f.mode === 'lean' || f.t > 0.15)
             m.coal(f.x + ox - f.dir * (back * 9 - 3), G + f.y + BEARER.high - back * 4, 5.6 + 0.8 * back, 0, f.id);
         }
-      for (const q of Zone.RINGS)
-        if (Math.abs(q.x + ox) < 240)
-          drawRing(
-            F,
-            q.x + ox,
-            G + q.y,
-            t,
-            h.aimed === q.id ? 1 : 0,
-            h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
-            60,
-            1.6,
-          );
       // The furnace: a glow far down that climbs, and then stands over the road.
       {
         const Q = Zone.FURNACE;
@@ -1676,21 +1657,6 @@ export class Run implements World {
           k: 5 * swell(offer) * flick,
           air: 0.7,
         });
-      }
-      // Two iron rings, like the ones he hangs in himself. A torn strap lets the ring sink, and draws it up again as it knits.
-      for (const q of Saint.RINGS) {
-        const w = f.worn[q.id],
-          sag = f.torn[q.id] ? 34 * ease(w / 0.9) : 7 * w;
-        drawRing(
-          F,
-          q.x,
-          G + q.y - sag + (w > 0.6 && !f.torn[q.id] ? Math.sin(t * 55) * w : 0),
-          t,
-          h.aimed === q.id ? 1 : 0.35,
-          h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
-          52 + sag,
-          1.7,
-        );
       }
       // His lungs lie empty on the floor, on windpipes that run up into his ribs, and follow him when he slumps, lifts himself or sinks: without him they lie on the floor. When he draws breath it runs down through them, and they fill.
       f.lungs.forEach((q, i) => {
