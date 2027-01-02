@@ -6,9 +6,11 @@ import { PARTS as GIANT } from './shapes.ts';
 import { VERMIN } from './vermin.ts';
 import { FACE } from './face.ts';
 import { STANDS } from './stands.ts';
-import { ASCENT } from './ascent.ts';
+import { ASCENT as SKIN } from './ascent.ts';
+import { SCYTHES } from './scythe.ts';
 import { HOLD } from './hold.ts';
-const PARTS = { ...GIANT, ...VERMIN, ...FACE, ...STANDS, ...ASCENT, ...HOLD };
+const ASCENT = { ...SKIN, ...SCYTHES },
+  PARTS = { ...GIANT, ...VERMIN, ...FACE, ...STANDS, ...ASCENT, ...HOLD };
 /** What only one place shows lies apart, so that nobody fetches it who isn't there. */
 const folder = (name: string) => `assets/${name in ASCENT ? 'ascent' : name in HOLD ? 'hold' : 'colossus'}`;
 for (const f of ['assets/colossus', 'assets/ascent', 'assets/hold']) mkdirSync(f, { recursive: true });

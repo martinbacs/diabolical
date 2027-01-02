@@ -9,8 +9,6 @@ import { HALF, LEDGE, PIECE, RESTS, ROWS, TALL, TOP } from './shape';
 export const GRIP = 26;
 /** One nail. It follows him, stands still `lock` seconds before the blow and is drawn back, strikes, and is stuck for `stuck` seconds. hurts: how long the blow itself lasts. r: how far from its point. */
 export const NAIL = { warn: 1.25, lock: 0.52, hurts: 0.1, stuck: 1.35, lift: 0.55, r: 15, quick: 125 };
-/** Shots into the raw joint of a nail that is stuck tear it off for good, two at most. */
-export const JOINT = { hp: 60, r: 13, at: [30, 9] as [number, number], most: 2 };
 /** What one piece of bone stands from his weapons: eight shots of the rifle. */
 export const BONE = 18;
 /** The muscle that rolls down the arm. from: how far above him it begins. r: half of how wide the ridge is, in the picture too (mesh.frag.glsl). chest: it has to get this far in under him to shake him off, so it never counts before it is seen to touch him. far: how far below him it runs out. apart: seconds between two of them; the calm skin between is more than three times as high as he is. */
@@ -49,8 +47,6 @@ export interface Nail {
   /** How far it has been dragged, or -1 if it is not that kind. */
   drag: number;
   bone: boolean;
-  /** Torn off in this attack: seconds since. */
-  torn: number;
 }
 export interface Wound {
   x: number;
@@ -108,9 +104,6 @@ export class Ascent {
   nails: Nail[] = [];
   wounds: Wound[] = [];
   waves: Wave[] = [];
-  /** What each finger still holds out. */
-  hp = [JOINT.hp, JOINT.hp, JOINT.hp, JOINT.hp];
-  hurt = [0, 0, 0, 0];
   kind: Kind | null = null;
   /** The highest rest he has reached. */
   rest = 0;
@@ -138,10 +131,6 @@ export class Ascent {
     this.wounds = this.wounds.filter(w => w.t > w.from + 3);
     this.wait = 1.6;
     this.kind = null;
-    this.hp = this.hp.map(v => (v > 0 ? JOINT.hp : v));
-  }
-  get torn() {
-    return this.hp.filter(v => v <= 0).length;
   }
   /** Does the skin take his claws here? */
   soft = (x: number, y: number) =>
@@ -166,15 +155,8 @@ export class Ascent {
       tail = Math.max(0, u - POUR.lasts) * POUR.speed;
     return tail < head ? [w.y - head, w.y - tail] : null;
   }
-  /** What his shots can hurt: the joint behind a nail that is stuck. */
-  joint(n: Nail): [number, number, number] | null {
-    const u = n.t - n.warn;
-    return n.struck && u < NAIL.stuck && n.torn < 0 && this.torn < JOINT.most && n.drag < 0
-      ? [n.x + JOINT.at[0], n.y + JOINT.at[1], JOINT.r]
-      : null;
-  }
   private begin(kind: Kind, h: Target, warn: number) {
-    const sound = this.hp.flatMap((v, i) => (v > 0 ? [i] : [])),
+    const sound = [0, 1, 2, 3],
       c = this.count,
       nail = (i: number, dx: number, dy: number, drag = -1): Nail => ({
         i,
@@ -187,7 +169,6 @@ export class Ascent {
         struck: false,
         drag,
         bone: false,
-        torn: -1,
       });
     if (kind === 'wave' || kind === 'waves') return [];
     if (kind === 'comb') {
@@ -196,7 +177,7 @@ export class Ascent {
       return sound.map(i => nail(i, (i - over) * COMB.apart, COMB.above, 0));
     }
     if (kind === 'one' || kind === 'press') return [nail(sound[c % sound.length], 0, 0)];
-    /* Every finger has its place in the hand, and where one is torn off there is room for good. Every other time the hand comes half a step higher, so that he hangs between two. */
+    /* Every other time the hand comes half a step higher, so that he hangs between two. */
     const shift = c % 2 ? 0.5 : 0,
       at = (i: number) => (i - 1 - shift) * APART;
     return sound.filter(i => shift || i < 3).map(i => nail(i, 0, at(i)));
@@ -208,7 +189,6 @@ export class Ascent {
       if (p.off >= 0) p.off += dt;
       p.hit = Math.max(0, p.hit - dt * 7);
     }
-    this.hurt = this.hurt.map(v => Math.max(0, v - dt * 5));
     // Bone: his claws only scrape.
     this.skids =
       up &&
@@ -258,7 +238,6 @@ export class Ascent {
     for (const n of this.nails) {
       const was = n.t - n.warn;
       n.t += dt;
-      if (n.torn >= 0) n.torn += dt;
       if (n.t < 0) continue;
       if (n.t - dt < 0 || (was === -n.warn && n.t <= dt)) say('nailCome', n.x, n.y);
       const u = n.t - n.warn;
@@ -307,21 +286,6 @@ export class Ascent {
           }
         if (touches(h, n.x, n.y, COMB.r)) h.blow(n.x - 20, 'Claws dragged down');
       }
-      const j = this.joint(n);
-      if (j)
-        for (const s of h.shots)
-          if (!s.dead && Math.hypot(s.x - j[0], s.y - j[1]) < j[2] + (s.wide ?? 0) + 3) {
-            s.dead = true;
-            this.hp[n.i] -= harm(h, s);
-            this.hurt[n.i] = 1;
-            say('hit', s.x, s.y);
-            if (this.hp[n.i] <= 0) {
-              n.torn = 0;
-              say('nailTorn', n.x, n.y);
-              this.wait = Math.max(this.wait, 1.6);
-              break;
-            }
-          }
     }
     // What his shots do to the bone: it cracks, and then it comes off.
     for (const q of h.shots)
@@ -338,7 +302,7 @@ export class Ascent {
             }
             break;
           }
-    this.nails = this.nails.filter(n => n.t - n.warn < stuck(n) + NAIL.lift && n.torn < 1.4);
+    this.nails = this.nails.filter(n => n.t - n.warn < stuck(n) + NAIL.lift);
     // What comes next.
     if (!this.nails.length && !this.waves.length) this.kind = null;
     const stage = PLAN.reduce((a, p, i) => (h.y > p.from ? i : a), -1);
