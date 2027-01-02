@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { FINALE, LAIR, Swarm } from '../game/swarm/Swarm';
 import {
+  CRAWL,
   DANCE,
   HOLE,
   HUNTS,
@@ -483,6 +484,34 @@ it('its dance can be danced by someone slow on foot, and not by standing, jumpin
     for (const s of ['still', 'masher', 'circle'] as const) expect(dance(s, seed).met, s).toBeGreaterThan(2);
     expect(dance('still', seed, 60).met, 'jumping').toBeGreaterThan(5);
   }
+});
+it('its young come over the strands later in its dance: who shoots while he dances is left alone by them, who only dances is bitten', () => {
+  const bites = (shoots: boolean) => {
+    const w = new Swarm('normal', 1, LAIR + 2);
+    let met = 0,
+      first = 99;
+    w.blind = true;
+    w.cheats = {
+      ...w.cheats,
+      immune: true,
+      struck: (why: string) => {
+        if (why === 'Its young') met++;
+      },
+    } as typeof w.cheats;
+    for (let i = 0; !w.spider!.solid; i++) w.step(DT, {}, 192);
+    w.spider!.climb();
+    for (let n = 0; w.spider!.act === 'play' && n < 2400; n++) {
+      const k = fighter(w, 'human');
+      w.step(DT, shoots ? k : { ...k, strike: false }, 192);
+      if (w.spider!.young.length) first = Math.min(first, w.spider!.beats);
+      expect(w.spider!.young.length).toBeLessThan(CRAWL.most + 1);
+    }
+    return [met, first];
+  };
+  const [met, first] = bites(true);
+  expect(met).toBe(0);
+  expect(first).toBeGreaterThan(7);
+  expect(bites(false)[0]).toBeGreaterThan(2);
 });
 it('after its dance it lies there open for long', () => {
   const { w } = dance('human', 1);

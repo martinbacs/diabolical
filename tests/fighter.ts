@@ -134,7 +134,16 @@ function duel(
   }
   // It plays: into the lane that lies still when the next strands snap, and already towards the one after that. Who mashes only dashes about.
   if (s.act === 'play') {
-    k.strike = false;
+    // Her young come over the strands: whoever can spare a look shoots the nearest.
+    const y = w
+      .spider!.young.filter(y => y.act !== 'rise')
+      .sort((a, b) => hypot(a.x - w.x, a.z - w.z) - hypot(b.x - w.x, b.z - w.z))[0];
+    k.strike = !!y;
+    if (y) {
+      const e = w.see(y.x, y.z, 9);
+      k.aim = w.aim([e.x, e.y]);
+      if (y.act === 'leap' && y.t > (skill === 'good' ? 0 : 0.05)) k.jump = true;
+    }
     if (skill === 'masher') {
       steer(...m.way);
       if (m.n % 8 === 0) k.dash = true;
