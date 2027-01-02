@@ -8,10 +8,23 @@ import { FACE } from './face.ts';
 import { STANDS } from './stands.ts';
 import { ASCENT } from './ascent.ts';
 import { HOLD } from './hold.ts';
-const PARTS = { ...GIANT, ...VERMIN, ...FACE, ...STANDS, ...ASCENT, ...HOLD };
+import { STARE } from './stare.ts';
+import { ROUND } from './round.ts';
+const PARTS = {
+  ...GIANT,
+  ...VERMIN,
+  ...FACE,
+  ...STANDS,
+  ...ASCENT,
+  ...HOLD,
+  ...STARE,
+  ...ROUND,
+};
 /** What only one place shows lies apart, so that nobody fetches it who isn't there. */
-const folder = (name: string) => `assets/${name in ASCENT ? 'ascent' : name in HOLD ? 'hold' : 'colossus'}`;
-for (const f of ['assets/colossus', 'assets/ascent', 'assets/hold']) mkdirSync(f, { recursive: true });
+const folder = (name: string) =>
+  `assets/${name in ASCENT ? 'ascent' : name in HOLD ? 'hold' : name in STARE ? 'stare' : name in ROUND ? 'round' : 'colossus'}`;
+for (const f of ['assets/colossus', 'assets/ascent', 'assets/hold', 'assets/stare', 'assets/round'])
+  mkdirSync(f, { recursive: true });
 const only = process.argv.slice(2);
 for (const [name, part] of Object.entries(PARTS)) {
   if (only.length && !only.includes(name)) continue;

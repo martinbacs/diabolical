@@ -15,7 +15,7 @@ uniform vec2 uFog;
 uniform float uT, uFar, uUnit, uTile, uDim, uPale, uOwn, uGlow, uBloody, uKeen, uCastLight, uBoss, uHalf, uNeat;
 uniform vec4 uCast[4], uCastUp, uQuick[3];
 uniform vec3 uCold;
-uniform vec4 uVein, uVeinB;
+uniform vec4 uVein, uVeinB, uLook;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
@@ -152,6 +152,54 @@ void surface() {
       c = vec3(0.02, 0.008, 0.008);
       ao = 0.5;
     }
+  } else if (uLook.z > 0.0) {
+    // The great eye, so near that its iris is a country: a well of slow fire with black threads standing in it, all running inwards. uHeat.x: how hot.
+    float h = uHeat.x;
+    vec3 u = normalize(vO);
+    vec3 g = vec3(sin(uLook.x) * cos(uLook.y), sin(uLook.y), cos(uLook.x) * cos(uLook.y)),
+      ex = normalize(vec3(g.z, 0.0, -g.x)),
+      ey = cross(g, ex);
+    vec3 v = normalize((uEye - vW) * mat3(uModel));
+    vec3 k = u - v * 0.16 * max(0.0, dot(u, g));
+    vec2 q = vec2(dot(k, ex), dot(k, ey)) + 0.13 * vec2(dot(v, ex), dot(v, ey));
+    float d = length(q),
+      a = atan(q.y, q.x);
+    /* two pupils: each half of the iris has its own */
+    vec2 pq = vec2(abs(q.x) - uLook.w, q.y);
+    if (uLook.w <= 0.0) pq.x = q.x;
+    float hi = sqrt(max(0.0, 1.0 - pq.y * pq.y * 7.5)),
+      slit = abs(pq.x) / (0.006 + uLook.z * 0.15 * hi),
+      rim = 0.66 + 0.02 * sin(a * 9.0 + 2.0 * sin(a * 4.0)),
+      run = uT * 0.07;
+    float warp = vn(vec2(a * 5.0, d * 5.0 + run * 3.0)) - 0.5;
+    float f1_ = vn(vec2(a * 19.0 + warp * 5.0, d * 5.0 + run * 4.0)),
+      f2_ = vn(vec2(a * 47.0 + warp * 9.0, d * 11.0 + run * 6.0)),
+      f3_ = vn(vec2(a * 111.0 + warp * 12.0, d * 17.0 + run * 9.0));
+    float thread = smoothstep(0.3, 0.75, f1_ * 0.5 + f2_ * 0.35 + f3_ * 0.25),
+      well = vn(vec2(a * 7.0 + 30.0, d * 8.0 + run * 2.0)),
+      crypt = smoothstep(0.62, 0.78, well) * smoothstep(0.15, 0.3, d) * smoothstep(0.6, 0.45, d);
+    float iris = smoothstep(rim, rim - 0.05, d),
+      collar = exp(-pow((d - 0.3 - 0.03 * sin(a * 13.0 + warp * 8.0)) * 17.0, 2.0)),
+      open = smoothstep(0.9, 1.12, slit);
+    /* hot at the pupil, a dark ring out at the edge */
+    em =
+      iris *
+      open *
+      (1.0 - 0.85 * crypt) *
+      ((0.1 + 0.62 * thread) * mix(1.15, 0.28, smoothstep(0.1, 0.62, d)) + 0.3 * collar * (0.4 + thread)) *
+      (0.35 + 0.85 * h);
+    em = max(em, h * 0.95 * smoothstep(1.55, 1.12, slit) * open * smoothstep(0.42, 0.3, abs(pq.y)));
+    em *= 1.0 - 0.9 * smoothstep(rim - 0.1, rim - 0.015, d);
+    fl = smoothstep(0.55, 1.0, em) * 0.5;
+    /* the white of it has not been white for long: dark flesh, and vessels that branch towards the iris */
+    vec2 w2 = u.xy * 5.0 + 1.3 * vec2(vn(u.xy * 4.0), vn(u.yx * 4.0 + 9.0));
+    float vessel = pow(1.0 - abs(2.0 * vn(w2) - 1.0), 9.0) + 0.6 * pow(1.0 - abs(2.0 * vn(w2 * 2.7 + 4.0) - 1.0), 8.0),
+      white = smoothstep(rim - 0.02, rim + 0.05, d);
+    c = mix(vec3(0.012, 0.003, 0.004), mix(vec3(0.16, 0.06, 0.055), vec3(0.3, 0.008, 0.01), min(vessel, 1.0)), white);
+    em = max(em, white * (0.25 + 0.5 * h) * smoothstep(0.55, 1.2, vessel) * smoothstep(rim + 0.45, rim, d));
+    n = normalize(n + (ex * (f1_ - 0.5) + ey * (f2_ - 0.5)) * 0.9 * iris);
+    gl = 1.0;
+    ao = mix(1.0, vAO, 0.3);
   } else {
     // An eye: a wet ball with a burning well in it, a slit across the opening of the lids. It looks where the camera looks, which is always him.
     float h = uHeat.x;
