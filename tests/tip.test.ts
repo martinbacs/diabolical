@@ -89,13 +89,16 @@ it('the room is another for good, and his hands are not: right is still right', 
   expect(torn(again)).toBe(4);
   runs(again);
 });
-it('a new press of jump goes to the blow, with its sound alone; one that was held does not', () => {
+it('holding jump goes to the blow; a press does not, nor one held from before', () => {
   const { w, f } = broken();
   for (let i = 0; i < 60; i++) w.step(DT, { jump: true }, 192);
   expect(Tip.at(f)).toBeLessThan(1.2);
   w.step(DT, {}, 192);
   w.heard.length = 0;
   w.step(DT, { jump: true }, 192);
+  for (let i = 0; i < 3; i++) w.step(DT, {}, 192);
+  expect(Tip.at(f)).toBeLessThan(2);
+  for (let i = 0; i < 80; i++) w.step(DT, { jump: true }, 192);
   for (let i = 0; i < 3; i++) w.step(DT, {}, 192);
   expect(Tip.at(f)).toBeGreaterThan(Tip.AT.blow);
   expect(w.heard.map(e => e.kind)).toContain('giantCrash');
