@@ -339,17 +339,18 @@ export class Climb {
       if (passed(up - FIRE.swell)) say('wellSwell', x);
       if (passed(up)) {
         say('vent', x);
-        for (const to of f.spits)
-          y.bolts.push({
-            x,
-            y: 20,
-            vx: (to - x) / SPIT.fly,
-            vy: (SPIT.g * SPIT.fly) / 2 - 12 / SPIT.fly,
-            g: SPIT.g,
-            r: SPIT.r,
-            hp: 2,
-            what: 'Coal from the wound',
-          });
+        /* never from outside the picture */ if (Math.abs(x - h.x) < 150)
+          for (const to of f.spits)
+            y.bolts.push({
+              x,
+              y: 20,
+              vx: (to - x) / SPIT.fly,
+              vy: (SPIT.g * SPIT.fly) / 2 - 12 / SPIT.fly,
+              g: SPIT.g,
+              r: SPIT.r,
+              hp: 2,
+              what: 'Coal from the wound',
+            });
       }
       if (alive && h.x > f.a + 6 && h.x < f.b - 6 && h.y > -70 && h.y < FIRE.high * blazeAt(f, this.tide))
         h.blow(h.x, 'Fire from the wound');
