@@ -198,7 +198,7 @@ it('keeps turning over while he shoots where he aims', () => {
     }
   }
   expect(bodies.size).toBe(HERO.clips.ball[1]);
-  expect(h.box[3]).toBe(7);
+  expect(h.box[3]).toBe(8);
   for (const s of h.shots) {
     expect(s.vx).toBeLessThan(0);
     expect(s.vy).toBeGreaterThan(0);
@@ -702,4 +702,16 @@ it('winds himself above a hand as high as two men in under half a second', () =>
     }
     expect(low).toBeGreaterThan(80);
   }
+});
+
+it('can be hit from his shins to his chin, and by nothing that only grazes his crown, shoulders or gun', () => {
+  const span = (h: Hero) => [h.box[1] - h.box[3] - h.y, h.box[1] + h.box[3] - h.y].map(Math.round);
+  for (const k of [{}, { right: true }, { left: true, sprint: true }]) {
+    const h = play(40, () => ({ ...k, aim: [80, 0] }));
+    expect(span(h)).toEqual([3, 32]);
+    expect(h.box[2]).toBe(5);
+  }
+  const h = play(14, i => ({ jump: i < 14 }));
+  expect(h.grounded).toBe(false);
+  expect(span(h)).toEqual([15, 31]);
 });

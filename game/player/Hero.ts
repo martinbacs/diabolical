@@ -194,7 +194,7 @@ export class Hero {
   /** which way he somersaults and dashes; his gun may point the other way */
   private roll = 1;
   private dust: { x: number; y: number; vx: number; t: number }[] = [];
-  /** The part that can be hit: centre and half size. Shoulders, blades and gun never count. */
+  /** The part that can be hit: centre and half size. Standing it goes from his shins to his chin, in a somersault it is the middle of the ball. Crown, shoulders, arms, gun and feet never count: that is the room for mistakes. */
   get box(): [number, number, number, number] {
     if (this.immune) return [this.x, -1e5, 0, 0];
     if (this.on)
@@ -209,8 +209,8 @@ export class Hero {
     return low
       ? [this.x, this.y + 6, 5, 6]
       : !this.grounded && !this.open
-        ? [this.x, this.y + 19, 5, 7]
-        : [this.x, this.y + 14, 5, 11];
+        ? [this.x, this.y + 23, 6, 8]
+        : [this.x, this.y + 17.5, 5, 14.5];
   }
   /** Nothing can touch him: all through an air dash, and in the first part of a slide. */
   get immune() {

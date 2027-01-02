@@ -44,7 +44,7 @@ export function keys(w: Chosen, shoot: 'foes' | 'number' | 'none', late = 0): Ke
     k.aim = close ? w.aim([foe.x - w.cam, w.ground + foe.y + 20]) : w.aim([c.x - w.cam, w.ground + c.y]);
   }
   const arm = w.reaches.find(r => r.x > h.x - 20 && r.x - h.x < 125 && (out(r) > 0 || r.mode === 'tell')),
-    nail = w.nails.find(n => Math.hypot(n.x - h.x, n.y - h.y - 16) < 46 && n.vy < 0),
+    nail = w.nails.find(n => Math.hypot(n.x - h.x, n.y - h.y - 18) < 60 && n.vy < 0),
     wall = h.bounds && h.bounds[1] - h.x < 16,
     over = !onGround(h.x) || !onGround(h.x + 14),
     pit = h.grounded && w.floor(h.x + 12, h.y) < h.y - 20 && !onGround(h.x + 34);
@@ -63,6 +63,8 @@ export function keys(w: Chosen, shoot: 'foes' | 'number' | 'none', late = 0): Ke
     return k;
   }
   if (h.x > 42 * T && h.x < 49 * T) k.sprint = true;
+  // Put back at the edge of a pit, in the air: lands first.
+  if (h.safe > 1.4 && !h.grounded && h.vy < 0 && h.y < 32 && onGround(h.x) && !onGround(h.x + 40)) return k;
   k.right = (over && !h.grounded) || !(arm && (arm.x - h.x > 20 || h.y < arm.top));
   if (arm && arm.x - h.x < 95 && !k.right) k.left = true;
   const thrown = w.strung.find(s => (s.mode === 'pull' && Math.abs(s.x - h.x) < 110) || s.mode === 'fling');
