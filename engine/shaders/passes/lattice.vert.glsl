@@ -1,6 +1,5 @@
 #include "./field.glsl"
 #include "./themes.glsl"
-#include "../common/sunken.glsl"
 // One point of the lattice. Her blow presses them into rings; then each turns dark red and slides to the nearest strand of a web that was not there before.
 uniform float uFine; /* 1: the points between the points. They are only there where a theme needs them */
 uniform vec4 uGaze;
@@ -26,8 +25,6 @@ void main() {
     k = on * smoothstep(0.5, 2.6, T0),
     gone;
   vec2 p = home + d + away * 2.6;
-  float deep, mine;
-  p += sunken(home, deep, mine);
   vec2 rad = normalize(home - uWeb.xy + 0.01);
   float ring = on * smoothstep(0.0, 0.1, T0) * exp(-max(T0, 0.0) * 1.5),
     beat = T0 * 8.5;
@@ -71,11 +68,7 @@ void main() {
     drawn = max(drawn, a);
   }
   vec4 q = ride(p, gone);
-  q.y +=
-    (h * 0.55 * (1.0 - 0.7 * min(1.0, F.on)) + 2.0) * (1.0 - 0.85 * k) +
-    F.lift -
-    9.0 * deep +
-    kick * 7.0 * (1.0 - 0.6 * k);
+  q.y += (h * 0.55 * (1.0 - 0.7 * min(1.0, F.on)) + 2.0) * (1.0 - 0.85 * k) + F.lift + kick * 7.0 * (1.0 - 0.6 * k);
 
   /* It trembles, and then it is among what flies, see cross.vert.glsl. */
   float left = 1.0;
@@ -101,8 +94,6 @@ void main() {
   l =
     mix(l, l * 0.55, min(1.0, F.on * 2.0)) * (1.0 - uFine) +
     F.on * uTrace * (0.085 + 0.16 * min(1.0, pressed) + 0.05 * min(1.0, abs(F.lift) * 0.08));
-  /* The face needs the points between the points. They only take their share of the light that was there. */
-  if (mine > 0.0) l = mix(l, (0.016 + 0.026 * up) * (1.0 - 0.8 * deep), mine);
   l *=
     1.0 -
     min(1.0, uGaze.w) * smoothstep(1.12, 0.84, length((home - uGaze.xy) / (vec2(285.0, 128.0) * max(uGaze.z, 0.01))));
@@ -112,7 +103,7 @@ void main() {
   vec4 o = uPV * vec4(q.xyz, 1.0),
     x = uPV * vec4(q.x + size, q.y, q.z, 1.0);
   float px = max((x.x - o.x) / o.w, 3.2 / uRes.x);
-  if (uFine > 0.5 && F.on < 0.02 && mine < 0.02) px = 0.0;
+  if (uFine > 0.5 && F.on < 0.02) px = 0.0;
   // A blade stands on its point and leans; he and the herd bend it.
   if (F.blade > 0.1 && s.y > 0.0) {
     float H = F.blade * (1.0 - 0.75 * foot);

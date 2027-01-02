@@ -95,8 +95,6 @@ export interface Field {
   themes?: [number[], number[]];
   /** Who pulls the points to itself: 12 times x, z, how far, how hard. */
   ghosts?: number[];
-  /** A face that lies under it, see sunken.glsl: x, z, half its height, how much of it is there. */
-  mask?: number[];
   /** How much of a theme's figure is seen, 0..1. */
   trace?: number;
   /** What has been trodden down, one byte for each point. */
@@ -449,7 +447,6 @@ export class Weaver {
         uBreath: f.field.breath ?? 1,
         uGhosts: f.field.ghosts ?? NOBODY,
         uTrace: f.field.trace ?? 1,
-        uMask: f.field.mask ?? NONE,
         uLeave: f.field.leave ?? 0,
         uGaze: f.field.gaze?.at ?? NONE,
         uFine: 0,
@@ -466,7 +463,7 @@ export class Weaver {
         4,
         Math.ceil((f.nx * f.at[2]) / S) * (Math.ceil((f.nz * f.at[2]) / S) + 1),
       );
-    if (!gone && (f.field.themes?.some(t => t[0] > 0) || f.field.mask?.[3])) {
+    if (!gone && f.field.themes?.some(t => t[0] > 0)) {
       this.field.use({ ...points, uFine: 1 });
       gl.drawArraysInstanced(
         gl.TRIANGLE_STRIP,

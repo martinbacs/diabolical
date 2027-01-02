@@ -1,5 +1,4 @@
 // Under the cloth, as a World: seen from above, he runs in every direction. Moves him and the camera, and draws; the rules of the horde are in Horde.ts, the cloth in Cloth.ts.
-import { Sunken } from './sunken';
 import { Arsenal, type Field, type Thing } from '../Arsenal';
 import { GUNS, loosen, NUKE, ripen, seek, type Shot as Pulse } from '../weapons';
 import { bombLook, blaze, blazeLights, drawKit, glow, kitLights } from '../player/shots';
@@ -435,7 +434,6 @@ export class Swarm implements World {
   beat = 0;
   /** The eye that sends them. */
   gaze = new Gaze();
-  private sunken = new Sunken();
   /** What bends the picture: where, seconds since, how hard. */
   private shocks: {
     x: number;
@@ -1852,12 +1850,6 @@ export class Swarm implements World {
           tune: this.tune,
           beat: this.beat,
           trace: this.trace,
-          mask: this.sunken.at(
-            this.time,
-            this.x,
-            this.z,
-            !this.spider && !this.ending && !this.gaze.holds && !H.part && H.flood < 0,
-          ),
           kicks: this.kicks.flat(),
           breath: this.breath,
           leave:
