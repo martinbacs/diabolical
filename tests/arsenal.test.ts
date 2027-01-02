@@ -169,6 +169,15 @@ describe('what enemies leave', () => {
     }
     expect([...seen].sort()).toEqual(['fan', 'flame', 'missile', 'nuke', 'seeker']);
   });
+  it('fills him up to five nukes, and a sixth stays where it lies', () => {
+    const b = bench();
+    for (let i = 0; i < 6; i++) {
+      b.kit.leave('nuke', 0, 0);
+      b.go(2);
+    }
+    expect(b.kit.nukes).toBe(5);
+    expect(b.kit.drops.some(d => d.what === 'nuke')).toBe(true);
+  });
   it('lies there for a while and then goes', () => {
     const b = bench();
     b.kit.leave('flame', 200, 0);
