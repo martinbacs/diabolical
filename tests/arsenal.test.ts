@@ -413,11 +413,11 @@ describe('the weapons', () => {
   });
   it('let a seeker find what it is not aimed at, and lose what scatters', () => {
     const fly = (keep: boolean) => {
-      const s: Shot = { x: 0, y: 30, vx: 215, vy: 0, t: 0, gun: WEAPONS.seeker };
+      const s: Shot = { x: 0, y: 30, vx: WEAPONS.seeker.speed, vy: 0, t: 0, gun: WEAPONS.seeker };
       let near = 1e9;
       for (let i = 0; i < 130; i++) {
         s.t += D;
-        seek(s, keep || i < 8 ? [[150, 110]] : [], D);
+        seek(s, keep || i < 3 ? [[150, 110]] : [], D);
         s.x += s.vx * D;
         s.y += s.vy * D;
         near = Math.min(near, Math.hypot(s.x - 150, s.y - 110));
@@ -426,6 +426,22 @@ describe('the weapons', () => {
     };
     expect(fly(true)).toBeLessThan(6);
     expect(fly(false)).toBeGreaterThan(12);
+  });
+  it('never let seekers gather in the air while there is nothing to shoot', () => {
+    for (const sprint of [false, true])
+      for (const y of [0, 60]) {
+        const h = new Hero();
+        h.x = 0;
+        h.bounds = [-1e5, 1e5];
+        h.weapons = [WEAPONS.seeker, null];
+        let most = 0;
+        for (let i = 0; i < 300; i++) {
+          h.update(D, { strike: true, aim: [120, y], right: sprint, sprint }, 192, i * D);
+          most = Math.max(most, h.shots.length);
+        }
+        expect(most).toBeGreaterThan(2);
+        expect(most).toBeLessThan(6);
+      }
   });
 });
 describe('the nuke', () => {
