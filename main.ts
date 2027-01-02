@@ -89,8 +89,8 @@ if (calm)
     distort: 0,
   });
 const audio = new GameAudio();
-/** What the start screen plays: the whole song, with its drums. */
-const FRONT_SONG: TrackName = 'boss';
+/** The next song comes out of silence, all at once: he is shot into the battle. */
+let strike = false;
 let song: TrackName | null = null;
 // The road has its track, the gate a breath of silence, the Saint its own. The unseen has one with a blurred and a sharp side, silent in the white. Under the cloth it is blurred until the first pack comes.
 const arms = new Arms(hud);
@@ -123,8 +123,10 @@ const score = () => {
                   : null;
   if (want !== song) {
     song = want;
-    if (want) audio.music(want);
+    if (want && strike) audio.strike(want);
+    else if (want) audio.music(want);
     else audio.rest((run instanceof Run && run.last) || (run instanceof Colossus && run.rising) ? 0.15 : 1.5);
+    if (want) strike = false;
   }
 };
 /** Straight to the spider, for now, so that it can be tried. */
@@ -638,16 +640,17 @@ const front = new Front({
     lair = !!p.lair;
     raised = !!p.raised;
   },
-  // From here on sound is allowed. The song plays as it does in a pause: faint, as if through a wall, until the game begins.
+  // From here on sound is allowed: something slow and heavy from far below, so that the real song comes as a shock.
   wake: () => {
     void audio.unlock();
-    audio.pause(true);
-    audio.music(FRONT_SONG, 2);
+    audio.music('menu', 1.5);
+    void audio.prepare('zone');
     for (const n of ['ledge', 'frame', ...CARVED[0]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
   },
+  // The picture stirs with every slow beat of it.
   kick: () => {
-    const bar = audio.engine?.ctx.state === 'running' && !audio.volumes.mute ? audio.engine.where()?.bar : undefined;
-    return bar === undefined ? 0 : kick(bar);
+    const beat = audio.volumes.mute ? null : audio.beat();
+    return beat === null ? 0 : Math.exp(-beat * 5);
   },
   play: kind => audio.play(kind),
   controls: () => controls.show(),
@@ -671,7 +674,6 @@ gate(
     looks.recall();
     s.beforeDraw = () => {
       if (hud.hidden) {
-        audio.pause(false);
         hud.hidden = false;
         $('pause').hidden = false;
       }
@@ -688,6 +690,10 @@ gate(
     front,
     before: async () => {
       void audio.unlock();
+      // The menu falls silent at once, and it stays silent until the game is there.
+      audio.music(null, 0.45);
+      song = null;
+      strike = true;
       for (const n of ['ledge', 'frame', ...CARVED[zone]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
       for (const u of Object.values(SHAPES[zone])) fetch(u, { priority: 'low' }).catch(() => {});
     },

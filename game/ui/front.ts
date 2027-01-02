@@ -10,7 +10,7 @@ export interface FrontOptions<P extends Place> {
   places: P[];
   /** This one will be started. */
   choose: (p: P) => void;
-  /** The first press: sound may begin. */
+  /** The first press: sound may begin. Again when a start has failed and he is back. */
   wake: () => void;
   /** How much of the song's drum there is right now, 0..1. */
   kick: () => number;
@@ -320,7 +320,10 @@ export class Front<P extends Place> {
     this.text.hidden = !message;
     this.text.classList.add('says');
     this.menu.hidden = !this.awake;
-    if (this.awake) this.show('main');
+    if (this.awake) {
+      this.o.wake();
+      this.show('main');
+    }
   }
   /** Chosen: everything leans in, and then the graphics card is free. */
   leave(): Promise<void> {
