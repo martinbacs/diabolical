@@ -31,8 +31,8 @@ const ROOT = 308,
 /** 0 in the wall, 1 all the way out. */
 export const stabbed = (lead: number) => Math.max(0, Math.min(1, (STAB.early + STAB.take - lead) / STAB.take));
 const wind = (z: number): [number, number] => [
-  Math.sin(z * 0.00115) * 330 + Math.sin(z * 0.0031 + 1) * 70,
-  Math.cos(z * 0.00093 + 0.6) * 300 + Math.sin(z * 0.0027) * 80,
+  Math.sin(z * 0.00115) * 150 + Math.sin(z * 0.0031 + 1) * 30,
+  Math.cos(z * 0.00093 + 0.6) * 140 + Math.sin(z * 0.0027) * 34,
 ];
 /** How far the throat has bent aside at a depth below him. The same sum is in mesh.vert.glsl. */
 export function winding(travel: number, deep: number): [number, number] {
@@ -118,7 +118,8 @@ export function gullet(travel: number, gates: Gate[] = [], time = 0): Mesh[] {
       model: place([0, 0, travel - i * RIB], [c, s, 0], [-s, c, 0]),
       bend,
       tile: 150,
-      dim: 0.45,
+      /* The walls sink into the dark, ring after ring. */
+      dim: 0.34 * Math.exp(-Math.max(0, i * RIB - travel) / 2000),
     });
   }
   for (const g of gates)

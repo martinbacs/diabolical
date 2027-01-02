@@ -38,8 +38,12 @@ vec3 burn(vec4 g0, vec3 al, vec4 g2, float gloss, float open, vec2 p) {
 #elif defined(THROAT)
 // Inside him there is no sun: only what glows at the bottom, a sick green nothing else in the game has.
 const vec3 BILE = vec3(1.05, 0.27, 0.03);
+// While he falls (uSkyLens.w under 0) the throat is a tunnel: uSun says where it leads, and what glows there is small, far away and behind everything.
+bool falling() {
+  return uSkyLens.w < 0.0;
+}
 float pit(vec2 p) {
-  return acos(clamp(-ahead(p).z, -1.0, 1.0));
+  return acos(clamp(falling() ? dot(ahead(p), uSun) : -ahead(p).z, -1.0, 1.0));
 }
 vec3 below(vec2 p) {
   float a = pit(p),
@@ -54,15 +58,22 @@ vec3 below(vec2 p) {
   vec3(0.028, 0.003, 0.014) * (0.4 + f);
 }
 vec3 abyss(vec2 p) {
-  return below(p);
+  if (!falling()) return below(p);
+  float a = pit(p);
+  return (BILE * (exp(-a * 26.0) * 1.1 + exp(-a * 9.0) * 0.16) + vec3(1.0, 0.6, 0.25) * exp(-a * 60.0) * 0.5) *
+  (0.85 + 0.15 * sin(uT * 1.9));
 }
+// What lies far off sinks into this. In the tunnel that is the dark: ring after ring is a little blacker.
 vec3 gloom(vec2 p) {
-  return below(p) * 0.55;
+  return falling()
+    ? BILE * (0.006 + 0.05 * exp(-pit(p) * 7.0))
+    : below(p) * 0.55;
 }
 vec3 burn(vec4 g0, vec3 al, vec4 g2, float gloss, float open, vec2 p) {
   // lit from far below, in slow swallows that travel up past him
   vec3 n = vec3(g0.xy, sqrt(max(0.0, 1.0 - dot(g0.xy, g0.xy)))),
     l = vec3(0, 0, -1) * uSkyCam;
+  if (falling()) l = uSun * uSkyCam;
   vec2 c = uView.xy + l.xy / max(0.1, -l.z) / uSkyLens.xy * uView.zw;
   vec2 to = normalize(c - p + 1e-3);
   float f = max(0.0, dot(n.xy, to)),

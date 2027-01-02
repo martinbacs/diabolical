@@ -56,6 +56,7 @@ import {
   type Shot,
   type Spot,
   type V3,
+  unit,
 } from './space';
 import { mate, rope } from './vermin/Stars';
 import { gullet, winding } from './throat';
@@ -1636,6 +1637,8 @@ export class Colossus implements World {
         ...(this.scene === 'chest' && this.heart && (this.heart.phase > 1 || (Tip.at(this.heart) ?? 0) >= Tip.AT.blow)
           ? { sunSize: 0.066, sun: this.sky() }
           : {}),
+        /* Under 0 tells abyss.glsl that he falls: the sun is then where the throat leads, far below the last ring that is drawn. */
+        ...(fell ? { sun: this.bottom(), sunSize: -1 } : {}),
         ...(out ? { look: Beyond.look(this.since) } : {}),
         ...(this.sunUp ? { sun: this.sunUp.at, fog: Stands.fog(this.tall!) } : {}),
       },
@@ -1653,6 +1656,13 @@ export class Colossus implements World {
             ),
       shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * 0.6],
     };
+  }
+  /** Where the throat disappears from sight, seen from him. */
+  private bottom(): V3 {
+    const far = 4100,
+      [a, b] = winding(Down.travel(this.fall!.t), far),
+      e = this.camera.eye;
+    return unit([a - e[0], b - e[1], -far - e[2]]);
   }
   /** The light while it stands up: the sun behind everything, its heart, its eye, and he. At the end the fight's own comes back. */
   private glow(l: Light[], win: [number, number]) {
@@ -2276,10 +2286,10 @@ export class Colossus implements World {
       s.scale *= q.k;
     }
     l.push(
-      { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.7 + 4.5 * f.heat, air: 0.08 + 0.6 * f.heat },
+      { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.25 + 2.4 * f.heat, air: 0.05 + 0.2 * f.heat },
       { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: 0.0001 },
       { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: 0.0001 },
-      { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.heat * 0.4, air: 0.05 },
+      { at: [me.x, me.y, 60], range: 84, color: cy, k: 1.3 + h.heat * 0.4, air: 0.42 },
     );
     // The furnace far down throws its light back up over whatever he comes to next: that is how the next thing stands out from the walls.
     const g = f.gates.find(g => g.at > far + 30);

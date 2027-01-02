@@ -28,8 +28,8 @@ vec3 loose(vec3 w, vec3 m) {
 #endif
 vec2 wind(float z) {
   return vec2(
-    sin(z * 0.00115) * 330.0 + sin(z * 0.0031 + 1.0) * 70.0,
-    cos(z * 0.00093 + 0.6) * 300.0 + sin(z * 0.0027) * 80.0
+    sin(z * 0.00115) * 150.0 + sin(z * 0.0031 + 1.0) * 30.0,
+    cos(z * 0.00093 + 0.6) * 140.0 + sin(z * 0.0027) * 34.0
   );
 }
 void main() {
