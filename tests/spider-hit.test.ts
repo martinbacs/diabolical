@@ -49,28 +49,32 @@ const covered = (w: Swarm) => {
     }
   return [met / seen.length, beside / all];
 };
-it('a shot lands wherever one sees her, in every form and whatever she does, and nowhere beside her', { timeout: 30000 }, () => {
-  for (const form of [0, 1, 2]) {
-    const w = new Swarm('normal', 1, LAIR + form),
-      by: Record<string, [number, number]> = {};
-    w.blind = true;
-    w.cheats = { ...w.cheats, immune: true };
-    for (let i = 0; i < 60 * 40; i++) {
-      const k = fighter(w, 'good');
-      k.strike = false;
-      w.step(1 / 60, k, 192);
-      w.heard.length = 0;
-      const s = w.spider!;
-      if (i % 37 || !s.hull || !s.solid) continue;
-      const [a, b] = covered(w),
-        q = (by[s.act] ??= [1, 0]);
-      q[0] = Math.min(q[0], a);
-      q[1] = Math.max(q[1], b);
+it(
+  'a shot lands wherever one sees her, in every form and whatever she does, and nowhere beside her',
+  { timeout: 30000 },
+  () => {
+    for (const form of [0, 1, 2]) {
+      const w = new Swarm('normal', 1, LAIR + form),
+        by: Record<string, [number, number]> = {};
+      w.blind = true;
+      w.cheats = { ...w.cheats, immune: true };
+      for (let i = 0; i < 60 * 40; i++) {
+        const k = fighter(w, 'good');
+        k.strike = false;
+        w.step(1 / 60, k, 192);
+        w.heard.length = 0;
+        const s = w.spider!;
+        if (i % 37 || !s.hull || !s.solid) continue;
+        const [a, b] = covered(w),
+          q = (by[s.act] ??= [1, 0]);
+        q[0] = Math.min(q[0], a);
+        q[1] = Math.max(q[1], b);
+      }
+      if (process.env.SHOW) process.stderr.write(`HIT ${form} ${JSON.stringify(by)}\n`);
+      for (const [act, [a, b]] of Object.entries(by)) {
+        expect(a, `${form} ${act}: met`).toBeGreaterThan(0.95);
+        expect(b, `${form} ${act}: beside`).toBeLessThan(0.15);
+      }
     }
-    if (process.env.SHOW) process.stderr.write(`HIT ${form} ${JSON.stringify(by)}\n`);
-    for (const [act, [a, b]] of Object.entries(by)) {
-      expect(a, `${form} ${act}: met`).toBeGreaterThan(0.95);
-      expect(b, `${form} ${act}: beside`).toBeLessThan(0.15);
-    }
-  }
-});
+  },
+);

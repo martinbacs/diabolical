@@ -584,7 +584,9 @@ export class Swarm implements World {
     const m = min(1, dt * 1.6);
     this.mid = [this.mid[0] + (this.x - this.mid[0]) * m, this.mid[1] + (this.z - this.mid[1]) * m];
     this.ring = [this.ring[0], this.ring[1], this.ring[2] + dt, this.ring[3]];
-    this.glow += ((this.spider && this.spider.act !== 'come' ? 0.42 : 0.85) - this.glow) * min(1, dt * 0.8);
+    this.glow +=
+      ((this.spider && this.spider.act !== 'come' ? (this.spider.surf.length ? 0.2 : 0.42) : 0.85) - this.glow) *
+      min(1, dt * (this.spider?.surf.length ? 2 : 0.8));
   }
   /** At the start of a part a weapon he doesn't hold lies near him; before the storm a nuke as well. */
   private supply() {
@@ -828,7 +830,7 @@ export class Swarm implements World {
         pulses: this.burst?.[3]
           ? [{ x: this.burst[0], z: this.burst[1], d: this.burst[2], k: 1.3 * this.burst[3] }]
           : [],
-        arms: this.spider?.act === 'stomp' ? (x, z) => this.spider!.arm(x, z) : null,
+        surf: this.spider?.surf,
         storm: this.storm,
         time: this.time,
       });
@@ -1186,7 +1188,9 @@ export class Swarm implements World {
       this.cloth.tear(e.x, e.y, 9);
     }
     if (k === 'spiderStomp') {
-      this.jolt = max(this.jolt, 1.6);
+      this.jolt = max(this.jolt, 4.5);
+      this.cloth.drum(e.x, e.y, 14, 4);
+      this.cloth.tear(e.x, e.y, 26);
     }
     if (k === 'spiderTorn') {
       this.halt.hold(7);

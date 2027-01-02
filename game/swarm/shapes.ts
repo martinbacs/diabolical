@@ -2,7 +2,7 @@
 import type { Point, Shape } from '../admin/shapes';
 import { cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
 import type { Swarm } from './Swarm';
-import { DANCE, DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, spike } from './boss/Spider';
+import { DANCE, DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, adds, spike } from './boss/Spider';
 const { sin, cos } = Math,
   LONG = 420;
 /** How wide a blow is for the point he stands on, and how high he must be to be over it. */
@@ -106,14 +106,14 @@ export function dangers(w: Swarm): Shape[] {
           });
         }
     });
-  if (s.act === 'stomp')
-    for (let r = 20; r < 300; r += 18)
-      for (let n = 0; n < 72; n++) {
-        const a = (n / 72) * 2 * Math.PI,
-          x = s.x + sin(a) * r,
-          z = s.z + cos(a) * r;
-        if (Math.abs(s.arm(x, z)) < STOMP.half * 0.5) ring('Its waves', x, z, STOMP.half, STOMP.high);
-      }
+  for (const q of s.surf)
+    for (let n = 0; n < 90; n++) {
+      const a = (n / 90) * 2 * Math.PI,
+        x = q.x + sin(a) * q.d,
+        z = q.z + cos(a) * q.d,
+        k = adds(q, x, z);
+      if (k > STOMP.gap) ring('Its waves', x, z, STOMP.half, k > STOMP.peak ? STOMP.peaks : STOMP.high);
+    }
   for (const y of s.young) {
     if (y.act === 'leap') ring('Its young', y.x, y.z, 11, YOUNG.high);
     else if (y.act === 'coil') lane('Its young', y.x, y.z, y.dx, y.dz, 75, 11);

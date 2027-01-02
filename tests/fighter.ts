@@ -2,7 +2,7 @@
 import type { Swarm } from '../game/swarm/Swarm';
 import type { Keys } from '../game/player/Hero';
 import { CREST, KINDS, cleaves, cuts, REAP, PACK, PULL, ahead } from '../game/swarm/Horde';
-import { DANCE, SCORE, lead, DIVE, HOLE, STAB, RIP, STOMP, Spider } from '../game/swarm/boss/Spider';
+import { DANCE, SCORE, lead, DIVE, HOLE, STAB, RIP, STOMP, Spider, adds, SLAMS } from '../game/swarm/boss/Spider';
 export type Skill = 'still' | 'circle' | 'poor' | 'fair' | 'good' | 'human' | 'masher';
 const { hypot, cos, sin, PI, abs, atan2 } = Math;
 /** No hole where a dash that way would end. */
@@ -82,11 +82,25 @@ function duel(
           if (along > -10 && off < 26) v -= 30 - off;
         }
         if (s.act === 'rise' && s.t < DIVE.hurts && d < DIVE.r + 9) v -= s.set || s.t > -0.5 ? 40 - d * 0.5 : 8;
-        {
-          const o = abs(s.arm(x, z, T + (w.spider!.t - s.t)));
-          if (o < STOMP.half + 9) v -= 30 - o;
-          if (s.act === 'stomp' && d > 75) v -= (d - 75) * 0.12;
+        // Its next wave: into a gap if he gets there, and never where it is too high to jump.
+        for (const q of w.spider!.surf) {
+          const D = hypot(x - q.x, z - q.z),
+            at = (hypot(w.x - q.x, w.z - q.z) - q.d) / STOMP.speed;
+          if (at < -0.05 || at > 0.75 || D < 5 || T > 0.13) continue;
+          const u = Math.max(0.05, at),
+            k = adds(q, w.x + X * 116 * u, w.z + Z * 116 * u);
+          v -= k > STOMP.peak - 0.03 ? 40 : k > STOMP.gap - 0.05 ? 12 : 0;
         }
+        // Who has learnt its dance knows how it will stand when it strikes next, and is out of the way by then.
+        if (s.act === 'stomp' && s.stamps < SLAMS.length && T < 0.13 && skill !== 'masher') {
+          const n = s.stamps,
+            soon = (SLAMS[n][0] - s.beats) * STOMP.beat,
+            q = { x: s.x, z: s.z, d: 0, turn: w.spider!.lands },
+            far = 116 * Math.min(0.4, soon + 0.1),
+            k = adds(q, w.x + X * far, w.z + Z * far);
+          if (soon < 0.5) v -= k > STOMP.peak - 0.03 ? 26 : k > STOMP.gap - 0.05 ? 6 : 0;
+        }
+        if (s.act === 'stomp' && d > 90) v -= (d - 90) * 0.12;
         for (const y of s.young) {
           if (y.act === 'coil' || y.act === 'leap') {
             const along = (x - y.x) * y.dx + (z - y.z) * y.dz,
@@ -185,7 +199,10 @@ function duel(
     k.dash = true;
     m.dash = 30;
   }
-  if (abs(w.spider!.arm(w.x, w.z, skill === 'good' ? 0.16 : 0.2)) < STOMP.half + 2) k.jump = true;
+  for (const q of w.spider!.surf) {
+    const at = (hypot(w.x - q.x, w.z - q.z) - q.d - STOMP.half) / STOMP.speed;
+    if (at > 0 && at < (skill === 'good' ? 0.16 : 0.2) && adds(q, w.x, w.z) > STOMP.gap - 0.04) k.jump = true;
+  }
   if (
     w.horde.crests.some(c => {
       const o = ahead(c, w.x, w.z) * (c.back ? -1 : 1);

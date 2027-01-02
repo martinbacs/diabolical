@@ -1,5 +1,6 @@
 // The field: a clear skin over the abyss. Only for the eye; no rule reads it. What has not taken shape yet is a wave in it: rings that run inwards and add up or cancel with those of the others.
 // The skin is never drawn, only what it does to the light from below (engine/renderer/Fabric.ts). Shortly before a creature takes shape its wave draws together to one place. Only ridges and blows lift the net itself, and where there is nothing at all it falls into a hole.
+import { STOMP, adds, type Surf } from './boss/Spider';
 import { CREST, KINDS, KNOT, type Crest, type Foe, type Ring, type Spire } from './Horde';
 const { floor, exp, max, min, abs, hypot, sin, sqrt } = Math;
 /** Cells across and away, and how wide one is. */
@@ -24,8 +25,8 @@ export interface Under {
     d: number;
     k: number;
   }[];
-  /** Arms that wind out: how far a point is from the nearest. */
-  arms?: ((x: number, z: number) => number) | null;
+  /** Rings with gaps in them, see Surf in boss/Spider.ts. */
+  surf?: Surf[];
   /** What treads on it: x, z, how wide, how hard 0..1. */
   feet?: number[][];
   /** Waves from elsewhere, such as a boss. */
@@ -278,7 +279,8 @@ export class Cloth {
     const ct = Math.cos(T * 1.6) * this.swell,
       st = sin(T * 1.6) * this.swell,
       run = this.run,
-      crests = w.crests;
+      crests = w.crests,
+      surf = w.surf ?? [];
     if (S > 0)
       for (let i = 0; i < NX; i++) {
         const X = (i + this.ox + 0.5) * CELL;
@@ -304,12 +306,19 @@ export class Cloth {
           const i4 = i * 4;
           a += run[i4] * c1 + run[i4 + 1] * s1 + run[i4 + 2] * c2 + run[i4 + 3] * s2;
         }
-        /* only where one sees it: this is asked of every cell, and that took a quarter of a picture's time */
-        if (w.arms && abs(X - x) < 260 && abs((j + this.oz + 0.5) * CELL - z) < 190) {
-          const o = abs(w.arms(X, Z));
-          if (o < 24) {
-            a += 21 * (1 - o / 24) ** 1.5;
-            if (o < 9) r = max(r, 1 - o / 9);
+        for (let n = 0; n < surf.length; n++) {
+          const q = surf[n],
+            A = X - q.x,
+            B = Z - q.z,
+            o = sqrt(A * A + B * B) - q.d;
+          if (o > -26 && o < 13) {
+            // Where the two cancel each other the floor only trembles; where they add up it stands like a wall.
+            const k = adds(q, X, Z),
+              on = min(1, max(0, (k - STOMP.gap + 0.05) / 0.1)),
+              top = min(1, max(0, (k - STOMP.peak + 0.05) / 0.06));
+            a += (2 + on * (11 + 26 * top)) * (o > 0 ? 1 - o / 13 : (1 + o / 26) ** 2);
+            // Rose where he can jump it, white where he can't.
+            if (o < 8 && o > -8) r = max(r, on * (1 - abs(o) / 8) * (0.5 + 0.7 * top));
           }
         }
         for (let n = 0; n < crests.length; n++) {
