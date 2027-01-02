@@ -4,11 +4,11 @@ import { swing, type Frame, type Light, type Orbit } from '../../engine/renderer
 import { clamp, ease, type Event } from '../combat';
 import { lin } from '../levels/themes';
 import type { Keys } from '../player/Hero';
+import { Skip } from '../skip';
 type Point = [number, number, number];
-/** Seconds that time stands still, how long it takes to run at full speed again, and how long the player has to have seen it before a fresh jump or dash skips the rest. */
+/** Seconds that time stands still and how long it takes to run at full speed again. */
 export const STILL = 5.2,
-  WAKE = 1.1,
-  SKIP = 0.8;
+  WAKE = 1.1;
 /** When its sounds come, as a share of the standstill. */
 const SOUNDS: [number, string, number][] = [
   [0, 'solid', 1],
@@ -20,7 +20,7 @@ const SOUNDS: [number, string, number][] = [
 export class LastShot {
   t = 0;
   private debt = 0;
-  private held = true;
+  private skip = new Skip();
   private path: Point[];
   /** Which side the camera goes to first: the hero's. */
   private side: number;
@@ -60,11 +60,10 @@ export class LastShot {
   /** One step of 1/60 s, whatever the world does. Says what is heard. */
   step(dt: number, keys: Keys): Event[] {
     const was = this.t,
-      press = !!(keys.jump || keys.dash),
+      enough = this.skip.step(dt, keys),
       out: Event[] = [];
     this.t += dt;
-    if (was < STILL && this.t > SKIP && press && !this.held) this.t = STILL;
-    this.held = press;
+    if (was < STILL && enough) this.t = STILL;
     if (this.t > STILL && was < STILL) this.t = STILL;
     if (this.still)
       for (const [at, kind, level] of SOUNDS)

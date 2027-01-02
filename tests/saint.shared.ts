@@ -31,7 +31,15 @@ export function survives(level: Level, kind: Attack, x: number, plan: Plan, lung
     s.wait = 99;
     if (hit) return false;
     if (began < 0 && s.attacks.length) began = i;
-    if (began >= 0 && !s.attacks.length && !s.bolts.length && !s.coals.length && !s.fires.length && !s.waves.length)
+    if (
+      began >= 0 &&
+      !s.attacks.length &&
+      !s.bolts.length &&
+      !s.coals.length &&
+      !s.fires.length &&
+      !s.waves.length &&
+      !s.drops.length
+    )
       return true;
   }
   return true;

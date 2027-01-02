@@ -103,3 +103,26 @@ it('crushing the second lung fills the first again: one of them always carries h
   expect(s.flat[1]).toBeGreaterThanOrEqual(0);
   expect(s.flat[0]).toBe(-1);
 });
+it('his slams shake burning pieces from the roof: whoever only jumps the fire on the floor is struck from above, and he sees each of them fall for most of a second', () => {
+  for (const level of ['normal', 'hard', 'nightmare'] as Level[])
+    for (const x of [-120, 0, 120]) {
+      let most = 0;
+      const { what } = play(
+        level,
+        0,
+        level === 'nightmare',
+        x,
+        9 * BEAT,
+        (s, h) => ({ jump: s.waves.some(w => Math.abs(w.x - h.x) < 34) }),
+        s => (s.solo = 0),
+      );
+      const s = begin(level, 1, null, 0),
+        t = { ...target(hero(x), () => {}), x, box: [x, 900, 5, 11] as [number, number, number, number] };
+      for (let i = 0; i < 300; i++) {
+        step(s, { ...t, y: 900, shots: [], blow: () => false }, DT);
+        for (const q of s.drops) most = Math.max(most, q.t);
+      }
+      expect([level, x, what.includes('Burning rubble')]).toEqual([level, x, true]);
+      expect(most).toBeGreaterThan(0.75);
+    }
+});

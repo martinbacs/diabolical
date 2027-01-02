@@ -584,6 +584,10 @@ export class Run implements World {
       this.onHit(e.x - 12, G + 3);
       this.onHit(e.x + 12, G + 3);
     }
+    /* dust trickles where the roof is about to give */ if (k === 'crumble') {
+      for (const d of [-5, 0, 5]) this.onHit(e.x + d, G + e.y, 4);
+      this.say('rubble', e.x, e.y);
+    }
     if (k === 'bite') {
       this.jolt = 7;
       this.onHit(e.x - 45, G + 3);
@@ -1459,6 +1463,8 @@ export class Run implements World {
           on * (u < 0 ? 0.6 + 0.4 * ease((u + Saint.SKULL.still) / Saint.SKULL.still) : 1),
         );
       }
+      for (const q of f.drops)
+        if (q.t > 0 && casts.length < 16) casts.push(q.x, floor, 13, -1.5 * Math.min(1, q.t / 0.8));
       for (const o of f.coals)
         if (casts.length < 16) {
           const k = o.t / o.fly;
@@ -1673,7 +1679,8 @@ export class Run implements World {
           });
         const o = f.coals[0],
           w = f.waves.find(q => q.fire),
-          e = f.fires[0];
+          e = f.fires[0],
+          r = f.drops.find(q => q.t > 0);
         if (tide && tide.t > tide.warn)
           B.push({ x: tide.x, y: G + 34, z: 50, reach: 300, wide: 26, color: warm, k: 1.1 * flick });
         else if (w)
@@ -1686,6 +1693,7 @@ export class Run implements World {
             color: warm,
             k: 0.8 * flick * Math.min(1, w.t / 0.1),
           });
+        else if (r) B.push({ x: r.x, y: G + Saint.fallen(r.t), z: 50, reach: 230, wide: 12, color: warm, k: flick });
         else if (o) {
           const k = o.t / o.fly;
           B.push({
@@ -1829,6 +1837,21 @@ export class Run implements World {
         const k = o.t / o.fly,
           e = k * k;
         m.coal(o.x * k, G + Saint.HEART[1] * (1 - e) + 95 * 2.2 * k * (1 - k) + 6 * k, 10, 1 - k, o.x);
+      }
+      // What his slams shake loose: a splinter of the roof with its own fire streaming up behind it. Before it lets go its crack glows.
+      for (const q of f.drops) {
+        const y = G + Saint.fallen(q.t) - (q.t < 0 ? 3 * ease(1 + q.t / Saint.RUBBLE.wait) : 0);
+        if (q.t < -Saint.RUBBLE.wait) continue;
+        for (let i = 0; i < 3; i++)
+          F.part(
+            [q.x + Math.sin(q.x + i * 2.1) * 4, y + 5 + i * 2, 50],
+            2.6 - i * 0.5,
+            [q.x + Math.sin(q.x * 3 + i * 1.7) * 3, y - 3 + i, 50],
+            1,
+            3,
+            2,
+          );
+        m.coal(q.x, y, q.t < 0 ? 4 : 7, 0, 0);
       }
       for (const b of f.bolts) b.ring ? m.coal(b.x, G + b.y, 4, 0) : m.bolt(b.x, G + b.y, b.vx, b.vy, 4);
       for (const q of f.fires) m.fire(q.x, G - 2, 9, 25 * (1 - q.t / Saint.FIRE), q.x);

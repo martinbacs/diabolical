@@ -168,6 +168,8 @@ function road(r: Run): Shape[] {
 }
 function saint(f: Saint.Fight): Shape[] {
   const out: Shape[] = f.bolts.map(b => ball(b.ring ? 'Ring of fire' : 'Spit', b.x, b.y, b.r));
+  for (const q of f.drops)
+    out.push(ball('Burning rubble', q.x, Saint.fallen(q.t), Saint.RUBBLE.r, { coming: q.t <= 0 }));
   for (const c of f.coals) out.push(spot('Falling coal', c.x, 15, -80, 20, true));
   for (const q of f.fires) out.push(spot('Fire on the floor', q.x, 12, -80, 7, q.t <= 0.1));
   for (const w of f.waves)
