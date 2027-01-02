@@ -144,15 +144,15 @@ The user's note: the road threw everything at him at once. Now each thing is met
 
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
 
-## The head's last form drags the halo (trial, 2027-01-01)
+## The head: the great claw, and the halo that turns (rough version, 2027-01-02)
 
-The user: the turning platform should come back after the giant has stood up, as the hardest part, not too crazy; the bites make it hard by themselves.
+The user: away with the bite; instead a new big stab that tricks him like the claw in the climb and breaks a piece of the platform. Later the giant does something that sets the platform spinning, so that he has to jump the holes, and there is something to dodge as well.
 
-- Attack `turn` in `CrownFight.ts`: a whole hand reaches over from behind, hooks in and drags the halo two pieces in 4.5 beats, about 72 a second against his run of 105. Only at set beats, never all the time. It does not hurt and is not a target.
-- It lands at the far edge: towards its mouth. It lands in the middle: away from it, and what was bitten comes back.
-- Everything goes along: he (`carry`, only when he stands), stuck fingers, waves, burning blood, a weapon that lies there. In the air the ground passes under him.
-- `gone` counts pieces all round the halo; `missing(f, lane)` says whether there is ground in a lane now. Two pieces just outside broke when it stood up (`TORN`). Never two holes side by side, never more than three in reach.
-- `tests/crown-ways-*` find a way through every bar on all levels without the dash on Normal.
+- One claw, three ways. From above (`impale`): it taps and feints (`TEASES`), and only when it is drawn back high and burns it means it. Stuck, it can be shot for twice as much. From below (`thrust`): it peeps out of a hole and then shoots up through it. From the side (`spear`): at the height of his chest, he lies down or leaps.
+- A blow breaks the ring in all four quarters (`LOBE`), so the holes he lured it into come back every 943 units, in his own order. Two at most in the second form, three in all, never side by side.
+- `wrench`: its hand grips the rim, holds it quite still for a beat and pulls. Then the halo turns by itself (`WRENCH.speed`, slower than he runs). The next time it goes the other way, and its face goes over there first: it always turns towards its mouth.
+- `MOAT`: where the halo carries him, its blood burns on the ground, so standing still is never the answer.
+- `tests/crown-ways-*` find a way through every bar on all levels, without the dash on Normal.
 
 The molten blood has crust and relief since the same day: `blood()` in `common/blood.glsl` takes the slope of the shape, and its pattern moves with the thing itself. `Blood.burst` is a clot that has landed.
 

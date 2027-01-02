@@ -151,6 +151,7 @@ it('names every hit of the second zone, and shows where it was', () => {
       'Blood from its eye',
       'Burning blood',
       'Its great claw',
+      'Blood from its mouth',
       'Its claw from below',
       'Its claw from the side',
       'Wall of the throat',

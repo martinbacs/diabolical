@@ -922,7 +922,11 @@ export class Colossus implements World {
     Crown.carry(f, h);
     if (f.slide) {
       for (const d of this.kit.drops)
-        if (d.y < 14 && Crown.floorAt(f, d.x) === 0) d.x = clamp(d.x + f.slide, -Crown.EDGE, Crown.EDGE);
+        if (d.y < 14 && Crown.floorAt(f, d.x) === 0) {
+          /* Never into its blood, where he could not fetch it. */
+          const most = Crown.EDGE - Crown.MOAT.wide - 12;
+          d.x = clamp(d.x + f.slide, f.side < 0 ? -most : -Crown.EDGE, f.side > 0 ? most : Crown.EDGE);
+        }
       this.jolt = Math.max(this.jolt, 0.25);
     }
     this.face.step(f, dt);
@@ -1985,6 +1989,20 @@ export class Colossus implements World {
       if (l.length < 7) l.push({ at: [q.x, q.y, 62], range: 80, color: sick, k: 1.7 * flick, air: 0.2 });
       /* It falls out of its mouth into the wave. */ if (w.t < 0.55)
         g.stream(m[0], m[1] - 10, w.x, 8, 15 * (1 - w.t * 1.5), 1, 3);
+    }
+    // Its blood runs out of its mouth over the edge, and burns where there is ground.
+    if (f.moat > 0) {
+      const k = f.moat,
+        W = Crown.MOAT.wide,
+        x1 = S * (Crown.EDGE - W * 0.45),
+        ends = [S * (Crown.EDGE - W + 4), S * (Crown.EDGE + 60)].sort((a, b) => a - b);
+      g.pool(ends[0], ends[1], -3, x => (Crown.floorAt(f, x) ? 0 : 9 * k), 6, true);
+      for (let i = 0; i < 4; i++) {
+        const x = S * (Crown.EDGE - W + 9 + i * 17);
+        if (Crown.floorAt(f, x) === 0) g.spout(x, -3, 10, k * (34 + 9 * Math.sin(t * 7 + i * 2.3)), i);
+      }
+      const q = this.show(x1, 18);
+      l.splice(3, 0, { at: [q.x, q.y, 62], range: 120, color: sick, k: 1.9 * k * flick, air: 0.2 });
     }
     for (const s of f.spits) g.drop(s.x, s.y, s.vx, s.vy, Crown.SPIT.r + 2, s.id);
     // What it presses out of its eye: a jet at the hole, clots with their shadows where they will land, and the fire they leave.

@@ -310,6 +310,11 @@ it('from the side it goes over him when he lies down', () => {
   for (let i = 0; i < 30; i++) box.update(DT, { down: true }, 305, 0);
   expect(box.box[3]).toBeLessThan(SPEAR.y - SPEAR.r);
 });
+it('while the halo turns he cannot stand still anywhere: it carries him into the blood that runs from its mouth', () => {
+  for (const x of [-190, 0, 190])
+    for (const side of [-1, 1])
+      expect(play(ready('normal', 2, 2, false, side), 8, () => ({}), undefined, x)).toBeGreaterThan(0);
+});
 it('a gap stops the flood', () => {
   const f = begin('normal', 2),
     h = ghost();

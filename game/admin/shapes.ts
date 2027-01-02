@@ -219,6 +219,16 @@ function crown(w: Colossus): Shape[] {
     const u = q.t - q.warn;
     if (q.on && u > -0.6 && u < Crown.STAB.hurts) out.push(spot('Finger', q.x, Crown.STAB.r + 5, -80, TALL, u < 0));
   }
+  if (f.moat > 0.5) {
+    const a = f.side * (Crown.EDGE - Crown.MOAT.wide),
+      b = f.side * (Crown.EDGE + 9);
+    out.push({
+      name: 'Blood from its mouth',
+      by: 'feet',
+      area: box(Math.min(a, b), Math.max(a, b), -80, Crown.MOAT.high),
+      coming: f.moat < 1,
+    });
+  }
   for (const s of f.spits) out.push(ball('Spat blood', s.x, s.y, Crown.SPIT.r - 1));
   for (const s of f.waves)
     out.push({

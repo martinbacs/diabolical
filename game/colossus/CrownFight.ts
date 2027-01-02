@@ -47,6 +47,8 @@ export const WRENCH = {
   haul: 1.3,
   speed: { normal: 78, hard: 86, nightmare: 94 } as Record<Level, number>,
 };
+/** While the halo turns it lets its blood run out over the edge that everything is carried to. wide: how much of his ground that takes. high: how high it burns. grow: seconds until it burns. So he can't stand still and let the holes come. */
+export const MOAT = { wide: 46, high: 46, grow: 1.6 };
 /** Its great claw: one finger three times as thick as the others. It hangs over him and plays (every tease a beat long), is drawn back high, and only then it means it.
  *  r: half as wide as it hurts, its nail at the height of his body. wide: half as wide as it can be hit, further up. lock: from here on it stands still over its place. stuck: beats it is stuck, and every shot into it does more (harm). again: beats to the next blow when it strikes twice. most: pieces it breaks, and until: how many of them before the last part. */
 export const CLAW = {
@@ -80,7 +82,7 @@ const TEASES: [number, number][][] = [
   ],
 ];
 /** The same claw from below, through a hole in the turning halo. Its point peeps out of the hole and sinks again, and then it shoots up. peep: how far out. top: how high it reaches. up, hold, down: seconds. */
-export const THRUST = { peep: 15, deep: -46, top: 132, up: 0.09, hold: 0.3, down: 0.34, r: 17 };
+export const THRUST = { peep: 22, deep: -30, top: 132, up: 0.09, hold: 0.3, down: 0.34, r: 17 };
 /** The same claw from the side, along the halo, at the height of his chest: he lies down under it, or leaps it. y, r: where. long: how much of it is that low. go, hold, back: seconds. */
 export const SPEAR = { y: 32, r: 9, long: 190, go: 0.3, hold: 0.08, back: 0.4, far: 175 };
 /** A finger. r: half as wide as it hurts. lock: from here on it doesn't move sideways any more. drop: seconds it falls. hurts: seconds it hurts after landing. stuck: beats it is stuck. hp: what it takes to shoot it off. reach: how far from the middle of its piece it strikes. gap: beats between two blows. */
@@ -240,7 +242,6 @@ export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
         cues: [cue(4, 'wrench'), cue(13, 'spear'), cue(18, 'thrust')],
         twist: [cue(4, 'wrench'), cue(11, 'thrust'), cue(14, 'spear'), cue(18, 'thrust')],
         long: 19,
-        cross: true,
       },
     ],
   },
@@ -345,6 +346,8 @@ export interface Fight {
   spin: number;
   goal: number;
   slide: number;
+  /** How much its blood covers the edge, 0..1; it hurts at 1. */
+  moat: number;
   /** How many times its claw has played with him. */
   played: number;
   born: number;
@@ -413,6 +416,7 @@ export const begin = (level: Level = 'normal', phase = 0, solo = -1): Fight => (
   spin: 0,
   goal: 0,
   slide: 0,
+  moat: 0,
   played: 0,
   born: 0,
   eye: null,
@@ -446,7 +450,7 @@ export const floorAt = (f: Fight, x: number): number => (hollow(f, under(f, x)) 
 export const firm = (f: Fight, x: number) =>
   f.gone
     .map((_, i) => lies(f, i))
-    .filter(m => Math.abs(m) < EDGE && floorAt(f, m) === 0)
+    .filter(m => Math.abs(m) < EDGE && floorAt(f, m) === 0 && !(f.moat && m * f.side > EDGE - MOAT.wide - 20))
     .sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
 /** The holes that are in the picture or about to be. */
 export const holes = (f: Fight) =>
@@ -743,6 +747,11 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     }
     if (!a.hit) {
       a.hit = true;
+      /* It wants him in its mouth: when it turns the other way, its face goes over there first. */
+      if (a.dir !== f.side) {
+        f.crossing = CROSS;
+        say(f, 'cross', f.side * EDGE);
+      }
       f.goal = 0;
       say(f, 'seize', a.x);
     }
@@ -759,12 +768,17 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     const T = THRUST,
       u = a.t - a.warn;
     if (a.lane < 0) {
-      const at = (i: number) => lies(f, i) + f.spin * (a.warn - a.t);
-      a.lane =
-        holes(f)
-          .filter(i => Math.abs(at(i)) < EDGE - 10)
-          .sort((p, q) => Math.abs(at(p) - h.x) - Math.abs(at(q) - h.x))[0] ?? -1;
-      if (a.lane < 0) a.done = true;
+      if (a.t < 0) return;
+      /* One he can see from the first moment to the last. Is there none, it waits a beat and looks again. */
+      const at = (i: number) => lies(f, i) + f.spin * (a.warn - a.t),
+        hole = holes(f)
+          .filter(i => Math.abs(lies(f, i)) < EDGE && Math.abs(at(i)) < EDGE - 10 && at(i) * f.side < EDGE - MOAT.wide)
+          .sort((p, q) => Math.abs(at(p) - h.x) - Math.abs(at(q) - h.x))[0];
+      if (hole !== undefined) a.lane = hole;
+      else if (a.n < 4) {
+        a.n++;
+        a.t -= BEAT;
+      } else a.done = true;
       return;
     }
     const x = lies(f, a.lane);
@@ -918,6 +932,11 @@ export function step(f: Fight, h: Target, dt: number) {
     f.spin += clamp(f.goal - f.spin, -most, most);
     f.slide = f.spin * dt;
     f.turn = mod(f.turn + f.slide, ROUND);
+    const runs = f.goal !== 0 && f.change <= 0;
+    f.moat = clamp(f.moat + (runs ? dt / MOAT.grow : -dt / 0.4), 0, 1);
+    if (runs) f.jaw = Math.max(f.jaw, 0.55 * f.moat);
+    if (f.moat >= 1 && h.x * f.side > EDGE - MOAT.wide && h.y < MOAT.high)
+      h.blow(f.side * EDGE, 'Blood from its mouth');
   }
   for (const a of [...f.attacks]) {
     a.t += dt;
