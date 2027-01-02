@@ -183,8 +183,10 @@ export class AudioEngine {
     }
     // Past the limit the oldest one gives way, so the newest event is always heard.
     if (e.live.size >= (spec.voices ?? 4)) {
-      const old = e.live.keys().next().value!;
-      old.stop();
+      // Faded out, not cut off: a cut clicks.
+      const [old, loud] = e.live.entries().next().value!;
+      loud.gain.setTargetAtTime(0, t, 0.012);
+      old.stop(t + 0.07);
       e.live.delete(old);
     }
     const s = c.createBufferSource(),

@@ -1,8 +1,8 @@
-// The few sounds made from real recordings, played slowly and without distortion: the small monster's death, which the game's owner called perfect, and act 3's cattle.
+// The few sounds made from real recordings, played slowly and without distortion: the small monsters' deaths and attacks, and act 3's cattle.
 // Where the recordings come from: recordings/SOURCES.md.
 import { execFileSync } from 'node:child_process';
 import { bone, struck } from './kit.ts';
-import { SR, db, layer, mono, peak, punch, random, reverb, scale, svf, type Mono } from './dsp.ts';
+import { SR, bell as peq, db, layer, mono, peak, punch, random, reverb, scale, svf, type Mono } from './dsp.ts';
 const { abs, floor, max, min } = Math;
 const all = (sec: number, ...parts: [Mono, number, number?][]) => {
   const b = mono(sec);
@@ -54,47 +54,74 @@ export const tape = (name: string, rate: number, from = 0, len = 99, up = 0.004,
   }
   return b;
 };
-/** What breaks in it: a handful of dry grains of noise in the first moment of a blow, no tone in any of them. Without it the recordings, which are dull, drown in the music. */
-/** How loud that is. */
-const DRY = 1.5;
-const crack = (seed: number, body = 2400): Mono => {
-  const b = mono(0.14),
-    r = random(seed);
-  for (const [t, g] of [
-    [0, 1],
-    [0.007 + r() * 0.006, 0.7],
-    [0.024 + r() * 0.01, 0.5],
-    [0.05 + r() * 0.02, 0.3],
-  ])
-    for (let i = floor(t * SR), k = 0; k < 0.03 * SR && i < b.length; i++, k++)
-      b[i] += (r() * 2 - 1) * g * min(1, k / 20) * Math.exp(-k / SR / 0.006);
-  return lp(hp(b, body * 0.42), body * 1.5);
+/** Blows from real impacts, each over within a tenth of a second: nothing distorted, and no crackle after it. The game's owner chose this step, the softest of three, for what dies and what attacks. */
+const CHOSEN = {
+  /** Where the top of a blow ends, in Hz. */
+  blow: 2600,
+  knock: 0.55,
+  cut: 0.22,
 };
-/** Small bodies: a heavy punch and a dying voice, and over them the crack of what breaks. */
-const die = (v: number) =>
-  room(
+/** To the same strength, so that the numbers of a mix are the mix. */
+const even = (b: Mono): Mono => {
+  const n = floor(0.03 * SR);
+  let e = 0;
+  for (let i = 0; i < min(n, b.length); i++) e += b[i] * b[i];
+  return scale(b, 0.25 / Math.sqrt(e / n + 1e-9));
+};
+const short = (b: Mono, sec: number): Mono =>
+  b.slice(0, floor(sec * SR)).map((x, i) => x * min(1, (sec * SR - i) / (sec * 0.6 * SR)));
+/** A fist into something heavy. */
+const fist = (v: number, rate: number, sec: number) =>
+  even(short(tape(`impactPunch_heavy_${v % 3}`, rate, 0, 0.4, 0.0005, 0.02), sec));
+/** Bone: a dry knock, dead at once. */
+const knock = (v: number, rate: number, sec: number) =>
+  even(short(tape(`${v % 2 ? 'impactGeneric' : 'impactWood'}_light_${v % 5}`, rate, 0, 0.3, 0.0003, 0.02), sec));
+/** A blade through it. */
+const cut = (v: number, rate: number, sec: number) =>
+  even(short(tape(v % 2 ? 'chopFood1' : 'chop', rate, 0, 0.2, 0.0003, 0.02), sec));
+/** Less of what sounds like cardboard, and nothing above where a blow ends. */
+const blow = (b: Mono) => peq(hp(lp(b, CHOSEN.blow), 70), 280, -3, 0.7);
+const mouth = (b: Mono, top: number) => peq(peq(lp(b, top), 260, -3, 0.7), 1500, 2, 0.6);
+/** A body that breaks: one blow and two smaller ones after it. `size` under 1 is a bigger body. */
+const fall = (v: number, size = 1): Mono =>
+  blow(
     all(
-      1,
-      [
-        lp(
-          all(
-            1,
-            [tape(`impactPunch_heavy_${v}`, 0.8, 0, 0.6, 0.002, 0.3), 1],
-            [tape(['zombie5', 'zombie3', 'zombie5'][v], [0.62, 0.58, 0.52][v], 0, 0.85, 0.03, 0.45), 0.5, 0.03],
-          ),
-          2800,
-        ),
-        1,
-      ],
-      [crack(v + 3401, 1900 + v * 150), DRY],
+      0.3,
+      [fist(v, 0.78 * size, 0.17), 1],
+      [knock(v, 0.55 * size, 0.08), CHOSEN.knock],
+      [cut(v, 0.7 * size, 0.05), CHOSEN.cut * 1.1],
+      [knock(v + 1, 0.66 * size, 0.06), CHOSEN.knock * 0.6, 0.055],
+      [cut(v + 1, 0.8 * size, 0.03), CHOSEN.cut * 0.55, 0.056],
+      [knock(v + 2, 0.5 * size, 0.07), CHOSEN.knock * 0.4, 0.12],
     ),
-    0.25,
-    1,
-    0.4,
-    1000,
   );
+/** Something dies: it breaks, and its voice goes out under the blow. */
+const dies = (v: number, voice: string, rate: number, sec: number, size = 1, loud = 0.42): Mono =>
+  hp(all(sec + 0.12, [fall(v, size), 1], [mouth(tape(voice, rate, 0, sec, 0.02, sec * 0.58), 2400), loud, 0.025]), 65);
+/** Something comes at him: a short snarl that begins with a snap of its jaw. */
+const snarl = (v: number, voice: string, rate: number, from: number, sec: number, size = 1, loud = 0.6): Mono =>
+  hp(
+    all(
+      sec + 0.06,
+      [blow(all(0.15, [knock(v + 1, 0.6 * size, 0.06), CHOSEN.knock], [cut(v, 0.75 * size, 0.04), CHOSEN.cut])), 0.9],
+      [mouth(tape(voice, rate, from, sec, 0.008, sec * 0.6), 2800), loud, 0.012],
+    ),
+    80,
+  );
+/** Each kind has its own size and throat, so that they can be told apart. */
 export const RECORDED: Record<string, (v: number) => Mono> = {
-  enemyDie: die,
+  enemyDie: v => dies(v, ['zombie5', 'zombie3', 'zombie5'][v], [0.66, 0.62, 0.57][v], 0.6),
+  enemyDive: v => snarl(v, ['zombie3', 'zombie4'][v], [0.86, 0.9][v], [0.02, 0][v], 0.34),
+  enemyShot: v => snarl(v, 'zombie5', [0.98, 1.06, 0.92][v], 0.04, 0.2, 0.9, 0.45),
+  enemyWake: v => snarl(v, ['zombie4', 'zombie3', 'zombie4'][v], [0.66, 0.6, 0.58][v], 0, 0.5, 0.75, 0.7),
+  // Act 3: what bites is small and quick, what crawls is lower, the hunter is the biggest.
+  gnawDie: v => dies(v, v % 2 ? 'zombie3' : 'zombie5', [1, 0.92, 1.08, 0.86, 0.95][v], 0.3, 1.25, 0.34),
+  crawlDie: v => dies(v, v % 2 ? 'zombie4' : 'zombie5', [0.8, 0.84, 0.74, 0.76, 0.86][v], 0.4, 1.08, 0.38),
+  hunterDie: v => dies(v, v % 2 ? 'zombie4' : 'zombie3', [0.56, 0.58, 0.5, 0.52][v], 0.66, 0.84, 0.46),
+  leap: v => snarl(v, 'zombie3', [1.15, 1.25, 1.06][v], 0.03, 0.18, 1.2, 0.5),
+  crawlLeap: v => snarl(v, 'zombie4', [1, 1.08, 0.92][v], 0.05, 0.26, 1),
+  hunterDraw: v => snarl(v, 'zombie3', [0.62, 0.67, 0.58][v], 0, 0.44, 0.7, 0.7),
+  hunterLeap: v => snarl(v, 'zombie4', [0.74, 0.8, 0.7][v], 0.06, 0.34, 0.8),
 };
 /** A cow, slowed down. `rate` may change while it plays: what falls, dies. */
 const low = (sec: number, rate: (t: number) => number, from: number, up: number, down: number): Mono => {
@@ -166,7 +193,7 @@ Object.assign(RECORDED, {
           ),
           1,
         ],
-        [crack(v + 3411, 1700 + v * 100), DRY * 0.7],
+        [blow(all(0.15, [knock(v, 0.55, 0.08), CHOSEN.knock], [cut(v, 0.7, 0.05), CHOSEN.cut])), 0.9],
       ),
       0.18,
       0.9,
