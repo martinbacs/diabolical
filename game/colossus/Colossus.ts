@@ -2055,7 +2055,7 @@ export class Colossus implements World {
       { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.25 + 2.4 * f.heat, air: 0.05 + 0.2 * f.heat },
       { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: 0.0001 },
       { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: 0.0001 },
-      { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: 0.05 },
+      { at: [me.x, me.y, 60], range: 84, color: cy, k: 1.3 + 0.4 * h.fire, air: 0.42 },
     );
     // The furnace far down throws its light back up over whatever he comes to next: that is how the next thing stands out from the walls.
     const g = f.gates.find(g => g.at > far + 30);
