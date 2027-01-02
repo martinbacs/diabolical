@@ -7310,7 +7310,7 @@ export const SOUNDS: Record<string, Sound> = {
         3.5,
       ),
   },
-  /** Time stops in that storm (game/swarm/slow.ts): it runs down like a tape in half a second. What is left for 5 seconds is a hold that is felt more than heard, and his heart. Then air is drawn in, and time is back. */
+  /** Time stops in that storm (game/swarm/slow.ts): it runs down like a tape in half a second. What is left for 4 seconds is a hold that is felt more than heard, and his heart. Then air is drawn in, and time is back. */
   webStill: {
     takes: 1,
     rate: 32,
@@ -7331,18 +7331,18 @@ export const SOUNDS: Record<string, Sound> = {
         down[i] = mix(storm[n] ?? 0, storm[n + 1] ?? 0, p - n) * pow(1 - u, 0.8);
         p += max(0.06, pow(1 - u, 2));
       }
-      const held = (t: number) => clamp(t / 0.6, 0, 1) * clamp((5.05 - t) / 0.25, 0, 1);
+      const held = (t: number) => clamp(t / 0.6, 0, 1) * clamp((4.25 - t) / 0.25, 0, 1);
       return all(
-        5.5,
+        4.7,
         [warm(down, 3), 1.1],
         [thump(40, 0.5, 90), 1.2, 0.3],
-        [hum(5.3, [55, 55.7, 73.6, 110.4], held), 1.3],
-        [grind(5.3, 120, t => held(t) * (0.7 + 0.3 * sin(t * 1.9)), 3423), 1.5],
-        ...[1.25, 2.5, 3.75].flatMap((t): [Mono, number, number][] => [
+        [hum(4.5, [55, 55.7, 73.6, 110.4], held), 1.3],
+        [grind(4.5, 120, t => held(t) * (0.7 + 0.3 * sin(t * 1.9)), 3423), 1.5],
+        ...[1.1, 2.15, 3.2].flatMap((t): [Mono, number, number][] => [
           [thump(52, 0.13, 50), 0.95, t],
           [thump(46, 0.11, 40), 0.7, t + 0.27],
         ]),
-        [air(1, path([0, 160], [1, 1300]), 0.6, t => pow(t, 4) * clamp((1 - t) / 0.03, 0, 1), 3424), 6, 4.1],
+        [air(1, path([0, 160], [1, 1300]), 0.6, t => pow(t, 4) * clamp((1 - t) / 0.03, 0, 1), 3424), 6, 3.3],
       );
     },
   },
