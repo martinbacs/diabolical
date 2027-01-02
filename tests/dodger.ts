@@ -1,7 +1,6 @@
 // A simple player for the ascent, for proving that it can be climbed and for filming it. He looks a little ahead at a few ways to move and takes the one that stays unhurt and gets him highest.
 import type { Ascent } from '../game/colossus/ascent/Ascent';
 import type { Keys } from '../game/player/Hero';
-import { TOP } from '../game/colossus/ascent/shape';
 import { OFF } from '../game/colossus/ascent/Flank';
 import { copy, target } from './bot';
 const MOVES: Keys[] = [
@@ -20,7 +19,7 @@ const MOVES: Keys[] = [
 let held: Keys = {};
 export function dodger(w: Ascent, i: number, shoots = true): Keys {
   const h = w.hero;
-  if (w.scene !== 'climb') return {};
+  if (w.scene !== 'climb') return (held = {});
   if (w.flank) return aside(w, i, shoots);
   if (i % 6 === 0) {
     const gap = w.rules.plates.filter(p => p.off >= 0 && p.y > h.y + 20 && p.y < h.y + 90)[0];
@@ -107,5 +106,4 @@ const ASIDE: Keys[] = [{ up: true }, {}, { down: true }, { up: true, sprint: tru
 const soften = (q: any) => (x: number, y: number) =>
   Math.abs(x) < 138 &&
   y > -34 &&
-  y < TOP &&
   !q.plates.some((p: any) => p.off < 0 && Math.abs(x - p.x) <= 20 && Math.abs(y - p.y) < 21);

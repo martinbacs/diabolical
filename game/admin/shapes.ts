@@ -7,7 +7,7 @@ import { Hold } from '../colossus/hold/Hold';
 import { BLOW, RUN, SHAKE } from '../colossus/hold/rules';
 import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
 import { REAP, STAB } from '../colossus/ascent/Flank';
-import { CLIMBER, FLYER } from '../colossus/ascent/Vermin';
+import { BAT } from '../colossus/ascent/Bats';
 import { HALF, ROUND } from '../colossus/ascent/shape';
 import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
@@ -468,17 +468,14 @@ function climbing(w: Ascent): Shape[] {
             }),
           ]
         : []),
-      ...f.spits.map(s => ball('Spat fire', s.x - ROUND, s.y, FLYER.r)),
+      ...f.spits.map(s => ball('Spat fire', s.x - ROUND, s.y, BAT.r)),
     ];
   }
   return [
-    ...r.climbers
-      .filter(c => c.mode !== 'off')
-      .map(c => ball('Climber', c.x, c.y, CLIMBER.r, { coming: c.mode === 'coil' })),
     ...r.nails.flatMap(n => {
       const u = n.t - n.warn;
       return n.t > 0 && u < NAIL.hurts
-        ? [ball('Nail', n.x, n.y, NAIL.r, { coming: u < 0 })]
+        ? [ball('Nail', n.x, n.y, n.r, { coming: u < 0 })]
         : n.drag >= 0 && n.drag < COMB.far && u > 0
           ? [
               ball('Claws dragged down', n.x, n.y, COMB.r, {

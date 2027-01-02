@@ -1,11 +1,11 @@
 // The second half of the ascent, as rules only. The arm has twisted under him and he climbs its side: seen from the side there is only up and down, and the open air to his left. x is 0 at the skin and negative out in the air, y goes on from the first half (shape.ts) and has no end: the arm ends only once the claw is dead.
 // One finger of the giant's free hand hunts him here. It never leaves the picture, it follows him wherever he climbs, and the raw flesh between its jaws can always be hurt; twice as much while it hangs there spent.
 // It plays with him first: it slides in close to his back and out again, slowly, and none of that touches him. What is meant can be told from it: it draws back further than it ever does in play, its jaws snap shut, and it goes quite still. Then it stabs at where he is going, and if it has missed it tears on through the skin after him, so that one step aside is not enough: he has to keep running, or to have gone the other way.
-// Three tempers, each a resting point: patient, then it lies with quick stabs that stop short, then it strikes again and again. From the second on something flies out there as well (Vermin.ts).
+// Three tempers, each a resting point: patient, then it lies with quick stabs that stop short, then it strikes again and again. And each time it drives its point into the arm it opens the arm, and lava bats burst out of the hole (Bats.ts): dodging it has a price, and killing them in time buys calm.
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../../combat';
 import { missed } from '../../clear';
 import { from as held } from './Scythe';
-import { flutter, flyer, spit, type Flyer, type Spit } from './Vermin';
+import { BAT, bat, flutter, spit, type Bat, type Spit } from './Bats';
 import { FLANK, SCYTHE } from './shape';
 /** How far out from the skin the middle of his body hangs. */
 export const OFF = 17;
@@ -14,7 +14,14 @@ export const PROWL = { wait: 104, lasts: 1.15, follow: 120 };
 /** The slow game: in to `to`, held there, out again. */
 export const TEASE = { in: 0.8, held: 0.34, out: 0.5, to: 45 };
 /** The quick one. */
-export const FAKE = { draw: 0.2, thrust: 0.07, held: 0.06, every: 0.46, back: 122, to: 47 };
+export const FAKE = {
+  draw: 0.2,
+  thrust: 0.07,
+  held: 0.06,
+  every: 0.46,
+  back: 122,
+  to: 47,
+};
 /** The blow that is meant. warn: from the first sign; lock: so long before it, it goes still and no longer follows. again: the same for a blow straight after another. */
 export const STAB = {
   warn: 1.12,
@@ -49,8 +56,11 @@ export const PLAN: Turn[][] = [
   [turn('fake', 2), turn('tease', 1), turn('fake', 4), turn('fake', 1)],
   [turn('tease', 1, 2), turn('fake', 3, 2), turn('fake', 1, 3)],
 ];
-/** How many fly beside it. */
-export const FLYERS = [0, 1, 2];
+/** How many bats a wound lets out, and how many there can be at once, temper by temper. */
+export const BROOD = [1, 2, 2],
+  BATS = [2, 3, 4];
+/** Seconds from one bat to the next out of the same hole. */
+const AFTER = 0.17;
 /** Once it is dead there is so much left to climb, in peace. */
 export const LEFT = 250;
 export type Mode =
@@ -68,16 +78,28 @@ export class Flank {
   /** Shaken by a shot, 1 falling to 0. */
   hurt = 0;
   /** It is being snapped off, until Ascent has shown it. */
-  snap: { i: number; y: number; from: number; at: number; open: number; lean: number; stuck: boolean } | null = null;
+  snap: {
+    i: number;
+    y: number;
+    from: number;
+    at: number;
+    open: number;
+    lean: number;
+    stuck: boolean;
+  } | null = null;
   /** Where what is left of it hangs in the arm for good. */
   spoils: { y: number }[] = [];
   /** Where the climb ends, once that is settled. */
   goal = Infinity;
   done = false;
-  flyers: Flyer[] = [];
+  bats: Bat[] = [];
+  /** A hole that still lets bats out: where, how many, and when the next one comes. */
+  private nest = { y: 0, n: 0, t: 0 };
+  /** Until a bat may spit again. */
+  private turnOf = 0;
   spits: Spit[] = [];
   /** Holes that it has left, and the furrows it tore. */
-  holes: { y: number; t: number; id: number }[] = [];
+  holes: { y: number; t: number; id: number; big?: boolean }[] = [];
   tears: { a: number; b: number; t: number }[] = [];
   /** Which of its turns this is, and how many blows are left of it. */
   count = 0;
@@ -90,13 +112,31 @@ export class Flank {
   private speed = 0;
   private was = NaN;
   private born = 0;
-  private away = 1.5;
   constructor(
     readonly level: Level,
     /** Its temper, 0 to 2. */
     public rest = 0,
+    /** Where the first wound is, the one it tore in its rage. */
+    wound = FLANK + 62,
   ) {
     this.hp = LIFE[rest];
+    this.y = wound + 60;
+    this.holes.push({ y: wound, t: 9, id: 0, big: true });
+    this.opens(wound, BATS[rest]);
+  }
+  /** What has burst out while the arm turned is here already. */
+  takes(bats: Bat[]) {
+    if (!bats.length) return;
+    this.bats = bats;
+    this.born = bats.length + 1;
+    this.nest.n = 0;
+  }
+  private opens(y: number, n: number) {
+    this.nest = {
+      y,
+      n: Math.min(n, BATS[this.rest] - this.bats.length),
+      t: 0.06,
+    };
   }
   /** A new try at the same temper. */
   again(y: number) {
@@ -109,13 +149,14 @@ export class Flank {
       open: 0.4,
       hurt: 0,
       snap: null,
-      flyers: [],
+      bats: [],
       spits: [],
       count: 0,
       speed: 0,
       was: NaN,
-      away: 1.5,
+      turnOf: 0,
     });
+    this.nest.n = 0;
     this.hp = LIFE[this.rest];
   }
   get dead() {
@@ -312,7 +353,8 @@ export class Flank {
     this.out = 0;
     say('nailIn', -4, this.y);
     this.holes.push({ y: this.y, t: 0, id: this.born++ });
-    if (this.holes.length > 14) this.holes.shift();
+    this.opens(this.y, BROOD[this.rest]);
+    if (this.holes.length > 14) this.holes.splice(1, 1);
     if (!touches(h, h.x, this.y, STAB.r) && missed([this.y - at], STAB.r + 11, v => v) !== null)
       say('close', h.x, this.y);
     this.go('stuck');
@@ -352,11 +394,12 @@ export class Flank {
       stuck,
       y: stuck ? this.y : h.y + 23 + 62,
     };
-    for (const f of this.flyers) {
+    for (const f of this.bats) {
       f.gone = true;
       events.push({ kind: 'enemyDie', x: f.x, y: f.y });
     }
-    this.flyers = [];
+    this.bats = [];
+    this.nest.n = 0;
     this.spits = [];
   }
   /** While it is snapped off nothing else happens. */
@@ -372,17 +415,25 @@ export class Flank {
     this.mode = 'dead';
     this.goal = y + LEFT + 40;
   }
-  /** What flies out there. */
+  /** What flies out there. None of them spits while the claw is not there. */
   private air(dt: number, h: Target, alive: boolean, events: Event[]) {
-    const n = this.dead || this.mode === 'come' || this.mode === 'writhe' ? 0 : FLYERS[this.rest];
-    if (this.flyers.length < n && alive && (this.away -= dt) <= 0) {
-      const place = [0, 1].find(i => !this.flyers.some(f => f.place === i)) ?? 0;
-      this.flyers.push(flyer(this.born++, place, h.y + 23));
-      this.away = 5.5 * LEVELS[this.level].rest;
+    const o = this.nest;
+    if (o.n > 0 && (o.t -= dt) <= 0) {
+      const place = BAT.at.findIndex((_, i) => !this.bats.some(f => f.place === i));
+      if (place >= 0) this.bats.push(bat(this.born++, place, o.y));
+      events.push({ kind: 'batOut', x: -4, y: o.y });
+      o.n = place < 0 ? 0 : o.n - 1;
+      o.t = AFTER;
     }
-    for (const f of this.flyers) flutter(f, h, this.level, dt, this.spits, events);
+    this.turnOf -= dt;
+    const calm = this.dead || !alive || this.mode === 'come' || this.mode === 'writhe';
+    for (const f of this.bats) {
+      const was = f.mode;
+      flutter(f, h, this.level, dt, this.spits, events, this.turnOf <= 0, calm);
+      if (was === 'hover' && f.mode === 'swell') this.turnOf = BAT.turns * LEVELS[this.level].rest;
+    }
     for (const s of this.spits) spit(s, h, dt, events);
-    this.flyers = this.flyers.filter(f => !f.gone);
+    this.bats = this.bats.filter(f => !f.gone);
     this.spits = this.spits.filter(s => !s.dead);
   }
 }
