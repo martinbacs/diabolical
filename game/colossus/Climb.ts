@@ -1,6 +1,7 @@
 // The climb, as rules only: no drawing, no clock, no randomness. x is the distance along the giant's arm (s in space.ts).
 // Layer upon layer: one kind of creature, then the blood gap with nobody there, then a stretch that is only creatures, and when all is quiet the hand, once.
-// It raises its arm under him, where the waves add one kind at a time and the hand comes back between them and then among them. At last it ploughs its own flesh open to catch him, in two turns.
+// Then it ploughs its own flesh open to catch him, in two turns, and when that fails it tips its arm: from there on he climbs (ascent/).
+// IN STORE: until 2027-01-02 it raised its arm under him instead, and he fought six waves on it before the hand chased him. All of that is still here and still tested, behind `raised`. See DESIGN.md, "In store: the raised arm".
 import { missed } from '../clear';
 import { LEVELS, clamp, ease, harm, touches, type Level, type Target } from '../combat';
 import type { Spawn } from '../zone/level';
@@ -10,8 +11,10 @@ import type { Pose } from './space';
 export const START = 60,
   /** Where the arm throws him off. */
   TOP = 3300;
-/** The second is before the blood gap, so that nobody gets past it by dying. */
-export const CHECKPOINTS = [START, 640, 1345, 1735];
+/** The second is before the blood gap, so that nobody gets past it by dying. The last is right before the hand that chases. What comes after these are the resting points of the climb (ascent/). */
+export const CHECKPOINTS = [START, 640, 1345, 1905],
+  /** The same while the arm was raised under him. */
+  RAISED = [START, 640, 1345, 1735];
 /** The very edge still holds him. */
 export const floorAt = (s: number) => (WOUNDS.some(([a, b]) => s > a + 4 && s < b - 4) ? -Infinity : 0);
 /** The great look back: when it begins, when the eyes open, when it roars, when he is back in play. */
@@ -56,6 +59,10 @@ export const ARENA = {
 export const RAKE = {
   turns: [
     [2040, 2400],
+    /* It lets go behind the last wound, and it is quiet for a moment before the arm tips. */ [2815, 3286],
+  ],
+  raised: [
+    [2040, 2400],
     [2815, 1e9],
   ],
   behind: 330,
@@ -67,7 +74,7 @@ export const RAKE = {
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }),
   A = ARENA.x;
 /** Each kind is met alone first. Nobody stands at the blood gap. While the hand chases there are few, and all of them ahead. */
-const SPAWNS: Spawn[] = [
+const FIRST: Spawn[] = [
   at('tick', 235),
   at('tick', 390),
   at('tick', 430),
@@ -79,6 +86,26 @@ const SPAWNS: Spawn[] = [
   at('tick', 1330),
   at('tick', 1365),
   at('tick', 1395),
+];
+/** From the claw to where the arm tips. He has air after the claw, then one new kind at a time. */
+const LEVEL: Spawn[] = [
+  ...FIRST,
+  at('tick', 1735),
+  at('sty', 1770),
+  at('tick', 1800),
+  at('molar', 1880),
+  at('cantor', 1900, { y: 170 }),
+  at('tick', 2300),
+  at('cantor', 2390, { y: 170 }),
+  at('lash', 2745),
+  at('glutton', 2790),
+  at('blister', 2790, { y: 135 }),
+  /* nobody on foot here: whoever he has to jump over makes him land in the last wound */ at('blister', 3070, {
+    y: 140,
+  }),
+];
+const SPAWNS: Spawn[] = [
+  ...FIRST,
   at('tick', 1835),
   at('tick', 1865),
   at('tick', 1895),
@@ -197,14 +224,16 @@ export class Climb {
   constructor(
     readonly level: Level,
     readonly checkpoint = 0,
+    /** The stretch in store: it raises its arm under him. */
+    readonly raised = false,
   ) {
-    const x = CHECKPOINTS[checkpoint];
-    this.coming = SPAWNS.filter(s => s.x > x + 60);
+    const x = (raised ? RAISED : CHECKPOINTS)[checkpoint];
+    this.coming = (raised ? SPAWNS : LEVEL).filter(s => s.x > x + 60);
     if (checkpoint > 0) this.reveal = REVEAL.end;
     if (checkpoint > 1) this.slaps = 1;
     if (checkpoint > 2) {
       this.wave = WAVES.length;
-      this.turn = ARENA.turn;
+      if (raised) this.turn = ARENA.turn;
     }
     this.pose = this.held(x);
   }
@@ -245,7 +274,9 @@ export class Climb {
                   ? /* room to get away to both sides */ SWAT.to + 85
                   : this.wave < 0
                     ? ARENA.x + ARENA.half
-                    : 1e9,
+                    : this.raised
+                      ? 1e9
+                      : TOP + 60,
         ];
   }
   private held(x: number): Pose {
@@ -313,7 +344,9 @@ export class Climb {
         if (
           s.behind
             ? h.x < 330
-            : s.x > h.x + 300 || (s.x > 1700 && this.wave < WAVES.length) || (this.reveal < 0 && s.x > REVEAL.at)
+            : s.x > h.x + 300 ||
+              (s.x > (this.raised ? 1700 : SWAT.to) && this.wave < WAVES.length) ||
+              (this.reveal < 0 && s.x > REVEAL.at)
         )
           return true;
         spawn(s.behind ? { ...s, x: h.x - 190 } : s);
@@ -401,7 +434,9 @@ export class Climb {
       if (p.x < RINGS[1][0] - WIPE.gone) this.wipe = null;
     }
     // The arm rises under him. He fights on, level; the world goes over.
-    if (this.wave < 0 && alive && this.slaps > 0 && !this.slap && h.x > ARENA.from) {
+    if (this.wave < 0 && !this.raised) {
+      if (this.slaps > 0 && !this.slap) this.wave = WAVES.length;
+    } else if (this.wave < 0 && alive && this.slaps > 0 && !this.slap && h.x > ARENA.from) {
       this.wave = this.since;
       this.pause = 0.5;
       say('warn');
@@ -445,7 +480,7 @@ export class Climb {
     this.pose = this.held(h.x);
     // Now the hand. It is slower than he runs, and faster the further it is behind. It loses its hold, and comes again.
     if (this.off && (this.off.t += dt) > RAKE.off) this.off = null;
-    const turn = RAKE.turns[this.turnNo];
+    const turn = (this.raised ? RAKE.raised : RAKE.turns)[this.turnNo];
     if (this.rake !== null && h.x > turn[1] && h.y < 1) {
       this.off = { x: this.rake, t: 0 };
       this.rake = null;
@@ -506,7 +541,8 @@ export class Climb {
       }
     }
     y.bolts = y.bolts.filter(b => !b.dead && Math.abs(b.x - h.x) < 420 && b.y > -50 && b.y < 320);
-    if (h.x > TOP && alive) this.done = true;
+    if (h.x > TOP && alive && (this.raised || (this.rake === null && !this.off && h.y < 1 && !y.foes.length)))
+      this.done = true;
   }
   /** Out of a wound: ahead of it when the hand is coming, so one mistake costs one hit. */
   out(x: number): number {

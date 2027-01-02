@@ -1,5 +1,5 @@
-// The ascent, a trial: what the stretch on act 2's raised arm could be instead. The giant tips its arm to shake him off, and he climbs it while its free hand stabs at him.
-// Rules are in rules.ts. This joins them to the hero, moves the camera and draws. It stands on its own and changes nothing in the climb of today (Climb.ts).
+// The ascent: the giant tips its arm to shake him off, and he climbs it while its free hand stabs at him. Act 2's road (Climb.ts) leads into it, and it ends on the halo.
+// Rules are in rules.ts. This joins them to the hero, moves the camera and draws. Colossus.ts holds it while it plays; it can also run on its own (tests/pages/ascent.html).
 import type { World } from '../../../engine/core/Stage';
 import type { Mesh } from '../../../engine/renderer/Deep';
 import type { Frame, Light, Piece, Sky } from '../../../engine/renderer/Renderer';
@@ -19,7 +19,7 @@ import { Limbs } from '../../player/Limbs';
 import { bombLook, drawKit, kitLights } from '../../player/shots';
 import * as Giant from '../giant';
 import { GAPS } from '../CrownFight';
-import { Camera, add, mixShot, onArm, type Pose, type Shot, type Spot, type V3 } from '../space';
+import { Camera, add, between, mixShot, onArm, type Pose, type Shot, type Spot, type V3 } from '../space';
 import { Flank, OFF } from './Flank';
 import { drawClimber, drawFlyer } from './beasts';
 import * as Grasp from './Grasp';
@@ -76,13 +76,22 @@ const MUTE = new Set(['nailCome', 'close']);
 /** Where the skin is in the picture when the arm is seen from the side. */
 const WALL = -ROUND;
 /** How the arm is held before and while he climbs. */
-const REST: Pose = { fore: 0, elbow: 0.82 },
-  UP: Pose = { fore: PI / 2, elbow: -0.5 };
+const REST: Pose = { fore: 0, elbow: 0.82 };
+export const UP: Pose = { fore: PI / 2, elbow: -0.5 };
 /** From the road on the ridge to the middle of its side, and out to the skin he holds on to. */
 const SIDE = 150,
   FRONT = 190;
-/** When, in seconds: it begins to tip, he slides, he digs in, he can play. */
-export const TIP = { from: 0.9, slide: 2.1, dig: 3.35, end: 4.7 };
+/** When, in seconds: it begins to tip, he loses his footing and falls back along all of the arm that he has run, goes over its edge, digs in, can play. */
+export const TIP = { from: 0.9, fall: 1.55, slide: 3.1, dig: 4.3, end: 5.6 };
+/** Where he stands on the road when it tips, where its camera is and what it shows. */
+export interface Road {
+  x: number;
+  cam: number;
+  shot: Shot;
+  dir: number;
+}
+/** In so many seconds the picture of the road becomes the picture of the climb. */
+const ROAD = 1.3;
 const NEAR: Shot = { half: 124, x: 0, y: 52, yaw: 0, pitch: -0.07, roll: 0 },
   FAR: Shot = { half: 2500, x: 1250, y: 500, yaw: 0, pitch: 0, roll: 0 };
 /** The side of the arm: he is right of the middle, because what comes at him comes from the left. */
@@ -169,9 +178,12 @@ export class Ascent implements World {
   private hurt = 0;
   private jolt = 0;
   private wait = 0;
+  private road: Road | null = null;
+  /** How far up the arm from the foot of the climb he still is while he falls back along it. */
+  private far = 0;
   constructor(
     readonly level: Level = 'normal',
-    from: { rest?: number; film?: boolean; seed?: number; end?: boolean } = {},
+    from: { rest?: number; film?: boolean; seed?: number; end?: boolean; road?: Road } = {},
   ) {
     this.health = this.max;
     const h = this.hero,
@@ -221,6 +233,13 @@ export class Ascent implements World {
       this.scene = 'tip';
       h.flung = false;
       this.cam = [0, 0];
+      if (from.road) {
+        this.road = from.road;
+        this.dark = 0;
+        h.dir = from.road.dir;
+      }
+      this.slide(0, {});
+      this.follow(0);
     } else this.hang(from.end ? LASTS : (from.rest ?? 0));
     if (from.end) {
       this.flank!.mode = 'dead';
@@ -649,6 +668,10 @@ export class Ascent implements World {
     this.gouges.push({ x, y, a, t: 0 });
     if (this.gouges.length > 90) this.gouges.shift();
   }
+  /** How much of the way back he has fallen, after this share of the time. */
+  private onSkinOf(f: number) {
+    return f * f * (1.9 - 0.9 * f);
+  }
   /** The arm tips, he loses his footing, slides over its edge and digs his claws in. A new press of jump skips it. */
   private slide(dt: number, keys: Keys) {
     const h = this.hero,
@@ -661,11 +684,19 @@ export class Ascent implements World {
       this.say('tipOver');
       this.jolt = 5;
     }
-    const k = ease((this.since - TIP.from) / (TIP.slide + 0.5 - TIP.from));
+    const k = ease((this.since - TIP.from) / (TIP.slide + 0.2 - TIP.from));
     this.pose = { fore: REST.fore + (UP.fore - REST.fore) * k, elbow: REST.elbow + (UP.elbow - REST.elbow) * k };
     const u = ease((this.since - TIP.slide) / (TIP.dig - TIP.slide)),
       a = (PI / 2) * (1 - u);
-    h.flung = this.since > TIP.slide - 0.5 && this.since < TIP.dig;
+    /* He falls faster and faster, and the steeper it gets the less there is to hold on to. */
+    const f = clamp((this.since - TIP.fall) / (TIP.slide - TIP.fall), 0, 1),
+      s = this.onSkinOf(f);
+    this.far = this.road ? (this.road.x - FOOT - 160 * PASSES) * (1 - s) : 0;
+    h.flung = this.since > (this.road ? TIP.fall : TIP.slide - 0.5) && this.since < TIP.dig;
+    if (this.far && f > 0 && (this.raked += dt) > 0.17) {
+      this.raked = 0;
+      this.say('hold');
+    }
     h.x = -SIDE * sin(a);
     this.deep = -FRONT * (1 - cos(a));
     h.y = 160 - 130 * u - 30 * ease((this.since - TIP.dig) / 0.5);
@@ -772,11 +803,22 @@ export class Ascent implements World {
     }
     if (this.scene === 'tip') {
       this.cam = [h.x, h.y];
-      const a: Shot = { ...NEAR, half: 96, y: 34 };
+      const a: Shot = this.road ? { ...this.road.shot, yaw: 0, pitch: 0, x: 0 } : { ...NEAR, half: 96, y: 34 };
       this.shot =
         t < TIP.dig
-          ? mixShot(a, FAR, ease((t - 0.7) / 1.1) * (1 - ease((t - TIP.slide + 0.2) / (TIP.dig - TIP.slide + 0.1))))
+          ? mixShot(
+              a,
+              FAR,
+              ease((t - (this.road ? 0.5 : 0.7)) / 1.1) *
+                (1 - ease((t - TIP.slide + 0.2) / (TIP.dig - TIP.slide + 0.1))),
+            )
           : mixShot(a, NEAR, ease((t - TIP.dig - 0.3) / 1));
+      if (this.shot.half > 140) {
+        /* On the way out and in he keeps his place in the picture. */
+        const k = (this.shot.half - 140) / (FAR.half - 140);
+        this.shot.x = FAR.x * k;
+        this.shot.y = 43 + (FAR.y - 43) * k;
+      }
       return;
     }
     if (this.scene === 'snap') {
@@ -836,7 +878,7 @@ export class Ascent implements World {
     /* The second half is the same forearm again, so what lies behind him passes by half as fast, and the end is where its hand can reach. */
     if (!this.flank) this.rise = this.cam[1];
     else if (this.scene === 'top' || this.scene === 'won') this.climbs(0);
-    const q = onArm(FOOT - this.cam[1] + this.rise * PASSES, this.pose);
+    const q = onArm(FOOT - this.cam[1] + this.rise * PASSES + this.far, this.pose);
     this.ax = [[-q.u[0], -q.u[1], 0], q.t, [0, 0, 1]];
     this.o = add(add(q.p, q.u, -SIDE), q.n, FRONT);
     if (this.ending && (this.since >= Grasp.AT.shut || this.scene === 'won')) {
@@ -849,6 +891,12 @@ export class Ascent implements World {
     }
     this.fist = { p: this.on(0, this.summit + Grasp.HIGH, Grasp.OUT), t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
     const at: Spot = { p: this.on(this.cam[0], this.cam[1], this.deep), t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
+    if (this.scene === 'tip' && this.road && this.since < ROAD) {
+      /* It takes over the picture of the road, without a cut. */
+      const k = ease(this.since / ROAD);
+      this.camera.aim(between(onArm(this.road.cam, this.pose), at, k), mixShot(this.road.shot, this.shot, k), 16 / 9);
+      return;
+    }
     this.camera.aim(at, this.shot, 16 / 9);
   }
   private react(e: Event) {

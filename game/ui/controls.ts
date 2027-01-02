@@ -43,6 +43,7 @@ export const PARTS: Record<Way, Part[]> = {
         ['S', 'Lie flat and crawl'],
         ['S + C', 'Drop through a platform'],
         ['W', 'Climb a wall that can be held'],
+        ['W A S D', 'Climb on the giant, with Shift faster'],
       ],
     },
     { name: 'Fight', rows: [...SHOOT, ['R', 'Swap for the weapon at your feet'], ['G', 'Set off a nuke']] },

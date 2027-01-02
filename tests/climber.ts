@@ -7,6 +7,7 @@ import * as Crown from '../game/colossus/CrownFight';
 import * as Down from '../game/colossus/Fall';
 import { RINGS, WOUNDS } from '../game/colossus/shape';
 import { copy, target } from './bot';
+import { dodger } from './dodger';
 import { ANSWERS, dodge } from './vermin.answers';
 import { both } from './crown.solve';
 import { both as beat } from './heart.solve';
@@ -118,6 +119,7 @@ function diver(w: Colossus, i: number): Keys {
   return { ...held, aim: [X * s.t[0] + Y * s.t[1], X * s.u[0] + Y * s.u[1] - 24], strike: true };
 }
 export function climber(w: Colossus, i: number): Keys {
+  if (w.ascent) return dodger(w.ascent, i);
   const h = w.hero,
     k: Keys = {};
   if (w.scene === 'climb') {
@@ -185,7 +187,7 @@ export function climber(w: Colossus, i: number): Keys {
       return k;
     }
     // With nothing behind him he stops and shoots first.
-    const ahead = w.foes.filter(f => f.x > h.x - 60 && f.x < h.x + 190),
+    const ahead = w.foes.filter(f => f.mode !== 'shut' && f.x > h.x - 60 && f.x < h.x + 190),
       stand =
         c.part === 'scraping' && !chased && h.grounded && h.x < 2815 && ahead.length > 0 && Up.floorAt(h.x - 40) === 0;
     if (c.locked || stand) {

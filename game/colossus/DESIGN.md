@@ -145,3 +145,18 @@ The user's note: the road threw everything at him at once. Now each thing is met
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
 
 **The raised arm, after the user's play on 2027-01-01.** Nothing hard straight after a scene: nobody comes before the picture is back and he has stood still a moment (`ARENA.still`). The rope comes alone, the two cantors one after the other when he has its beat (`late`). Everyone who walks or flies comes in from outside the picture. Who dies after the arm has risen finds it risen (`Climb.again`), so no scene is seen twice; only the first try shows it.
+
+## Fifth pass: the climb instead of the raised arm
+
+The user's choice on 2027-01-02. The road now goes: palm, look back, blood gap with nobody there, creatures, the claw once, two stretches with one new kind at a time (`LEVEL` in Climb.ts), the hand that chases in two turns, a moment of quiet, and then the arm tips (`Climb.TOP`).
+
+- **The seam.** `Colossus.tips` makes an `Ascent` (`ascent/`) and plays it until its hand has thrown him onto the halo; scene `'ascent'`. Everything about the climb is its own: hero, kit, camera, lives, halts. `Colossus.ascend` only passes on what the page and the admin mode need, and translates the names of its sounds. What he carries goes in and comes out again.
+- **The film of the tip** (`TIP`, `Road` in Ascent.ts) goes on from the picture of the road without a cut. He loses his footing and falls back along all of the arm that he has run, which is why the climb begins at its wrist. It is shown once: who dies begins at a resting point of the climb. Checkpoints from `CHECKPOINTS.length` on are those.
+- **The throw** is the old one, second by second, only from its palm instead of from its shoulder (Grasp.ts). The head fight begins in the frame where he lands.
+- The last hoop over the road is snapped off (`BROKEN`), or it would stand in front of the picture as the arm tips.
+
+## In store: the raised arm
+
+Until then the giant raised its arm under him, and he fought six waves on it: the arena, the skipping rope, the hand that wipes the road, the claw among the creatures, and the chase on the steep arm. Nothing of it is gone. It plays with `new Colossus(level, { raised: true })`, from the start screen under WIP as "The raised arm", and from the admin mode as "In store". In the code it is everything behind `raised` in Climb.ts and Colossus.ts: `ARENA`, `WAVES`, `WIPE`, `SPAWNS`, `RAISED`, `RAKE.raised`, `BENDS`. Its tests still run (tests/rope.test.ts and those with `raised` in tests/colossus.test.ts).
+
+To bring it back as the road, turn the default of `raised` in `Colossus` round. To throw it out, delete what is named here.

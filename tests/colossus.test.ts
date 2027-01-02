@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { Colossus, type From } from '../game/colossus/Colossus';
 import { climber } from './climber';
-import { FINGERTIPS, SWAT, WIDE, floorAt, HALF, WAVES } from '../game/colossus/Climb';
+import { FINGERTIPS, SWAT, WIDE, floorAt, HALF, TOP, WAVES } from '../game/colossus/Climb';
 import * as Fall from '../game/colossus/Fall';
 import { RINGS, WOUNDS } from '../game/colossus/shape';
 import type { Level } from '../game/combat';
@@ -14,16 +14,76 @@ function run(level: Level, from: From, until: (w: Colossus) => boolean, seconds:
   for (; i < seconds * 60 && !until(w); i++) {
     if (god) w.health = w.max;
     w.step(DT, climber(w, i), 192);
-    seen.add(w.scene === 'climb' ? w.climb.part : w.scene);
+    seen.add(w.ascent ? w.ascent.scene : w.scene === 'climb' ? w.climb.part : w.scene);
   }
   return { w, seen, time: i / 60 };
 }
-it('a simple player gets from the palm to the halo, through every part', () => {
-  const { w, seen, time } = run('normal', {}, w => w.scene === 'crown', 200);
+it('a simple player gets from the palm to the halo, through every part, and keeps what he carries', () => {
+  const { w, seen, time } = run('normal', {}, w => w.scene === 'crown', 300);
+  expect(w.scene).toBe('crown');
+  expect([...seen]).toEqual(
+    expect.arrayContaining(['offering', 'reveal', 'swat', 'scraping', 'tip', 'twist', 'snap', 'top']),
+  );
+  expect(seen).not.toContain('turning');
+  expect(w.deaths).toBeLessThanOrEqual(2);
+  expect(time).toBeGreaterThan(100);
+  expect(w.ascent).toBe(null);
+  expect(w.health).toBe(w.max);
+}, 60000);
+it('the stretch in store still leads from the raised arm to the halo', () => {
+  const { w, seen } = run('normal', { raised: true }, w => w.scene === 'crown', 200);
   expect(w.scene).toBe('crown');
   expect([...seen]).toEqual(expect.arrayContaining(['offering', 'reveal', 'swat', 'turning', 'scraping', 'throw']));
   expect(w.deaths).toBeLessThanOrEqual(2);
-  expect(time).toBeGreaterThan(50);
+});
+it('the arm tips once it is quiet, his weapons and nukes come along, and dying in the climb costs them but shows no film again', () => {
+  const w = new Colossus('normal', { checkpoint: 3 });
+  w.cheats = { ...w.cheats, immune: true };
+  w.kit.load({ weapons: ['missile', 'flame'], nukes: 2 });
+  for (let i = 0; i < 60 * 60 && !w.ascent; i++) {
+    w.step(DT, climber(w, i), 192);
+    if (!w.ascent) expect(w.hero.x).toBeLessThan(TOP + 61);
+  }
+  const has = w.kit.save();
+  expect(w.ascent!.scene).toBe('tip');
+  expect(w.foes.length).toBe(0);
+  expect(has.weapons.length).toBe(2);
+  expect(has.nukes).toBeGreaterThan(1);
+  for (let i = 0; i < 60 * 7; i++) {
+    w.step(DT, {}, 192);
+    expect(w.health).toBe(w.max);
+  }
+  expect(w.ascent!.scene).toBe('climb');
+  expect(w.kit.save()).toEqual(has);
+  w.cheats = { ...w.cheats, immune: false };
+  w.step(DT, {}, 192);
+  const up = w.ascent as unknown as { health: number; lose(s: string): void };
+  up.health = 1;
+  up.lose('test');
+  w.health = 0;
+  for (let i = 0; i < 60 * 2; i++) w.step(DT, {}, 192);
+  expect(w.deaths).toBe(1);
+  expect(w.health).toBe(w.max);
+  expect(w.ascent!.scene).toBe('climb');
+  expect(w.kit.save().weapons).toEqual(['rifle', null]);
+});
+it('its hand throws him onto the halo, and the head fight begins there without a cut', () => {
+  const w = new Colossus('normal', { arm: 'ends' });
+  w.kit.load({ weapons: ['rifle', 'seeker'], nukes: 3 });
+  let before: number[] = [],
+    earlier: number[] = [];
+  for (let i = 0; i < 60 * 30 && w.ascent; i++) {
+    earlier = before;
+    before = [...w.ascent.camera.eye, ...w.ascent.camera.back];
+    w.step(DT, {}, 192);
+  }
+  expect(w.scene).toBe('crown');
+  const now = [...w.camera.eye, ...w.camera.back];
+  /* It moves on as it moved, no more than it did in the step before. */
+  before.forEach((v, i) =>
+    expect(Math.abs(v - now[i])).toBeLessThan(Math.abs(earlier[i] - v) * 1.5 + (i < 3 ? 4 : 0.02)),
+  );
+  expect(w.kit.save()).toEqual({ weapons: ['rifle', 'seeker'], nukes: 3 });
 });
 it('the fall can be survived, and it ends', () => {
   const { w } = run('normal', { fall: true }, w => w.scene === 'chest', 60);
@@ -85,8 +145,8 @@ it('the hand catches who waits, and never who runs and jumps', () => {
     still.heard.length = 0;
   }
   expect(hurt).toBeGreaterThan(0);
-  const { w } = run('normal', { checkpoint: 3 }, w => w.scene === 'throw', 60);
-  expect(w.scene).toBe('throw');
+  const { w } = run('normal', { checkpoint: 3 }, w => !!w.ascent, 60);
+  expect(w.scene).toBe('ascent');
 });
 it('every gate of the throat has a hole he can reach from the one before, once what must be shot is shot', () => {
   const f = Fall.begin('normal');
@@ -125,8 +185,34 @@ it('the same keys give the same zone', () => {
   };
   expect(go()).toBe(go());
 });
-it('layer upon layer: nobody at the blood gap, one blow in the open and only when all is quiet, the wipe alone, and time to shoot between the two chases', () => {
+it('on the road nobody is at the blood gap, the one claw comes when all is quiet, and there is air after it and between the two chases', () => {
   const w = new Colossus('normal', {});
+  let slaps = 0,
+    chases = 0,
+    was = [false, false];
+  w.cheats = { ...w.cheats, immune: true };
+  for (let i = 0; i < 60 * 200 && w.scene === 'climb'; i++) {
+    w.step(DT, climber(w, i), 192);
+    const c = w.climb,
+      now = [!!c.slap, c.rake !== null];
+    if (w.hero.x > 640 && w.hero.x < 780) expect(w.foes.length).toBe(0);
+    if (now[0] && !was[0]) {
+      slaps++;
+      expect(w.foes.length).toBe(0);
+    }
+    if (now[1] && !was[1]) chases++;
+    expect(c.wipe).toBe(null);
+    expect(c.turn).toBe(-1);
+    /* Nobody appears in the picture. */
+    if (c.part === 'scraping')
+      for (const f of w.foes)
+        if (f.t < DT * 1.5 && f.mode === 'crawl') expect(Math.abs(f.x - w.hero.x)).toBeGreaterThan(200);
+    was = now;
+  }
+  expect([slaps, chases]).toEqual([1, 2]);
+});
+it('in store, layer upon layer: nobody at the blood gap, one blow in the open and only when all is quiet, the wipe alone, and time to shoot between the two chases', () => {
+  const w = new Colossus('normal', { raised: true });
   let slaps = 0,
     wipes = 0,
     chases = 0,
@@ -156,7 +242,7 @@ it('six waves on the forearm', () => {
 });
 it('the wiping hand takes everyone who stands, and nobody who hangs over it', () => {
   const run = (y: number) => {
-    const w = new Colossus('normal', { checkpoint: 2 });
+    const w = new Colossus('normal', { raised: true, checkpoint: 2 });
     w.climb.since = HALF;
     w.hero.x = 1500;
     let hurt = 0;

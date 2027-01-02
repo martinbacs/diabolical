@@ -132,7 +132,7 @@ const arm: Shape = (x, y, z, r) => {
   // Hoops of rib that the road runs through.
   for (let hp = 0; hp < HOOPS.length; hp++) {
     const hx = x - HOOPS[hp][0];
-    if (abs(hx) > 150 || (hp === BROKEN && z > 26 + 14 * h1(floor(cy / 9)))) continue;
+    if (abs(hx) > 150 || (BROKEN.includes(hp) && z > 26 + 14 * h1(floor(cy / 9)))) continue;
     const hr = R + 105 + 26 * h1(hp) + HOOPS[hp][1],
       aa = atan2(z, cy);
     r.add(

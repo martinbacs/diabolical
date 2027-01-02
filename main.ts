@@ -6,13 +6,12 @@ import { FILES } from './game/carvings';
 import type { Level } from './game/combat';
 import { Run } from './game/Run';
 import { Colossus, SKIES as STORM } from './game/colossus/Colossus';
-import { FILES as MESHES } from './game/colossus/giant';
 import { FILES as UNSEEN, Unseen } from './game/gaze/Unseen';
 import { LAIR, NAME, SKIES as CLOTH, Swarm } from './game/swarm/Swarm';
 import { FILES as SPIDER } from './game/swarm/boss/body';
 import { Ride, SOUND as SHAFT_SOUND } from './game/flight/Ride';
 import { Chosen, SOUND as CHOSEN_SOUND } from './game/chosen/Chosen';
-import { Ascent, FILES as CLIMB, SOUND as CLIMB_SOUND } from './game/colossus/ascent/Ascent';
+import { FILES as CLIMB } from './game/colossus/ascent/Ascent';
 import { FILES as SHAFT } from './game/flight/draw';
 import { NEXT_ZONE, ZONES } from './game/admin/spots';
 import { BROOD } from './game/enemies/carvings';
@@ -56,12 +55,12 @@ const CLOTH_SOUND: Record<string, string> = {
   spiderFeint: 'spiderDraw',
   eyeOpen: 'greatOpen',
 };
-type Zone = Run | Colossus | Unseen | Swarm | Ride | Chosen | Ascent;
+type Zone = Run | Colossus | Unseen | Swarm | Ride | Chosen;
 /** Files each zone needs besides its own place's, so that they can load while the intro plays. */
-const SHAPES: Record<string, string>[] = [{}, MESHES, UNSEEN, SPIDER, SHAFT, {}, CLIMB];
-const NEXT = { places: [...Object.keys(BROOD), 'hide'], meshes: MESHES };
+const SHAPES: Record<string, string>[] = [{}, CLIMB, UNSEEN, SPIDER, SHAFT, {}];
+const NEXT = { places: [...Object.keys(BROOD), 'hide'], meshes: CLIMB };
 /** The sculptures each zone shows, and no others: act 1's alone are 15 MB. */
-const CARVED = [Run.PLACES, NEXT.places, ['hide'], ['hide'], ['hide'], ['hide'], ['hide']];
+const CARVED = [Run.PLACES, NEXT.places, ['hide'], ['hide'], ['hide'], ['hide']];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T,
   view = $('view'),
   hud = $('hud'),
@@ -95,7 +94,7 @@ const score = () => {
             ? run.white <= 0.5 && run.ending <= 1.2
               ? 'gates'
               : null
-            : run instanceof Colossus || run instanceof Ascent
+            : run instanceof Colossus
               ? run.song
               : run.scene === 'road'
                 ? 'zone'
@@ -110,6 +109,8 @@ const score = () => {
 };
 /** Straight to the spider, for now, so that it can be tried. */
 let lair = false;
+/** Act 2 with the stretch that is in store, from where the arm is raised. */
+let raised = false;
 /** The only difficulty for now. The rules and their tests still know the harder ones (LEVELS in game/combat.ts). */
 const level: Level = 'normal';
 let stage: Stage | null = null,
@@ -123,19 +124,17 @@ let stage: Stage | null = null,
 const fresh = (from?: Zone) => {
   run =
     from ??
-    (zone === 6
-      ? new Ascent(level, { film: true, seed: Date.now() % 1e6 })
-      : zone === 5
-        ? new Chosen(level, (Date.now() % 1e6) + 1)
-        : zone === 4
-          ? new Ride(level, (Date.now() % 1e6) + 1)
-          : zone === 3
-            ? new Swarm(level, Date.now() % 1e6, lair ? LAIR : 0)
-            : zone === 2
-              ? new Unseen(level, Date.now() % 1e6)
-              : zone
-                ? new Colossus(level, { seed: Date.now() % 1e6 })
-                : new Run(level, { seed: Date.now() % 1e6 }));
+    (zone === 5
+      ? new Chosen(level, (Date.now() % 1e6) + 1)
+      : zone === 4
+        ? new Ride(level, (Date.now() % 1e6) + 1)
+        : zone === 3
+          ? new Swarm(level, Date.now() % 1e6, lair ? LAIR : 0)
+          : zone === 2
+            ? new Unseen(level, Date.now() % 1e6)
+            : zone
+              ? new Colossus(level, { seed: Date.now() % 1e6, ...(raised ? { raised, checkpoint: 2 } : {}) })
+              : new Run(level, { seed: Date.now() % 1e6 }));
   void audio.prepare(zone >= 5 ? 'zone' : zone === 4 ? 'boss' : zone >= 2 ? 'gates' : 'zone');
   if (run instanceof Swarm) {
     say('W, A, S and D: every direction now', 5);
@@ -149,7 +148,7 @@ const fresh = (from?: Zone) => {
   return run;
 };
 /** The start screen's places. Each of the acts is normally reached by beating the one before; what is still being worked on stands apart under WIP. */
-const PLACES: { name: string; says: string; zone: number; lair?: boolean; wip?: boolean }[] = [
+const PLACES: { name: string; says: string; zone: number; lair?: boolean; raised?: boolean; wip?: boolean }[] = [
   { name: ZONES[0], says: 'Act 1', zone: 0 },
   { name: ZONES[1], says: 'Act 2', zone: 1 },
   { name: ZONES[3], says: 'Act 3, seen from above', zone: 3 },
@@ -157,7 +156,7 @@ const PLACES: { name: string; says: string; zone: number; lair?: boolean; wip?: 
   { name: 'The spider', says: 'Straight to what waits at the end of Under the Cloth', zone: 3, lair: true, wip: true },
   { name: 'The shaft', says: 'A sketch of zone 4: how it could play', zone: 4, wip: true },
   { name: 'The chosen', says: 'A first look at act 4: what comes after the spider', zone: 5, wip: true },
-  { name: 'The ascent', says: 'Act 2, a trial: climbing the arm instead of running on it', zone: 6, wip: true },
+  { name: 'The raised arm', says: 'Act 2 as it was before the climb, kept in store', zone: 1, raised: true, wip: true },
 ];
 const group = (name: string) => {
   const d = document.createElement('div');
@@ -182,6 +181,7 @@ const choose = (p: typeof place) => {
   place = p;
   zone = p.zone;
   lair = !!p.lair;
+  raised = !!p.raised;
   for (const mark of marks) mark();
 };
 for (const p of PLACES) {
@@ -212,7 +212,7 @@ const onward = () => {
   const keep = run.kit.save();
   const out = run instanceof Run && run.grasp;
   zone = NEXT_ZONE[zone] ?? zone;
-  lair = false;
+  lair = raised = false;
   leaving = false;
   $('boss').hidden = true;
   stage!.run(
@@ -229,6 +229,7 @@ const admin = new Admin({
   jump: to => {
     if (!stage) return;
     zone = to.zone;
+    raised = false;
     leaving = false;
     cover.hidden = true;
     $('pause').textContent = 'Pause';
@@ -269,7 +270,7 @@ const pause = () => {
     $('pause').textContent = 'Paused';
     open(
       'Paused',
-      run instanceof Ascent
+      run instanceof Colossus && run.ascent
         ? 'Your claws hold in flesh. Its claws go through anything.'
         : run instanceof Chosen
           ? 'Everything here wants you to have more.'
@@ -340,12 +341,11 @@ function each() {
     audio.gaze(run.room.held);
     white.hidden = run.white <= 0;
     white.style.opacity = String(run.white);
-  } else if (run instanceof Ascent) {
-    audio.view(run.ear, 320);
-    if (run.scene === 'climb' && run.since < 0.2 && !run.deaths && !run.hero.y)
-      say('W, A, S and D climb, Shift climbs faster. Space leaps', 5);
   } else if (run instanceof Colossus) {
     audio.view(run.ear, 320);
+    const up = run.ascent;
+    if (up?.scene === 'climb' && up.since < 0.2 && !up.deaths && !up.hero.y)
+      say('W, A, S and D climb, Shift climbs faster. Space leaps', 5);
     if (run.scene === 'blast' || run.scene === 'won') stage!.renderer.ahead(['hide'], SPIDER, CLOTH);
   } else {
     audio.view(run.scene === 'saint' || run.scene === 'won' ? 0 : run.cam, 192);
@@ -353,11 +353,7 @@ function each() {
   }
   score();
   const fight =
-    run instanceof Unseen ||
-    run instanceof Swarm ||
-    run instanceof Ride ||
-    run instanceof Chosen ||
-    run instanceof Ascent
+    run instanceof Unseen || run instanceof Swarm || run instanceof Ride || run instanceof Chosen
       ? null
       : run instanceof Colossus
         ? (run.heart ?? run.fight)
@@ -367,10 +363,6 @@ function each() {
     if (run instanceof Chosen) {
       audio.play((CHOSEN_SOUND[e.kind] ?? e.kind) as never, e.x, e.level);
       if (e.kind === 'lap') void audio.prepare('boss');
-      continue;
-    }
-    if (run instanceof Ascent) {
-      audio.play((CLIMB_SOUND[e.kind] ?? e.kind) as never, e.x, e.level);
       continue;
     }
     if (run instanceof Ride) {
@@ -415,9 +407,8 @@ function each() {
   hud.classList.toggle(
     'away',
     (run instanceof Run && (!!run.last || !!run.grasp)) ||
-      (run instanceof Colossus && run.scene === 'cast') ||
-      (run instanceof Chosen && run.ending) ||
-      (run instanceof Ascent && run.scene !== 'climb'),
+      (run instanceof Colossus && (run.scene === 'cast' || (!!run.ascent && run.ascent.scene !== 'climb'))) ||
+      (run instanceof Chosen && run.ending),
   );
   arms.show(run.kit, run.hero);
   run.kit.endless = admin.on && admin.nukes;
@@ -453,13 +444,7 @@ function each() {
   breath.classList.toggle('refused', refused > 0);
   breath.classList.toggle('short', stamina < COST);
   if (
-    !(
-      run instanceof Unseen ||
-      run instanceof Swarm ||
-      run instanceof Ride ||
-      run instanceof Chosen ||
-      run instanceof Ascent
-    ) &&
+    !(run instanceof Unseen || run instanceof Swarm || run instanceof Ride || run instanceof Chosen) &&
     run.finished
   ) {
     if (!leaving) {
@@ -473,16 +458,14 @@ function each() {
     audio.play('won');
     const d = run.deaths;
     open(
-      run instanceof Ascent
-        ? 'Over its elbow'
-        : run instanceof Chosen
-          ? 'Somebody was playing'
-          : run instanceof Ride
-            ? 'Out of the shaft'
-            : run instanceof Swarm
-              ? 'Its hours are yours'
-              : 'It has seen you',
-      `${run instanceof Ascent ? 'A trial of how the arm could play.' : run instanceof Chosen ? 'This is as far as the idea goes, for now.' : run instanceof Ride ? 'Only a sketch of how it could play.' : run instanceof Swarm ? `${run.horde.kills} torn apart, ${run.horde.best} in one chain. This is as far as the road goes, for now.` : 'The rest of this place is not settled yet.'} ${time(run.seconds)}, ${d === 0 ? 'without dying' : d === 1 ? 'one death' : `${d} deaths`}.`,
+      run instanceof Chosen
+        ? 'Somebody was playing'
+        : run instanceof Ride
+          ? 'Out of the shaft'
+          : run instanceof Swarm
+            ? 'Its hours are yours'
+            : 'It has seen you',
+      `${run instanceof Chosen ? 'This is as far as the idea goes, for now.' : run instanceof Ride ? 'Only a sketch of how it could play.' : run instanceof Swarm ? `${run.horde.kills} torn apart, ${run.horde.best} in one chain. This is as far as the road goes, for now.` : 'The rest of this place is not settled yet.'} ${time(run.seconds)}, ${d === 0 ? 'without dying' : d === 1 ? 'one death' : `${d} deaths`}.`,
       'Play again',
       () => stage!.run(fresh()),
     );

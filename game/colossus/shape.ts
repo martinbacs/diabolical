@@ -20,8 +20,8 @@ export const HOOPS: [number, number][] = [
   [2952, 45],
   [3450, 0],
 ];
-/** This one is snapped off at its top, so that nothing stands in front of the fight on the raised arm. */
-export const BROKEN = 3;
+/** These are snapped off at their tops: nothing may stand in front of the fight on the raised arm, nor of the picture as the arm tips. */
+export const BROKEN = [3, 7];
 /** The rings he can hook: along the road, above it. A hoop leans back, so its top is 22 before its foot. */
 export const RINGS: [number, number][] = [
   [775, 128],
