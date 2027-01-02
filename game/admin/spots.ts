@@ -50,7 +50,7 @@ export const SPOTS: Spot[] = [
     'The ambush',
     'The bridge',
     'The hand before the gate',
-    'The iron rings',
+    'The furnace',
   ].map((n, checkpoint) => one(n, { checkpoint })),
   ...SAINT.map((p, phase) => one(`Saint ${phase + 1}: ${p.name}`, { saint: true, phase })),
   two('Thrown out of the hall', { cast: 'whole' }),

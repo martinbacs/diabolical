@@ -68,9 +68,9 @@ const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'nor
     isPest(f.kind)
       ? pests(f, level, foes)
       : f.kind === 'husk'
-        ? [ball('Husk', f.x, f.y + 11, 7)]
+        ? [ball('Husk', f.x, f.y + 11, 6)]
         : f.kind === 'bearer'
-          ? [ball('Bearer', f.x, f.y + 14, 7)]
+          ? [ball('Bearer', f.x, f.y + 14, 6)]
           : f.kind === 'matron'
             ? [
                 ball('Matron', f.x, f.y + 22, 12),
@@ -94,7 +94,7 @@ const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'nor
                 : f.mode === 'swoop'
                   ? [ball('Flock', f.x, f.y, 5.5)]
                   : f.mode !== 'far'
-                    ? [ball('Moth', f.x, f.y, 6.5)]
+                    ? [ball('Moth', f.x, f.y, 5.5)]
                     : f.depth < 0.45
                       ? [spot('Moth from the background', f.aim[0], 17, f.aim[1] - 38, f.aim[1] + 10, true)]
                       : [],

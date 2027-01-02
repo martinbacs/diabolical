@@ -1,9 +1,51 @@
 #include "kit.glsl"
 // The Saint's children. Every organ does another organ's job. All face right (+x).
-// 0 husk: runs. 1 wing and 2 moth: a hand-winged lung. 3 stalk and 4 petal: a throat that spits. 5 cocoon. 6 lobe: half of a lung in the road.
+// 0 husk: runs. 1 wing and 2 moth: a hand-winged lung. 3 stalk and 4 petal: a throat that spits. 5 cocoon. 6 lobe: half of a lung in the road. 7 hulk: the matron.
 uniform int uPiece;
+// Where the husk's spine runs: high over the shoulders, arched over the waist, low at the hip.
+float back(float x) {
+  return 0.3 + 0.2 * smoothstep(-0.95, -0.15, x) - 0.05 * smoothstep(0.0, 0.5, x);
+}
 vec2 husk(vec3 p) {
-  // a ribcage that learned to run; its open end is the mouth. Drawn small, so its parts are few and broad: four ribs, a spine, three pairs of finger bones for jaws
+  // a ribcage that learned to run; its open end is the mouth. Starved: deep at the chest, nothing but spine at the waist, and drawn small, so its parts are few
+  float y = back(p.x);
+  vec2 r = vec2(
+    max(length(vec2(p.y - y, p.z - 0.02)) - 0.062 - 0.018 * cos(p.x * 42.0), abs(p.x + 0.2) - 0.72) * 0.7,
+    BONE
+  );
+  r = SU(r, vec2(cone(p, vec3(0.42, 0.16, 0.12), vec3(-0.4, 0.36, 0.08), 0.13, 0.03), CABLE), 0.03); // what is inside is nearly black, so that the ribs count
+  for (int i = 0; i < 3; i++) {
+    float f = float(i),
+      R = 0.19 + 0.085 * f,
+      at = -0.24 + 0.33 * f,
+      top = back(at),
+      x = p.x - at + 0.42 * (p.y - top);
+    float rib = length(vec2(length((p.yz - vec2(top - R, 0)) * vec2(1, 1.1)) - R, x)) - 0.07;
+    r = SU(r, vec2(rib * 0.65, BONE), 0.025);
+  }
+  r = SU(r, vec2(ell(p - vec3(-0.8, 0.22, 0), vec3(0.15, 0.17, 0.16)), BONE), 0.06);
+  for (int i = 0; i < 3; i++) {
+    float f = float(i);
+    vec3 k = vec3(-0.5 + 0.42 * f, back(-0.5 + 0.42 * f) + 0.02, 0);
+    r = SU(r, vec2(cone(p, k, k + vec3(-0.3, 0.27 + 0.06 * f, 0), 0.075, 0.006), BONE), 0.03);
+  }
+  // jaws: three long finger bones around the open end, closing sideways
+  for (int i = 0; i < 3; i++) {
+    float f = float(i) - 1.0;
+    vec3 k0 = vec3(0.46, 0.2 + 0.24 * f, -0.1),
+      k1 = vec3(0.96, 0.21 + 0.44 * f, -0.18),
+      k2 = vec3(1.46 - 0.04 * f * f, 0.16 + 0.2 * f, -0.1);
+    float g = smin(cone(p, k0, k1, 0.09, 0.07), length(p - k1) - 0.095, 0.03);
+    g = smin(g, cone(p, k1, k2, 0.075, 0.008), 0.03);
+    r = SU(r, vec2(g, BONE), 0.02);
+  }
+  r = U(r, vec2(ell(p - vec3(0.7, 0.2, 0.02), vec3(0.25, 0.25, 0.16)), FIRE));
+  r = SU(r, vec2(hose(p, vec3(-0.9, 0.28, 0), vec3(-1.36, 0.62, 0.05), 0.06, 0.012, 7.0, 0.1), CABLE), 0.04);
+  if (r.x < 0.06 && r.y != FIRE) r.x += (fbm3(p * 4.0) - 0.5) * 0.02;
+  return r;
+}
+vec2 hulk(vec3 p) {
+  // the ribs of the matron, heavy and deep: four ribs, a spine, three pairs of finger bones for jaws
   vec2 r = vec2(cone(p, vec3(-0.8, 0.12, 0.12), vec3(0.4, 0.18, 0.14), 0.1, 0.17), CABLE); // what is inside is nearly black, so that the ribs count
   for (int i = 0; i < 4; i++) {
     float f = float(i),
@@ -72,19 +114,19 @@ vec2 wing(vec3 p) {
   return r;
 }
 vec2 moth(vec3 p) {
-  // two lungs, a windpipe for a tail, a beak of teeth
+  // two starved lungs, a windpipe for a tail, a beak of teeth
   vec3 q = vec3(p.x, p.y, abs(p.z));
-  vec2 r = vec2(ell(p - vec3(0, 0.02, -0.12), vec3(0.42, 0.3, 0.26)) - 0.03 * fbm3(p * 8.0), SINEW);
-  r = SU(r, vec2(ell(p - vec3(-0.1, 0.16, 0.14), vec3(0.4, 0.26, 0.22)), MEMB), 0.05);
-  r = SU(r, vec2(hose(p, vec3(-0.3, 0.0, 0), vec3(-0.72, -0.2, 0), 0.11, 0.08, 9.0, 0.2), CABLE), 0.06);
-  r = SU(r, vec2(hose(p, vec3(-0.72, -0.2, 0), vec3(-1.12, -0.62, 0), 0.08, 0.015, 11.0, 0.2), CABLE), 0.05);
+  vec2 r = vec2(ell(p - vec3(0.02, 0.02, -0.08), vec3(0.44, 0.16, 0.16)) - 0.02 * fbm3(p * 8.0), SINEW);
+  r = SU(r, vec2(ell(p - vec3(-0.14, 0.1, 0.1), vec3(0.42, 0.13, 0.14)), MEMB), 0.05);
+  r = SU(r, vec2(hose(p, vec3(-0.3, 0.0, 0), vec3(-0.72, -0.2, 0), 0.075, 0.055, 9.0, 0.2), CABLE), 0.06);
+  r = SU(r, vec2(hose(p, vec3(-0.72, -0.2, 0), vec3(-1.2, -0.62, 0), 0.055, 0.01, 11.0, 0.2), CABLE), 0.05);
   {
     vec3 c = p - vec3(0.46, 0.02, -0.02);
     c.xy = rot(0.25) * c.xy;
-    float d = ell(c, vec3(0.3, 0.24, 0.22));
-    d = smin(d, cone(c, vec3(0.12, 0.1, 0), vec3(0.68, -0.02, 0), 0.11, 0.02), 0.08);
+    float d = ell(c, vec3(0.3, 0.17, 0.17));
+    d = smin(d, cone(c, vec3(0.12, 0.06, 0), vec3(0.78, -0.04, 0), 0.085, 0.02), 0.08);
     d = smin(d, cone(c, vec3(0.08, -0.12, 0), vec3(0.5, -0.3, 0), 0.08, 0.012), 0.06);
-    d = smax(d, -ell(c - vec3(0.05, 0.07, -0.2), vec3(0.11, 0.09, 0.12)), 0.03);
+    d = smax(d, -ell(c - vec3(0.05, 0.07, -0.2), vec3(0.1, 0.075, 0.12)), 0.03);
     d = smin(d, cone(c, vec3(-0.1, 0.18, 0), vec3(-0.5, 0.5, 0), 0.08, 0.006), 0.05);
     d = smin(d, cone(c, vec3(0.02, 0.2, 0), vec3(-0.12, 0.62, 0), 0.06, 0.005), 0.05);
     r = SU(r, vec2(d, BONE), 0.03);
@@ -97,7 +139,7 @@ vec2 moth(vec3 p) {
   }
   for (int i = 0; i < 4; i++) {
     float f = float(i);
-    vec3 a = vec3(0.18 - 0.16 * f, -0.2, -0.12);
+    vec3 a = vec3(0.18 - 0.16 * f, -0.1, -0.08);
     r = SU(r, vec2(cone(p, a, a + vec3(-0.12, -0.42 - 0.1 * sin(f * 3.0), 0), 0.04, 0.004), BONE), 0.03);
   }
   if (r.x < 0.08 && r.y != FIRE) r.x += (fbm3(p * 10.0) - 0.5) * 0.035;
@@ -251,7 +293,9 @@ vec2 map(vec3 p) {
             ? petal(p)
             : uPiece == 5
               ? cocoon(p)
-              : lobe(p);
+              : uPiece == 6
+                ? lobe(p)
+                : hulk(p);
 }
 #include "skin.glsl"
 #include "bake.glsl"
