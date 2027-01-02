@@ -749,7 +749,7 @@ export class Swarm implements World {
     const real = dt;
     if (this.slowed) {
       if (this.dying) this.slow!.r = Infinity;
-      dt = this.slow!.step(dt, keys);
+      dt = this.slow!.step(dt);
       keys = { aim: keys.aim };
       if (!this.slow!.on) this.struckDown();
     }
