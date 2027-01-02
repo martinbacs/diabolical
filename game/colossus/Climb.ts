@@ -6,7 +6,7 @@ import { missed } from '../clear';
 import { LEVELS, clamp, ease, harm, touches, type Level, type Target } from '../combat';
 import type { Spawn } from '../zone/level';
 import { hatch, live, type Yard } from '../enemies/Brood';
-import { CLAW, CLAWS, RINGS, WOUNDS } from './shape';
+import { CLAW, CLAWS, HANGS, WOUNDS } from './shape';
 import type { Pose } from './space';
 export const START = 60,
   /** Where the arm throws him off. */
@@ -25,13 +25,13 @@ export const HAND = 0.62;
 const FINGERTIPS = CLAWS.map(f => f * HAND),
   WIDE = CLAW * HAND;
 export { FINGERTIPS, WIDE };
-/** Where the arm is open its heart pushes the blood up, slowly and always at the same pace: every so many seconds, first after `at`. The surface swells before it. up, g: how it flies. Two stand beside the first ring, so that the swing has to be timed. */
+/** Where the arm is open its heart pushes the blood up, slowly and always at the same pace: every so many seconds, first after `at`. The surface swells before it. up, g: how it flies. Two beat in the first wounds, in turns, so that both jumps have to be timed. */
 export const WELL = { swell: 0.9, from: -46, r: 9 },
   WELLS: { x: number; every: number; at: number; up: number; g: number }[] = [
-    { x: 716, every: 3.4, at: 1, up: 330, g: 300 },
-    { x: 838, every: 3.4, at: 1.75, up: 330, g: 300 },
-    { x: 2556, every: 2.6, at: 0.4, up: 280, g: 360 },
-    { x: 2966, every: 2.6, at: 1.5, up: 280, g: 360 },
+    { x: 702, every: 3.4, at: 1, up: 330, g: 300 },
+    { x: 848, every: 3.4, at: 1.75, up: 330, g: 300 },
+    { x: 2494, every: 2.6, at: 0.4, up: 280, g: 360 },
+    { x: 2904, every: 2.6, at: 1.5, up: 280, g: 360 },
   ];
 /** The first blow comes in the open, when the last creature has been dead for `quiet` seconds and he has got as far as `from`; nobody gets past `to` before it. The others come among the creatures of a wave, `after` seconds into it. */
 export const SWAT = { from: 1160, to: 1395, quiet: 1.3, warn: 1.8, lock: 0.85, down: 0.55, waves: [4, 5], after: 2.2 };
@@ -46,7 +46,9 @@ export interface Wipe {
   landed: boolean;
 }
 /** How high the wiping hand is over the road: it comes down in the first half of its warning, and lifts off when it is past. */
-export const wiped = (w: Wipe) => 520 * (1 - ease(w.t / (w.warn * 0.55))) + 700 * ease((RINGS[1][0] - 300 - w.x) / 320);
+export const wiped = (w: Wipe) => 520 * (1 - ease(w.t / (w.warn * 0.55))) + 700 * ease((HANGS[0] - 300 - w.x) / 320);
+/** The hook claw is out of the game since 2027-01-02 (the user's choice), for now. Without it nobody can hang over the wiping hand, so that hand stays away from the raised arm. */
+export const HOOK = false;
 export const ARENA = {
   x: 1515,
   half: 178,
@@ -210,6 +212,8 @@ export class Climb {
   /** The front finger of the hand that ploughs after him, or null. */
   rake: number | null = null;
   raked = 0;
+  /** Whether he has the hook claw. */
+  claw = HOOK;
   /** Seconds the wells have run. */
   tide = 0;
   /** The wave the fight on the raised arm starts with: who dies in its second half begins there. */
@@ -357,7 +361,7 @@ export class Climb {
       this.slap = { x: h.x, t: 0, warn: SWAT.warn * L.warn, hit: false, side: n % 2 ? 1 : -1 };
       say('handRise');
     };
-    if (!this.slap && this.slaps < 1 && alive && this.reveal >= REVEAL.end && h.x > WOUNDS[1][1]) {
+    if (!this.slap && this.slaps < 1 && alive && this.reveal >= REVEAL.end && h.x > WOUNDS[2][1]) {
       this.still = y.foes.length || this.coming.some(s => s.x < SWAT.to) ? 0 : this.still + dt;
       if (this.still > SWAT.quiet && h.x > SWAT.from) {
         this.slaps++;
@@ -424,14 +428,14 @@ export class Climb {
         p.x -= WIPE.speed * dt;
       }
       const over = (x: number) => x > p.x && x < p.x + WIPE.wide;
-      if (p.landed && !p.hit && over(h.x) && h.y < WIPE.low && p.x > RINGS[1][0] - 420 && h.blow(p.x, 'Wiping hand'))
+      if (p.landed && !p.hit && over(h.x) && h.y < WIPE.low && p.x > HANGS[0] - 420 && h.blow(p.x, 'Wiping hand'))
         p.hit = true;
       for (const f of y.foes)
         if (p.landed && !f.gone && over(f.x) && f.y < WIPE.low) {
           f.gone = f.slain = true;
           say('enemyDie', f.x, f.y + 12);
         }
-      if (p.x < RINGS[1][0] - WIPE.gone) this.wipe = null;
+      if (p.x < HANGS[0] - WIPE.gone) this.wipe = null;
     }
     // The arm rises under him. He fights on, level; the world goes over.
     if (this.wave < 0 && !this.raised) {
@@ -455,10 +459,10 @@ export class Climb {
         (this.pause -= dt) <= 0
       ) {
         const w = WAVES[this.wave];
-        if (this.pause > -50 && this.wave === HALF && !this.swept) {
+        if (this.pause > -50 && this.wave === HALF && !this.swept && this.claw) {
           this.swept = true;
           this.pause = 0.6;
-          this.wipe = { x: RINGS[1][0] + WIPE.ahead, t: 0, warn: WIPE.warn * L.warn, hit: false, landed: false };
+          this.wipe = { x: HANGS[0] + WIPE.ahead, t: 0, warn: WIPE.warn * L.warn, hit: false, landed: false };
           say('handRise');
         } else if (this.pause > -50) {
           w.filter(s => !s.late).forEach(s => spawn(outside(s)));

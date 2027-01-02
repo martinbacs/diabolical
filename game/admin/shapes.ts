@@ -33,7 +33,7 @@ import { OVER } from '../colossus/throat';
 import * as Heart from '../colossus/Heart';
 import { isPest } from '../colossus/vermin/Vermin';
 import { pests } from '../colossus/vermin/shapes';
-import { RINGS } from '../colossus/shape';
+import { HANGS } from '../colossus/shape';
 export type Point = [number, number];
 export interface Shape {
   name: string;
@@ -192,7 +192,7 @@ function climb(w: Colossus): Shape[] {
       for (const f of Up.FINGERTIPS) out.push(spot('Slapping hand', s.x + f, Up.WIDE + 4, -80, TALL, u < 0));
   }
   const p = c.wipe;
-  if (p && p.t > p.warn * 0.4 && p.x > RINGS[1][0] - 420)
+  if (p && p.t > p.warn * 0.4 && p.x > HANGS[0] - 420)
     out.push({
       name: 'Wiping hand',
       by: 'feet',

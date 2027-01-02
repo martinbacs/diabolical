@@ -2,9 +2,9 @@
 import { expect, it } from 'vitest';
 import { Colossus, type From } from '../game/colossus/Colossus';
 import { climber } from './climber';
-import { FINGERTIPS, SWAT, WIDE, floorAt, HALF, TOP, WAVES } from '../game/colossus/Climb';
+import { FINGERTIPS, SWAT, WIDE, floorAt, HALF, HOOK, TOP, WAVES } from '../game/colossus/Climb';
 import * as Fall from '../game/colossus/Fall';
-import { RINGS, WOUNDS } from '../game/colossus/shape';
+import { HANGS, WOUNDS } from '../game/colossus/shape';
 import type { Level } from '../game/combat';
 const DT = 1 / 60;
 function run(level: Level, from: From, until: (w: Colossus) => boolean, seconds: number, god = false) {
@@ -97,7 +97,7 @@ it('the last burst eye leads down its throat', () => {
   expect(w.scene).toBe('fall');
 });
 it('every narrow wound can be jumped at a run', () => {
-  for (const [a, b] of WOUNDS.filter(([a, b]) => b - a < 100)) {
+  for (const [a, b] of WOUNDS.filter(([a, b]) => b - a < 90)) {
     const w = new Colossus('normal', { checkpoint: 3 }),
       h = w.hero;
     h.x = a - 40;
@@ -235,7 +235,7 @@ it('in store, layer upon layer: nobody at the blood gap, one blow in the open an
     if (now[2] && !was[2]) chases++;
     was = now;
   }
-  expect([slaps, wipes, chases]).toEqual([1, 1, 2]);
+  expect([slaps, wipes, chases]).toEqual([1, +HOOK, 2]);
 });
 it('six waves on the forearm', () => {
   expect(WAVES.length).toBe(6);
@@ -244,6 +244,7 @@ it('the wiping hand takes everyone who stands, and nobody who hangs over it', ()
   const run = (y: number) => {
     const w = new Colossus('normal', { raised: true, checkpoint: 2 });
     w.climb.since = HALF;
+    w.climb.claw = true;
     w.hero.x = 1500;
     let hurt = 0;
     for (let i = 0; i < 60 * 14 && !w.foes.length; i++) {
@@ -251,7 +252,7 @@ it('the wiping hand takes everyone who stands, and nobody who hangs over it', ()
         w.hero.y = y;
         w.hero.vy = 0;
         w.hero.grounded = false;
-        w.hero.x = 1515;
+        w.hero.x = HANGS[0];
       }
       w.step(DT, {}, 192);
       hurt += w.heard.filter(e => e.kind === 'hurt').length;
@@ -264,66 +265,36 @@ it('the wiping hand takes everyone who stands, and nobody who hangs over it', ()
   expect(run(0)).toBeGreaterThan(0);
   expect(run(80)).toBe(0);
 });
-it('a swing crosses every wide wound, and nothing else crosses the first', () => {
-  for (const [a, b] of WOUNDS.filter(([a, b]) => b - a >= 100))
-    for (const claw of [false, true]) {
+it('a wide wound wants a sprint or a dash, either is enough, and none of them lands him in the next one', () => {
+  const wide = WOUNDS.filter(([a, b]) => b - a >= 90);
+  expect(wide.length).toBe(2);
+  for (const [a, b] of wide)
+    for (const way of [{}, { sprint: true }, { dash: true }, { sprint: true, dash: true }]) {
       const w = new Colossus('normal', { checkpoint: 3 }),
         h = w.hero;
-      h.hooks = claw ? RINGS.map(([x, y], id) => ({ id, x, y })) : null;
       h.rise(a - 90, 0);
       h.grounded = true;
       h.safe = 0;
       let fell = false;
-      const mid = (a + b) / 2;
-      for (let i = 0; i < 300 && !fell && !(h.x > b + 8 && h.grounded); i++) {
-        const on = h.on === 'rope';
+      for (let i = 0; i < 300 && !fell && !(h.x > b && h.grounded); i++) {
         h.update(
           DT,
           {
             right: true,
-            sprint: true,
-            jump: claw ? on && h.x > mid + 45 && i % 8 < 4 : h.x > a - 14 && (h.grounded || h.vy > 0),
-            dash: !claw && !h.grounded && h.vy < 0,
-            claw: claw && !on && h.x < mid && h.x > Math.min(mid - 105, a - 16) && i % 12 < 3,
+            sprint: way.sprint,
+            jump: h.x > a - 8 && (h.grounded || h.vy > 0),
+            dash: way.dash && !h.grounded && h.vy < 0,
           },
           300,
           0,
         );
         fell = h.y < -50;
       }
-      if (claw || b - a > 200) expect(fell, `wound at ${a}, ${claw ? 'with' : 'without'} the claw`).toBe(!claw);
+      expect(fell, `wound at ${a}, ${JSON.stringify(way)}`).toBe(!Object.keys(way).length);
+      if (!fell) expect(floorAt(h.x)).toBe(0);
     }
 });
-it('a good swing never lands in the next wound', () => {
-  for (const [n, [rx]] of RINGS.entries()) {
-    const own = WOUNDS.find(([a, b]) => rx > a && rx < b);
-    if (!own) continue;
-    const next = Math.min(...WOUNDS.filter(([a]) => a > own[1]).map(([a]) => a), 3300);
-    for (const off of [20, 32, 45, 58, 70]) {
-      const w = new Colossus('normal', { checkpoint: 3 }),
-        h = w.hero;
-      h.floor = floorAt;
-      h.x = own[0] - 40;
-      h.vx = 105;
-      let flew = false;
-      for (let i = 0; i < 300 && !(flew && h.grounded); i++) {
-        const rope = h.on === 'rope';
-        h.update(
-          DT,
-          {
-            right: true,
-            claw: !rope && !flew && h.x > rx - 105 && i % 12 < 3,
-            jump: rope && h.x > rx + off && h.vx > 0,
-          },
-          300,
-          0,
-        );
-        if (rope && h.on !== 'rope') flew = true;
-        if (h.y < -8) break;
-      }
-      expect(flew, `ring ${n}, let go ${off} past it`).toBe(true);
-      expect(h.x, `ring ${n}, let go ${off} past it`).toBeLessThan(next - 10);
-      expect(h.x).toBeGreaterThan(own[1]);
-    }
-  }
+it('act 2 is played without the hook claw', () => {
+  for (const from of [{}, { checkpoint: 3 }, { raised: true, checkpoint: 2 }] as From[])
+    expect(new Colossus('normal', from).hero.hooks).toBe(null);
 });

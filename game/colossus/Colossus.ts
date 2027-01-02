@@ -37,7 +37,7 @@ import * as Turns from './Turns';
 import * as Cast from './Cast';
 import { Ascent, FILES, SOUND, UP as TIPPED } from './ascent/Ascent';
 import { AT as GRASP } from './ascent/Grasp';
-import { HALO_Y, RING, RINGS, THROAT, TILE, TILES, WOUNDS } from './shape';
+import { HALO_Y, RING, HANGS, THROAT, TILE, TILES, WOUNDS } from './shape';
 import {
   CROWN_SHOT,
   Camera,
@@ -434,7 +434,7 @@ export class Colossus implements World {
     h.falling = null;
     h.gust = 0;
     h.sight = scene === 'crown' ? 460 : scene === 'chest' ? 360 : 300;
-    h.hooks = scene === 'climb' ? this.rings : null;
+    h.hooks = scene === 'climb' && this.rings.length ? this.rings : null;
     h.carry = null;
     this.keeper.clear();
     this.yard = {
@@ -446,9 +446,9 @@ export class Colossus implements World {
       next: () => this.born++,
     };
   }
-  /** The ring over the raised arm is only there when it is raised. */
+  /** The ring over the raised arm, for the hook claw: both are in store. */
   private get rings() {
-    return this.raised ? HOOKS : HOOKS.filter(q => q.id !== 1);
+    return this.raised && this.climb.claw ? HOOKS : [];
   }
   /** The arm tips, and he climbs. Without a place to begin he comes from the road: then the picture goes on from what it showed, and he keeps what he carries. */
   private tips(at?: { rest?: number; end?: boolean }) {
@@ -1781,11 +1781,7 @@ export class Colossus implements World {
         w.landed
       ) {
         if (moving) this.scratch(w.x + 10 + Up.WIPE.wide * Math.random());
-        G.scar(
-          w.x + Up.WIPE.wide - 10,
-          Math.min(w.x + Up.WIPE.wide + 230, RINGS[1][0] + Up.WIPE.ahead + Up.WIPE.wide),
-          1,
-        );
+        G.scar(w.x + Up.WIPE.wide - 10, Math.min(w.x + Up.WIPE.wide + 230, HANGS[0] + Up.WIPE.ahead + Up.WIPE.wide), 1);
       }
       const q = this.show(w.x, 50);
       if (q.k > 0.1)
@@ -2098,7 +2094,7 @@ export class Colossus implements World {
 /** Its sound cracks at once and lands a moment later. */
 const BLAST_LEAD = Beyond.BURST - 0.12;
 /** The iron rings on the climb, for his claw. */
-const HOOKS = RINGS.map(([x, y], id) => ({ id, x, y }));
+const HOOKS = [{ id: 1, x: HANGS[0], y: HANGS[1] }];
 const NAMES: Record<string, string> = {
   slam: 'handSlap',
   lie: 'handSlap',
