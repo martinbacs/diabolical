@@ -895,7 +895,7 @@ export class Ascent implements World {
         ...more,
       };
     };
-    if (end >= Grasp.AT.rise) meshes.push(...Grasp.hand(end, this.fist, this.on(h.x, SUMMIT), () => true));
+    if (end >= Grasp.AT.rise) meshes.push(...Grasp.hand(end, this.fist, this.on(h.x, SUMMIT)));
     if (held) meshes.push(own('sleeve', 0, -560, 0, 0.12, 1.25, { tile: 190 }));
     else if (!flies && (this.scene !== 'tip' || this.since > TIP.slide))
       for (const up of [0, AGAIN])

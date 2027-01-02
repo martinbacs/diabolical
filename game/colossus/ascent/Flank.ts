@@ -23,8 +23,6 @@ export const LANCE = {
   far: 330,
   r: 14,
 };
-/** Every other claw, and then the ones between. apart: from claw to claw. beat: seconds from one blow to the next. */
-export const SAW = { apart: 48, beat: 0.98, times: 4, stuck: 0.3, lock: 0.42 };
 /** The taunt. come: it hangs close, and then draws back to `out` as if it were leaving. lure: how long it beckons before the feints. bite: how far he may climb before it strikes. ahead: how far above him, and how much further the first time. leave: how long the way is really free after it has given up. */
 export const TAUNT = {
   come: 0.95,
@@ -43,8 +41,8 @@ export const REAL = { back: 238, warn: 1, lock: 0.78 };
 /** What a finger holds out, in the order they come: a second of rifle fire is 12. r: how large the raw flesh is for a shot. gape: how wide open it has to be. */
 export const LIFE = [42, 50, 58, 70],
   FLESH = { r: 25, gape: 0.35 };
-/** The stabs of a hammer: how many, and how long the last one sticks. */
-export const HAMMER = { blows: 3, stuck: 1.25 };
+/** One finger that strikes again and again, each time at where he is now. beat: seconds from one blow to the next; stuck: how long it stays in between, and after the last one. */
+export const HAMMER = { blows: 3, beat: 1.1, lock: 0.46, stuck: 0.3, last: 1.25 };
 /** Every finger that breaks makes what is left of the hand so much quicker. */
 export const ANGER = 0.93;
 /** How high the bone of the gate is. */
@@ -72,11 +70,11 @@ export interface Lance {
   /** It is the one that opens its jaws. */
   chief: boolean;
 }
-export type Act = 'lance' | 'pair' | 'saw' | 'taunt' | 'hammer';
+export type Act = 'lance' | 'pair' | 'taunt' | 'hammer';
 /** From which height each finger waits for him, and what it does. */
 export const PLAN: { from: number; acts: Act[] }[] = [
-  { from: FLANK + 120, acts: ['lance', 'lance', 'saw'] },
-  { from: 1870, acts: ['taunt', 'pair', 'saw'] },
+  { from: FLANK + 120, acts: ['lance', 'lance', 'pair'] },
+  { from: 1870, acts: ['taunt', 'pair', 'lance'] },
   { from: 2190, acts: ['hammer', 'taunt'] },
   { from: 2500, acts: ['hammer', 'taunt', 'lance'] },
 ];
@@ -105,7 +103,9 @@ export function gape(n: Lance): number {
 /** How the whole finger is turned while it strikes: it rears before the blow. */
 export function lean(n: Lance): number {
   const u = n.t - n.warn;
-  return u < 0 ? 0.06 - 0.2 * ease((u + n.lock) / 0.25) * (1 - ease((u + 0.1) / 0.1)) : 0.06;
+  return u < 0
+    ? 0.06 - 0.2 * ease((u + n.lock) / 0.25) * (1 - ease((u + 0.1) / 0.1))
+    : 0.06 - 0.2 * ease((u - 0.1) / 0.2) * (1 - ease((u - n.stuck + 0.08) / 0.2));
 }
 /** How far out the point of a claw is, u seconds after its blow (before it, under 0). */
 export function tip(n: Lance): number {
@@ -138,7 +138,16 @@ export class Flank {
   lure = -1;
   fled = -1;
   /** The finger that is being snapped off, until Ascent has shown it. */
-  snap: { i: number; y: number; from: number; at: number; open: number; stuck: boolean; gate: number } | null = null;
+  snap: {
+    i: number;
+    y: number;
+    from: number;
+    at: number;
+    open: number;
+    lean: number;
+    stuck: boolean;
+    gate: number;
+  } | null = null;
   /** What is left of the broken ones, in the arm for good. */
   spoils: { i: number; y: number }[] = [];
   /** Seconds into its feints, or -1, and how many there will be this time. */
@@ -168,8 +177,6 @@ export class Flank {
   private stage = -1;
   private next = 0;
   private skid = 0;
-  private beats = 0;
-  private beat = 0;
   /** How fast he climbs, smoothed, and where he was. */
   private speed = 0;
   private was = NaN;
@@ -250,36 +257,13 @@ export class Flank {
       for (let k = 0; k < (this.act === 'pair' ? 2 : 1); k++)
         this.claws.push(this.claw(s[s.length - 1 - k], at, { follows: true, t: -k * LANCE.then }));
     if (this.act === 'hammer')
-      this.claws.push(this.claw(this.chief, at, { follows: true, blows: HAMMER.blows - 1, stuck: SAW.stuck }));
-    if (this.act === 'saw') {
-      this.beats = 0;
-      /* The first blow passes on both sides of him, the second goes through where he hangs. */
-      this.from = at - SAW.apart;
-      this.row(0, h);
-    }
+      this.claws.push(this.claw(this.chief, at, { follows: true, blows: HAMMER.blows - 1, stuck: HAMMER.stuck }));
     if (this.act === 'taunt') {
       this.lure = 0;
       this.feints = -1;
       this.from = h.y;
       this.beckons = s[s.length - 1];
     }
-  }
-  /** Every other finger of the hand. Where one is torn off there is a gap for good. */
-  private row(k: number, h: Target) {
-    this.beat = 0;
-    const warn = (k ? SAW.beat : 1.3) * this.pace,
-      to = h.y + 23 + clamp(this.speed, -70, 70) * warn;
-    /* Where they can strike is settled from the first blow on. The hand only moves along with him, two claws at a time, so that each keeps its turn. */
-    this.from += 2 * SAW.apart * Math.round((to - this.from - 1.5 * SAW.apart) / (2 * SAW.apart));
-    for (const i of this.sound)
-      if (i % 2 === k % 2)
-        this.claws.push(
-          this.claw(i, this.from + i * SAW.apart, {
-            warn,
-            lock: SAW.lock,
-            stuck: SAW.stuck,
-          }),
-        );
   }
   /** It has had enough. One last blow into the arm, and there it stays: everything else lets go of him. */
   private breaks(n: Lance, h: Target) {
@@ -293,6 +277,7 @@ export class Flank {
       from: n.y,
       at: 5 - tip(n),
       open: gape(n),
+      lean: lean(n),
       stuck,
       gate,
       y: stuck ? n.y : near ? gate - 6 : h.y + 23 + 62,
@@ -302,7 +287,6 @@ export class Flank {
     this.act = null;
     this.lure = this.fled = this.feints = -1;
     this.waits = false;
-    this.beats = SAW.times;
   }
   /** While it is snapped off nothing else happens. */
   idle(dt: number) {
@@ -418,17 +402,17 @@ export class Flank {
       if (n.blows && u >= n.stuck) {
         /* Out again, and once more at where he is now. */
         const last = !--n.blows,
-          beat = (SAW.beat + 0.12) * this.pace;
+          beat = HAMMER.beat * this.pace;
         Object.assign(n, {
           t: 0,
           warn: beat - n.stuck,
-          lock: 0.46 * this.pace,
+          lock: HAMMER.lock * this.pace,
           from: 0,
           y0: n.y,
           struck: false,
           follows: true,
         });
-        n.stuck = last ? HAMMER.stuck : SAW.stuck;
+        n.stuck = last ? HAMMER.last : HAMMER.stuck;
       }
       const j = this.joint(n);
       if (j && alive)
@@ -457,10 +441,6 @@ export class Flank {
         /* The arm itself swallows them. */
         if (q.x > 4) q.dead = true;
       }
-    if (this.act === 'saw' && this.beats < SAW.times - 1) {
-      /* The beat goes on where a finger is missing. */
-      if ((this.beat += dt) >= (this.beats ? SAW.beat : 1.3) * this.pace) this.row(++this.beats, h);
-    }
     this.claws = this.claws.filter(n => n.t - n.warn < n.stuck + LANCE.lift);
     // What comes next.
     const busy = this.claws.length > 0 || this.waits || this.lure >= 0 || this.fled >= 0;

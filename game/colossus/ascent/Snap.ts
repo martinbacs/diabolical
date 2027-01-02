@@ -38,7 +38,13 @@ const held = (s: Snapped, t: number): { x: number; y: number; lean: number; open
   return {
     x: x - 2.5 * pull,
     y,
-    lean: u < 0 ? 0.06 - 0.1 * pull + 0.012 * shake * sin(t * 61) : SAG - (SAG + 0.04) * exp(-2.6 * u) * cos(7.5 * u),
+    lean:
+      u < 0
+        ? 0.06 +
+          (s.lean - 0.06) * (1 - ease(s.stuck ? (t - SNAP.in) / 0.35 : t / 0.25)) -
+          0.1 * pull +
+          0.012 * shake * sin(t * 61)
+        : SAG - (SAG + 0.04) * exp(-2.6 * u) * cos(7.5 * u),
     open:
       u < 0
         ? (s.stuck ? s.open : s.open * (1 - ease(t / 0.2))) * (1 - ease((t - SNAP.pull) / 0.2)) +

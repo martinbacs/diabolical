@@ -141,7 +141,7 @@ test('he catches hold again after a leap, and dying never shows the film again',
   expect(v.hero.y).toBeLessThan(TOP);
 });
 
-const onSide = (act: 'lance' | 'saw' | 'taunt', taunts = 1) => {
+const onSide = (act: 'lance' | 'hammer' | 'taunt', taunts = 1) => {
   const w = new Ascent('normal', { rest: RESTS.length }),
     f = w.flank as any;
   w.hero.y = 1480;
@@ -169,8 +169,8 @@ test('the arm turns under him once, and after it nothing comes for a while', () 
   expect(w.checkpoint).toBe(RESTS.length);
   expect(w.hero.y).toBeGreaterThan(TOP);
 });
-test('on the side, hanging still is punished by the stab and by the row', () => {
-  for (const act of ['lance', 'saw'] as const) expect(go(onSide(act), 6)).toContain('hurt');
+test('on the side, hanging still is punished by the stab and by the hammer', () => {
+  for (const act of ['lance', 'hammer'] as const) expect(go(onSide(act), 6)).toContain('hurt');
   for (let i = 1; i < SIDE_RESTS.length; i++)
     expect(go(new Ascent('normal', { rest: RESTS.length + i }), 22)).toContain('hurt');
 });
