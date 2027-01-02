@@ -24,10 +24,10 @@ import { BATS, Flank, OFF } from './Flank';
 import { drawBat } from './beasts';
 import * as Grasp from './Grasp';
 import { reach as hand } from './Reach';
-import { scythe } from './Scythe';
+import { sac, scythe, type Held } from './Scythe';
 import { SNAP, remains, shot as snapShot, snapping } from './Snap';
 import { BAT, bat, flutter, type Bat } from './Bats';
-import { type Nail, Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, WAVE, out, stuck } from './rules';
+import { type Nail, Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, RIP, WAVE, out, stuck } from './rules';
 import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, PACE, RESTS, ROUND, TEMPERS, TOP } from './shape';
 const { sin, cos, max, min, abs, PI } = Math;
 export const FILES: Record<string, string> = {
@@ -113,6 +113,12 @@ const SIDE_SHOT: Shot = {
 /** The twist, in seconds: it winds up, it throws itself round, he can play. */
 export const TWIST = { wind: 0.5, go: 1.15, round: 2.05, end: 3.3 };
 /** The way a nail points back to the hand: to the right, a little up and towards us. And how the finger lies. */
+/** How the finger that gets stuck is turned: its tip to the left and into the wall. */
+const PROFILE: [V3, V3, V3] = [
+  [-0.8, 0, -0.6],
+  [0, 1, 0],
+  [0.6, 0, -0.8],
+];
 const BACK: V3 = [0.36, 0.17, 0.92],
   S: V3 = [0.62, 0.26, 0.74],
   X: V3 = (() => {
@@ -307,7 +313,9 @@ export class Ascent implements World {
           ...(j ? [j] : []),
           ...f.bats.filter(q => q.mode !== 'burst').map((q): [number, number, number] => [q.x, q.y, 12]),
         ].map(([x, y, r]) => [x + WALL, y, r])
-      : [];
+      : this.rules.gape
+        ? [this.rules.gape]
+        : [];
   }
   aim(p: [number, number]): [number, number] {
     const h = this.hero,
@@ -428,6 +436,12 @@ export class Ascent implements World {
     this.jolt *= 1 - 6 * dt;
     this.dark = max(0, this.dark - dt * 1.4);
     this.clear.step(dt);
+    /* What he shoots at is where it is seen. */
+    const open = this.rules.nails.find(n => n.soft && n.struck);
+    if (open) {
+      const q = this.camera.see(sac(this.stuck(open.x, open.y, out(open), 1)));
+      this.rules.sac = this.flatAt([q.x, q.y]);
+    }
     h.prey = this.soft();
     if (this.scene === 'tip') this.slide(dt, keys);
     else {
@@ -1032,6 +1046,24 @@ export class Ascent implements World {
     }
   }
   /** One finger, its point at a place on the skin, pulled out by up. */
+  /** The finger that gets stuck: it comes in from the side, so that its jaws and what is between them can be seen. */
+  private stuck(x: number, y: number, up: number, open: number): Held {
+    const t = this.time,
+      pain = this.rules.pain;
+    return {
+      p: add(this.on(x, y), BACK, up),
+      axes: PROFILE,
+      size: SIZE * 0.9,
+      open,
+      lean: -0.38 + 0.03 * open * sin(t * 11),
+      ...(open
+        ? {
+            flesh: pain > 0.4 ? 1 + 0.5 * pain : 0.95 + 0.1 * sin(t * 12),
+            swell: 0.25 + 0.08 * sin(t * 12) - 0.12 * pain,
+          }
+        : {}),
+    };
+  }
   private finger(x: number, y: number, up: number, comb = false, k = 1): Mesh[] {
     /* The comb comes down from above, each finger over the lane it will plough. */
     return comb
@@ -1225,14 +1257,28 @@ export class Ascent implements World {
       if (n.t < 0) continue;
       const u = n.t - n.warn,
         up = out(n),
-        shake = u > -n.lock && u < -0.09 ? (n.last ? 1.8 : 0.9) * sin(t * 70) : 0,
+        /* It trembles before it strikes, and strains before it tears. */
+        shake =
+          (u > -n.lock && u < -0.09 ? (n.last ? 1.8 : 0.9) * sin(t * 70) : 0) +
+          (n.rip && u > 0 && !n.torn ? 2.4 * ease(u / 0.2) * sin(t * 55) - 7 * n.rip * ease(u / RIP.wait) : 0),
+        /* While it only hovers, it sways. */
+        sways = n.hold && u < -n.lock ? 5 * sin(t * 9) * ease((u + n.lock + n.hold) / 0.2) : 0,
+        gapes = n.soft && u > 0 ? ease(u / 0.15) * (1 - ease((u - n.stuck + 0.1) / 0.3)) : 0,
         calm = n.t > 0 && u < -n.lock && !n.wild ? 3 * sin(t * 3 + n.i) : 0,
-        f = this.finger(n.x + shake, n.y + calm * 0.5, up + calm, n.above, n.last ? RAGE.last.size : 1),
-        live = u < NAIL.hurts || (n.drag >= 0 && u > COMB.after - 0.25 && n.drag < COMB.far);
+        [x, y] = [n.x + shake + sways, n.y + calm * 0.5],
+        f = n.soft
+          ? scythe(this.stuck(x, y, up + calm, gapes))
+          : this.finger(x, y, up + calm, n.above, n.last ? RAGE.last.size : 1),
+        live =
+          u < NAIL.hurts ||
+          (n.drag >= 0 && u > COMB.after - 0.25 && n.drag < COMB.far) ||
+          (!!n.rip && n.torn < 2 * RIP.edge);
       /* Only as it is drawn back does its point begin to burn. */
       if (live) this.clear.threat((n.show ? 0.3 : 1) * ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + n.lock) / 0.3)), ...f);
       meshes.push(...f);
       if (u < NAIL.hurts) shades.push({ n, near: ease((u + n.lock) / 0.3) * (n.show ? 0.45 : 1) });
+      if (n.rip && n.torn && u < stuck(n))
+        G.stream(n.x - n.rip * min(n.torn, 90), n.y, n.x - n.rip * 5, n.y, 2.2, 0.2, n.i);
       if (n.drag > 0) G.stream(n.x, n.y + min(n.drag, 120), n.x, n.y + 6, 2.2, 0.2, n.i);
     }
     let claw: V3 | null = null;
