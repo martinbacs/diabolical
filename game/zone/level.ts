@@ -1,4 +1,5 @@
 import type { Lung } from './lungs';
+import { ease } from '../combat';
 // The Procession, as data. x runs along the road, y is height above it. Nothing here draws or decides.
 export type Kind =
   | 'husk'
@@ -185,6 +186,9 @@ export const RAINS: { from: number; to: number }[] = [
   { from: 2078, to: 2123 },
 ];
 export const VENTS = [-120, 660, 930, 2093, 3520];
+/** How far a vent's flame has shot up, 0 to 1, by where the vent is in its breath. The picture and the blow both read this, so that it hurts as high as it stands. */
+export const flare = (c: number) => ease((c - 1.6) / 0.12) * (1 - ease((c - 2.2) / 0.2));
+export const FLARE = { tall: 58, hurts: 48, half: 13 };
 /** The Saint cannot wait: its hand comes down here, long before the hero has seen what it belongs to. */
 export const HANDS = [3315, 3430, 3565];
 /** One over a small pit to find out what it does, three across a pit, and the bridge: two rows of four with a piece of road between. */

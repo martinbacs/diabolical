@@ -678,7 +678,7 @@ export class Run implements World {
     for (const x of Zone.VENTS) {
       const c = this.vent(x);
       if (c >= 1.6 && c - dt < 1.6 && Math.abs(x - this.cam) < 230) this.say('vent', x);
-      if (c > 1.65 && c < 2.35 && Math.abs(h.x - x) < 13 && h.y < 46) T.blow(x, 'Fire vent');
+      if (Math.abs(h.x - x) < Zone.FLARE.half && h.y < Zone.FLARE.hurts * Zone.flare(c) - 2) T.blow(x, 'Fire vent');
     }
     Lungs.breathe(Zone.LUNGS, this.lungs, this.time, dt, h, T, !this.dying, (k, x, b) => this.say(k, x, b));
     Zone.LUNGS.forEach((l, i) => {
@@ -1052,7 +1052,7 @@ export class Run implements World {
       // Vent fire lights the stone around it.
       for (const x of Zone.VENTS) {
         const k = this.vent(x),
-          h = ease((k - 1.6) / 0.12) * (1 - ease((k - 2.2) / 0.2));
+          h = Zone.flare(k);
         if (h > 0 && Math.abs(x + ox) < 230)
           l.push({
             at: [x + ox, G + 10 + 18 * h, 62],
@@ -1141,14 +1141,7 @@ export class Run implements World {
             hot = k < 1.6 ? 0.12 + 0.9 * ease((k - 0.9) / 0.7) : k < 2.4 ? 1 : 0.5;
           for (const q of [-15, -10, -5, 5, 10, 15])
             F.part([X + q * 0.9, G - 2, 46], 2.3, [X + q * 1.12, G + 4 + Math.abs(q) * 0.45, 46], 0.5, 3, 2);
-          m.vent(
-            X,
-            G + 1,
-            11,
-            hot,
-            k >= 1.6 && k < 2.4 ? 58 * ease((k - 1.6) / 0.12) * (1 - ease((k - 2.2) / 0.2)) : 0,
-            x,
-          );
+          m.vent(X, G + 1, 11, hot, Zone.FLARE.tall * Zone.flare(k), x);
         }
       // Lungs: two halves around one windpipe. They spread as they fill, and pale light shows through when they are about to throw.
       Zone.LUNGS.forEach((q, i) => {
@@ -1221,7 +1214,7 @@ export class Run implements World {
         };
         for (const x of Zone.VENTS) {
           const k = this.vent(x),
-            up = ease((k - 1.6) / 0.12) * (1 - ease((k - 2.2) / 0.2));
+            up = Zone.flare(k);
           burn(
             x + ox,
             G + 10 + 22 * up,

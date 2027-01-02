@@ -1,12 +1,12 @@
 // The big ones of each road: they take a while, there is a good reason to go for them first, and a clear place to aim at.
 import { expect, it } from 'vitest';
 import { Run } from '../game/Run';
-import { MATRON, hatch, heart, type Foe } from '../game/enemies/Brood';
+import { MATRON, hatch, heart, ribs, type Foe } from '../game/enemies/Brood';
 import { Colossus } from '../game/colossus/Colossus';
 import { ARENA } from '../game/colossus/Climb';
 import { Horde, CHARGE, type Prey } from '../game/swarm/Horde';
 import { MIGHT, NUKE, WEAPONS } from '../game/weapons';
-import { AMBUSHES } from '../game/zone/level';
+import { AMBUSHES, FLARE, flare } from '../game/zone/level';
 import type { Keys } from '../game/player/Hero';
 import type { Level } from '../game/combat';
 const DT = 1 / 60,
@@ -92,12 +92,14 @@ it('her hands hit who stands before her, and not who leaps them or steps back in
       );
     }
 });
-it('her bared womb takes twice as much, and her skull nothing', () => {
+it('her bared womb takes twice as much, and her bones stop every shot from end to end', () => {
   const { r, f } = alone('normal', 60);
   f.cool = 99;
+  let last: (typeof r.hero.shots)[number];
   const shot = (x: number, y: number) => {
     const was = f.hp;
-    r.hero.shots = [{ x, y, vx: 0, vy: 0, t: 0, power: 1 }];
+    last = { x, y, vx: 0, vy: 0, t: 0, power: 1 };
+    r.hero.shots = [last];
     r.step(DT, {}, 192);
     return was - f.hp;
   };
@@ -105,11 +107,19 @@ it('her bared womb takes twice as much, and her skull nothing', () => {
   f.t = -9;
   const o = heart(f)!;
   expect(shot(o[0], o[1])).toBeCloseTo(1);
-  expect(shot(f.x + f.dir * MATRON.skull[0], f.y + MATRON.skull[1])).toBe(0);
+  const along = () => {
+    const [a, b, c, d] = ribs(f, 'normal');
+    for (const k of [0, 0.5, 1]) {
+      expect(shot(a + (c - a) * k, b + (d - b) * k)).toBe(0);
+      expect(last.dead, `bone ${k}`).toBe(true);
+    }
+  };
+  along();
   f.mode = 'rear';
   f.t = 0.4;
   const q = heart(f)!;
   expect(shot(q[0], q[1])).toBeCloseTo(MATRON.bare);
+  along();
 });
 it('she never walks into a pit', () => {
   const { r, f } = alone('normal', 300);
@@ -160,4 +170,15 @@ it('a ram that has charged stands there open, and its death clears what is round
   h.hurt(f, 99);
   for (let i = 0; i < 20; i++) h.step(DT, him, false);
   expect(g.hp).toBeLessThanOrEqual(0);
+});
+
+it('the coal thrower can be shot in its head, and a vent burns no higher than its flame stands', () => {
+  const { r, f } = alone('normal', 60);
+  Object.assign(f, { kind: 'bearer', hp: 9, cool: 99 });
+  r.hero.shots = [{ x: f.x, y: f.y + 37, vx: 0, vy: 0, t: 0, power: 1 }];
+  r.step(DT, {}, 192);
+  expect(f.hp).toBeLessThan(9);
+  expect(FLARE.hurts * flare(1.64)).toBeLessThan(20);
+  expect(FLARE.hurts * flare(1.9)).toBe(FLARE.hurts);
+  expect(FLARE.hurts).toBeLessThan(FLARE.tall);
 });

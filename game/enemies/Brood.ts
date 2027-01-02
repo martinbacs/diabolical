@@ -65,7 +65,6 @@ export const MATRON = {
   bare: 2,
   womb: 17,
   up: 11,
-  skull: [13, 44, 11] as [number, number, number],
 };
 /** How far up she stands, 0..1. */
 export const reared = (f: Foe, level: Level) => {
@@ -139,13 +138,54 @@ export function heart(f: Foe): [number, number, number, boolean] | null {
   if (isPest(f.kind)) return weakness(f);
   if (f.depth > 0.12) return null;
   if (f.kind === 'husk') return [f.x, f.y + 13, 11, true];
-  if (f.kind === 'bearer') return [f.x, f.y + 20, 11.5, true];
+  if (f.kind === 'bearer') return [f.x, f.y + 22, 11.5, true];
   if (f.kind === 'moth') return [f.x, f.y, f.mode === 'swoop' ? 13 : 10.5, true];
   if (f.kind === 'cocoon') return [f.x, f.y - 17, 12.5, true];
   if (f.kind === 'matron')
     return [f.x - f.dir * 3, f.y + MATRON.womb + (f.mode === 'rear' ? MATRON.up * ease(f.t / 0.4) : 0), 12.5, true];
   return [f.x, f.y + 23, 13, f.mode !== 'shut'];
 }
+/** A bone as thick as it is drawn: from one point to another, and how thick. */
+export type Bone = [number, number, number, number, number];
+/** What of it can be shot, beside its heart: the coal thrower from its hips to its jaws, the runner from end to end. */
+export const flesh = (f: Foe): Bone | null =>
+  f.kind === 'bearer'
+    ? [f.x, f.y + 13, f.x, f.y + 31, 9.5]
+    : f.kind === 'husk'
+      ? [f.x - 7, f.y + 14, f.x + 7, f.y + 14, 9]
+      : null;
+/** The matron's ribs and jaws, which stop every shot, as she holds them: level while she walks, tipped up when she rears. */
+export function ribs(f: Foe, level: Level): Bone {
+  const up = reared(f, level),
+    fell = f.mode === 'spent' ? 1 - ease((f.t - 0.35) / 0.5) : 0,
+    a = up * 0.62 - fell * 0.2 - 0.06,
+    x = f.x - f.dir * (up * 7 - fell * 4),
+    y = f.y + 43 + up * 12 - fell * 8,
+    c = Math.cos(a) * f.dir,
+    s = Math.sin(a);
+  return [x - 15 * c, y - 15 * s, x + 17 * c, y + 17 * s, 9];
+}
+/** What hurts him when he touches it. */
+export const limbs = (f: Foe, level: Level): Bone[] =>
+  f.kind === 'bearer'
+    ? [[f.x, f.y + 9, f.x, f.y + 30, 5]]
+    : f.kind === 'husk'
+      ? [[f.x - 7, f.y + 13, f.x + 7, f.y + 13, 6.5]]
+      : f.kind === 'matron'
+        ? [
+            [f.x, f.y + 22, f.x, f.y + 22, 12],
+            [...(ribs(f, level).slice(0, 4) as [number, number, number, number]), 6],
+          ]
+        : [];
+const along = ([x1, y1, x2, y2]: Bone, k: number) => [x1 + (x2 - x1) * k, y1 + (y2 - y1) * k] as const;
+const brushes = (h: Target, b: Bone) => [0, 0.25, 0.5, 0.75, 1].some(k => touches(h, ...along(b, k), b[4]));
+/** How far a point is from the middle of a bone. */
+const off = (b: Bone, x: number, y: number) => {
+  const X = b[2] - b[0],
+    Y = b[3] - b[1],
+    k = clamp(((x - b[0]) * X + (y - b[1]) * Y) / (X * X + Y * Y || 1), 0, 1);
+  return Math.hypot(x - b[0] - X * k, y - b[1] - Y * k);
+};
 export interface Yard {
   foes: Foe[];
   bolts: Bolt[];
@@ -233,7 +273,7 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       }
     } else f.y = under;
     if (f.y < -110) f.gone = true;
-    if (touches(h, f.x, f.y + 11, 6)) h.blow(f.x, 'Husk');
+    if (limbs(f, w.level).some(b => brushes(h, b))) h.blow(f.x, 'Husk');
   } else if (f.kind === 'moth') {
     if (f.mode === 'far') {
       // out of the picture, straight at where the hero was
@@ -364,7 +404,7 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
       f.cool = 0.25;
       go('walk');
     }
-    if (touches(h, f.x, f.y + 14, 6)) h.blow(f.x, 'Bearer');
+    if (limbs(f, w.level).some(b => brushes(h, b))) h.blow(f.x, 'Bearer');
   } else if (f.kind === 'matron') {
     f.y = w.floor(f.x, f.y + 6);
     const dx = h.x - f.x,
@@ -406,13 +446,11 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
         go('spent');
       }
     } else if (f.t > MATRON.tired * (0.5 + 0.5 * L.rest)) go('walk');
-    if (touches(h, f.x, f.y + 22, 12)) h.blow(f.x, 'Matron');
+    if (limbs(f, w.level).some(b => brushes(h, b))) h.blow(f.x, 'Matron');
     // What hits bone first is lost.
-    const [sx, sy, sr] = MATRON.skull,
-      X = f.x + f.dir * (sx - 5 * reared(f, w.level)),
-      Y = f.y + sy + 15 * reared(f, w.level);
+    const bone = ribs(f, w.level);
     for (const b of h.shots)
-      if (!b.dead && Math.hypot(b.x - X, b.y - Y) < sr) {
+      if (!b.dead && off(bone, b.x, b.y) < bone[4]) {
         b.dead = true;
         say('blocked', b.x, b.y);
       }
@@ -436,10 +474,15 @@ export function live(f: Foe, h: Target, w: Yard, dt: number) {
     if (touches(h, f.x, f.y - 21, 9.5)) h.blow(f.x, 'Cocoon');
   }
   // Shots that reach it.
-  const o = heart(f);
+  const o = heart(f),
+    body = flesh(f);
   if (o)
     for (const b of h.shots)
-      if (!b.dead && Math.hypot(b.x - o[0], b.y - o[1]) < o[2] + (b.wide ?? 0)) {
+      if (
+        !b.dead &&
+        (Math.hypot(b.x - o[0], b.y - o[1]) < o[2] + (b.wide ?? 0) ||
+          (body && off(body, b.x, b.y) < body[4] + (b.wide ?? 0)))
+      ) {
         b.dead = true;
         if (o[3]) {
           f.hp -= harm(h, b) * (f.kind === 'matron' && f.mode === 'rear' ? MATRON.bare : 1);
