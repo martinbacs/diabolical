@@ -1600,7 +1600,7 @@ export class Swarm implements World {
           s && this.body.form > 0.02
             ? {
                 bones: [
-                  ...this.body.posed(s),
+                  ...this.body.bones(s),
                   ...this.body.young(s),
                   ...(s.act === 'change' && s.shift.snaps.length ? this.body.husk(s, s.born) : []),
                 ],

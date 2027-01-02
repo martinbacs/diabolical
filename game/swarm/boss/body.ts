@@ -10,8 +10,6 @@ export const FILES = Object.fromEntries(
     import.meta.glob<string>('../../../assets/spider/*.bin', { eager: true, query: '?url', import: 'default' }),
   ).map(([p, u]) => [`spider-${p.split('/').pop()!.replace('.bin', '')}`, u]),
 );
-/** So many pictures of its legs a second. He has 12 to 20. */
-const STEPS = 20;
 /** One unit of the carving, in the level. */
 export const SIZE = 0.56;
 const LONG = { upper: 67, lower: 61, blade: 45 };
@@ -578,23 +576,6 @@ export class Body {
     return s.darting
       ? [7, 3].map((i, n) => ({ bones: this.old[i]?.bones ?? [], k: [0.12, 0.26][n] })).filter(g => g.bones.length)
       : [];
-  }
-  private shown: { bones: Bone[]; x: number; z: number; t: number; act: string } | null = null;
-  /** Its pose as one sees it: its legs change picture STEPS times a second, nearly as his do. Where it is stays smooth, and what burns does so at once. */
-  posed(s: Spider): Bone[] {
-    const now = this.bones(s),
-      old = this.shown,
-      since = old ? this.time - old.t : -1;
-    if (!old || old.act !== s.act || old.bones.length !== now.length || since < 0 || since >= 1 / STEPS - 0.001) {
-      this.shown = { bones: now, x: s.x, z: s.z, t: this.time, act: s.act };
-      return now;
-    }
-    return old.bones.map((b, i) => {
-      const model = new Float32Array(b.model);
-      model[12] += s.x - old.x;
-      model[14] += s.z - old.z;
-      return { ...now[i], mesh: b.mesh, model };
-    });
   }
   bones(s: Spider): Bone[] {
     const o: Bone[] = [],

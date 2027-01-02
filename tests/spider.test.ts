@@ -612,26 +612,3 @@ it('what he still has in the air when he dies cannot end a form', () => {
     expect(s.act).toBe(phase ? 'dead' : 'change');
   }
 });
-it('its legs move in steps as his do, but it is always drawn where it is, and what burns burns at once', () => {
-  const w = new Swarm('normal', 1, LAIR);
-  w.blind = true;
-  let drawn = 0,
-    poses = 0,
-    was = NaN;
-  for (let i = 0; i < 60 * 20; i++) {
-    w.step(DT, fighter(w, 'good'), 192);
-    const s = w.spider!;
-    if (!s.solid) continue;
-    const now = w.body.bones(s),
-      seen = w.body.posed(s);
-    expect(seen.length).toBe(now.length);
-    expect(Math.hypot(seen[0].model[12] - s.x, seen[0].model[14] - s.z)).toBeLessThan(0.01);
-    expect(seen.map(b => !!b.hot)).toEqual(now.map(b => !!b.hot));
-    drawn++;
-    const a = seen[seen.length - 1].model[13];
-    if (a !== was) poses++;
-    was = a;
-  }
-  expect(drawn).toBeGreaterThan(300);
-  expect(poses / drawn).toBeLessThan(0.5);
-});
