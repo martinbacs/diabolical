@@ -238,7 +238,8 @@ export class Flank {
     if (this.mode === 'rear') this.rear(dt, h, at, now, say);
     else if (this.mode === 'stuck') {
       this.out = 0;
-      this.pose(dt, -0.1, 0.8, 14);
+      /* Its blade lies as flat as it can, so that it is seen to miss whoever it misses. */
+      this.pose(dt, 0.16, 0.7, 14);
       if (this.t < STAB.hurts && touches(h, h.x, this.y, STAB.r)) h.blow(h.x - 20, 'The claw');
       if (this.t > STAB.stuck) {
         this.blows--;
@@ -258,14 +259,14 @@ export class Flank {
       this.torn += d;
       this.y += d * this.way;
       if (o) o.b = this.y;
-      this.pose(dt, 0.06 - 0.3 * this.way, 0.7, 12);
+      this.pose(dt, 0.1 + 0.16 * this.way, 0.7, 12);
       /* Its blade lies across the air in front of the skin, so nobody gets past it out there either. */
       for (const x of [h.x, h.x - 26]) if (touches(h, x, this.y, REAP.r)) h.blow(h.x - 20, 'The claw tore on');
       if (this.torn >= REAP.far - 0.01) this.go('spent');
     } else if (this.mode === 'spent') {
       const pulls = Math.max(0, Math.sin(this.t * 9)) * ease(this.t / 0.4);
       this.out = 0;
-      this.pose(dt, -0.14 - 0.06 * pulls, 0.95, 9);
+      this.pose(dt, 0.08 - 0.07 * pulls, 0.95, 9);
       if (this.t > (this.turn.blows > 1 ? SPENT.last : SPENT.lasts) || (this.t > 0.5 && Math.abs(at - this.y) > FAR)) {
         say('handGone', -60, this.y);
         this.count++;
