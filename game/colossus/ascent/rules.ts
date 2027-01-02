@@ -30,24 +30,56 @@ export const AGAIN = {
   lift: 0.3,
   high: 92,
 };
-/** Its rage: it looks like madness and keeps time like a drum. from: how high up. bursts: how many stabs are meant for him, the seconds from one to the next, and how many land far from him after each, only for show. breath: the calm after each burst. roll: the same with one roll of the muscle in it. hush: how still it goes before the last stab. In a burst the hand drives him one way across the arm, away from the edge he is closest to: whoever keeps moving with it is never hit. */
+/** What it does in its rage, each with an answer of its own.
+ * stab: at him. Step aside.
+ * hover: drawn back over him, and it waits and still follows, cold. Whoever steps aside too early is followed. Only when it burns and goes still has it chosen.
+ * rip: it digs in at one edge of the arm, at the height where he will be if he goes on as he does, and tears across all of it. Side to side is no help: get off its height, or leap.
+ * roll: the muscle of the arm, in the middle of everything.
+ * open: a stab that gets stuck. Its jaws gape, and the raw flesh between them can be shot. */
+export type Strike = 'stab' | 'hover' | 'rip' | 'roll' | 'open';
+/** Its rage looks like madness, but it strikes one blow at a time. from: how high up. combos: what comes, and when it strikes, in seconds from the start of the combo. hush: how still it goes before the last stab. hp: what the flesh stands before it has had enough; a second of rifle fire is 12. */
 export const RAGE = {
   from: 2350,
-  bursts: [
-    { n: 3, every: 0.95, show: 1 },
-    { n: 4, every: 0.86, show: 1 },
-    { n: 5, every: 0.78, show: 2 },
-  ],
-  breath: 1.3,
-  roll: 2.5,
+  combos: [
+    [
+      ['stab', 1.3],
+      ['stab', 2.25],
+      ['rip', 3.5],
+      ['open', 5.9],
+    ],
+    [
+      ['rip', 1.3],
+      ['hover', 3.3],
+      ['roll', 4.3],
+      ['rip', 5.5],
+      ['open', 7.8],
+    ],
+    [
+      ['hover', 1.5],
+      ['rip', 2.6],
+      ['rip', 4.1],
+      ['stab', 5.5],
+      ['roll', 6.3],
+      ['hover', 7.3],
+      ['open', 8.4],
+    ],
+  ] as [Strike, number][][],
+  hp: 44,
   hush: 1,
   warn: 1.2,
-  lock: 0.84,
+  lock: 0.8,
+  hover: 0.6,
   stuck: 0.16,
+  open: 2,
   lift: 0.26,
   show: { warn: 0.74, lock: 0.46 },
   last: { warn: 2.3, lock: 1.05, r: 25, size: 1.55, turns: 0.75 },
 };
+/** The tear across the arm. wait: how long it only strains in the skin first. lead: so much of the time until it reaches him it thinks ahead. */
+export const RIP = { lock: 0.5, wait: 0.5, speed: 330, edge: HALF - 16, r: 13, lead: 1.1 };
+const TEARS = (2 * RIP.edge) / RIP.speed;
+/** How near a shot has to come to its raw flesh, while it is stuck and gapes. */
+export const GAPE = 20;
 /** Where the ones for show land, from where he is: behind him as he is driven, high above him or far below. Never nearer than FAR. */
 const SHOW: [number, number][] = [
   [-112, 30],
@@ -129,6 +161,13 @@ export interface Nail {
   above: boolean;
   /** It lands far from him, and only looks mad. */
   show: boolean;
+  /** Seconds that it hangs drawn back before it has chosen. */
+  hold: number;
+  /** The way it tears across the arm, and how far it has: 0 for one that doesn't. */
+  rip: number;
+  torn: number;
+  /** Its jaws gape while it is stuck. */
+  soft: boolean;
 }
 export interface Wound {
   x: number;
@@ -222,7 +261,7 @@ export function playing(n: Nail): [number, number] | null {
 export function out(n: Nail): number {
   const u = n.t - n.warn;
   if (u < 0) {
-    const come = n.near ? 0 : 1 - ease(n.t / Math.min(NAIL.come, n.warn - n.lock)),
+    const come = n.near ? 0 : 1 - ease(n.t / Math.min(NAIL.come, n.warn - n.lock - n.hold)),
       rest = n.near ? AGAIN.high : 46,
       high = n.last ? 190 : 96,
       p = playing(n),
@@ -235,7 +274,7 @@ export function out(n: Nail): number {
       rest -
       dip +
       260 * come +
-      (high - rest) * ease((u + n.lock) / 0.34) -
+      (high - rest) * ease((u + n.lock + n.hold) / 0.34) -
       (high + 260 * come) * clamp((u + 0.09) / 0.09, 0, 1) ** 2
     );
   }
@@ -244,7 +283,8 @@ export function out(n: Nail): number {
   return n.left ? AGAIN.high * ease(w / n.lift) : 340 * ease(w / n.lift) ** 1.5;
 }
 /** How long a nail stays in: one that is dragged comes out when it has been dragged all the way. */
-export const stuck = (n: Nail) => (n.drag < 0 ? n.stuck : COMB.after + COMB.far / COMB.speed + 0.1);
+export const stuck = (n: Nail) =>
+  n.rip ? RIP.wait + TEARS + 0.12 : n.drag < 0 ? n.stuck : COMB.after + COMB.far / COMB.speed + 0.1;
 export class Ascent {
   plates = pieces();
   nails: Nail[] = [];
@@ -257,8 +297,17 @@ export class Ascent {
   /** Seconds into its rage, or -1. */
   rage = -1;
   private wild = 0;
-  /** Which way across the arm it drives him. */
-  private drives = 1;
+  /** Which way it tears next, and how fast he climbs, smoothed. */
+  private tears = 1;
+  private pace = 0;
+  private was = NaN;
+  /** How many times it has been stuck. */
+  private caught = 0;
+  /** What its flesh still stands, and how much it hurts right now. */
+  flesh = RAGE.hp;
+  pain = 0;
+  /** What comes in its rage, and when. Worked out once, when it begins. */
+  private score: { at: number; what: Strike | 'show' | 'roar' | 'last' }[] = [];
   /** His claws scrape over bone. */
   skids = false;
   private wait = 1.4;
@@ -280,6 +329,8 @@ export class Ascent {
   again() {
     this.nails = [];
     this.rage = -1;
+    this.flesh = RAGE.hp;
+    this.caught = 0;
     /* What comes depends on how high he hangs now, not on how far he got. */
     this.stage = -1;
     this.waves = [];
@@ -333,6 +384,10 @@ export class Ascent {
         wild: false,
         above: drag >= 0,
         show: false,
+        hold: 0,
+        rip: 0,
+        torn: 0,
+        soft: false,
       });
     if (kind === 'wave' || kind === 'waves' || kind === 'swell' || kind === 'rage') return [];
     if (kind === 'comb') {
@@ -355,14 +410,34 @@ export class Ascent {
       at = (i: number) => (i - 1 - shift) * APART;
     return sound.filter(i => shift || i < 3).map(i => nail(i, 0, at(i)));
   }
-  /** It cannot get him, and loses its temper. Two fits of blind stabbing with one roll of the muscle between them, then silence, then the one that goes too deep. */
+  /** When everything in its rage begins. The signs are shorter the harder the game, and so are the gaps. */
+  private compose() {
+    const R = RAGE,
+      w = LEVELS[this.level].warn,
+      k = 0.4 + 0.6 * w,
+      out: typeof this.score = [{ at: 0, what: 'roar' }];
+    let from = 0.6;
+    R.combos.forEach((combo, i) => {
+      for (const [what, at] of combo) {
+        const sign = what === 'roll' ? WAVE.from / WAVE.speed : (what === 'hover' ? R.warn + R.hover : R.warn) * w;
+        out.push({ at: from + Math.max(0, at * k - sign), what });
+        /* The mad ones land where he is not, a little after the one that was meant. */
+        if (what === 'stab' || what === 'hover')
+          for (let j = 0; j <= Math.min(i, 1); j++) out.push({ at: from + at * k - 0.35 + 0.3 * j, what: 'show' });
+      }
+      from += combo[combo.length - 1][1] * k + R.open + 0.2;
+      if (i < R.combos.length - 1) out.push({ at: from - 0.2, what: 'roar' });
+    });
+    out.push({ at: from + R.hush, what: 'last' });
+    return out.sort((a, b) => a.at - b.at);
+  }
+  /** It cannot get him, and loses its temper: three combos, each ending with its claw stuck in the wall, then silence, then the one that goes too deep. */
   private raging(dt: number, h: Target, events: Event[]) {
     const was = this.rage,
       t = (this.rage += dt),
       R = RAGE,
       w = LEVELS[this.level].warn,
       say = (kind: string) => events.push({ kind, x: h.x, y: h.y + 100 }),
-      now = (at: number) => was < at && t >= at,
       claw = (i: number, dx: number, dy: number, warn: number, more: Partial<Nail>): Nail => ({
         i,
         x: clamp(h.x + dx, -HALF + 8, HALF - 8),
@@ -385,50 +460,74 @@ export class Ascent {
         wild: true,
         above: false,
         show: false,
+        hold: 0,
+        rip: 0,
+        torn: 0,
+        soft: false,
         ...more,
       });
-    if (was <= 0) say('rage');
-    let from = 1;
-    R.bursts.forEach((p, k) => {
-      const every = p.every * (0.4 + 0.6 * w);
-      if (now(from)) this.drives = h.x > 0 ? -1 : 1;
-      for (let i = 0; i < p.n; i++) {
-        /* The one that is meant comes a little from behind, so that going the other way is the worse answer. */
-        if (now(from + i * every)) this.nails.push(claw(k, -4 * this.drives, 0, R.warn * w, {}));
-        for (let j = 0; j < p.show; j++)
-          if (now(from + (i + (j + 1) / (p.show + 1)) * every)) {
-            let q = SHOW[0];
-            for (let n = 0; n < SHOW.length; n++) {
-              q = SHOW[this.wild++ % SHOW.length];
-              if (Math.abs(h.x + q[0] * this.drives) < HALF - 8) break;
-            }
-            const dx = q[0] * this.drives;
-            this.nails.push(claw(3, dx, q[1], R.show.warn * w, { lock: R.show.lock * w, show: true, above: dx < -20 }));
-          }
-      }
-      from += p.n * every;
-      if (k === 1) {
-        if (now(from + 0.5)) {
-          this.waves.push({ y: h.y + 22 + WAVE.from, t: 0, spent: false });
-          say('flex');
-          say('rage');
+    if (was <= 0) this.score = this.compose();
+    while (this.score.length && this.score[0].at <= t) {
+      const { what } = this.score.shift()!;
+      if (what === 'roar') say('rage');
+      else if (what === 'roll') {
+        this.waves.push({ y: h.y + 22 + WAVE.from, t: 0, spent: false });
+        say('flex');
+      } else if (what === 'stab') this.nails.push(claw(0, 0, 0, R.warn * w, {}));
+      else if (what === 'hover') this.nails.push(claw(1, 0, 0, (R.warn + R.hover) * w, { hold: R.hover * w }));
+      else if (what === 'open') this.nails.push(claw(0, 0, 0, R.warn * w, { soft: true, stuck: R.open, lift: 0.5 }));
+      else if (what === 'rip') {
+        /* It never digs in right beside him. */
+        const way = Math.abs(h.x) > 60 ? -Math.sign(h.x) : (this.tears = -this.tears);
+        this.nails.push(
+          claw(2, 0, 0, R.warn * w, { rip: -way, x: way * RIP.edge, above: true, lock: RIP.lock * w, lift: 0.4 }),
+        );
+      } else if (what === 'show') {
+        const side = h.x > 0 ? -1 : 1;
+        let q = SHOW[0];
+        for (let n = 0; n < SHOW.length; n++) {
+          q = SHOW[this.wild++ % SHOW.length];
+          if (Math.abs(h.x + q[0] * side) < HALF - 8) break;
         }
-        from += R.roll;
-      } else if (!k) from += R.breath;
-    });
-    from += R.warn * w + R.hush;
-    if (now(from)) {
-      this.nails.push(
-        claw(1, 0, 0, R.last.warn * w, {
-          last: true,
-          lock: R.last.lock * w,
-          r: R.last.r,
-          stuck: R.last.turns + 0.45,
-          lift: 0.6,
-        }),
-      );
-      say('handNear');
+        const dx = q[0] * side;
+        this.nails.push(claw(3, dx, q[1], R.show.warn * w, { lock: R.show.lock * w, show: true, above: dx < -20 }));
+      } else {
+        this.nails.push(
+          claw(1, 0, 0, R.last.warn * w, {
+            last: true,
+            lock: R.last.lock * w,
+            r: R.last.r,
+            stuck: R.last.turns + 0.45,
+            lift: 0.6,
+          }),
+        );
+        say('handNear');
+      }
     }
+  }
+  /** Where that flesh is seen, in front of the skin. */
+  sac: [number, number] | null = null;
+  /** Where its raw flesh can be shot, or null. */
+  get gape(): [number, number, number] | null {
+    const n = this.nails.find(n => n.soft && n.struck && n.t - n.warn < n.stuck);
+    return n && this.flesh > 0 ? [...(this.sac ?? [n.x + 70, n.y + 20]), GAPE] : null;
+  }
+  /** Shot into its flesh. When it has had enough it tears itself loose, and nothing but the last stab is left. */
+  private bleed(h: Target, events: Event[]) {
+    const g = this.gape;
+    if (!g) return;
+    for (const q of h.shots)
+      if (!q.dead && this.flesh > 0 && Math.hypot(q.x - g[0], q.y - g[1]) < g[2] + (q.wide ?? 0)) {
+        q.dead = true;
+        this.pain = 1;
+        /* The first time it is stuck it can lose no more than half of it, so that everybody meets two combos. */
+        this.flesh = Math.max(this.caught < 2 ? RAGE.hp / 2 : 0, this.flesh - harm(h, q));
+        events.push({ kind: 'hit', x: q.x, y: q.y, deep: true });
+      }
+    if (this.flesh > 0) return;
+    events.push({ kind: 'enraged', x: g[0], y: g[1] });
+    for (const n of this.nails) if (n.soft) n.stuck = Math.min(n.stuck, n.t - n.warn + 0.1);
+    this.score = [{ at: this.rage + 1.1 + RAGE.hush, what: 'last' }];
   }
   step(dt: number, h: Target, up: boolean, alive: boolean, events: Event[], clings = true) {
     const say = (kind: string, x = h.x, y = h.y + 20) => events.push({ kind, x, y }),
@@ -477,6 +576,10 @@ export class Ascent {
       if (Math.abs(x - w.x) < POUR.r + a && y + b > p[0] && y - b < p[1] - 8) h.blow(w.x, 'Fire from a wound');
     }
     if (this.wounds.length > 24) this.wounds.shift();
+    if (this.was === this.was) this.pace += (clamp((h.y - this.was) / dt, -100, 100) - this.pace) * Math.min(1, dt * 8);
+    this.was = h.y;
+    this.pain = Math.max(0, this.pain - dt * 6);
+    this.bleed(h, events);
     // The nails.
     for (const n of this.nails) {
       const was = n.t - n.warn;
@@ -487,8 +590,9 @@ export class Ascent {
       if (u < -n.lock) {
         const p = playing(n),
           [dx, dy] = p ? n.plays[p[0]] : [n.dx, n.dy],
-          gx = h.x + dx - n.x,
-          gy = h.y + GRIP - 3 + dy - n.y,
+          gx = n.rip ? 0 : h.x + dx - n.x,
+          /* A tear thinks ahead: it is where he will be, if he goes on as he does. */
+          gy = h.y + GRIP - 3 + dy + (n.rip && clings ? clamp(this.pace * RIP.lead, -70, 84) : 0) - n.y,
           l = Math.hypot(gx, gy),
           k = n.near || n.wild ? 2 : 1,
           go = Math.min(1, ((NAIL.quick + l * 3) * k * dt) / (l || 1));
@@ -501,6 +605,7 @@ export class Ascent {
       } else if (was < -n.lock && (!n.wild || n.last)) say('nailDraw', n.x, n.y);
       if (u >= 0 && !n.struck) {
         n.struck = true;
+        if (n.soft) this.caught++;
         const hit = this.plates.filter(
           p => p.off < 0 && Math.abs(p.x - n.x) < BREAKS.x && Math.abs(p.y - n.y) < BREAKS.y,
         );
@@ -523,6 +628,19 @@ export class Ascent {
         if (q !== null) say('close', n.x, n.y);
       }
       if (u >= 0 && u < NAIL.hurts && touches(h, n.x, n.y, n.r)) h.blow(n.x, 'Nail');
+      // Across it, from one edge to the other.
+      if (n.rip && u > RIP.wait && n.torn < 2 * RIP.edge) {
+        if (!n.torn) say('nailDrag', n.x, n.y);
+        const d = Math.min(2 * RIP.edge - n.torn, RIP.speed * dt);
+        n.torn += d;
+        n.x += d * n.rip;
+        for (const p of this.plates)
+          if (p.off < 0 && Math.abs(p.x - n.x) < 14 && Math.abs(p.y - n.y) < 22) {
+            p.off = 0;
+            say('boneBreak', p.x, p.y);
+          }
+        if (touches(h, n.x, n.y, RIP.r)) h.blow(n.x - 20 * n.rip, 'Claw torn across');
+      }
       // Down the arm, through whatever is there.
       if (n.drag >= 0 && u > COMB.after && n.drag < COMB.far) {
         if (!n.drag) say('nailDrag', n.x, n.y);

@@ -175,7 +175,7 @@ const onSide = (rest = 0, flies = false) => {
 };
 test('the arm turns under him once, and after it nothing comes for a while', () => {
   const w = new Ascent('normal', { rest: RESTS.length - 1 });
-  for (let i = 0; i < 30 * 60 && w.scene !== 'twist'; i++) {
+  for (let i = 0; i < 45 * 60 && w.scene !== 'twist'; i++) {
     w.health = 9;
     w.step(1 / 60, {}, 192);
   }
@@ -374,10 +374,10 @@ test('what a bat spits hits whoever hangs still and misses whoever climbs on', (
 test('its rage ends with the wound that turns the arm, and a new try begins right before it', () => {
   const w = new Ascent('normal', { rest: RESTS.length - 1 });
   w.health = 999;
-  const heard = go(w, 30, i =>
+  const heard = go(w, 42, i =>
     w.scene === 'climb' && i % 90 < 45 ? { left: true } : w.scene === 'climb' ? { right: true } : {},
   );
-  expect(heard.filter(k => k === 'rage').length).toBe(2);
+  expect(heard.filter(k => k === 'rage').length).toBe(3);
   expect(heard).toContain('deep');
   expect(heard).toContain('batOut');
   expect(w.flank).toBeTruthy();
@@ -453,9 +453,10 @@ test('both muscles of a pair can be leapt, one after the other', () => {
   expect(heard).not.toContain('hurt');
   expect(w.hero.on).toBe('wall');
 });
-/** Someone who sees a claw that is meant for him a third of a second late, and then steps aside. climbs: he goes up and shoots at the bone in between. */
-const late = (w: Ascent, climbs: boolean) => {
+/** Someone who sees a claw that is meant for him a third of a second late. He steps aside from a stab, leaves the height of one that will tear across, and shoots the flesh of the one that is stuck. climbs: he goes up in between. watches: he knows of more than stabs. */
+const late = (w: Ascent, climbs: boolean, watches = true) => {
   const seen = new Set<unknown>();
+  let under = true;
   let dir = 1;
   return (): Keys => {
     const h = w.hero,
@@ -463,20 +464,36 @@ const late = (w: Ascent, climbs: boolean) => {
       v = r.waves.find(v => !v.spent && v.t > 0),
       d = v ? v.y - h.y - 22 : 1e9,
       k: Keys = { jump: d < 26 && d > -14, ...(climbs ? { up: true, aim: [0, 60], strike: true } : { sprint: true }) },
-      n = r.nails.find(n => !n.struck && n.t - n.warn > 0.35 - n.lock && Math.hypot(n.x - h.x, n.y - h.y - 26) < 42);
-    if (!n || w.scene !== 'climb') return k;
+      n = r.nails.find(
+        n => !n.struck && !n.rip && n.t - n.warn > 0.35 - n.lock && Math.hypot(n.x - h.x, n.y - h.y - 26) < 42,
+      );
+    if (w.scene !== 'climb') return k;
+    const q = watches && r.nails.find(n => n.rip && n.t - n.warn > 0.35 - n.lock && (n.x - h.x) * n.rip < 20),
+      g = watches && r.gape;
+    if (q) {
+      const up = q.y - h.y - 23;
+      if (!seen.has(q)) under = up > 4;
+      seen.add(q);
+      k.up = false;
+      if (Math.abs(up) < 44) Object.assign(k, { [under ? 'down' : 'up']: true, sprint: true });
+    }
+    if (g) Object.assign(k, { aim: [g[0] - h.x, g[1] - h.y - 24], strike: true });
+    if (!n) return k;
     if (!seen.has(n)) dir = h.x > 70 ? -1 : h.x < -70 ? 1 : seen.size % 3 ? 1 : -1;
     seen.add(n);
     return { ...k, [dir > 0 ? 'right' : 'left']: true };
   };
 };
 test('in its rage a person who sees late gets through unhurt, and whoever does not watch is hit', () => {
+  const seconds: number[] = [];
   const hits = (x: number, way: (w: Ascent) => (i: number) => Keys) => {
     const w = new Ascent('normal', { rest: RESTS.length - 1 }),
       f = way(w);
     w.health = 999;
     w.hero.x = x;
-    for (let i = 0; i < 32 * 60 && w.scene === 'climb'; i++) w.step(1 / 60, f(i), 192);
+    let i = 0;
+    for (; i < 45 * 60 && w.scene === 'climb'; i++) w.step(1 / 60, f(i), 192);
+    seconds.push(i / 60);
     expect(w.scene).toBe('twist');
     return 999 - w.health;
   };
@@ -491,6 +508,14 @@ test('in its rage a person who sees late gets through unhurt, and whoever does n
     ).toBe(0);
     expect(hits(x, () => () => ({}))).toBeGreaterThan(4);
     expect(hits(x, () => () => ({ up: true }))).toBeGreaterThan(1);
+    /* Holding up and stepping aside is not enough, not even in time. */
+    expect(
+      hits(x, w => late(w, true, false)),
+      `up and aside ${x}`,
+    ).toBeGreaterThan(1);
+    /* Whoever shoots what gapes is done sooner than whoever only hangs there. */
+    const [shoots, , hangs] = seconds.splice(0);
+    expect(shoots).toBeLessThan(hangs - 5);
   }
 });
 test('in its rage only one stab at a time is meant for him, and the others land far away', () => {

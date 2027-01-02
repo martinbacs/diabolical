@@ -3,7 +3,7 @@
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { Ride } from '../flight/Ride';
 import type { Ascent } from '../colossus/ascent/Ascent';
-import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
+import { COMB, NAIL, POUR, RIP, WAVE } from '../colossus/ascent/rules';
 import { REAP, STAB } from '../colossus/ascent/Flank';
 import { BAT } from '../colossus/ascent/Bats';
 import { HALF, ROUND } from '../colossus/ascent/shape';
@@ -446,9 +446,11 @@ function climbing(w: Ascent): Shape[] {
       const u = n.t - n.warn;
       return n.t > 0 && u < NAIL.hurts
         ? [ball('Nail', n.x, n.y, n.r, { coming: u < 0 })]
-        : n.drag >= 0 && n.drag < COMB.far && u > 0
-          ? [ball('Claws dragged down', n.x, n.y, COMB.r, { coming: u < COMB.after })]
-          : [];
+        : n.rip && n.torn < 2 * RIP.edge && u > 0
+          ? [ball('Claw torn across', n.x, n.y, RIP.r, { coming: !n.torn })]
+          : n.drag >= 0 && n.drag < COMB.far && u > 0
+            ? [ball('Claws dragged down', n.x, n.y, COMB.r, { coming: u < COMB.after })]
+            : [];
     }),
     ...r.waves
       .filter(v => v.t > 0 && !v.spent)

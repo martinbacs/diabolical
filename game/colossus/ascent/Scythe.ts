@@ -86,6 +86,14 @@ export function scythe(h: Held, parts: 'whole' | 'head' = 'whole'): Mesh[] {
   if (parts === 'whole') out.push(piece('scythe-stump', 0));
   return out;
 }
+/** The middle of its sac, in the world. */
+export function sac(h: Held): V3 {
+  const A = h.axes ?? FLAT,
+    k = h.size ?? SIZE,
+    [x, y] = turned([A[0], A[1]], h.lean),
+    t = round(SCYTHE.tip, WIDE[0] * h.open);
+  return add(add(h.p, x, (SAC[0] - t[0]) * k), y, (SAC[1] - t[1]) * k);
+}
 /** What is left of a finger: knuckle is where it was snapped off. */
 export function stump(knuckle: V3, lean: number, size = SIZE): Mesh {
   const [x, y] = turned([FLAT[0], FLAT[1]], lean),
