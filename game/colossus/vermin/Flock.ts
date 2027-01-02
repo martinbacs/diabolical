@@ -53,7 +53,7 @@ export function thrown(f: Foe, n: number): Foe {
   f.vy = 330 + 22 * (n % 3);
   return f;
 }
-/** aim[0]: the place it chose to spit at. from[0]: how far its wings have beaten, from[1]: its own height. n: how often it has crossed. cool: until it may spit. */
+/** aim[0]: the place it chose to spit at. from[0]: how far its wings have beaten, from[1]: its own height. n: how often the fast one has crossed, and which place the slow one keeps to. cool: until it may spit. */
 export function flap(f: Foe, h: Target, w: Yard, dt: number, /** They are done here and fly off. */ leave = false) {
   const L = LEVELS[w.level],
     say = (kind: string, x = f.x, y = f.y) => w.events.push({ kind, x, y }),
@@ -65,7 +65,7 @@ export function flap(f: Foe, h: Target, w: Yard, dt: number, /** They are done h
     K = swift ? SWIFT : SLOW,
     /* and a speed of its own, so that those of one fire don't fly as one */ pace =
       K.pace * (swift ? [1, 0.86, 1.1, 0.93][f.id % 4] : 1),
-    /* Each keeps a height of its own. */ high = K.high + [0, 15, -5, 22][f.id % 4],
+    /* Each keeps a height of its own. */ high = K.high + [0, 15, -5, 22][(swift ? f.id : f.n) % 4],
     steer = (vx: number, vy: number, a: number) => {
       f.vx += clamp(vx - f.vx, -a * dt, a * dt);
       f.vy += clamp(vy - f.vy, -a * dt, a * dt);
@@ -129,8 +129,8 @@ export function flap(f: Foe, h: Target, w: Yard, dt: number, /** They are done h
     }
   } else {
     /* One before him, the next behind. */
-    const side = f.id % 2 ? 1 : -1,
-      tx = h.x + side * (SLOW.away + 16 * (f.id % 3)) + 14 * sin(f.from[0] * 0.5 + f.id),
+    const side = f.n % 2 ? -1 : 1,
+      tx = h.x + side * (SLOW.away + 34 * (f.n >> 1)) + 14 * sin(f.from[0] * 0.5 + f.id),
       ty = high + 8 * sin(f.from[0] * 0.8 + f.id * 2);
     steer(clamp((tx - f.x) * 2.2, -pace, pace), (ty - f.y) * 3, 420);
     f.dir = sign(h.x - f.x) || f.dir;

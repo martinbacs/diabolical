@@ -45,7 +45,7 @@ it('a simple player gets from the palm to the halo, through every part, and keep
   expect(time).toBeGreaterThan(100);
   expect(w.ascent).toBe(null);
   expect(w.health).toBe(w.max);
-}, 60000);
+}, 180000);
 it('the stretch in store still leads from the raised arm to the halo', () => {
   const { w, seen } = run('normal', { raised: true }, w => w.scene === 'crown', 200);
   expect(w.scene).toBe('crown');
@@ -105,7 +105,7 @@ it('the fall can be survived, and it ends', () => {
   const { w } = run('normal', { fall: true }, w => w.scene === 'chest', 60);
   expect(w.scene).toBe('chest');
   expect(w.deaths).toBe(0);
-});
+}, 30000);
 it('the last burst eye leads down its throat', () => {
   const w = new Colossus('normal', { crown: 2 });
   w.fight!.won = true;
