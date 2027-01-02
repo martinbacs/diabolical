@@ -97,7 +97,7 @@ export const THUD = { first: 1, next: 0.45, rings: 0.9 };
 /** draw: seconds in which he pulls all light in, before it lands. ward: seconds after it in which nothing touches him yet. weight: how long before that its sound begins, so that the heavy part falls with it. hold: steps in which everything stands still as it lands. small: what it does to anything on the screen that isn't a boss. share: how much of a phase's full health it takes from a boss, and least: how much it always leaves. */
 export const NUKE = {
   start: 1,
-  most: 3,
+  most: 5,
   draw: 0.45,
   ward: 0.15,
   hold: 5,
