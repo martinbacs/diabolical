@@ -2,7 +2,7 @@
 import type { Bone } from '../../../engine/renderer/Beast';
 import { BIRTH, HOLDS, grip, heave, torn } from './birth';
 import { FALL, Fall } from './fall';
-import { DANCE, DART, DIVE, STAB, STOMP, YOUNG, spike, type Spider } from './Spider';
+import { CRAWL, DANCE, DART, DIVE, STAB, STOMP, YOUNG, spike, type Spider } from './Spider';
 const { sin, cos, min, max, hypot, PI } = Math;
 type V = [number, number, number];
 export const FILES = Object.fromEntries(
@@ -361,7 +361,11 @@ export class Body {
     this.lift = to(this.lift, 0, 7) + hold * 1.3 * sin(this.time * 83);
     this.fire = to(this.fire, 1, 6);
     this.raw = to(this.raw, !s.solid || s.shut ? 0 : s.open ? 1 : 0.6, 9);
-    this.gape = to(this.gape, s.open ? 1 : 0.12, 7);
+    // She screams for her young: thrown back, blades wide, trembling.
+    const cry = a === 'play' && s.cried < 1.1 ? ease(s.cried / 0.12) * ease((1.1 - s.cried) / 0.4) : 0;
+    this.gape = to(this.gape, s.open || cry ? 1 : 0.12, cry ? 20 : 7);
+    this.tilt += cry * dt * (2.6 + 0.9 * sin(this.time * 67));
+    this.lift += cry * dt * 30 * (1 + sin(this.time * 53));
     this.spin += dt * (a === 'change' ? -14 : s.shut ? 0 : a === 'turn' ? (s.back ? -9 : s.ridge?.still ? 0 : 5) : 0.4);
     this.high =
       a === 'rise' && s.t >= 0
@@ -531,17 +535,31 @@ export class Body {
   young(s: Spider): Bone[] {
     return s.young.map((y, i) => {
       const a = y.act,
-        hop = a === 'leap' ? sin(min(1, y.t / YOUNG.lasts) * PI) * 9 : a === 'coil' ? -1.5 : 0,
+        hop =
+          a === 'rise' && y.on
+            ? -17 * (1 - ease(y.t / CRAWL.rises))
+            : a === 'leap'
+              ? sin(min(1, y.t / YOUNG.lasts) * PI) * 9
+              : a === 'coil'
+                ? -1.5
+                : 0,
         k = 0.78 * (a === 'coil' ? 1 + 0.07 * sin(this.time * 60) : 1),
         n = sin(y.yaw) * k,
         m = cos(y.yaw) * k,
-        run = a === 'run' ? Math.floor(this.time * 15 + i) % 2 : a === 'leap' ? 1 : 0;
+        climbs = a === 'rise' && y.on ? 1 - ease(y.t / CRAWL.rises) : 0,
+        run = climbs
+          ? Math.floor(this.time * 18 + i) % 2
+          : a === 'run'
+            ? Math.floor(this.time * 15 + i) % 2
+            : a === 'leap'
+              ? 1
+              : 0;
       return {
         mesh: `spider-young-${run ? 'b' : 'a'}`,
         model: new Float32Array([m, 0, -n, 0, 0, k, 0, 0, n, 0, m, 0, y.x, hop, y.z, 1]),
         seed: i,
         hot: a === 'leap',
-        form: a === 'rise' ? y.t / YOUNG.rises : 1.02,
+        form: a === 'rise' ? (y.on ? min(1.02, y.t * 5) : y.t / YOUNG.rises) : 1.02,
         flash: y.flash,
       };
     });

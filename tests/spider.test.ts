@@ -511,7 +511,7 @@ it('its young come over the strands later in its dance: who shoots while he danc
   };
   const [met, first] = bites(true);
   expect(met).toBe(0);
-  expect(first).toBeGreaterThan(7);
+  expect(first).toBeGreaterThan(6);
   expect(bites(false)[0]).toBeGreaterThan(2);
 });
 it('after its dance it lies there open for long', () => {

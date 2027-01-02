@@ -16,6 +16,27 @@ uniform vec3 uEye;
 uniform vec4 uLane;
 /* where her harp has its middle, how its first strands run, how much of it is there */
 uniform vec2 uKey[6]; /* three notes one way and three across: how tight, how hard it strikes */
+uniform vec4 uRift[8];
+// Torn open from below: a ragged black hole with an edge of pale silk, and cracks that run on into the web.
+vec3 rift(vec3 c, vec2 P) {
+  for (int i = 0; i < 8; i++) {
+    vec4 R = uRift[i];
+    if (R.z <= 0.0) continue;
+    vec2 q = P - R.xy;
+    float d = length(q);
+    if (d > 46.0) continue;
+    float a = atan(q.y, q.x),
+      r = R.z * (9.0 + 9.0 * vn(vec2(cos(a), sin(a)) * 2.6 + R.w * 9.0)),
+      arm = abs(sin(a * 3.5 + R.w + 0.05 * d * sin(R.w * 5.0))) * d * 0.29,
+      on = smoothstep(r * (1.5 + 1.3 * vn(vec2(floor(a * 1.1141 + R.w), R.w))), r, d);
+    c *= smoothstep(r - 2.0, r, d);
+    c +=
+      vec3(0.62, 0.55, 0.57) *
+      R.z *
+      (exp(-(d - r) * (d - r) / 0.8) * 0.5 + step(r, d) * on * exp(-arm * arm * 3.0) * 0.34);
+  }
+  return c;
+}
 // Her harp, strands that burn like lasers. Each begins as a hair of light, swells while it is drawn tight and flares when it snaps. Its glow ends about where it stops hurting (DANCE.half), so he is safe where no light falls. When it snaps it also whips up, higher than he could jump.
 vec3 harp(vec2 P) {
   vec3 c = vec3(0.0);
@@ -193,5 +214,6 @@ void main() {
         vec3(1.0, 0.8, 0.84) * Q.y * smoothstep(5.0, 1.0, d));
   }
   if (uLane.w > 0.0) c = c * (1.0 - 0.9 * uLane.w) + harp(vP);
+  c = rift(c, vP);
   o = vec4(c * edge, 1.0);
 }

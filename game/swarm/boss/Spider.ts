@@ -162,21 +162,22 @@ export const SCORE: Note[] = [
   [28, 0, [2, 0]],
   [28, 1, [1, 2]],
 ];
-/** Her young come in over the strands while she plays, and they dance as well: on every beat a step nearer, always over strands that are not going to snap. So the lane he needs next has one of them in it, unless he shoots it. None in the first rounds, while he learns the dance.
- * at: beats at which they come up, and how many. from: how far from him. step: how much nearer with each beat. hp: a third of a second with the rifle. */
+/** While she plays she screams for her young, and they tear their way up through the web all round him, one after the other like a wave going round. They dance as well: on every beat a step nearer, always over strands that are not going to snap. So the lane he needs next has one of them in it, unless he shoots it. None in the first rounds, while he learns the dance.
+ * calls: [beat, how many]. after: beats from the scream to the first. apart: beats between two. from: how far from him. rises: seconds to climb through. heals: so long the hole stays. step: how much nearer with each beat. */
 export const CRAWL = {
-  at: [
-    [8, 1],
-    [12.5, 1],
-    [15, 2],
-    [19, 1],
-    [22, 2],
-    [25, 1],
+  calls: [
+    [6, 4],
+    [13.5, 5],
+    [21, 6],
   ],
-  from: 165,
-  step: 31,
-  most: 3,
-  hp: 5,
+  after: 1.2,
+  apart: 0.3,
+  from: 146,
+  rises: 0.75,
+  heals: 1.7,
+  step: 25,
+  most: 8,
+  hp: 3,
 };
 /** So many beats before it snaps a note begins to tighten. */
 export const lead = (at: number) =>
@@ -635,6 +636,8 @@ export class Spider {
     }
     this.brood(dt, p);
     this.roll(dt, p);
+    for (const r of this.rifts) r.t += dt;
+    this.rifts = this.rifts.filter(r => r.t < CRAWL.heals);
     this.rip(dt, p);
     for (const s of this.stabs) {
       const was = s.t;
@@ -852,7 +855,7 @@ export class Spider {
           y.yaw += atan2(sin(e), cos(e)) * min(1, dt * q);
         };
       if (y.act === 'rise') {
-        if (y.t > YOUNG.rises) go('run');
+        if (y.t > (y.on ? CRAWL.rises : YOUNG.rises)) go('run');
       } else if (y.act === 'run' && y.on && this.act === 'play') {
         // A quick step on the beat, then it stands still and looks at him.
         to((y.on[0] - y.x) * 11, (y.on[1] - y.z) * 11, 30);
@@ -1144,8 +1147,17 @@ export class Spider {
         this.met = false;
       }
     }
-    for (const [at, n] of CRAWL.at)
-      if (was < at && b >= at) for (let i = 0; i < n && this.young.length < CRAWL.most; i++) this.send(p, i);
+    for (const [at, n] of CRAWL.calls) {
+      if (was < at && b >= at) {
+        this.cried = 0;
+        this.say('spiderCall');
+      }
+      for (let i = 0; i < n; i++) {
+        const c = at + CRAWL.after + i * CRAWL.apart;
+        if (was < c && b >= c && this.young.length < CRAWL.most) this.send(p, i, n, at);
+      }
+    }
+    this.cried += dt;
     if (Math.floor(was) !== Math.floor(b)) for (const y of this.young) if (y.act === 'run') y.on = this.perch(p, y);
     if (!this.met && !p.dead && p.up < DANCE.high && this.snaps(p.x, p.z))
       this.met = p.blow(p.x, p.z, 'A strand it plays');
@@ -1176,9 +1188,13 @@ export class Spider {
       }
     return to;
   }
-  private send(p: Prey, i: number) {
-    // From the sides and from below him, never from under her.
-    const a = (((this.done++ * 2 + i) % 5) - 2) * 0.62,
+  /** Seconds since she screamed for them. */
+  cried = 99;
+  /** Where they have torn her web open. t: seconds since. */
+  rifts: { x: number; z: number; t: number }[] = [];
+  private send(p: Prey, i: number, n: number, at: number) {
+    // All round him, only not where she hangs herself.
+    const a = (at % 2 ? 1 : -1) * (((i + 0.5) / n) * 2 - 1) * 2.5,
       [x, z] = this.perch(p, { x: p.x + sin(a) * 9, z: p.z + cos(a) * 9 }, CRAWL.from);
     this.young.push({
       x,
@@ -1196,6 +1212,7 @@ export class Spider {
       tied: false,
       on: [x, z],
     });
+    this.rifts.push({ x, z, t: 0 });
     this.say('youngRise', x, z, 0.6);
   }
   /** It has fallen out of its web. */

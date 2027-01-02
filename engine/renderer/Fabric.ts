@@ -50,6 +50,8 @@ export interface Fabric {
     lane: number[];
     keys: number[];
   };
+  /** Where her web is torn open from below, up to eight: x, z, how wide 0..1, a number of its own. */
+  rifts?: number[];
   /** What gets out between them before it breaks. */
   leak?: number;
   /** 0 it is cold, 1 it burns. */
@@ -406,6 +408,7 @@ export class Weaver {
       uHush: f.hush ?? 0,
       uStrand: four(f.strands),
       uTaut: four(f.taut),
+      uRift: Array.from({ length: 32 }, (_, i) => f.rifts?.[i] ?? 0),
       uLane: f.harp?.lane ?? NONE,
       uKey: f.harp?.keys ?? KEYS,
       uEmber: f.ember ?? 0,
