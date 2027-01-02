@@ -19,6 +19,8 @@ export function ways(level: Level) {
                 ? [
                     [middle(2), [1, 3, 5]],
                     [middle(3), [0, 2, 4]],
+                    [middle(3), [1, 4]],
+                    [middle(3), [0, 2, 5]],
                   ]
                 : []),
             ] as [number, number[]][]) {

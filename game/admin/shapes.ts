@@ -242,14 +242,17 @@ function crown(w: Colossus): Shape[] {
     );
   for (const a of f.attacks) {
     const u = a.t - a.warn,
-      x = a.x - f.side * -5;
-    if (a.kind === 'bite' && u > -Crown.BITE.lock && u < Crown.BITE.hurts)
-      out.push({
-        name: 'Its teeth',
-        by: 'feet',
-        area: box(f.side < 0 ? -240 : x, f.side < 0 ? x : 240, -80, TALL),
-        coming: u < 0,
-      });
+      p = Crown.point(f, a);
+    if (!p) continue;
+    const r = Crown.CLAW.r + 5,
+      S = Crown.SPEAR;
+    if (a.kind === 'impale' && (!a.hit || u < (a.times - 1) * Crown.CLAW.again * Crown.BEAT + Crown.CLAW.hurts))
+      out.push(spot('Its great claw', p[0], r, -80, TALL, p[1] > 1));
+    if (a.kind === 'thrust' && u > -0.6 && u < Crown.THRUST.up + Crown.THRUST.hold)
+      out.push(spot('Its claw from below', p[0], Crown.THRUST.r + 5, -80, u < 0 ? Crown.THRUST.top : p[1], u < 0));
+    if (a.kind === 'spear' && u > -0.6 && u < S.go + S.hold)
+      for (let d = 0; d <= S.long; d += S.r)
+        out.push(ball('Its claw from the side', p[0] - a.dir * d, S.y, S.r, { coming: u < 0 }));
   }
   return out;
 }

@@ -22,6 +22,7 @@ function ahead(w: Colossus): Keys {
     { jump: true },
     { left: true, jump: true },
     { right: true, jump: true },
+    { down: true },
   ];
   let top = -1e9,
     pick = moves[0];

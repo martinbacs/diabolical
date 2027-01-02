@@ -923,7 +923,7 @@ export class Colossus implements World {
     if (f.slide) {
       for (const d of this.kit.drops)
         if (d.y < 14 && Crown.floorAt(f, d.x) === 0) d.x = clamp(d.x + f.slide, -Crown.EDGE, Crown.EDGE);
-      this.jolt = Math.max(this.jolt, 0.5);
+      this.jolt = Math.max(this.jolt, 0.25);
     }
     this.face.step(f, dt);
     if (f.phase === 1 && phase === 0) this.omen.start('blind');
@@ -1232,6 +1232,7 @@ export class Colossus implements World {
       this.jolt = 7;
       for (let i = 0; i < 6; i++) this.gorePuff(e.x, 50 + i * 9);
     }
+    if (k === 'tap') puff(e.x, 2);
     if (k === 'biteDown') {
       this.jolt = 11;
       for (let i = -2; i <= 2; i++) puff(e.x + i * 13, 4);
@@ -1866,6 +1867,13 @@ export class Colossus implements World {
     F.blind = this.omen.at('blind');
     F.beaten = this.rising ? this.tall : null;
   }
+  /** A piece that is cracked through shakes, in every quarter of the halo, and hangs lower and lower before it falls. */
+  private crack(f: Crown.Fight) {
+    const [i, u] = Crown.cracked(f);
+    if (i < 0) return undefined;
+    const sag = 3 + 8 * ease(u / 1.5) + 2 * Math.sin(this.time * 47) * ease(u / 0.8);
+    return (n: number) => ((((n + Crown.LANES / 2 - i) % Crown.LOBE) + Crown.LOBE) % Crown.LOBE ? 0 : sag);
+  }
   private crown(l: Light[], _m: Marks, _F: Limbs, meshes: Mesh[], flick: number) {
     const f = this.fight!,
       h = this.hero,
@@ -1874,12 +1882,12 @@ export class Colossus implements World {
       g = this.gore,
       away = (i: number) => Crown.GAPS.includes(i) || f.gone[(i + Crown.LANES / 2) % TILES];
     this.turnFace();
-    meshes.push(...Giant.halo(away, undefined, f.turn));
-    // The hand that drags the halo round. It reaches over from behind, so that it never hides him, and it does not hurt him.
+    meshes.push(...Giant.halo(away, this.crack(f), f.turn));
+    // The hand that wrenches the halo round. It reaches over from behind, so that it never hides him, and it does not hurt him.
     for (const a of f.attacks)
-      if (a.kind === 'turn') {
+      if (a.kind === 'wrench') {
         const u = a.t - a.warn,
-          T = Crown.TURN.beats * Crown.BEAT,
+          T = Crown.WRENCH.hush * Crown.BEAT + Crown.WRENCH.haul,
           come = ease(a.t / (a.warn - 0.12)),
           grip = ease((u + 0.12) / 0.12) * (1 - ease((u - T) / 0.15)),
           off = ease((u - T) / 0.5),
@@ -1893,14 +1901,33 @@ export class Colossus implements World {
     const was = new Set(l),
       body = this.face.draw(f, this.clear, g, f.won ? this.wait : 0);
     meshes.push(...body);
-    // Where it has bitten, blood drips from both broken ends.
+    {
+      // It is cracked through: its blood runs out of both joints already.
+      const [i, u] = Crown.cracked(f);
+      if (i >= 0)
+        for (const e of [-1, 1])
+          for (let d = 0; d < 3; d++) {
+            const k = (t * 1.5 + d / 3 + e * 0.13) % 1;
+            if (u > 0.5 * k)
+              g.drop(Crown.lies(f, i) + (e * TILE) / 2, -4 - 130 * k * k, 0, -60 - 200 * k, 3.4, d * 2 + e + 40);
+          }
+    }
+    // The nail of its great claw lights what is round it when it means it, also from down in a hole.
+    for (const a of f.attacks) {
+      const p = Crown.point(f, a),
+        hot = Crown.burning(a);
+      if (!p || hot < 0.05 || l.length > 7) continue;
+      const q = this.show(clamp(p[0], -215, 215), a.kind === 'thrust' ? Math.max(p[1], -4) : p[1] + 8);
+      l.push({ at: [q.x, q.y, 62], range: 105, color: sick, k: 2.1 * hot * flick, air: 0.22 * hot });
+    }
+    // Where it has broken, blood drips from both ends.
     f.gone.forEach((q, n) => {
-      const i = ((((n + f.turn / TILE + 26) % TILES) + TILES) % TILES) - 26;
-      if (q && Math.abs(Crown.middle(i)) < 300)
+      const mid = Crown.lies(f, n);
+      if (q && Math.abs(mid) < 300)
         for (const e of [-1, 1])
           for (let d = 0; d < 2; d++) {
             const u = (t * 0.8 + d * 0.5 + n * 0.3 + e * 0.13) % 1;
-            g.drop(Crown.middle(i) + e * (TILE / 2 + 1), -14 - 150 * u * u, 0, -60 - 200 * u, 3.2, n * 4 + d * 2 + e);
+            g.drop(mid + e * (TILE / 2 + 1), -14 - 150 * u * u, 0, -60 - 200 * u, 3.2, n * 4 + d * 2 + e);
           }
     });
     // Cold light from in front: on its face, and on what goes for him.
@@ -2149,8 +2176,15 @@ const NAMES: Record<string, string> = {
   letGo: 'rubble',
   cross: 'giantGroan',
   warnClutch: 'handRise',
-  warnTurn: 'handRise',
-  dragOn: 'handScrape',
-  dragOff: 'rubble',
+  warnWrench: 'handRise',
+  warnImpale: 'warnSlap',
+  warnThrust: 'warnSlap',
+  warnSpear: 'warnSlap',
+  tap: 'bone',
+  impale: 'biteDown',
+  thrust: 'fingerStab',
+  breakOff: 'biteOff',
+  seize: 'handSlap',
+  wrench: 'handScrape',
   spurt: 'retch',
 };

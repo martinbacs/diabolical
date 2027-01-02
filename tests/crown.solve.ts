@@ -1,6 +1,7 @@
 // Searches for a way through the bars of the fight at the head with the real hero, keeping many different futures alive at once.
 import { Hero, type Keys } from '../game/player/Hero';
-import { begin, step, EDGE, PHASES, BEAT, floorAt, carry, type Fight } from '../game/colossus/CrownFight';
+import { begin, step, EDGE, LOBE, PHASES, BEAT, WRENCH, floorAt, carry, type Fight } from '../game/colossus/CrownFight';
+import { TILES } from '../game/colossus/shape';
 import { copy, target } from './bot';
 import type { Level } from '../game/combat';
 const DT = 1 / 60,
@@ -37,7 +38,9 @@ export function ready(level: Level, phase: number, bar: number, twist: boolean, 
   f.wait = 0;
   f.side = side;
   if (twist) f.round = 9;
-  for (const i of gone) f.gone[i] = true;
+  for (const i of gone) for (let q = i; q < i + TILES; q += LOBE) f.gone[q % TILES] = true;
+  /* The halo turns already in all bars but the first two of the last part. */
+  if (phase === 2 && (bar > 1 || (bar && twist))) f.spin = f.goal = side * WRENCH.speed[level];
   return f;
 }
 /** 0 when that bar can be survived from x, twice in a row, without ever falling. Otherwise the beat of the latest death. He never shoots, and starts to react after 0.3 s. why: told what killed him in the end. */
@@ -55,6 +58,7 @@ export function solve(
   moves.push(
     { left: true, sprint: true },
     { right: true, sprint: true },
+    { down: true },
     { right: true, sprint: true, jump: true },
     { left: true, sprint: true, jump: true },
   );
@@ -91,9 +95,7 @@ export function solve(
           Math.round(c.stamina * 3),
         ].join();
         if (!grown.has(key)) {
-          const b = q.attacks.find(a => a.kind === 'bite' && a.t - a.warn < 0.2),
-            near = b && b.lane ? Math.max(0, (c.x - b.x) * q.side + 12) * 0.4 : 0;
-          grown.set(key, [near + Math.abs(c.x) * 0.05 + c.y * 0.3 - c.stamina * 6, q, c]);
+          grown.set(key, [Math.abs(c.x) * 0.05 + c.y * 0.3 - c.stamina * 6, q, c]);
         }
       }
     const all = [...grown.values()].sort((a, b) => a[0] - b[0]);
