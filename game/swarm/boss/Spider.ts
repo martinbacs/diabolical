@@ -1152,6 +1152,8 @@ export class Spider {
     if (b > SCORE[SCORE.length - 1][0] + 1.5) {
       this.from = [this.x, this.z];
       this.breath = DANCE.open;
+      // What is left of her young hangs on her strands, and is torn with them.
+      for (const y of this.young) this.slay(y, 99);
       this.go('reel');
       this.fell = true;
       this.say('spiderTorn');
