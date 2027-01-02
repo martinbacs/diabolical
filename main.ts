@@ -363,8 +363,9 @@ function each() {
   } else if (run instanceof Colossus) {
     audio.view(run.ear, 320);
     const up = run.ascent;
+    if (up) up.rules.pulse = song === 'zone' && !admin.slowed ? audio.beat() : null;
     if (up?.scene === 'climb' && up.since < 0.2 && !up.deaths && !up.hero.y)
-      say('W, A, S and D climb, Shift climbs faster. Space leaps', 5);
+      say('W, A, S and D climb, Shift climbs faster. Space leaps, C dashes to the side', 6);
     if (run.scene === 'blast' || run.scene === 'won') stage!.renderer.ahead(['hide'], SPIDER, CLOTH);
   } else {
     audio.view(run.scene === 'saint' || run.scene === 'won' ? 0 : run.cam, 192);

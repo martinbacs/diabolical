@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { DEFAULTS } from '../engine/renderer/settings';
 import { Colossus } from '../game/colossus/Colossus';
 import { Ascent } from '../game/colossus/ascent/Ascent';
-import { NAIL, POUR, RAGE, WAVE, playing } from '../game/colossus/ascent/rules';
+import { BEAT, CALL, FLINCH, NAIL, POUR, RAGE, WAVE, calls } from '../game/colossus/ascent/rules';
 import { BATS, LIFE, OFF } from '../game/colossus/ascent/Flank';
 import { bat } from '../game/colossus/ascent/Bats';
 import { RESTS, ROWS } from '../game/colossus/ascent/shape';
@@ -88,7 +88,7 @@ test('the muscle shakes off whoever holds on, and a leap as it arrives is enough
   expect(tense(() => ({})).health).toBe(2);
   const at = WAVE.from / WAVE.speed;
   for (const up of [false, true])
-    for (const early of [0.1, 0.18, 0.24]) {
+    for (const early of [0.1, 0.18, 0.24, 0.32]) {
       const t0 = up ? WAVE.from / (WAVE.speed + 66) : at;
       expect(tense(t => ({ up, jump: t > t0 - early && t < t0 })).health, `${up} ${early}`).toBe(3);
     }
@@ -109,22 +109,93 @@ test('sprinting climbs faster and costs breath', () => {
   expect(run(true).y).toBeGreaterThan(run(false).y * 1.25);
   expect(run(true).stamina).toBeLessThan(0.5);
 });
-test('a nail strikes where it hung when it was drawn back, and a step aside is enough', () => {
-  for (const way of [{ left: true }, { right: true }, { down: true }] as Keys[]) {
-    const w = new Ascent('normal');
-    w.hero.x = -60;
-    w.hero.y = 225;
-    let t = 0,
-      at = 0;
-    for (; t < 300 && !w.rules.nails.some(n => n.struck); t++) {
-      const n = w.rules.nails[0],
-        locked = n && n.t - n.warn >= -NAIL.lock;
-      if (locked && !at) at = n.x;
-      w.step(1 / 60, locked ? way : {}, 192);
-      if (locked) expect(n.x).toBeCloseTo(at, 5);
+/** He hangs at a rest, and the claw calls. */
+const called = (rest: number, keys: (w: Ascent) => Keys = () => ({})) => {
+  const w = new Ascent('normal', { rest }),
+    r = w.rules as any;
+  w.hero.y += 40;
+  w.health = 999;
+  r.stage = rest;
+  r.next = 0;
+  r.wait = 0;
+  for (let i = 0; i < 60 && !r.nails.length; i++) w.step(1 / 60, keys(w), 192);
+  return { w, n: w.rules.nails[0], c: w.rules.nails[0].call! };
+};
+test('it stabs the places it tapped, in the same order and two beats later, whatever he does in between', () => {
+  for (const rest of [1, 2, 3]) {
+    const { w, n, c } = called(rest),
+      taps: [number, number, number][] = [],
+      stabs: [number, number, number][] = [];
+    for (let i = 0; i < 400 && stabs.length < c.marks.length; i++) {
+      const told = c.told,
+        struck = n.struck,
+        next = c.next;
+      w.step(1 / 60, i % 50 < 25 ? { left: true, up: true } : { right: true }, 192);
+      if (c.told > told) taps.push([n.t, n.x, n.y]);
+      if (n.struck && (!struck || c.next > next)) stabs.push([n.t, n.x, n.y]);
     }
-    expect(w.health).toBe(w.max);
+    expect(stabs.length).toBe(taps.length);
+    stabs.forEach(([t, x, y], i) => {
+      expect(Math.abs(t - taps[i][0] - 2 * BEAT)).toBeLessThan(0.04);
+      expect(Math.hypot(x - taps[i][1], y - taps[i][2])).toBeLessThan(2);
+    });
   }
+});
+test('a call lands on him if he goes on as he did, hanging or climbing, and stopping or a dash is enough', () => {
+  const ends = (keys: (w: Ascent) => Keys, then = keys) => {
+    const { w, c } = called(0, keys);
+    for (let i = 0; i < 200; i++) w.step(1 / 60, (c.told ? then : keys)(w), 192);
+    return 999 - w.health;
+  };
+  let n = 0;
+  expect(ends(() => ({}))).toBe(1);
+  expect(ends(() => ({ up: true }))).toBe(1);
+  expect(
+    ends(
+      () => ({ up: true }),
+      () => ({}),
+    ),
+  ).toBe(0);
+  expect(
+    ends(
+      () => ({}),
+      () => ({ right: true, dash: ++n > 40 && n < 44 }),
+    ),
+  ).toBe(0);
+});
+test('its first tap falls on the beat of the music, when there is music', () => {
+  const w = new Ascent('normal', { rest: 1 }),
+    r = w.rules;
+  w.health = 999;
+  let t = 0.2,
+    heard = 0;
+  for (let i = 0; i < 20 * 60; i++) {
+    r.pulse = (t += 1 / 60 / BEAT) % 1;
+    const n = r.nails[0]?.call?.told;
+    w.step(1 / 60, {}, 192);
+    if (n === 0 && r.nails[0]?.call?.told === 1) {
+      heard++;
+      expect(Math.min(t % 1, 1 - (t % 1))).toBeLessThan(0.2);
+    }
+  }
+  expect(heard).toBeGreaterThan(1);
+});
+test('its last stab gets stuck, and whoever shoots the flesh gets a pause and a shorter rage', () => {
+  const { w, n } = called(0, () => ({ left: true })),
+    r = w.rules;
+  for (let i = 0; i < 400 && !r.flinched; i++) {
+    const g = r.gape;
+    w.step(1 / 60, g ? { aim: [g[0] - w.hero.x, g[1] - w.hero.y - 24], strike: true } : { left: true }, 192);
+  }
+  expect(r.flinched).toBe(1);
+  expect(n.t - n.warn).toBeLessThan(CALL.open);
+  let calm = 0;
+  for (; calm < 600 && !r.nails.some(q => q !== n); calm++) w.step(1 / 60, {}, 192);
+  expect(calm / 60).toBeGreaterThan(FLINCH.calm - 0.1);
+  expect((r as any).fury).toBe(RAGE.hp - FLINCH.rage);
+  (w as any).lose('test');
+  r.again();
+  expect(r.flesh).toBe(RAGE.hp - FLINCH.rage);
 });
 test('flesh bleeds fire downwards, bone stays dry', () => {
   const w = new Ascent('normal', { rest: 1 }),
@@ -389,19 +460,17 @@ test('its rage ends with the wound that turns the arm, and a new try begins righ
   expect(v.rules.rage).toBeLessThan(0);
   expect(v.hero.y).toBeGreaterThan(RESTS[RESTS.length - 1]);
 });
-test('while it plays with him it never touches him, and only then is it drawn back', () => {
+test('while it only calls it never touches him', () => {
   const w = new Ascent('normal', { rest: 1 }),
-    r = w.rules as any;
+    r = w.rules;
   w.health = 999;
   let seen = 0;
   for (let i = 0; i < 40 * 60; i++) {
-    const play = r.nails.some((n: any) => playing(n));
+    const play = r.nails.some(calls);
     w.step(1 / 60, {}, 192);
-    const kinds = w.heard.map(e => e.kind);
-    if (play) {
+    if (play && !r.waves.length && !r.wounds.some(o => r.pour(o))) {
       seen++;
-      expect(kinds).not.toContain('nailDraw');
-      if (!r.waves.length && !r.wounds.some((o: any) => r.pour(o))) expect(kinds).not.toContain('hurt');
+      expect(w.heard.map(e => e.kind)).not.toContain('hurt');
     }
     w.heard.length = 0;
   }

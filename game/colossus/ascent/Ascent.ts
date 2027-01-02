@@ -28,7 +28,7 @@ import { reach as hand } from './Reach';
 import { sac, scythe, type Held } from './Scythe';
 import { SNAP, remains, shot as snapShot, snapping } from './Snap';
 import { BAT, bat, flutter, type Bat } from './Bats';
-import { type Nail, Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, RIP, WAVE, out, stuck } from './rules';
+import { type Nail, Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, RIP, WAVE, calls, out, stuck } from './rules';
 import { Skip } from '../../skip';
 import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, PACE, RESTS, ROUND, TEMPERS, TOP } from './shape';
 const { sin, cos, max, min, abs, PI } = Math;
@@ -390,7 +390,8 @@ export class Ascent implements World {
       h.grip = (x, y) => (this.flank!.soft(x - WALL, y) ? 'wall' : null);
       h.floor = () => -Infinity;
     } else {
-      h.grip = (x, y) => (this.rules.soft(x, y) ? 'wall' : null);
+      /* In the air he never catches hold of a ridge that is just rolling by under him. */
+      h.grip = (x, y) => (this.rules.soft(x, y) && (h.on || !this.rules.ridge(y)) ? 'wall' : null);
       h.floor = this.rules.floor;
     }
     h.side = side ? 1 : 0;
@@ -1266,23 +1267,39 @@ export class Ascent implements World {
         /* While it only hovers, it sways. */
         sways = n.hold && u < -n.lock ? 5 * sin(t * 9) * ease((u + n.lock + n.hold) / 0.2) : 0,
         gapes = n.soft && u > 0 ? ease(u / 0.15) * (1 - ease((u - n.stuck + 0.1) / 0.3)) : 0,
-        calm = n.t > 0 && u < -n.lock && !n.wild ? 3 * sin(t * 3 + n.i) : 0,
+        calm = n.t > 0 && u < -n.lock && !n.wild && !n.call ? 3 * sin(t * 3 + n.i) : 0,
         [x, y] = [n.x + shake + sways, n.y + calm * 0.5],
-        f = n.soft
-          ? scythe(this.stuck(x, y, up + calm, gapes))
-          : this.finger(x, y, up + calm, n.above, n.last ? RAGE.last.size : 1),
+        f =
+          n.soft || n.call
+            ? scythe(this.stuck(x, y, up + calm, gapes))
+            : this.finger(x, y, up + calm, n.above, n.last ? RAGE.last.size : 1),
         live =
           u < NAIL.hurts ||
           (n.drag >= 0 && u > COMB.after - 0.25 && n.drag < COMB.far) ||
           (!!n.rip && n.torn < 2 * RIP.edge);
       /* Only as it is drawn back does its point begin to burn. */
-      if (live) this.clear.threat((n.show ? 0.3 : 1) * ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + n.lock) / 0.3)), ...f);
+      if (live)
+        this.clear.threat(
+          (n.show ? 0.3 : calls(n) ? 0.2 : 1) *
+            ease(n.t / 0.5) *
+            (0.28 + 0.5 * ease((u + n.lock) / (n.call ? min(0.3, n.lock * 0.5) : 0.3))),
+          ...f,
+        );
       meshes.push(...f);
       if (u < NAIL.hurts) shades.push({ n, near: ease((u + n.lock) / 0.3) * (n.show ? 0.45 : 1) });
       if (n.rip && n.torn && u < stuck(n))
         G.stream(n.x - n.rip * min(n.torn, 90), n.y, n.x - n.rip * 5, n.y, 2.2, 0.2, n.i);
       if (n.drag > 0) G.stream(n.x, n.y + min(n.drag, 120), n.x, n.y + 6, 2.2, 0.2, n.i);
     }
+    /* Where it has tapped: a dent, with an ember in it that waits. */
+    for (const n of r.nails)
+      if (n.call)
+        n.call.marks.forEach((q, i) => {
+          if (i >= n.call!.told || n.t >= q.hit) return;
+          const near = clamp((n.t - q.tap) / (q.hit - q.tap), 0, 1);
+          meshes.push(own('pock', q.x, q.y, 5, i * 2.1, 0.34, { tile: 60 }));
+          G.drop(q.x, q.y, 0, 0, 1.7 + 1.9 * near, i);
+        });
     let claw: V3 | null = null;
     const beside = (x: number, y: number, z = 0) => this.on(x + WALL, y, z);
     if (f && !held && !flies) {
