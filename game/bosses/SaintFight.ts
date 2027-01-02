@@ -135,16 +135,20 @@ export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
     ],
   },
 ];
-/** When a whole pattern has gone by without touching the hero, he has thrown his weight at nothing: his fires go out, he slumps, and his heart lies bare. beats: for how long. harm: how much more every shot in the heart does. down: how far he sinks. */
+/** When a whole pattern has gone by without touching the hero, he has thrown his weight at nothing: his fires go out, he slumps, and his heart lies bare. beats: for how long. harm: how much more every shot in the heart does. share: how much of the form's full health he lets go before the pain drags him up again, so that no weapon and no two together burn through a form in one of them: what hits hard gets there sooner. rises: how long he needs for that. down: how far he sinks. */
 export const SLUMP = {
   beats: { normal: 4, hard: 3.5, nightmare: 3 } as Record<Level, number>,
-  harm: 3,
+  harm: 2,
+  share: 0.18,
+  rises: 0.3,
   down: 26,
   r: 27,
 };
 /** How far he has slumped, 0 to 1. */
 export const slumped = (s: Fight) =>
-  s.open <= 0 ? 0 : Math.min(ease((SLUMP.beats[s.level] * BEAT - s.open) / 0.22), ease(s.open / 0.3));
+  s.open <= 0 ? 0 : Math.min(ease((SLUMP.beats[s.level] * BEAT - s.open) / 0.22), ease(s.open / SLUMP.rises));
+/** Does his heart lie open for more than a plain shot does? */
+export const bare = (s: Fight) => s.open > 0 && s.lost < PHASES[s.phase].hp * SLUMP.share;
 /** Is the pattern being played with its twist? On Nightmare always. */
 export const twisted = (s: Fight) =>
   s.level === 'nightmare' || s.step > PHASES[s.phase].bars.length || s.hp < PHASES[s.phase].hp / 3;
@@ -183,6 +187,18 @@ export const TIDE = { half: 65, high: 80, speed: 250, from: 257 };
 /** His own two lungs. They lie empty on the floor of his hall, on long windpipes, and fill when he draws breath for the Tide. A hand that falls on one crushes it, as on the bridge, and it stays flat through his next breath. The two share one windpipe: the air that is pressed out of one fills the other again, so one of them always carries. Each fills so that whoever is on it is at the top of the throw when the wall passes under. */
 export const LUNGS = [-95, 95],
   LUNG = { sunk: -10, top: 10, half: 26, before: 0.65, crush: 34 };
+/** What his slams shake loose: wherever fire runs along the floor, burning pieces come down from the roof as well. The first falls where the hero stood as the hand struck, the next further on the way the fire runs, so whoever flees before it runs in under it. wait: seconds in which dust trickles from the crack, late: seconds between two, step: how far apart, g: how fast they fall, r: how large. */
+export const RUBBLE = {
+  many: { normal: 2, hard: 2, nightmare: 3 } as Record<Level, number>,
+  wait: 0.4,
+  late: 0.3,
+  step: 56,
+  roof: 200,
+  g: 520,
+  r: 5,
+};
+/** How high a piece is that has been loose for t seconds. */
+export const fallen = (t: number) => RUBBLE.roof - (RUBBLE.g / 2) * Math.max(0, t) ** 2;
 /** The Offering: he lifts himself under the roof, and his whole weight comes down. Only the space under the hand he holds out is safe, first at one wall, then at the other: sprint. */
 export const OFFER = { x: 126, half: 34, high: 46, lasts: 0.22 };
 /** How far his body is above (or below) where it belongs while he offers. */
@@ -239,6 +255,8 @@ export interface Fight {
   clean: boolean;
   /** seconds his heart still lies bare */
   open: number;
+  /** what he has lost in this slump */
+  lost: number;
   /** the pattern is over, and he slumps or rests */
   over: boolean;
   rest: number;
@@ -274,6 +292,8 @@ export interface Fight {
   bolts: { x: number; y: number; vx: number; vy: number; r: number; ring?: boolean; dead?: boolean }[];
   coals: { x: number; t: number; fly: number; dead?: boolean }[];
   fires: { x: number; t: number }[];
+  /** burning pieces of the roof. t: seconds since it let go, below 0 while only dust falls */
+  drops: { x: number; t: number; dead?: boolean }[];
   waves: { x: number; d: number; t: number; fire?: boolean }[];
   attacks: Act[];
   events: Event[];
@@ -287,6 +307,7 @@ export const begin = (level: Level = 'normal', phase = 0, only: Attack | null = 
   bar: -1,
   clean: true,
   open: 0,
+  lost: 0,
   over: false,
   rest: 0,
   cues: [],
@@ -311,6 +332,7 @@ export const begin = (level: Level = 'normal', phase = 0, only: Attack | null = 
   bolts: [],
   coals: [],
   fires: [],
+  drops: [],
   waves: [],
   attacks: [],
   events: [],
@@ -367,6 +389,15 @@ function opening(s: Fight, from: number, gap: Gap = 'low'): Open {
   }
   return { x, angle: at(x), wide };
 }
+/** The slam shook the roof. d: which way the fire runs from it towards the hero. */
+function shake(s: Fight, h: Target, d: number) {
+  const R = RUBBLE;
+  for (let i = 0; i < R.many[s.level]; i++) {
+    const x = clamp(h.x, -165, 165) + d * i * R.step;
+    /* past the wall it comes down on the other side of him */
+    s.drops.push({ x: Math.abs(x) > 172 ? x - d * (i + 1) * R.step : x, t: -R.wait - i * R.late });
+  }
+}
 type Rules = typeof LEVELS.normal;
 const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) => void> = {
   // Aimed. A thread of ember follows you, then stops: that is the moment to move.
@@ -421,7 +452,10 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
             say(s, 'lungCrushed', l.x);
           }
         });
-        if (a.wave) for (const d of [-1, 1]) s.waves.push({ x: m.x + d * 18, d, t: 0 });
+        if (a.wave) {
+          for (const d of [-1, 1]) s.waves.push({ x: m.x + d * 18, d, t: 0 });
+          shake(s, h, Math.sign(h.x - m.x) || 1);
+        }
       }
     } else if (u > fall + stay) {
       home(m, a.side);
@@ -451,6 +485,7 @@ const RUN: Record<Attack, (s: Fight, a: Act, L: Rules, h: Target, dt: number) =>
         a.n++;
         say(s, 'slam', x, 0);
         s.waves.push({ x: x - a.side * 18, d: -a.side, t: 0 });
+        shake(s, h, -a.side);
       }
     }
     if (last && u > 0.9) home(m, a.side);
@@ -616,7 +651,7 @@ export function targets(s: Fight): [number, number, number, number][] {
   if (s.change > 0 || s.won) return out;
   const low = height(s),
     bite = s.attacks.find(a => a.kind === 'bite');
-  out.push(s.open > 0 ? [HEART[0], HEART[1] + low, SLUMP.r, SLUMP.harm] : [HEART[0], HEART[1] + low, 22, 1]);
+  out.push(bare(s) ? [HEART[0], HEART[1] + low, SLUMP.r, SLUMP.harm] : [HEART[0], HEART[1] + low, 22, 1]);
   if (bite && bite.t > bite.warn * 0.5) out.push([bite.gap, bite.t < bite.warn ? 126 : 66, 34, 1]);
   else out.push([MOUTH[0], MOUTH[1] + low, 17, 1]);
   for (const a of s.attacks) {
@@ -633,7 +668,10 @@ function play(s: Fight, h: Target, L: Rules, dt: number) {
       if ((s.wait -= dt) > 0) return;
     } else {
       if (!s.over) {
-        if ((s.attacks.length || s.bolts.length || s.waves.length || s.coals.length) && s.clock < (s.long + 5) * BEAT) {
+        if (
+          (s.attacks.length || s.bolts.length || s.waves.length || s.coals.length || s.drops.length) &&
+          s.clock < (s.long + 5) * BEAT
+        ) {
           s.clock += dt;
           return;
         }
@@ -641,11 +679,13 @@ function play(s: Fight, h: Target, L: Rules, dt: number) {
         s.rest = L.pause * BEAT;
         if (s.clean) {
           s.open = SLUMP.beats[s.level] * BEAT;
+          s.lost = 0;
           s.rest = 0;
           s.fires = [];
           s.waves = [];
           s.bolts = [];
           s.coals = [];
+          s.drops = [];
           say(s, 'slump', HEART[0], HEART[1]);
         }
       }
@@ -714,6 +754,7 @@ const clear = (s: Fight) => {
   s.coals = [];
   s.fires = [];
   s.waves = [];
+  s.drops = [];
 };
 /** One step. The hero has already moved. linger: the hit that ends him only sets `last`, and the caller says when he is dead, with end(). */
 export function step(s: Fight, hero: Target, dt: number, linger = false) {
@@ -783,6 +824,22 @@ export function step(s: Fight, hero: Target, dt: number, linger = false) {
     }
   }
   s.coals = s.coals.filter(c => !c.dead);
+  for (const q of s.drops) {
+    const was = q.t;
+    q.t += dt;
+    if (was < -RUBBLE.wait + dt && q.t >= -RUBBLE.wait) say(s, 'crumble', q.x, RUBBLE.roof - 8);
+    if (q.t <= 0) continue;
+    const y = fallen(q.t);
+    if (touches(h, q.x, y, RUBBLE.r)) {
+      q.dead = true;
+      h.blow(q.x, 'Burning rubble');
+    } else if (y < RUBBLE.r) {
+      q.dead = true;
+      s.fires.push({ x: q.x, t: 0 });
+      say(s, 'coalLand', q.x);
+    }
+  }
+  s.drops = s.drops.filter(q => !q.dead);
   for (const f of s.fires) {
     f.t += dt;
     if (f.t > 0.1 && Math.abs(h.x - f.x) < 7 + HALF && h.y < 7) h.blow(f.x, 'Fire on the floor');
@@ -804,6 +861,10 @@ export function step(s: Fight, hero: Target, dt: number, linger = false) {
           s.hits++;
           s.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: more > 1 });
           if (!s.only) s.hp -= harm(h, b) * more;
+          if (bare(s)) {
+            s.lost += harm(h, b) * more;
+            if (!bare(s)) s.open = Math.min(s.open, SLUMP.rises);
+          }
           break;
         }
   if (s.hp <= 0) {

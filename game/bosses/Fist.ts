@@ -4,6 +4,7 @@ import { swing, type Frame, type Light, type Orbit, type Shards } from '../../en
 import { clamp, ease, type Event } from '../combat';
 import { THEMES, lin } from '../levels/themes';
 import type { Keys } from '../player/Hero';
+import { Skip } from '../skip';
 /** Seconds: it begins to cover the window, has covered it, the walls give, the window breaks and draws him in, everything bursts. */
 export const COVER = 0.5,
   DARK = 2.5,
@@ -36,7 +37,7 @@ export const SOUNDS: [number, string, number][] = [
 ];
 export class Fist {
   t = 0;
-  private held = true;
+  private skip = new Skip();
   private from: [number, number] | null = null;
   /** The player has had enough. */
   skipped = false;
@@ -54,15 +55,14 @@ export class Fist {
   step(dt: number, keys: Keys, hero: { x: number; y: number }, ground: number): Event[] {
     const was = this.t,
       out: Event[] = [],
-      press = !!(keys.jump || keys.dash);
+      enough = this.skip.step(dt, keys);
     if (!this.ready && was < DARK + 0.4 && was + dt >= DARK + 0.4 && (this.waited += dt) < 12) return out;
     this.t = min(END, was + dt);
-    if (press && !this.held && was > CRACKS[0]) {
+    if (enough) {
       this.skipped = true;
       this.t = END;
       return out;
     }
-    this.held = press;
     for (const [at, kind, level] of SOUNDS) if (was <= at && this.t > at) out.push({ kind, x: 0, y: 0, level });
     if (this.grips) {
       this.from ??= [hero.x, hero.y];
