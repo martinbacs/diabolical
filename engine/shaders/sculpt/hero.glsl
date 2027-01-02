@@ -129,12 +129,19 @@ vec2 arm(vec3 p, int i, float sd, float big) {
     W = J[i + 2].xyz;
   float bd = min(length(p - S) - 6.5, min(length(p - (S + E) * 0.5) - 6.5, length(p - (E + W) * 0.5) - 6.5));
   if (bd > 2.0) return vec2(bd, 1);
-  vec2 r = vec2(min(muscle(p, S, E, 1.6, 1.75, 1.15, 5.0), cone(p, E, W, 1.2, 0.95)), FLESH);
+  // The arm that holds the rifle is the stronger one, with a plate over the upper arm.
+  float m = sd < 0.0 ? 1.22 : 1.0;
+  vec2 r = vec2(min(muscle(p, S, E, 1.6 * m, 1.75 * m, 1.15 * m, 5.0), cone(p, E, W, 1.2 * m, 0.95 * m)), FLESH);
+  if (sd < 0.0) {
+    vec3 u = along(p, S, E);
+    r = V(r, husk(vec3(-u.x, u.yz), 2.6, length(E - S) - 0.3, 2.0, 2.45, 1.6, 0.3), vec3(u.y, u.z, u.x), 0.0);
+  }
   // gauntlet: slim at the elbow, flared at the wrist, with one fin
   vec3 f = along(p, E, W);
   float L = length(W - E);
   float g =
-    smax(length(f.xz) - mix(1.3, 2.05, smoothstep(0.05, 0.7, f.y / L)), abs(f.y - L * 0.47) - L * 0.36, 0.25) * 0.85;
+    smax(length(f.xz) - mix(1.3, 2.05, smoothstep(0.05, 0.7, f.y / L)) * m, abs(f.y - L * 0.47) - L * 0.36, 0.25) *
+    0.85;
   vec3 u = normalize(E - W);
   g = smin(g, cone(p, E - u * 2.6 - vec3(0, 0.9, 0), E + u * 2.2 - vec3(0, 1.3, 0), 0.85, 0.08), 0.5);
   r = V(r, g, vec3(f.y, f.z, f.x), 1.0);

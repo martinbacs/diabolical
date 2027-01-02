@@ -10,7 +10,7 @@ A sculpture in GLSL (`engine/shaders/sculpt/hero.glsl`) is posed by a small skel
 
 Three pictures side by side: normal and depth, colour, then gloss, glow and hollows. Blue 0 in the first picture means empty. The first row is the lowest row of each frame. A frame is `[u, v, width, height, left, bottom, hipX, hipY, muzzleX, muzzleY]`: texels first, then sculpture units.
 
-Legs and torso are separate frames that sort by depth, so he can run, land or fall while aiming at any of nine angles. The torso follows the hip point of the current leg frame. Somersault, prone, slide, dash, hurt and death are whole-body frames. While he shoots in a somersault, `ball` (his body without the near arm) keeps turning and `arm` (that arm with the rifle) is laid over it at the angle he aims. He rolls folded like a machine and turns about his own middle (`pivot`), so no frame of the roll reaches further than 13 units from it.
+Legs and torso are separate frames that sort by depth, so he can run, land or fall while aiming at any of nine angles. The torso follows the hip point of the current leg frame. Somersault, prone, slide, dash, hurt and death are whole-body frames. While he shoots in a somersault, `ball` (his body without the near arm) keeps turning and `arm` (that arm with the rifle) is laid over it at the angle he aims. He holds one rifle low at his hip, leaning back, the rear elbow behind him and the front hand far out under the barrel: `low` in `poses.ts`, `HIP` in `clips.ts`. He rolls folded like a machine and turns about his own middle (`pivot`), so no frame of the roll reaches further than 13 units from it.
 
 ## In the game
 

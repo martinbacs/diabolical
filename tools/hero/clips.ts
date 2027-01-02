@@ -219,8 +219,24 @@ const hangs = (f: number, o: Partial<Pose>): Pose => {
     ...o,
   });
 };
+const HIP: Partial<Pose> = { low: 1, lean: 11 * D, headTilt: -5 * D, chestYaw: 40 * D };
 export const CLIPS: Record<string, Clip> = {
-  stand: { part: 'legs', poses: [0, 0.08, 0.27, 0.47, 0.55, 0.47, 0.27, 0.08].map(d => P({ hip: [0, 20.6 - d] })) },
+  // Wide, knees bent, his weight on the rear leg.
+  stand: {
+    part: 'legs',
+    poses: [0, 0.08, 0.27, 0.47, 0.55, 0.47, 0.27, 0.08].map(d =>
+      P({
+        hip: [-1, 18.3 - d],
+        pelLean: 6 * D,
+        pelYaw: 36 * D,
+        footN: [-9.6, 2.75, 0],
+        footF: [8.6, 2.75, 0],
+        bendN: 10 * D,
+        bendF: 14 * D,
+        spread: 3.6,
+      }),
+    ),
+  },
   run: { part: 'legs', poses: run },
   sprint: { part: 'legs', poses: sprint },
   crouch: { part: 'legs', poses: [P(kneel)] },
@@ -229,13 +245,14 @@ export const CLIPS: Record<string, Clip> = {
     part: 'legs',
     poses: [0, 1 / 3, 2 / 3, 1, 1.5, 2].map(k => (k < 1 ? between(AIR[0], AIR[1], k) : between(AIR[1], AIR[2], k - 1))),
   },
-  land: { part: 'legs', poses: [P({ hip: [0, 15.6], footN: [-7, 2.75, 0], footF: [7.4, 2.75, 0] })] },
-  aim: torso({}, false),
-  aimFire: torso({}, true),
-  lean: torso({ lean: -15 * D, headTilt: 6 * D }, false),
-  leanFire: torso({ lean: -15 * D, headTilt: 6 * D }, true),
-  dive: torso({ lean: -30 * D, headTilt: 16 * D }, false),
-  diveFire: torso({ lean: -30 * D, headTilt: 16 * D }, true),
+  land: { part: 'legs', poses: [P({ hip: [-1, 14.6], footN: [-9.6, 2.75, 0], footF: [8.6, 2.75, 0], spread: 3.6 })] },
+  // One rifle, held at the hip: he leans back against it, the rear arm drawn back, the front one out under the barrel.
+  aim: torso(HIP, false),
+  aimFire: torso(HIP, true),
+  lean: torso({ ...HIP, lean: -4 * D, headTilt: 2 * D }, false),
+  leanFire: torso({ ...HIP, lean: -4 * D, headTilt: 2 * D }, true),
+  dive: torso({ ...HIP, lean: -24 * D, headTilt: 13 * D }, false),
+  diveFire: torso({ ...HIP, lean: -24 * D, headTilt: 13 * D }, true),
   // A rifle in each hand. They fire in turns, so every frame has one of them kicking.
   twinNear: {
     part: 'torso',

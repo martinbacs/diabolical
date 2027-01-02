@@ -214,6 +214,29 @@ it('rolls tightly folded, about his own middle', () => {
     }
   }
 });
+it('holds the rifle low at his hip, and his shots come out of it there', () => {
+  for (const [keys, clip] of [
+    [{}, 'aimFire'],
+    [{ right: true }, 'leanFire'],
+    [{ right: true, sprint: true }, 'diveFire'],
+  ] as const) {
+    const h = new Hero(),
+      middle = HERO.frames[HERO.clips[clip][0] + 4];
+    // the muzzle when he aims level: under his shoulders, over his hips
+    expect(middle[9]).toBeLessThan(27);
+    expect(middle[9]).toBeGreaterThan(21);
+    let shots = 0;
+    for (let i = 0; i < 30; i++) {
+      play(1, () => ({ ...keys, strike: true, aim: [90, 0] }), h);
+      for (const from of h.fired) {
+        shots++;
+        expect(from.y - h.y).toBeGreaterThan(17);
+        expect(from.y - h.y).toBeLessThan(27);
+      }
+    }
+    expect(shots).toBeGreaterThan(2);
+  }
+});
 it('sprints until he is out of breath, then gets it back', () => {
   const h = new Hero();
   h.bounds = [-1e4, 1e4];

@@ -31,6 +31,8 @@ export interface Pose {
   spine?: number;
   /** how far apart the ankles are, half of it */
   spread?: number;
+  /** 1: the rifle at his hip, the rear elbow drawn back behind him, the front hand far out under the barrel. 0: before his chest. */
+  low?: number;
   /** the viewer's right, up and away, in his own space; without it he is seen from the side */
   view?: [V, V, V];
   /** a rifle in each hand; which one has just kicked */
@@ -139,15 +141,24 @@ export function solve(q: Pose) {
     ],
     up = max(0, ay),
     dn = max(0, -ay);
-  const piv: V = [chest[0] + 1.2 + up * 2.2 + dn * 2.4, chest[1] - 1.5 + up * 2.6 - dn * 0.4, -5.8],
+  const low = q.low ?? 0,
+    piv: V = [
+      chest[0] + 1.2 + up * 2.2 + dn * 2.4 + low * (-2.6 + up * 2.4 + dn * 1.6),
+      chest[1] - 1.5 + up * 2.6 - dn * 0.4 - low * (3.1 - up * 0.9 - dn * 0.6),
+      -5.8 - low * 1.2,
+    ],
     still = put(piv, gm, [(q.reach ?? 3.4) - up * 1.2 - dn * 2.2, q.twin ? -3 : -1.4, 0]),
     g = put(still, gm, [q.twin === 'far' ? 0 : -q.kick, 0, 0]);
   const far = put(still, gm, [TWIN[0] - (q.twin === 'far' ? q.kick : 0), TWIN[1], 11]);
   const sN = put(chest, cm, [-0.4, 3.1, -6]),
     sF = put(chest, cm, [-0.4, 3.1, 6]);
   const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-0.4, -1.3, -0.2]),
-    wF = q.handF ? put(chest, cm, q.handF) : q.twin ? put(far, gm, [-0.4, -1.3, 0.2]) : put(g, gm, [6, -1.5, 0.2]);
-  const eN = joint(sN, wN, 7.6, 7.6, [-0.75, -0.75, -0.35]),
+    wF = q.handF
+      ? put(chest, cm, q.handF)
+      : q.twin
+        ? put(far, gm, [-0.4, -1.3, 0.2])
+        : put(g, gm, [6 + low * 2.2, -1.5, 0.2]);
+  const eN = joint(sN, wN, 7.6, 7.6, [-0.75 - low * 0.6, -0.75 + low * 0.55, -0.35 - low * 0.2]),
     eF = joint(sF, wF, 8.4, 8.4, [0.1, -1, 0.2]);
   all.push([3, g], [12, sN], [13, eN.mid], [14, eN.end], [15, sF], [16, eF.mid], [17, eF.end]);
   // Umbilical: from the heart cage, under the arm, into the chamber.
