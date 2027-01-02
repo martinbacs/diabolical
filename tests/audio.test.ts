@@ -67,6 +67,7 @@ describe('audio files', () => {
       ...readdirSync('assets/audio/sfx').map(x => `sfx/${x}`),
     ])
       n += readFileSync(`assets/audio/${f}`).length;
-    expect(n).toBeLessThan(13.5e6);
+    // 13.5 until the start screen got its own music.
+    expect(n).toBeLessThan(13.8e6);
   });
 });
