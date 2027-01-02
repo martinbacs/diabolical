@@ -43,5 +43,5 @@ for n, b in made.items():
     print(n, (OUT / f'{n}.mp3').stat().st_size, f'peak {np.abs(o).max():.2f}')
 step = END * bar // 240; v = np.array([np.sqrt((whole[i * step:(i + 1) * step] ** 2).mean()) for i in range(240)]); shape = ''.join(f'{round(x * 99):02d}' for x in (v / v.max()) ** 1.5)
 sections = [{'name': 'intro', 'from': 0, 'to': INTRO}, {'name': 'song', 'from': INTRO, 'to': END}]
-sheet['tracks'] = {i: {'name': 'Combat Ready', 'bpm': s, 'made': MADE, 'layers': list(LAYERS), 'sections': sections, 'shape': shape} for i, s in SPEEDS.items()}
+sheet['tracks'] |= {i: {'name': 'Combat Ready', 'bpm': s, 'made': MADE, 'layers': list(LAYERS), 'sections': sections, 'shape': shape} for i, s in SPEEDS.items()}
 SHEET.write_text(json.dumps(sheet, indent=2) + '\n')

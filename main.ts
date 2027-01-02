@@ -1,4 +1,4 @@
-// The game's own page: choose where to begin, press Start, play. The rules are in game/Run.ts; this only shows and hears them.
+// The game's own page: the start screen, then play. The rules are in game/Run.ts; this only shows and hears them.
 import { DEFAULTS, type Look } from './engine/renderer/settings';
 import type { Stage } from './engine/core/Stage';
 import { Looks } from './game/ui/looks';
@@ -8,12 +8,12 @@ import { Run } from './game/Run';
 import { Colossus, SKIES as STORM } from './game/colossus/Colossus';
 import { FILES as MESHES } from './game/colossus/giant';
 import { FILES as UNSEEN, Unseen } from './game/gaze/Unseen';
-import { LAIR, NAME, SKIES as CLOTH, Swarm } from './game/swarm/Swarm';
+import { NAME, SKIES as CLOTH, Swarm } from './game/swarm/Swarm';
 import { FILES as SPIDER } from './game/swarm/boss/body';
 import { Ride, SOUND as SHAFT_SOUND } from './game/flight/Ride';
 import { Chosen, SOUND as CHOSEN_SOUND } from './game/chosen/Chosen';
 import { FILES as SHAFT } from './game/flight/draw';
-import { NEXT_ZONE, ZONES } from './game/admin/spots';
+import { NEXT_ZONE, SPOTS, ZONES, type Spot } from './game/admin/spots';
 import { BROOD } from './game/enemies/carvings';
 import { COST } from './game/player/Hero';
 import { CHECKPOINTS } from './game/zone/level';
@@ -21,8 +21,9 @@ import { Admin } from './game/admin/Admin';
 import { Arms } from './game/ui/arms';
 import { fullscreen } from './game/ui/fullscreen';
 import { gate } from './game/ui/gate';
+import { Front } from './game/ui/front';
+import type { Place } from './game/ui/levels';
 import { Controls } from './game/ui/controls';
-import { playIdent } from './branding/marbac-games/ident';
 import { bass } from './game/audio/bass';
 import { GameAudio, TRACKS, type TrackName } from './game/audio/GameAudio';
 /** What the third zone's events sound like where they share a sound with something else. */
@@ -60,7 +61,7 @@ const CLOTH_SOUND: Record<string, string> = {
   eyeOpen: 'greatOpen',
 };
 type Zone = Run | Colossus | Unseen | Swarm | Ride | Chosen;
-/** Files each zone needs besides its own place's, so that they can load while the intro plays. */
+/** Files each zone needs besides its own place's, so that they can load early. */
 const SHAPES: Record<string, string>[] = [{}, MESHES, UNSEEN, SPIDER, SHAFT, {}];
 const NEXT = { places: [...Object.keys(BROOD), 'hide'], meshes: MESHES };
 /** The sculptures each zone shows, and no others: act 1's alone are 15 MB. */
@@ -75,6 +76,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const look: Look = { ...DEFAULTS, lamp: 0 };
 if (calm) Object.assign(look, { breath: 0, flow: 0.2, flowSpeed: 0.3, warp: 0, distort: 0 });
 const audio = new GameAudio();
+/** A run has just begun: its song grows out of silence. */
+let starts = false;
 let song: TrackName | null = null;
 // The road has its track, the gate a breath of silence, the Saint its own. The unseen has one with a blurred and a sharp side, silent in the white. Under the cloth it is blurred until the first pack comes.
 const arms = new Arms(hud);
@@ -107,12 +110,14 @@ const score = () => {
                   : null;
   if (want !== song) {
     song = want;
-    if (want) audio.music(want);
+    if (want && starts) audio.rise(want);
+    else if (want) audio.music(want);
     else audio.rest(run instanceof Run && run.last ? 0.15 : 1.5);
+    if (want) starts = false;
   }
 };
-/** Straight to the spider, for now, so that it can be tried. */
-let lair = false;
+/** Where in the zone he begins, if not at its start. Playing again begins there too. */
+let spot: Spot | null = null;
 /** The only difficulty for now. The rules and their tests still know the harder ones (LEVELS in game/combat.ts). */
 const level: Level = 'normal';
 let stage: Stage | null = null,
@@ -121,17 +126,17 @@ let stage: Stage | null = null,
   leaving = false,
   shown = '',
   said = 0,
-  ended = false,
-  introduced = false;
+  ended = false;
 const fresh = (from?: Zone) => {
   run =
     from ??
+    spot?.start(level) ??
     (zone === 5
       ? new Chosen(level, (Date.now() % 1e6) + 1)
       : zone === 4
         ? new Ride(level, (Date.now() % 1e6) + 1)
         : zone === 3
-          ? new Swarm(level, Date.now() % 1e6, lair ? LAIR : 0)
+          ? new Swarm(level, Date.now() % 1e6, 0)
           : zone === 2
             ? new Unseen(level, Date.now() % 1e6)
             : zone
@@ -149,23 +154,29 @@ const fresh = (from?: Zone) => {
   if (import.meta.env.DEV) Object.assign(window, { run, audio });
   return run;
 };
-/** The start screen's places. Each of the acts is normally reached by beating the one before; what is still being worked on stands apart under WIP. */
-const PLACES: { name: string; says: string; zone: number; lair?: boolean; wip?: boolean }[] = [
-  { name: ZONES[0], says: 'Act 1', zone: 0 },
-  { name: ZONES[1], says: 'Act 2', zone: 1 },
-  { name: ZONES[3], says: 'Act 3, seen from above', zone: 3 },
-  { name: ZONES[2], says: 'The first rooms of a zone that needs more work', zone: 2, wip: true },
-  { name: 'The spider', says: 'Straight to what waits at the end of Under the Cloth', zone: 3, lair: true, wip: true },
-  { name: 'The shaft', says: 'A sketch of zone 4: how it could play', zone: 4, wip: true },
-  { name: 'The chosen', says: 'A first look at act 4: what comes after the spider', zone: 5, wip: true },
+/** What Levels on the start screen offers, in the order it is played, each act's bosses among its places. at: the beginning of the name of one of admin mode's spots, where it doesn't start at the zone's own beginning. What is still being worked on stands apart, last. */
+const ACT = ([0, 1, 3] as const).map((z, i): [string, string] => [`Act ${i + 1}`, ZONES[z]]),
+  WIP = { act: ['In progress', 'Tests and sketches'] as [string, string], wip: true };
+const ALL: (Place & { zone: number; at?: string })[] = [
+  { act: ACT[0], name: 'The road', says: 'Where it all begins', zone: 0 },
+  { act: ACT[0], name: 'The flock pit', says: 'What flies here comes in flocks', zone: 0, at: 'The flock pit' },
+  { act: ACT[0], name: 'The furnace', says: 'The floor burns. The gate is near', zone: 0, at: 'The furnace' },
+  { act: ACT[0], name: 'The Saint', says: 'Boss of act 1', zone: 0, at: 'Saint 1', boss: true },
+  { act: ACT[1], name: 'The palm', says: 'The road is a hand', zone: 1 },
+  { act: ACT[1], name: 'The climb', says: 'Up its raised arm', zone: 1, at: 'The climb: first hold' },
+  { act: ACT[1], name: 'The head', says: 'Boss of act 2, face to face', zone: 1, at: 'Head 1', boss: true },
+  { act: ACT[1], name: 'The throat', says: 'Swallowed', zone: 1, at: 'Down the throat' },
+  { act: ACT[1], name: 'The heart', says: 'Boss of act 2, from the inside', zone: 1, at: 'Heart 1', boss: true },
+  { act: ACT[2], name: 'The eye', says: 'Seen from above. It sends them', zone: 3 },
+  { act: ACT[2], name: 'The pasture', says: 'The herd', zone: 3, at: 'The pasture' },
+  { act: ACT[2], name: 'The mouth', says: 'The last hour before she comes', zone: 3, at: 'The mouth' },
+  { act: ACT[2], name: 'The spider', says: 'Boss of act 3', zone: 3, at: 'Spider 1', boss: true },
+  { ...WIP, name: 'The Unseen', says: 'The first rooms of a zone that needs more work', zone: 2 },
+  { ...WIP, name: 'The shaft', says: 'A sketch of zone 4: how it could play', zone: 4 },
+  { ...WIP, name: 'The chosen', says: 'A first look at act 4: what comes after the spider', zone: 5 },
 ];
-const group = (name: string) => {
-  const d = document.createElement('div');
-  d.className = 'levels';
-  d.setAttribute('role', 'group');
-  d.setAttribute('aria-label', name);
-  return d;
-};
+const find = (at?: string) => SPOTS.find(s => at && s.name.startsWith(at)) ?? null,
+  PLACES = ALL.filter(p => !p.at || find(p.at));
 const button = (name: string, act: () => void) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -173,46 +184,12 @@ const button = (name: string, act: () => void) => {
   b.onclick = act;
   return b;
 };
-const where = group('Zone'),
-  tabs = group('Show'),
-  marks: (() => void)[] = [];
-let place = PLACES[0];
-tabs.classList.add('tabs');
-const choose = (p: typeof place) => {
-  place = p;
-  zone = p.zone;
-  lair = !!p.lair;
-  for (const mark of marks) mark();
-};
-for (const p of PLACES) {
-  const b = button(p.name, () => choose(p));
-  b.title = p.says;
-  marks.push(() => {
-    b.hidden = !p.wip !== !place.wip;
-    b.setAttribute('aria-pressed', String(p === place));
-  });
-  where.append(b);
-}
-for (const [name, wip] of [
-  ['Play', false],
-  ['WIP', true],
-] as const) {
-  const b = button(name, () => {
-    if (!!place.wip !== wip) choose(PLACES.find(p => !!p.wip === wip)!);
-  });
-  b.title = wip ? 'Unfinished places, to try out' : 'The game';
-  marks.push(() => b.setAttribute('aria-pressed', String(!!place.wip === wip)));
-  tabs.append(b);
-}
-choose(place);
-const choices = document.createElement('div');
-choices.append(tabs, where);
 /** Straight on to what comes next. */
 const onward = () => {
   const keep = run.kit.save();
   const out = run instanceof Run && run.grasp;
   zone = NEXT_ZONE[zone] ?? zone;
-  lair = false;
+  spot = null;
   leaving = false;
   $('boss').hidden = true;
   stage!.run(
@@ -229,6 +206,7 @@ const admin = new Admin({
   jump: to => {
     if (!stage) return;
     zone = to.zone;
+    spot = null;
     leaving = false;
     cover.hidden = true;
     $('pause').textContent = 'Pause';
@@ -534,7 +512,6 @@ addEventListener('keydown', e => {
 });
 /** What the keys do, in the place he is in or has chosen. Opened in the middle of a fight it pauses, and closing it plays on. */
 const controls = new Controls(view, () => (zone === 4 ? 'shaft' : zone === 3 ? 'above' : 'road'));
-const also = button('Controls', () => controls.show());
 $('controls-open').onclick = $('cover-controls').onclick = () => controls.show();
 fullscreen(view, $('fullscreen'));
 const hush = () => {
@@ -549,12 +526,68 @@ hush();
 addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) $('sound').click();
 });
-for (const k of ['music', 'effects'] as const) {
-  const i = $<HTMLInputElement>(`vol-${k}`);
-  i.value = String(audio.volumes[k]);
-  i.oninput = () => audio.set({ [k]: +i.value });
+/** The same two sliders stand in the pause screen and on the start screen, and always agree. */
+const sliders: (() => void)[] = [];
+const slide = (i: HTMLInputElement, k: 'music' | 'effects') => {
+  const show = () => {
+    i.value = String(audio.volumes[k]);
+    i.style.setProperty('--at', `${audio.volumes[k] * 100}%`);
+  };
+  show();
+  i.oninput = () => {
+    audio.set({ [k]: +i.value });
+    for (const f of sliders) f();
+  };
   if (k === 'effects') i.onchange = () => audio.play('hit');
-}
+  return show;
+};
+for (const k of ['music', 'effects'] as const) sliders.push(slide($<HTMLInputElement>(`vol-${k}`), k));
+const volume = (name: string, k: 'music' | 'effects') => {
+  const l = document.createElement('label'),
+    i = document.createElement('input');
+  i.type = 'range';
+  i.min = '0';
+  i.max = '1';
+  i.step = '.05';
+  i.setAttribute('aria-label', name);
+  l.append(name, i);
+  sliders.push(slide(i, k));
+  return l;
+};
+/** The buttons under the picture, as rows under Options. They say what the real ones say. */
+const twin = (id: string) => {
+  const real = $<HTMLButtonElement>(id),
+    b = button('', () => real.click()),
+    copy = () => {
+      b.textContent = real.textContent;
+      b.hidden = real.hidden;
+    };
+  copy();
+  new MutationObserver(copy).observe(real, { childList: true, characterData: true, subtree: true, attributes: true });
+  return b;
+};
+const lab = document.createElement('a');
+lab.href = './lab.html';
+lab.textContent = 'Visual Laboratory';
+const front = new Front({
+  places: PLACES,
+  still: calm,
+  choose: p => {
+    zone = p.zone;
+    spot = find(p.at);
+  },
+  // From here on sound is allowed. The start screen has a slow, quiet song of its own, so that the real one comes as a shock.
+  wake: () => {
+    void audio.unlock();
+    audio.music('menu', 1.5);
+    void audio.prepare('zone');
+    for (const n of ['ledge', 'frame', ...CARVED[0]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
+  },
+  play: kind => audio.play(kind),
+  controls: () => controls.show(),
+  covered: () => controls.open,
+  options: [volume('Music', 'music'), volume('Effects', 'effects'), twin('sound'), twin('fullscreen'), lab],
+});
 gate(
   view,
   look,
@@ -585,25 +618,20 @@ gate(
   },
   {
     world: () => fresh(),
-    extra: choices,
-    also,
-    intro: 'A road of bone, and what waits at the end of it.',
-    // While the studio intro plays, files download. The graphics card gets the game afterwards.
+    front,
     before: async () => {
       void audio.unlock();
+      // The menu falls silent at once, and it stays silent until the game is there.
+      audio.music(null, 0.45);
+      song = null;
+      starts = true;
       for (const n of ['ledge', 'frame', ...CARVED[zone]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
-      if (introduced) return;
-      introduced = true;
       for (const u of Object.values(SHAPES[zone])) fetch(u, { priority: 'low' }).catch(() => {});
-      const ctx = audio.engine?.ctx;
-      if (ctx && ctx.state !== 'running')
-        await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]);
-      await playIdent(view, audio.volumes.mute ? {} : { audio: ctx }).done;
     },
   },
 );
 // Which version this is, on the start screen and while paused. Word and number come from tools/publish/site.sh.
-for (const at of [view.querySelector('.gate')!, cover]) {
+for (const at of [view.querySelector('.front-frame')!, cover]) {
   const v = document.createElement('div');
   v.className = 'version';
   v.textContent = import.meta.env.VITE_VERSION

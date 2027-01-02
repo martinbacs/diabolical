@@ -48,6 +48,9 @@ interface Playing {
   section: number;
 }
 
+/** Where a song that grows out of silence begins and ends, in hertz. */
+const DULL = 150,
+  CLEARED = 20000;
 /** Hertz: where a song that is out of focus is cut off, and one that is sharp. */
 const BLUR = 420,
   CLEAR = 20000;
@@ -77,6 +80,9 @@ export class AudioEngine {
   private bed: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   /** Before the music's volume: 0 while it rests. */
   private still: GainNode;
+  private dawnDull: BiquadFilterNode;
+  private dawnLoud: GainNode;
+  private dawnAt = { from: 0, long: 0 };
   view = { x: 0, half: 192 };
 
   constructor() {
@@ -106,7 +112,12 @@ export class AudioEngine {
     this.veil.frequency.value = 20000;
     this.veil.connect(this.ducker);
     this.buses = { music: gain(this.veil), effects: gain(this.master), ambience: gain(this.veil) };
-    this.still = gain(this.buses.music);
+    this.dawnLoud = gain(this.buses.music);
+    this.dawnDull = c.createBiquadFilter();
+    this.dawnDull.type = 'lowpass';
+    this.dawnDull.frequency.value = CLEARED;
+    this.dawnDull.connect(this.dawnLoud);
+    this.still = gain(this.dawnDull);
   }
   /** Browsers may start silent. Call from a click or key press. */
   resume() {
@@ -266,7 +277,7 @@ export class AudioEngine {
     e.live.clear();
   }
 
-  /** Starts a song from its first section, which leads into the second and repeats that. Null stops the music. */
+  /** Starts a song from its first section, which leads into the second and repeats that; or straight from another one. Null stops the music. */
   async music(id: string | null, song: Song | null, fade = 0.6) {
     const ticket = ++this.wanted;
     if (!song || !id) {
@@ -292,11 +303,48 @@ export class AudioEngine {
       return;
     }
     this.drop(fade);
-    this.begin(id, song, files, this.ctx.currentTime + 0.05, 0, Math.min(1, song.sections.length - 1));
+    this.begin(
+      id,
+      song,
+      files,
+      this.ctx.currentTime + 0.05,
+      song.sections[0].from,
+      Math.min(1, song.sections.length - 1),
+    );
   }
   /** Silence, with the song running on underneath. The next call of `music` brings it back where it would have been. */
   rest(fade = 0.6) {
     this.level(0, fade);
+  }
+  /** The song grows out of silence: first low and dull, open and at full strength after so many seconds. */
+  dawn(long: number) {
+    const t = this.ctx.currentTime,
+      f = this.dawnDull.frequency,
+      g = this.dawnLoud.gain;
+    this.dawnAt = { from: t, long };
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(DULL, t);
+    f.exponentialRampToValueAtTime(CLEARED, t + long);
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0, t);
+    g.linearRampToValueAtTime(0.5, t + long * 0.25);
+    g.linearRampToValueAtTime(1, t + long);
+  }
+  /** What is left of that growing happens now. */
+  daybreak(fade = 0.5) {
+    const t = this.ctx.currentTime,
+      { from, long } = this.dawnAt,
+      k = long ? (t - from) / long : 1;
+    if (k >= 1) return;
+    this.dawnAt = { from: 0, long: 0 };
+    // Where it stands is worked out here: not every browser tells it in the middle of a ramp.
+    const at = (p: AudioParam, v: number, to: number) => {
+      p.cancelScheduledValues(t);
+      p.setValueAtTime(v, t);
+      p.exponentialRampToValueAtTime(to, t + fade);
+    };
+    at(this.dawnDull.frequency, DULL * (CLEARED / DULL) ** k, CLEARED);
+    at(this.dawnLoud.gain, Math.max(0.01, k < 0.25 ? k * 2 : 0.5 + ((k - 0.25) / 0.75) * 0.5), 1);
   }
   private level(v: number, fade: number) {
     const g = this.still.gain,
