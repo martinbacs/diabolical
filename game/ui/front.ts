@@ -1,11 +1,7 @@
 // The start screen: the cover (game/ui/cover), and a menu on its dark side. Everything sleeps until the first press of a key or button; only then may there be sound, and only then is the graphics card used.
 import { BLOW, Cover, H, STILL, W } from './cover/Cover';
+import { Levels, nearest, type Place } from './levels';
 import './front.css';
-export interface Place {
-  name: string;
-  says: string;
-  wip?: boolean;
-}
 export interface FrontOptions<P extends Place> {
   places: P[];
   /** This one will be started. */
@@ -22,7 +18,7 @@ export interface FrontOptions<P extends Place> {
   /** No movement. */
   still: boolean;
 }
-type Page = 'main' | 'levels' | 'wip' | 'options';
+type Page = 'main' | 'levels' | 'options';
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => {
   const e = document.createElement(tag);
   if (name) e.className = name;
@@ -42,6 +38,7 @@ export class Front<P extends Place> {
   private light = make('button');
   private soft = false;
   private page: Page = 'main';
+  private levels: Levels<P>;
   private cover: Cover | null = null;
   private start: (light: boolean) => void = () => {};
   private awake = false;
@@ -76,28 +73,14 @@ export class Front<P extends Place> {
         return b;
       },
       button = (name: string, act: () => void) => item(make('button', '', name), act),
-      back = (to: Page = 'main') => {
-        const b = item(make('button', 'back', 'Back'), () => this.show(to), 'select');
-        return b;
-      },
+      back = () => item(make('button', 'back', 'Back'), () => this.show('main'), 'select'),
       page = (name: Page, label: string, ...rows: HTMLElement[]) => {
         const d = (this.pages[name] = make('div', 'front-page'));
         d.setAttribute('role', 'group');
         d.setAttribute('aria-label', label);
         d.append(...rows);
         menu.append(d);
-      },
-      places = (wip: boolean) =>
-        o.places
-          .filter(p => !p.wip === !wip)
-          .map(p => {
-            const b = button(p.name, () => {
-              o.choose(p);
-              this.begin();
-            });
-            b.title = p.says;
-            return b;
-          });
+      };
     item(go, () => {
       o.choose(o.places[0]);
       this.begin();
@@ -111,17 +94,24 @@ export class Front<P extends Place> {
       button('Options', () => this.show('options')),
       button('Controls', () => o.controls()),
     );
-    page(
-      'levels',
-      'Levels',
-      ...places(false),
-      button('In progress', () => this.show('wip')),
-      back(),
+    this.levels = new Levels(
+      o.places,
+      p => {
+        o.play('confirm');
+        o.choose(p);
+        this.begin();
+      },
+      o.still,
     );
-    page('wip', 'In progress', ...places(true), back('levels'));
+    const foot = make('div', 'levels-foot'),
+      shelf = (this.pages.levels = make('div', 'front-levels'));
+    foot.append(back(), this.levels.says);
+    shelf.setAttribute('role', 'group');
+    shelf.setAttribute('aria-label', 'Levels');
+    shelf.append(...this.levels.rows, foot);
     page('options', 'Options', ...o.options, light, back());
     // The picture lies under everything; the words stand on its left side.
-    frame.append(canvas, press, menu, text, bar);
+    frame.append(canvas, press, menu, shelf, text, bar);
     this.box.append(frame);
     this.gentle(false);
     canvas.hidden = menu.hidden = bar.hidden = true;
@@ -135,10 +125,11 @@ export class Front<P extends Place> {
       this.to = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
     });
     // The pointer and the keys move the same mark.
-    menu.addEventListener('pointerover', e => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('button,input,a');
-      if (b && b !== document.activeElement && e.pointerType === 'mouse') this.focus(b);
-    });
+    for (const at of [menu, shelf])
+      at.addEventListener('pointerover', e => {
+        const b = (e.target as HTMLElement).closest<HTMLElement>('button,input,a');
+        if (b && b !== document.activeElement && e.pointerType === 'mouse') this.focus(b);
+      });
     // Files come while he looks at the dark. This doesn't touch the graphics card.
     if (!o.still) Cover.fetch();
   }
@@ -164,9 +155,9 @@ export class Front<P extends Place> {
     for (const [n, e] of Object.entries(this.pages)) e.hidden = n !== p;
     const rows = this.rows(),
       // Coming back, the mark stands where it left.
-      was = { levels: 1, options: 2, wip: rows.length - 2, main: 0 }[from];
-    const deeper = (from === 'main' && p !== 'main') || p === 'wip';
-    rows[deeper || from === p ? 0 : was]?.focus({ preventScroll: true });
+      was = { levels: 1, options: 2, main: 0 }[from];
+    if (p !== 'levels') this.levels.rest();
+    rows[p === 'main' ? was : 0]?.focus({ preventScroll: true });
   }
   private key = (e: KeyboardEvent) => {
     if (this.box.hidden || this.busy || e.ctrlKey || e.metaKey || e.altKey || this.o.covered()) return;
@@ -184,12 +175,16 @@ export class Front<P extends Place> {
     const rows = this.rows(),
       at = rows.indexOf(document.activeElement as HTMLElement),
       step = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code];
-    if (step) {
+    const side = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code];
+    if (this.page === 'levels' && (step || side)) {
+      e.preventDefault();
+      this.focus(at < 0 ? rows[0] : nearest(rows, rows[at], side ?? 0, step ?? 0));
+    } else if (step) {
       e.preventDefault();
       this.focus(rows[at < 0 ? 0 : (at + step + rows.length) % rows.length]);
     } else if (e.code === 'Escape' && this.page !== 'main') {
       this.o.play('select');
-      this.show(this.page === 'wip' ? 'levels' : 'main');
+      this.show('main');
     } else if (at < 0 && (e.code === 'Enter' || e.code === 'Space')) {
       e.preventDefault();
       rows[0]?.focus({ preventScroll: true });
@@ -249,6 +244,7 @@ export class Front<P extends Place> {
   private opened() {
     if (!this.menu.hidden || this.busy) return;
     this.menu.hidden = false;
+    this.levels.fetch();
     this.show('main');
   }
   /** While it opens, any key or click goes straight to the first shot. Says whether there was anything to skip. */
@@ -325,6 +321,7 @@ export class Front<P extends Place> {
     this.text.classList.add('says');
     this.menu.hidden = !this.awake;
     if (this.awake) {
+      this.levels.fetch();
       this.o.wake();
       this.show('main');
     }
@@ -333,6 +330,7 @@ export class Front<P extends Place> {
   leave(): Promise<void> {
     this.busy = true;
     this.text.hidden = this.menu.hidden = true;
+    this.levels.rest();
     (document.activeElement as HTMLElement | null)?.blur();
     if (!this.cover || !this.woke) {
       const c = this.cover;
