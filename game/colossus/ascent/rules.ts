@@ -1,16 +1,20 @@
 // The ascent, as rules only: no drawing, no clock, no chance. x is across the arm, y up along it (shape.ts).
 // The giant has tipped its arm to shake him off, and he hangs on by his own claws. Its free hand reaches in from the right and stabs at him with its nails.
 // The idea: a stab that misses still changes the wall. In flesh it opens a wound that pours fire down the arm below it. In bone it breaks a way through at once, where his rifle needs a while.
-// It plays with him before it means it: it taps the skin beside him and stabs at the air over his back. Only a claw that is drawn back high and burns is meant.
+// It calls, and then it strikes: it taps where he will be if he goes on as he does, and two beats of the music later it stabs the same places in the same order. Whoever heard the call knows where to be: out of the way of it, or in the hole it has just left.
+// Its last stab gets stuck. Its jaws gape, and shooting the flesh between them sends the hand away for a while, and its rage at the top will be shorter.
 // And the arm is alive: its muscles tense and roll down it to shake him off, and he has to let go and leap over them. Whatever wound they roll over is pressed out once more, so where he lets the claw strike matters again later.
 // At the end it loses its temper, because it cannot get him: it stabs everywhere, faster and faster, goes quite still, and drives its claw so deep into its own arm that the arm throws itself round (Ascent.ts). There the arm goes on for as long as the rage lasts.
 import { missed } from '../../clear';
+import sheet from '../../audio/tracks.json';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../../combat';
 import { KEPT } from '../../life';
 import { HALF, LEDGE, PIECE, RESTS, ROWS, TALL } from './shape';
 /** How high above his feet his claws hold on (Hero.cling). */
 export const GRIP = 26;
-/** One nail. It follows him, stands still `lock` seconds before the blow and is drawn back, strikes, and is stuck for `stuck` seconds. hurts: how long the blow itself lasts. r: how far from its point. */
+/** One beat of the music he climbs to. */
+export const BEAT = 60 / sheet.tracks.zone.bpm;
+/** A nail. hurts: how long the blow itself lasts. r: how far from its point. quick: how fast it follows him. come: how long it takes to reach in. */
 export const NAIL = {
   warn: 1.25,
   lock: 0.52,
@@ -21,16 +25,50 @@ export const NAIL = {
   quick: 125,
   come: 0.7,
 };
-/** Its game: one tap or thrust after another, each so many seconds long. */
-export const PLAY = { every: 0.6, in: 0.34, held: 0.5, out: 0.72 };
-/** The same claw again, straight after: it is drawn back no further than it has to be. high: how far out of the skin it turns round. */
-export const AGAIN = {
-  warn: 0.78,
-  lock: 0.46,
-  stuck: 0.26,
-  lift: 0.3,
-  high: 92,
-};
+/** The call. come: how long the claw is on its way in. after: a stab comes this long after the tap that showed it. falls: how long a tap or a stab takes from up there. keeps: how long it stays where it touched. lead: how far ahead of him it thinks at most, down and up. open: how long the last one is stuck. */
+export const CALL = { come: 1.5 * BEAT, after: 2 * BEAT, falls: 0.1, keeps: 0.07, lead: [-70, 92], open: 1.7 };
+/** Each tap: when, in beats, and how far beside him. Learnt one by one, and longer the higher he is. */
+const CALLS: [number, number][][][] = [
+  [[[0, 0]]],
+  [
+    [
+      [0, 0],
+      [1, 0],
+    ],
+    [
+      [0, 0],
+      [0.5, 40],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0.5, 40],
+      [1, -40],
+    ],
+    [
+      [0, 38],
+      [0.5, -38],
+      [1.5, 0],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0.5, 42],
+      [1, 0],
+      [1.5, -42],
+    ],
+    [
+      [0, 40],
+      [0.5, -40],
+      [1, 0],
+      [1.5, 0],
+    ],
+  ],
+];
+/** What the flesh stands before the hand flinches, how long it then stays away, and what each of these takes off its rage. */
+export const FLINCH = { hp: 13, calm: 2.6, rage: 6, most: 4 };
 /** What it does in its rage, each with an answer of its own.
  * stab: at him. Step aside.
  * hover: drawn back over him, and it waits and still follows, cold. Whoever steps aside too early is followed. Only when it burns and goes still has it chosen.
@@ -116,8 +154,6 @@ export const COMB = {
   far: 245,
   r: 13,
 };
-/** Between two nails that strike together. */
-export const APART = 88;
 export interface Piece {
   row: number;
   x: number;
@@ -149,12 +185,8 @@ export interface Nail {
   stuck: number;
   lift: number;
   r: number;
-  /** How it plays first: across and up from him, and how near to the skin it comes. */
-  plays: [number, number, number][];
-  /** It has just been pulled out, so it starts from close by. */
-  near: boolean;
-  /** How many blows follow with the same claw. */
-  left: number;
+  /** What it has called, or null: then it only follows him and strikes. */
+  call: Call | null;
   /** The one that ends it all. */
   last: boolean;
   wild: boolean;
@@ -169,6 +201,13 @@ export interface Nail {
   torn: number;
   /** Its jaws gape while it is stuck. */
   soft: boolean;
+}
+export interface Call {
+  /** Each place: when it is tapped and when it is stabbed, in the nail's own time. Where it is, is settled by the tap. */
+  marks: { tap: number; hit: number; dx: number; x: number; y: number }[];
+  /** How many have been tapped, and which is stabbed next. */
+  told: number;
+  next: number;
 }
 export interface Wound {
   x: number;
@@ -190,14 +229,13 @@ export interface Wave {
   /** He has been hit by it, or it has passed him. */
   spent: boolean;
 }
-export type Kind =
-  'one' | 'twice' | 'thrice' | 'three' | 'comb' | 'wave' | 'waves' | 'swell' | 'press' | 'crush' | 'rage';
+export type Kind = 'call' | 'comb' | 'wave' | 'waves' | 'swell' | 'press' | 'crush' | 'rage';
 /** What it has learnt, by how high he is. Each is met alone before it is mixed with what came before. */
 export const PLAN: { from: number; kinds: Kind[] }[] = [
-  { from: 130, kinds: ['one', 'wave', 'one'] },
-  { from: 472, kinds: ['waves', 'twice', 'press', 'three', 'wave', 'one'] },
-  { from: 1082, kinds: ['comb', 'swell', 'twice', 'press', 'three', 'waves'] },
-  { from: 1712, kinds: ['crush', 'thrice', 'swell', 'comb', 'press'] },
+  { from: 130, kinds: ['call', 'wave', 'call'] },
+  { from: 472, kinds: ['call', 'waves', 'call', 'press', 'wave'] },
+  { from: 1082, kinds: ['call', 'comb', 'swell', 'call', 'press', 'waves'] },
+  { from: 1712, kinds: ['call', 'crush', 'comb', 'call', 'swell', 'press'] },
   { from: RAGE.from, kinds: ['rage'] },
 ];
 /** When the muscles come, in seconds from the first. The last of three lets him wait for it. */
@@ -208,35 +246,8 @@ export const ROLLS: Partial<Record<Kind, number[]>> = {
   press: [0],
   crush: [0, WAVE.apart],
 };
-/** How it plays before a blow that is meant, crueller the higher he is. */
-const PLAYS: [number, number, number][][] = [
-  [],
-  [[36, 6, 2]],
-  [
-    [-36, 8, 2],
-    [34, -6, 2],
-  ],
-  [[0, 4, 24]],
-  [
-    [38, 2, 2],
-    [0, 4, 24],
-  ],
-  [
-    [-34, 12, 2],
-    [36, 4, 2],
-    [0, 4, 22],
-  ],
-  [
-    [0, 4, 26],
-    [0, 4, 20],
-  ],
-];
-const CRUEL = [
-  [0, 1, 2],
-  [3, 1, 4, 2],
-  [4, 6, 2, 5],
-  [5, 3, 6, 4],
-];
+/** What begins with a call. */
+const CALLED = new Set<Kind>(['call', 'press', 'crush']);
 /** Seconds between two attacks. */
 export const REST = 0.5;
 export const pieces = (): Piece[] =>
@@ -251,37 +262,40 @@ export const pieces = (): Piece[] =>
       hit: 0,
     })),
   );
-/** How long it only plays, before the first sign that it means it. */
-const played = (n: Nail) => n.plays.length * PLAY.every;
-/** Which of its games it is at, and how far into it, 0 to 1. Null once it means it. */
-export function playing(n: Nail): [number, number] | null {
-  const v = (n.t - (n.near ? 0 : NAIL.come)) / PLAY.every;
-  return v >= 0 && v < n.plays.length ? [Math.floor(v), v % 1] : null;
+/** How long ago something touched, and how long until the next touch, while it calls and strikes. */
+function between(n: Nail, c: Call): { last: number; next: number; stab: boolean } {
+  const m = c.marks,
+    told = c.told < m.length,
+    next = told ? m[c.told].tap : m[c.next].hit,
+    last = told ? (c.told ? m[c.told - 1].tap : -1) : c.next ? m[c.next - 1].hit : m[m.length - 1].tap;
+  return { last, next, stab: !told };
 }
+/** Still calling, not striking yet. */
+export const calls = (n: Nail) => !!n.call && n.call.told < n.call.marks.length;
 /** How far out of the skin a nail stands. It hangs over him, plays with him, is drawn back, and falls. */
 export function out(n: Nail): number {
   const u = n.t - n.warn;
   if (u < 0) {
-    const come = n.near ? 0 : 1 - ease(n.t / Math.min(NAIL.come, n.warn - n.lock - n.hold)),
-      rest = n.near ? AGAIN.high : 46,
-      high = n.last ? 190 : 96,
-      p = playing(n),
-      dip = p
-        ? (rest - n.plays[p[0]][2]) *
-          ease((p[1] - PLAY.in) / 0.14) *
-          (1 - ease((p[1] - PLAY.held) / (PLAY.out - PLAY.held)))
-        : 0;
+    const far = 1 - ease(n.t / Math.min(NAIL.come, n.warn - n.lock - n.hold));
+    if (n.call) {
+      const { last, next, stab } = between(n, n.call),
+        /* High before the first stab, lower when they follow fast, and hardly out of the skin between two taps. */
+        high = stab ? (next - last > 0.4 ? 96 : 62) : 30,
+        rise = last < 0 ? 1 : ease((n.t - last - CALL.keeps) / Math.min(0.3, (next - last) * 0.45)),
+        fall = clamp((n.t - next + CALL.falls) / CALL.falls, 0, 1) ** 2;
+      return (high * rise + 260 * far) * (1 - fall) + (stab ? 0 : 2 * fall);
+    }
+    const high = n.last ? 190 : 96;
     return (
-      rest -
-      dip +
-      260 * come +
-      (high - rest) * ease((u + n.lock + n.hold) / 0.34) -
-      (high + 260 * come) * clamp((u + 0.09) / 0.09, 0, 1) ** 2
+      46 +
+      260 * far +
+      (high - 46) * ease((u + n.lock + n.hold) / 0.34) -
+      (high + 260 * far) * clamp((u + 0.09) / 0.09, 0, 1) ** 2
     );
   }
   const w = u - stuck(n);
   if (w < 0) return 0;
-  return n.left ? AGAIN.high * ease(w / n.lift) : 340 * ease(w / n.lift) ** 1.5;
+  return 340 * ease(w / n.lift) ** 1.5;
 }
 /** How long a nail stays in: one that is dragged comes out when it has been dragged all the way. */
 export const stuck = (n: Nail) =>
@@ -317,7 +331,13 @@ export class Ascent {
   private next = 0;
   private born = 0;
   private skid = 0;
-  private played = 0;
+  private calling = [0, 0, 0, 0];
+  private held = 0;
+  /** How far the music is into its beat, 0 to 1, or null when there is none: then it keeps its own. */
+  pulse: number | null = null;
+  /** How often he has made the hand flinch on the way up. */
+  flinched = 0;
+  private sore: number = FLINCH.hp;
   constructor(
     readonly level: Level = 'normal',
     rest = 0,
@@ -330,7 +350,7 @@ export class Ascent {
   again() {
     this.nails = [];
     this.rage = -1;
-    this.flesh = RAGE.hp;
+    this.flesh = this.fury;
     this.caught = 0;
     /* What comes depends on how high he hangs now, not on how far he got. */
     this.stage = -1;
@@ -339,11 +359,19 @@ export class Ascent {
     this.wait = 1.6;
     this.kind = null;
   }
+  /** What its flesh stands in its rage: less for every time it has flinched. */
+  private get fury() {
+    return RAGE.hp - FLINCH.rage * Math.min(FLINCH.most, this.flinched);
+  }
   /** Does the skin take his claws here? */
   soft = (x: number, y: number) =>
     Math.abs(x) < HALF &&
     y > LEDGE &&
     !this.plates.some(p => p.off < 0 && Math.abs(x - p.x) <= PIECE / 2 && Math.abs(y - p.y) < TALL / 2);
+  /** Is a muscle rolling by right there? y: where his claws would catch hold. */
+  ridge(y: number): boolean {
+    return this.waves.some(v => !v.spent && v.t > 0 && Math.abs(v.y - (y - GRIP) - 22) < WAVE.r + WAVE.chest + 3);
+  }
   /** A leap ends under bone: it juts out. How high he can get here, if a piece is right over him. */
   roof(x: number, y: number): number {
     for (const p of this.plates)
@@ -378,9 +406,7 @@ export class Ascent {
         stuck: NAIL.stuck,
         lift: NAIL.lift,
         r: NAIL.r,
-        plays: [],
-        near: false,
-        left: 0,
+        call: null,
         last: false,
         wild: false,
         above: drag >= 0,
@@ -396,20 +422,62 @@ export class Ascent {
       const over = 1 + (c % 2);
       return sound.map(i => nail(i, (i - over) * COMB.apart, COMB.above, 0));
     }
-    if (kind === 'one' || kind === 'twice' || kind === 'thrice') {
-      const n = nail(sound[c % sound.length], 0, 0),
-        cruel = CRUEL[Math.min(this.stage, CRUEL.length - 1)];
-      n.plays = PLAYS[cruel[this.played++ % cruel.length]];
-      n.warn += played(n);
-      n.left = kind === 'one' ? 0 : kind === 'twice' ? 1 : 2;
-      if (n.left) n.stuck = AGAIN.stuck;
-      return [n];
+    const n = nail(sound[c % sound.length], 0, 0),
+      turn = this.calling[this.stage]++,
+      hard = LEVELS[this.level].warn,
+      /* The harder the game, the sooner the longer ones come. */
+      sooner = hard < 0.8 || (hard < 1 && turn % 2) ? 1 : 0,
+      some = CALLS[Math.min(this.stage + sooner, CALLS.length - 1)],
+      /* Every other time it is the other way round. */
+      side = Math.floor(turn / some.length) % 2 ? -1 : 1;
+    this.sore = FLINCH.hp;
+    n.call = {
+      told: 0,
+      next: 0,
+      marks: some[turn % some.length].map(([at, dx]) => ({
+        tap: CALL.come + at * BEAT,
+        hit: CALL.come + at * BEAT + CALL.after,
+        dx: dx * side,
+        x: h.x,
+        y: h.y,
+      })),
+    };
+    this.ready(n);
+    return [n];
+  }
+  /** The next stab of a call. Only the last one goes in so deep that it gets stuck. */
+  private ready(n: Nail) {
+    const { marks, next } = n.call!,
+      last = next === marks.length - 1,
+      before = next ? marks[next - 1].hit : marks[marks.length - 1].tap;
+    n.warn = marks[next].hit;
+    n.lock = n.warn - before - CALL.keeps;
+    n.struck = false;
+    n.stuck = last ? CALL.open : NAIL.hurts;
+    n.soft = last;
+  }
+  /** It calls and strikes: always on its way to the next place, and there in time. */
+  private follow(n: Nail, c: Call, dt: number, h: Target, clings: boolean, events: Event[]) {
+    const { last, next, stab } = between(n, c),
+      m = c.marks[stab ? c.next : c.told],
+      left = next - CALL.falls - n.t;
+    if (!stab) {
+      const ahead = clings ? clamp(this.pace * (m.hit - n.t), CALL.lead[0], CALL.lead[1]) : 0;
+      if (left > 0) {
+        m.x = clamp(h.x + m.dx, -HALF + 10, HALF - 10);
+        m.y = Math.max(LEDGE + 30, h.y + GRIP - 3 + ahead);
+      }
     }
-    if (kind === 'press' || kind === 'crush') return [nail(sound[c % sound.length], 0, 0)];
-    /* Every other time the hand comes half a step higher, so that he hangs between two. */
-    const shift = c % 2 ? 0.5 : 0,
-      at = (i: number) => (i - 1 - shift) * APART;
-    return sound.filter(i => shift || i < 3).map(i => nail(i, 0, at(i)));
+    if (n.t > last + CALL.keeps) {
+      const go = left > dt ? Math.min(1, (1.7 * dt) / left) : 1;
+      n.x += (m.x - n.x) * go;
+      n.y += (m.y - n.y) * go;
+    }
+    if (!stab && n.t >= next) {
+      c.told++;
+      events.push({ kind: 'feint', x: n.x, y: n.y });
+      if (c.told === c.marks.length) events.push({ kind: 'nailDraw', x: n.x, y: n.y });
+    }
   }
   /** When everything in its rage begins. The signs are shorter the harder the game, and so are the gaps. */
   private compose() {
@@ -454,9 +522,7 @@ export class Ascent {
         stuck: R.stuck,
         lift: R.lift,
         r: NAIL.r,
-        plays: [],
-        near: false,
-        left: 0,
+        call: null,
         last: false,
         wild: true,
         above: false,
@@ -467,7 +533,10 @@ export class Ascent {
         soft: false,
         ...more,
       });
-    if (was <= 0) this.score = this.compose();
+    if (was <= 0) {
+      this.score = this.compose();
+      this.flesh = this.fury;
+    }
     while (this.score.length && this.score[0].at <= t) {
       const { what } = this.score.shift()!;
       if (what === 'roar') say('rage');
@@ -511,23 +580,30 @@ export class Ascent {
   /** Where its raw flesh can be shot, or null. */
   get gape(): [number, number, number] | null {
     const n = this.nails.find(n => n.soft && n.struck && n.t - n.warn < n.stuck);
-    return n && this.flesh > 0 ? [...(this.sac ?? [n.x + 70, n.y + 20]), GAPE] : null;
+    return n && (n.wild ? this.flesh : this.sore) > 0 ? [...(this.sac ?? [n.x + 70, n.y + 20]), GAPE] : null;
   }
   /** Shot into its flesh. When it has had enough it tears itself loose, and nothing but the last stab is left. */
   private bleed(h: Target, events: Event[]) {
     const g = this.gape;
     if (!g) return;
+    const wild = this.rage >= 0;
     for (const q of h.shots)
-      if (!q.dead && this.flesh > 0 && Math.hypot(q.x - g[0], q.y - g[1]) < g[2] + (q.wide ?? 0)) {
+      if (!q.dead && (wild ? this.flesh : this.sore) > 0 && Math.hypot(q.x - g[0], q.y - g[1]) < g[2] + (q.wide ?? 0)) {
         q.dead = true;
         this.pain = 1;
         /* The first time it is stuck it can lose no more than half of it, so that everybody meets two combos. */
-        this.flesh = Math.max(this.caught < 2 ? RAGE.hp / 2 : 0, this.flesh - harm(h, q));
+        if (wild) this.flesh = Math.max(this.caught < 2 ? this.fury / 2 : 0, this.flesh - harm(h, q));
+        else this.sore -= harm(h, q);
         events.push({ kind: 'hit', x: q.x, y: q.y, deep: true });
       }
-    if (this.flesh > 0) return;
+    if ((wild ? this.flesh : this.sore) > 0) return;
     events.push({ kind: 'enraged', x: g[0], y: g[1] });
     for (const n of this.nails) if (n.soft) n.stuck = Math.min(n.stuck, n.t - n.warn + 0.1);
+    if (!wild) {
+      this.flinched++;
+      this.wait = FLINCH.calm;
+      return;
+    }
     this.score = [{ at: this.rage + 1.1 + RAGE.hush, what: 'last' }];
   }
   step(dt: number, h: Target, up: boolean, alive: boolean, events: Event[], clings = true) {
@@ -572,7 +648,7 @@ export class Ascent {
       w.t += dt;
       const p = this.pour(w);
       if (!p) continue;
-      if (w.t - dt <= w.from + POUR.after && !w.from) say('pour', w.x, w.y);
+      if (w.t - dt <= w.from + POUR.after && w.long === POUR.long) say('pour', w.x, w.y);
       const [x, y, a, b] = h.box;
       if (Math.abs(x - w.x) < POUR.r + a && y + b > p[0] && y - b < p[1] - 8) h.blow(w.x, 'Fire from a wound');
     }
@@ -586,27 +662,24 @@ export class Ascent {
       const was = n.t - n.warn;
       n.t += dt;
       if (n.t < 0) continue;
-      if (!n.near && !n.wild && (n.t - dt < 0 || (was === -n.warn && n.t <= dt))) say('nailCome', n.x, n.y);
+      if (!n.wild && (n.t - dt < 0 || (was === -n.warn && n.t <= dt))) say('nailCome', n.x, n.y);
+      if (n.call && n.t < n.warn) this.follow(n, n.call, dt, h, clings, events);
       const u = n.t - n.warn;
-      if (u < -n.lock) {
-        const p = playing(n),
-          [dx, dy] = p ? n.plays[p[0]] : [n.dx, n.dy],
-          gx = n.rip ? 0 : h.x + dx - n.x,
+      if (n.call) {
+        /* Its own way. */
+      } else if (u < -n.lock) {
+        const gx = n.rip ? 0 : h.x + n.dx - n.x,
           /* A tear thinks ahead: it is where he will be, if he goes on as he does. */
-          gy = h.y + GRIP - 3 + dy + (n.rip && clings ? clamp(this.pace * RIP.lead, -70, 84) : 0) - n.y,
+          gy = h.y + GRIP - 3 + n.dy + (n.rip && clings ? clamp(this.pace * RIP.lead, -70, 84) : 0) - n.y,
           l = Math.hypot(gx, gy),
-          k = n.near || n.wild ? 2 : 1,
+          k = n.wild ? 2 : 1,
           go = Math.min(1, ((NAIL.quick + l * 3) * k * dt) / (l || 1));
-        /* While it taps, it stays where it touches. */
-        if (!p || p[1] < PLAY.in || p[1] > PLAY.held) {
-          n.x += gx * go;
-          n.y += gy * go;
-        }
-        if (p && p[1] >= PLAY.in + 0.14 && p[1] - dt / PLAY.every < PLAY.in + 0.14) say('feint', n.x, n.y);
+        n.x += gx * go;
+        n.y += gy * go;
       } else if (was < -n.lock && (!n.wild || n.last)) say('nailDraw', n.x, n.y);
       if (u >= 0 && !n.struck) {
         n.struck = true;
-        if (n.soft) this.caught++;
+        if (n.soft && n.wild) this.caught++;
         const hit = this.plates.filter(
           p => p.off < 0 && Math.abs(p.x - n.x) < BREAKS.x && Math.abs(p.y - n.y) < BREAKS.y,
         );
@@ -619,10 +692,11 @@ export class Ascent {
             y: n.y,
             t: 0,
             dry: hit.length > 0,
-            shut: n.wild && !n.last,
+            shut: (n.wild && !n.last) || (!!n.call && n.call.next < n.call.marks.length - 1),
             big: n.last,
             id: this.born++,
-            from: 0,
+            /* They bleed when it is over, so the hole it has just left is a place to go. */
+            from: n.call ? n.call.marks[n.call.marks.length - 1].hit - n.warn + 0.5 : 0,
             long: POUR.long,
           });
         const q = touches(h, n.x, n.y, n.r) ? null : missed([Math.hypot(n.x - h.x, n.y - h.y - 23)], n.r + 6, v => v);
@@ -672,18 +746,9 @@ export class Ascent {
             break;
           }
     for (const n of this.nails)
-      if (n.left && n.t - n.warn >= stuck(n) + n.lift) {
-        /* Out, and in again. */
-        Object.assign(n, {
-          left: n.left - 1,
-          near: true,
-          plays: [],
-          t: 0,
-          warn: AGAIN.warn * L.warn,
-          lock: AGAIN.lock * L.warn,
-          struck: false,
-          stuck: n.left > 1 ? AGAIN.stuck : NAIL.stuck,
-        });
+      if (n.call && n.call.next < n.call.marks.length - 1 && n.t - n.warn >= NAIL.hurts) {
+        n.call.next++;
+        this.ready(n);
       }
     this.nails = this.nails.filter(n => n.t - n.warn < stuck(n) + n.lift);
     const last = this.nails.find(n => n.last && n.struck);
@@ -704,16 +769,24 @@ export class Ascent {
       this.wait = Math.max(this.wait, 1);
     }
     if (!this.kind && this.stage >= 0 && alive && !this.done && (this.wait -= dt) <= 0) {
-      const kinds = PLAN[this.stage].kinds;
+      const kinds = PLAN[this.stage].kinds,
+        kind = kinds[this.next % kinds.length];
+      /* Its taps fall on the beat. */
+      if (this.pulse !== null && CALLED.has(kind) && (this.held += dt) < BEAT) {
+        const off = (this.pulse + CALL.come / BEAT) % 1;
+        if (off > 0.12) return;
+      }
+      this.held = 0;
       this.kind = kinds[this.next++ % kinds.length];
       this.nails = this.begin(this.kind, h, NAIL.warn * L.warn);
-      /* With a stab it arrives when the claw is stuck and he has just got out of its way. */
+      /* With a call the muscle arrives when the claw is stuck and the last stab is over. */
       const wave = (late: number): Wave => ({
         y: h.y + 22 + WAVE.from,
         t: -late,
         spent: false,
       });
-      const late = this.kind === 'press' || this.kind === 'crush' ? NAIL.warn * L.warn - 0.45 : 0;
+      const c = this.nails[0]?.call,
+        late = c ? c.marks[c.marks.length - 1].hit + 1.5 * BEAT - WAVE.from / WAVE.speed : 0;
       for (const q of ROLLS[this.kind] ?? []) this.waves.push(wave(late + q));
       if (this.kind === 'rage') this.rage = 0;
       if (this.waves.length) say('flex', h.x, h.y + 100);
