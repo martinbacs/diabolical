@@ -1580,7 +1580,6 @@ export class Swarm implements World {
         this.jolt = max(this.jolt, e.kind === 'spiderBurst' ? 13 : 5);
       if (e.kind === 'spiderForm') {
         this.checkpoint = LAIR + s.phase;
-        this.health = this.max;
         this.hell = 1;
       }
     }

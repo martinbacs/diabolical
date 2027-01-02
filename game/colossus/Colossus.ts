@@ -1071,7 +1071,6 @@ export class Colossus implements World {
           kind:
             e.kind === 'break' && f.phase !== phase ? (f.phase === 1 ? 'blind' : 'stands') : (NAMES[e.kind] ?? e.kind),
         });
-    if (f.phase !== phase) this.health = this.max;
     if (!f.won) this.pit((x: number) => Crown.firm(f, x));
     if (f.won && (this.wait = f.won && this.since > 0 ? this.wait + dt : 0) > 1.5) {
       this.wait = 0;
@@ -1162,7 +1161,6 @@ export class Colossus implements World {
         this.camS = x;
         this.shot = Depths.SHOT;
         this.air = null;
-        this.health = this.max;
         this.say('landHalo', x);
         this.jolt = 7;
       }
@@ -1226,7 +1224,6 @@ export class Colossus implements World {
     this.camS = x;
     this.shot = Depths.SHOT;
     this.air = null;
-    this.health = this.max;
   }
   /** It cracks, bursts, and all of it falls into the black sun, he last, through its pupil: dark, one dot of light, white, silence. A new press of jump goes to the white at once. */
   private tear(dt: number, keys: Keys) {

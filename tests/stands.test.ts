@@ -26,17 +26,17 @@ function shot(still = false) {
   return w;
 }
 const eye = (w: Colossus) => w.camera.eye as V3;
-it('nothing can hurt him while it stands up, he is whole, and the fight waits until it is over', () => {
+it('nothing can hurt him while it stands up, no heart comes back, and the fight waits until it is over', () => {
   const w = shot(),
     f = w.fight!;
-  expect(w.health).toBe(w.max);
+  const had = (w.health = 1);
   expect(w.song).toBeNull();
   let n = 0;
   while (w.rising && n++ < 2000) {
     expect(f.attacks.length).toBe(0);
     expect(w.hero.shots.length).toBe(0);
     w.step(DT, { left: true, strike: true }, 192);
-    expect(w.health).toBe(w.max);
+    expect(w.health).toBe(had);
   }
   expect(n * DT).toBeGreaterThan(Stands.DONE - 0.5);
   expect(n * DT).toBeLessThan(Stands.DONE + 1);
