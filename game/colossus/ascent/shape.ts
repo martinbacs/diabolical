@@ -23,6 +23,8 @@ export const ROWS: [number, number, number][] = [
   [1990, -1, 2],
   [2150, -4, -1],
   [2300, -4, 4],
+  [2600, -4, 4],
+  [2860, -4, 4],
 ];
 /** Where a new try begins: behind each row that shuts the arm, where something new comes. */
 export const RESTS = [0, 475, 1085, 1715, 2345];
