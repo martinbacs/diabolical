@@ -6,9 +6,10 @@ import { PARTS as GIANT } from './shapes.ts';
 import { VERMIN } from './vermin.ts';
 import { FACE } from './face.ts';
 import { ASCENT } from './ascent.ts';
-const PARTS = { ...GIANT, ...VERMIN, ...FACE, ...ASCENT };
+import { LOOKS } from './looks.ts';
+const PARTS = { ...GIANT, ...VERMIN, ...FACE, ...ASCENT, ...LOOKS };
 /** The ascent's own lie apart, so that nobody fetches them who doesn't climb. */
-const folder = (name: string) => (name in ASCENT ? 'assets/ascent' : 'assets/colossus');
+const folder = (name: string) => (name in ASCENT || name in LOOKS ? 'assets/ascent' : 'assets/colossus');
 for (const f of ['assets/colossus', 'assets/ascent']) mkdirSync(f, { recursive: true });
 const only = process.argv.slice(2);
 for (const [name, part] of Object.entries(PARTS)) {
