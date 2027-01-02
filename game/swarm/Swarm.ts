@@ -1187,6 +1187,10 @@ export class Swarm implements World {
       burst(3, 60);
       this.cloth.tear(e.x, e.y, 9);
     }
+    if (k === 'spiderCall') {
+      this.jolt = max(this.jolt, 3.5);
+      this.cloth.drum(e.x, e.y, 16, 5);
+    }
     if (k === 'spiderStomp') {
       this.jolt = max(this.jolt, 4.5);
       this.cloth.drum(e.x, e.y, 14, 4);
@@ -1609,6 +1613,9 @@ export class Swarm implements World {
         hell: this.hell * (1 - 0.8 * this.hush),
         hush: this.hush,
         harp: this.harp,
+        rifts: this.spider?.rifts
+          .slice(-8)
+          .flatMap(r => [r.x, r.z, ease(r.t / 0.14) * (1 - ease((r.t - 0.8) / 0.9)), (r.x * 0.37) % 7]),
         ...this.web,
         burst: this.burst ?? undefined,
         feet: s?.act === 'change' ? this.body.soles : undefined,

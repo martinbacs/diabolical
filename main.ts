@@ -53,6 +53,7 @@ const CLOTH_SOUND: Record<string, string> = {
   checkpoint: 'stilled',
   shadeGrip: 'crawlLeap',
   spiderProwl: 'spiderTurn',
+  spiderCall: 'spiderRage',
   spiderFeint: 'spiderDraw',
   eyeOpen: 'greatOpen',
 };
