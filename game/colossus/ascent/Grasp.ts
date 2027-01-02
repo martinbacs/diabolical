@@ -96,7 +96,7 @@ export function hand(t: number, fist: Spot, him: V3): Mesh[] {
       w = add(o, z, -1000 * K),
       mid = add(add(w, [520, -700, -500]), y, 0);
     return [
-      { mesh: 'palm', model: Giant.place(o, x, y, z, [K, K, K]) },
+      { mesh: 'slapper', model: Giant.place(o, x, y, z, [K, K, K]) },
       Giant.limb(mid, add(w, y, 250 * K), 1.3),
       Giant.limb(sh, mid, 1.9),
     ];
@@ -111,7 +111,7 @@ export function hand(t: number, fist: Spot, him: V3): Mesh[] {
       w = add(p, z, -1000 * K),
       mid = add(w, [420, -600, -300]);
     out.push(
-      { mesh: 'palm', model: Giant.place(p, x, y, z, [K, K, K]) },
+      { mesh: 'slapper', model: Giant.place(p, x, y, z, [K, K, K]) },
       Giant.limb(mid, add(w, y, 250 * K), 1.3),
       Giant.limb(sh, mid, 1.9),
     );
