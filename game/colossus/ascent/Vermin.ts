@@ -32,6 +32,7 @@ export interface Climber {
   pain: number;
   /** How far its arms have moved. */
   gait: number;
+  look: 'reaper' | 'spine' | 'hanged';
   gone?: boolean;
 }
 export const climber = (id: number, x: number, y: number, down: boolean): Climber => ({
@@ -46,6 +47,7 @@ export const climber = (id: number, x: number, y: number, down: boolean): Climbe
   hp: CLIMBER.hp,
   pain: 0,
   gait: id,
+  look: (['reaper', 'spine', 'hanged'] as const)[id % 3],
 });
 /** Turns a towards b by no more than d. */
 const towards = (a: number, b: number, d: number) => {
