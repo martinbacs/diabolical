@@ -16,12 +16,27 @@ type Put = (
   scale?: number,
   flail?: number,
   quick?: Piece['quick'],
+  hot?: number,
 ) => void;
+/** How near a creature is to its blow, 0 to 1. Until then it is pale and lit by nothing of its own: only this heats its edge and the lamp it carries. */
+export const heat = (f: Foe) =>
+  f.mode === 'coil' ||
+  f.mode === 'lock' ||
+  f.mode === 'open' ||
+  f.mode === 'tear' ||
+  f.mode === 'rear' ||
+  f.mode === 'lean'
+    ? ease(f.t / 0.3)
+    : f.mode === 'dive' || f.mode === 'leap' || f.mode === 'spit' || f.mode === 'swoop' || f.mode === 'far'
+      ? 1
+      : 0;
+/** How keen a calm one is. */
+const CALM = 0.8;
 /** keen: see Piece. */
 export const putter =
   (out: Piece[], keen = 0): Put =>
-  (piece, x, y, angle, z, mirror = 1, scale = 15, flail = 0, quick) => {
-    out.push({ piece, x, y, angle, z, mirror, scale, flail, keen: quick ? 0.4 * keen : keen, quick });
+  (piece, x, y, angle, z, mirror = 1, scale = 15, flail = 0, quick, hot = 1) => {
+    out.push({ piece, x, y, angle, z, mirror, scale, flail, keen: quick ? 0.4 * keen : keen * hot, quick });
   };
 /** Two bones from a joint to a palm. bend picks which way the elbow goes. */
 export function arm(
@@ -47,11 +62,12 @@ export function arm(
 }
 /** How large the Saint's children are, against how they were first carved. The rules in Brood.ts know the same number. */
 export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, place: Put, limb: Limbs) {
-  const X0 = f.x + ox,
+  const hot = CALM + (1 - CALM) * heat(f),
+    X0 = f.x + ox,
     Y0 = G + f.y,
     K = size(f.kind),
     put: Put = (piece, x, y, a, z, m, s = 15, fl, q) =>
-      place(piece, X0 + (x - X0) * K, Y0 + (y - Y0) * K, a, z, m, s * K, fl, q),
+      place(piece, X0 + (x - X0) * K, Y0 + (y - Y0) * K, a, z, m, s * K, fl, q, hot),
     at = (v: V): V => [X0 + (v[0] - X0) * K, Y0 + (v[1] - Y0) * K, v[2]],
     limbs = {
       part: (a: V, ra: number, b: V, rb: number, mat: number, rings = 0, glow = 0) =>

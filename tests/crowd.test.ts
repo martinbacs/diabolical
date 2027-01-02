@@ -21,8 +21,12 @@ it('after the opening he is never long without something to shoot, and nothing a
         expect(Math.hypot(f.x - x, f.y - r.hero.y), `${f.kind} ${f.x}`).toBeGreaterThan(110);
     seen = new Set([...seen, ...r.foes.map(f => f.id)]);
     if (r.locked) most = Math.max(most, r.foes.length);
-    // The opening teaches, and on the bridge the hand is enough.
-    const busy = x < 318 || (x > 2158 && x < CHASE.at.at(-1)!) || r.foes.some(f => Math.abs(f.x - x) < 230);
+    // The opening teaches, on the bridge the hand is enough, and before the furnace so is its fire.
+    const busy =
+      x < 318 ||
+      (x > 4090 && x < 4140) ||
+      (x > 2158 && x < CHASE.at.at(-1)!) ||
+      r.foes.some(f => Math.abs(f.x - x) < 230);
     quiet = busy ? 0 : quiet + DT;
     longest = Math.max(longest, quiet);
   }

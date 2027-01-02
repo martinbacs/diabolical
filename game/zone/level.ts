@@ -116,8 +116,8 @@ export const SPAWNS: Spawn[] = [
   { kind: 'moth', x: 4070 },
   { kind: 'husk', x: 4080 },
   { kind: 'husk', x: 4105 },
-  { kind: 'moth', x: 4370, behind: true },
   { kind: 'husk', x: 4548, out: 4430 },
+  { kind: 'bearer', x: 4515 },
   { kind: 'bearer', x: 4560 },
   { kind: 'husk', x: 4590 },
   { kind: 'cocoon', x: 4598, y: 158 },
@@ -228,6 +228,16 @@ export const FLIGHTS: Flight[] = [
   { lung: 5, speed: 130, ahead: 345, level: true, birds: [{ low: 80, late: 0 }] },
   { lung: 9, speed: 115, ahead: 225, level: true, birds: [{ low: 80, late: 0 }] },
 ];
+/** Birds over the furnace. As he lands on the first low slab two come in, as high as the jump up to the high one: shoot them, wait for them to pass overhead, or jump when they have. Whoever stays up there gets another after every fire, and lies down under it, jumps it or shoots it. on: the first slab, top: the high one, ahead: where they start, low: how high they pass, late: seconds after he lands, again: after the fire has gone out. */
+export const FLOCK = {
+  on: [4168, 4242],
+  top: [4262, 4348],
+  ahead: 220,
+  low: 103,
+  speed: 160,
+  late: [0, 0.55],
+  again: 0.5,
+};
 /** The pit that is open all the way down to the furnace, with slabs over it. Whoever runs when it has just burned gets across in one go; whoever is late waits on the high slab. Its fire comes up over the road, every so many seconds. swell: it glows and climbs first. */
 export const FURNACE = { a: 4140, b: 4470, high: 58, every: 3.6, swell: 1.1, burn: 1 };
 /** How high its fire stands, -1 (only a glow far down) to 1 (over the road). */
