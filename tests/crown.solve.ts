@@ -1,6 +1,7 @@
 // Searches for a way through the bars of the fight at the head with the real hero, keeping many different futures alive at once.
 import { Hero, type Keys } from '../game/player/Hero';
-import { begin, step, EDGE, PHASES, BEAT, floorAt, carry, type Fight } from '../game/colossus/CrownFight';
+import { begin, step, EDGE, LOBE, phases, BEAT, WRENCH, floorAt, carry, type Fight } from '../game/colossus/CrownFight';
+import { TILES } from '../game/colossus/shape';
 import { copy, target } from './bot';
 import type { Level } from '../game/combat';
 const DT = 1 / 60,
@@ -32,12 +33,24 @@ export const clone = (f: Fight): Fight => ({
   events: [],
 });
 /** The fight just before one of its bars. gone: pieces already bitten off. */
-export function ready(level: Level, phase: number, bar: number, twist: boolean, side = -1, gone: number[] = []): Fight {
-  const f = begin(level, phase, bar);
+export function ready(
+  level: Level,
+  phase: number,
+  bar: number,
+  twist: boolean,
+  side = -1,
+  gone: number[] = [],
+  trial = false,
+): Fight {
+  const f = begin(level, phase, bar, trial);
   f.wait = 0;
   f.side = side;
   if (twist) f.round = 9;
-  for (const i of gone) f.gone[i] = true;
+  for (const i of gone)
+    if (!trial) f.gone[i] = true;
+    else for (let q = i; q < i + TILES; q += LOBE) f.gone[q % TILES] = true;
+  /* In the trial the halo turns already in all bars but the first two of the last part. */
+  if (trial && phase === 2 && (bar > 1 || (bar && twist))) f.spin = f.goal = side * WRENCH.speed[level];
   return f;
 }
 /** 0 when that bar can be survived from x, twice in a row, without ever falling. Otherwise the beat of the latest death. He never shoots, and starts to react after 0.3 s. why: told what killed him in the end. */
@@ -49,12 +62,13 @@ export function solve(
   why?: (ends: Record<string, number>, at: Fight) => void,
 ): number {
   let ends: Record<string, number> = {};
-  const b = PHASES[f.phase].bars[f.solo],
+  const b = phases(f)[f.phase].bars[f.solo],
     total = 60 * 2 * (Math.max(b.beats, b.long) + 6) * BEAT,
     moves: Keys[] = [-1, 0, 1].flatMap(d => [false, true].map(jump => ({ left: d < 0, right: d > 0, jump })));
   moves.push(
     { left: true, sprint: true },
     { right: true, sprint: true },
+    { down: true },
     { right: true, sprint: true, jump: true },
     { left: true, sprint: true, jump: true },
   );

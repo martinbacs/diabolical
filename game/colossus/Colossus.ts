@@ -111,6 +111,8 @@ export interface From {
   /** The stretch in store instead of the climb: it raises its arm under him, and he fights on it. */
   raised?: boolean;
   crown?: number;
+  /** The fight at the head with its great claw and the turning halo, which is being tried out. */
+  trial?: boolean;
   fall?: boolean;
   heart?: number;
   seed?: number;
@@ -177,6 +179,7 @@ export class Colossus implements World {
   private stung = 0;
   private sore = 0;
   private born = 0;
+  private readonly trial: boolean;
   private flat = 0;
   readonly camera = new Camera();
   private shot: Shot = CLOSE;
@@ -207,6 +210,7 @@ export class Colossus implements World {
     readonly level: Level = 'normal',
     from: From = {},
   ) {
+    this.trial = !!from.trial;
     this.health = LEVELS[level].lives;
     const h = this.hero,
       me = this;
@@ -311,7 +315,7 @@ export class Colossus implements World {
     return f && this.scene === 'crown'
       ? {
           name: 'The One Who Kneels',
-          phase: f.won ? 'Sated' : Crown.PHASES[f.phase].name,
+          phase: f.won ? 'Sated' : Crown.phases(f)[f.phase].name,
           share: f.won ? 0 : f.hp / f.full,
           index: f.phase,
         }
@@ -566,7 +570,7 @@ export class Colossus implements World {
   private enter(phase: number, keep = false) {
     const h = this.hero;
     this.fresh('crown');
-    this.fight = Crown.begin(this.level, phase);
+    this.fight = Crown.begin(this.level, phase, -1, this.trial);
     this.tall = phase === 2 ? Stands.DONE : null;
     this.heard.push({ kind: 'crown', x: phase, y: 0 });
     {
@@ -1048,8 +1052,12 @@ export class Colossus implements World {
     Crown.carry(f, h);
     if (f.slide) {
       for (const d of this.kit.drops)
-        if (d.y < 14 && Crown.floorAt(f, d.x) === 0) d.x = clamp(d.x + f.slide, -Crown.EDGE, Crown.EDGE);
-      this.jolt = Math.max(this.jolt, 0.5);
+        if (d.y < 14 && Crown.floorAt(f, d.x) === 0) {
+          /* Never into its blood, where he could not fetch it. */
+          const most = Crown.EDGE - (f.trial ? Crown.MOAT.wide + 12 : 0);
+          d.x = clamp(d.x + f.slide, f.side < 0 ? -most : -Crown.EDGE, f.side > 0 ? most : Crown.EDGE);
+        }
+      this.jolt = Math.max(this.jolt, f.trial ? 0.25 : 0.5);
     }
     this.face.step(f, dt);
     if (f.phase === 1 && phase === 0) this.omen.start('blind');
@@ -1421,6 +1429,7 @@ export class Colossus implements World {
       this.jolt = 7;
       for (let i = 0; i < 6; i++) this.gorePuff(e.x, 50 + i * 9);
     }
+    if (k === 'tap') puff(e.x, 2);
     if (k === 'biteDown') {
       this.jolt = 11;
       for (let i = -2; i <= 2; i++) puff(e.x + i * 13, 4);
@@ -2080,20 +2089,27 @@ export class Colossus implements World {
     F.blind = this.omen.at('blind');
     F.beaten = this.rising ? this.tall : null;
   }
+  /** A piece that is cracked through shakes, in every quarter of the halo, and hangs lower and lower before it falls. */
+  private crack(f: Crown.Fight) {
+    const [i, u] = Crown.cracked(f);
+    if (i < 0) return undefined;
+    const sag = 3 + 8 * ease(u / 1.5) + 2 * Math.sin(this.time * 47) * ease(u / 0.8);
+    return (n: number) => ((((n + Crown.LANES / 2 - i) % Crown.LOBE) + Crown.LOBE) % Crown.LOBE ? 0 : sag);
+  }
   private crown(l: Light[], _m: Marks, _F: Limbs, meshes: Mesh[], flick: number) {
     const f = this.fight!,
       h = this.hero,
       t = this.time,
       sick = lin(THEMES.giant.blood!),
       g = this.gore,
-      away = (i: number) => Crown.GAPS.includes(i) || f.gone[(i + Crown.LANES / 2) % TILES];
+      away = (i: number) => Crown.gaps(f).includes(i) || f.gone[(i + Crown.LANES / 2) % TILES];
     this.turnFace();
-    meshes.push(...Giant.halo(away, undefined, f.turn));
-    // The hand that drags the halo round. It reaches over from behind, so that it never hides him, and it does not hurt him.
+    meshes.push(...Giant.halo(away, this.crack(f), f.turn));
+    // The hand that drags or wrenches the halo round. It reaches over from behind, so that it never hides him, and it does not hurt him.
     for (const a of f.attacks)
-      if (a.kind === 'turn') {
+      if (a.kind === 'wrench' || a.kind === 'turn') {
         const u = a.t - a.warn,
-          T = Crown.TURN.beats * Crown.BEAT,
+          T = a.kind === 'turn' ? Crown.TURN.beats * Crown.BEAT : Crown.WRENCH.hush * Crown.BEAT + Crown.WRENCH.haul,
           come = ease(a.t / (a.warn - 0.12)),
           grip = ease((u + 0.12) / 0.12) * (1 - ease((u - T) / 0.15)),
           off = ease((u - T) / 0.5),
@@ -2107,14 +2123,33 @@ export class Colossus implements World {
     const was = new Set(l),
       body = this.face.draw(f, this.clear, g, f.won ? this.wait : 0);
     meshes.push(...body);
-    // Where it has bitten, blood drips from both broken ends.
+    {
+      // It is cracked through: its blood runs out of both joints already.
+      const [i, u] = Crown.cracked(f);
+      if (i >= 0)
+        for (const e of [-1, 1])
+          for (let d = 0; d < 3; d++) {
+            const k = (t * 1.5 + d / 3 + e * 0.13) % 1;
+            if (u > 0.5 * k)
+              g.drop(Crown.lies(f, i) + (e * TILE) / 2, -4 - 130 * k * k, 0, -60 - 200 * k, 3.4, d * 2 + e + 40);
+          }
+    }
+    // The nail of its great claw lights what is round it when it means it, also from down in a hole.
+    for (const a of f.attacks) {
+      const p = Crown.point(f, a),
+        hot = Crown.burning(a);
+      if (!p || hot < 0.05 || l.length > 7) continue;
+      const q = this.show(clamp(p[0], -215, 215), a.kind === 'thrust' ? Math.max(p[1], -4) : p[1] + 8);
+      l.push({ at: [q.x, q.y, 62], range: 105, color: sick, k: 2.1 * hot * flick, air: 0.22 * hot });
+    }
+    // Where it has broken, blood drips from both ends.
     f.gone.forEach((q, n) => {
-      const i = ((((n + f.turn / TILE + 26) % TILES) + TILES) % TILES) - 26;
-      if (q && Math.abs(Crown.middle(i)) < 300)
+      const mid = Crown.lies(f, n);
+      if (q && Math.abs(mid) < 300)
         for (const e of [-1, 1])
           for (let d = 0; d < 2; d++) {
             const u = (t * 0.8 + d * 0.5 + n * 0.3 + e * 0.13) % 1;
-            g.drop(Crown.middle(i) + e * (TILE / 2 + 1), -14 - 150 * u * u, 0, -60 - 200 * u, 3.2, n * 4 + d * 2 + e);
+            g.drop(mid + e * (TILE / 2 + 1), -14 - 150 * u * u, 0, -60 - 200 * u, 3.2, n * 4 + d * 2 + e);
           }
     });
     // Cold light from in front: on its face, and on what goes for him.
@@ -2173,6 +2208,20 @@ export class Colossus implements World {
       /* It falls out of its mouth into the wave. */ if (w.t < 0.55)
         g.stream(m[0], m[1] - 10, w.x, 8, 15 * (1 - w.t * 1.5), 1, 3);
     }
+    // Its blood runs out of its mouth over the edge, and burns where there is ground.
+    if (f.moat > 0) {
+      const k = f.moat,
+        W = Crown.MOAT.wide,
+        x1 = S * (Crown.EDGE - W * 0.45),
+        ends = [S * (Crown.EDGE - W + 4), S * (Crown.EDGE + 60)].sort((a, b) => a - b);
+      g.pool(ends[0], ends[1], -3, x => (Crown.floorAt(f, x) ? 0 : 9 * k), 6, true);
+      for (let i = 0; i < 4; i++) {
+        const x = S * (Crown.EDGE - W + 9 + i * 17);
+        if (Crown.floorAt(f, x) === 0) g.spout(x, -3, 10, k * (34 + 9 * Math.sin(t * 7 + i * 2.3)), i);
+      }
+      const q = this.show(x1, 18);
+      l.splice(3, 0, { at: [q.x, q.y, 62], range: 120, color: sick, k: 1.9 * k * flick, air: 0.2 });
+    }
     for (const s of f.spits) g.drop(s.x, s.y, s.vx, s.vy, Crown.SPIT.r + 2, s.id);
     // What it presses out of its eye: a jet at the hole, clots with their shadows where they will land, and the fire they leave.
     for (const s of f.clots) {
@@ -2216,7 +2265,7 @@ export class Colossus implements World {
         bitten = this.fight?.gone.flatMap((q, i) => (q ? [Crown.piece(i)] : [])) ?? [];
       meshes.push(
         ...Giant.halo(
-          i => Crown.GAPS.includes(i) || bitten.includes(i),
+          i => Crown.gaps(this.fight).includes(i) || bitten.includes(i),
           i => {
             const far = Math.abs(((i - mine + TILES * 1.5) % TILES) - TILES / 2),
               u = Math.max(0, t - Math.max(0.95, 0) + (far > 0 ? Math.min(0.85, 0.035 * far) : 0));
@@ -2365,5 +2414,15 @@ const NAMES: Record<string, string> = {
   warnTurn: 'handRise',
   dragOn: 'handScrape',
   dragOff: 'rubble',
+  warnWrench: 'handRise',
+  warnImpale: 'warnSlap',
+  warnThrust: 'warnSlap',
+  warnSpear: 'warnSlap',
+  tap: 'bone',
+  impale: 'biteDown',
+  thrust: 'fingerStab',
+  breakOff: 'biteOff',
+  seize: 'handSlap',
+  wrench: 'handScrape',
   spurt: 'retch',
 };

@@ -8,7 +8,7 @@ import { PARTS } from '../swarm/Horde';
 import { PHASES as SPIDER } from '../swarm/boss/Spider';
 import { CHECKPOINTS, WATCH } from '../gaze/shape';
 import { PHASES as SAINT } from '../bosses/SaintFight';
-import { PHASES as GIANT } from '../colossus/CrownFight';
+import { PHASES as GIANT, TRIAL } from '../colossus/CrownFight';
 import { PHASES as HEART } from '../colossus/Heart';
 import { CHECKPOINTS as ROAD } from '../colossus/Climb';
 /** The zones by number. The start screen has its own order: see PLACES in main.ts. */
@@ -73,6 +73,7 @@ export const SPOTS: Spot[] = [
   ].map((n, i) => two(n, { checkpoint: CLIMB + i })),
   two('The hand covers the sun', { arm: 'ends' }),
   ...GIANT.map((p, crown) => two(`Head ${crown + 1}: ${p.name}`, { crown })),
+  ...TRIAL.map((p, crown) => two(`TRIAL, head ${crown + 1}: ${p.name}`, { crown, trial: true })),
   two('Down the throat', { fall: true }),
   ...HEART.map((p, heart) => two(`Heart ${heart + 1}: ${p.name}`, { heart })),
   two('It bursts', { blast: true }),

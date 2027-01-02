@@ -158,6 +158,18 @@ The user: the turning platform should come back after the giant has stood up, as
 - `gone` counts pieces all round the halo; `missing(f, lane)` says whether there is ground in a lane now. Two pieces just outside broke when it stood up (`TORN`). Never two holes side by side, never more than three in reach.
 - `tests/crown-ways-*` find a way through every bar on all levels without the dash on Normal.
 
+## The head: the great claw, and the halo that turns (trial, 2027-01-02)
+
+It lives beside today's fight until the user has picked one: `TRIAL` instead of `PHASES`, `Fight.trial`, `new Colossus(level, { crown, trial: true })`, F2 under "TRIAL, head". Whichever loses is removed, with its tests (`crown-trial*`, `crown-ways-trial-*`, or what they share).
+
+The user: away with the bite; instead a new big stab that tricks him like the claw in the climb and breaks a piece of the platform. Later the giant does something that sets the platform spinning, so that he has to jump the holes, and there is something to dodge as well.
+
+- One claw, three ways. From above (`impale`): it taps and feints (`TEASES`), and only when it is drawn back high and burns it means it. Stuck, it can be shot for twice as much. From below (`thrust`): it peeps out of a hole and then shoots up through it. From the side (`spear`): at the height of his chest, he lies down or leaps.
+- A blow breaks the ring in all four quarters (`LOBE`), so the holes he lured it into come back every 943 units, in his own order. Two at most in the second form, three in all, never side by side.
+- `wrench`: its hand grips the rim, holds it quite still for a beat and pulls. Then the halo turns by itself (`WRENCH.speed`, slower than he runs). The next time it goes the other way, and its face goes over there first: it always turns towards its mouth.
+- `MOAT`: where the halo carries him, its blood burns on the ground, so standing still is never the answer.
+- `tests/crown-ways-*` find a way through every bar on all levels, without the dash on Normal.
+
 The molten blood has crust and relief since the same day: `blood()` in `common/blood.glsl` takes the slope of the shape, and its pattern moves with the thing itself. `Blood.burst` is a clot that has landed.
 
 ## The hold: first part of a new battle with the head (a trial)

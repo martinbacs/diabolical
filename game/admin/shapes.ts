@@ -236,6 +236,16 @@ function crown(w: Colossus): Shape[] {
     const u = q.t - q.warn;
     if (q.on && u > -0.6 && u < Crown.STAB.hurts) out.push(spot('Finger', q.x, Crown.STAB.r + 5, -80, TALL, u < 0));
   }
+  if (f.moat > 0.5) {
+    const a = f.side * (Crown.EDGE - Crown.MOAT.wide),
+      b = f.side * (Crown.EDGE + 9);
+    out.push({
+      name: 'Blood from its mouth',
+      by: 'feet',
+      area: box(Math.min(a, b), Math.max(a, b), -80, Crown.MOAT.high),
+      coming: f.moat < 1,
+    });
+  }
   for (const s of f.spits) out.push(ball('Spat blood', s.x, s.y, Crown.SPIT.r - 1));
   for (const s of f.waves)
     out.push({
@@ -259,6 +269,7 @@ function crown(w: Colossus): Shape[] {
     );
   for (const a of f.attacks) {
     const u = a.t - a.warn,
+      p = Crown.point(f, a),
       x = a.x - f.side * -5;
     if (a.kind === 'bite' && u > -Crown.BITE.lock && u < Crown.BITE.hurts)
       out.push({
@@ -267,6 +278,16 @@ function crown(w: Colossus): Shape[] {
         area: box(f.side < 0 ? -240 : x, f.side < 0 ? x : 240, -80, TALL),
         coming: u < 0,
       });
+    if (!p) continue;
+    const r = Crown.CLAW.r + 5,
+      S = Crown.SPEAR;
+    if (a.kind === 'impale' && (!a.hit || u < (a.times - 1) * Crown.CLAW.again * Crown.BEAT + Crown.CLAW.hurts))
+      out.push(spot('Its great claw', p[0], r, -80, TALL, p[1] > 1));
+    if (a.kind === 'thrust' && u > -0.6 && u < Crown.THRUST.up + Crown.THRUST.hold)
+      out.push(spot('Its claw from below', p[0], Crown.THRUST.r + 5, -80, u < 0 ? Crown.THRUST.top : p[1], u < 0));
+    if (a.kind === 'spear' && u > -0.6 && u < S.go + S.hold)
+      for (let d = 0; d <= S.long; d += S.r)
+        out.push(ball('Its claw from the side', p[0] - a.dir * d, S.y, S.r, { coming: u < 0 }));
   }
   return out;
 }

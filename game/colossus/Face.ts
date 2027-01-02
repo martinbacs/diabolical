@@ -4,8 +4,8 @@ import { Clear } from '../clear';
 import { ease } from '../combat';
 import * as Crown from './CrownFight';
 import * as Giant from './giant';
-import { add, onHalo, type V3 } from './space';
-import { TILE, TILES } from './shape';
+import { HEAD, add, onHalo, type V3 } from './space';
+import { HALO_Y, RING, TILE } from './shape';
 import { stand } from './Stalker';
 import type { Blood } from '../Blood';
 import * as Turns from './Turns';
@@ -32,7 +32,7 @@ const PITS: [V3, number, number][] = [
   [[0, 215, 312], Math.PI / 2, 1.16],
 ];
 export class Face {
-  private chunks: { x: number; t: number; dir: number }[] = [];
+  private chunks: { i: number; t: number; dir: number }[] = [];
   private was: boolean[] = [];
   private phase = -1;
   /** The eye that has burst, or -1. */
@@ -43,8 +43,7 @@ export class Face {
     if (this.phase < 0 ? f.phase > 0 : f.phase > 0 && this.phase === 0) this.burst = f.side < 0 ? 1 : 0;
     this.phase = f.phase;
     f.gone.forEach((g, i) => {
-      if (g && this.was[i] === false)
-        this.chunks.push({ x: Crown.middle((i + f.shift + TILES * 9) % TILES), t: 0, dir: f.side });
+      if (g && this.was[i] === false) this.chunks.push({ i, t: 0, dir: f.side });
     });
     this.was = [...f.gone];
     for (const c of this.chunks) c.t += dt;
@@ -184,6 +183,44 @@ export class Face {
   private get old() {
     return this.blind !== null && this.blind < Turns.SWAP.blind;
   }
+  /** Its great claw (in the trial): the same finger, far bigger, over him, under him or beside him. Its nail burns only when it means it. */
+  private claw(f: Crown.Fight, a: Crown.Act, [x, y]: [number, number], clear: Clear): Mesh {
+    const u = a.t - a.warn,
+      hot = Crown.burning(a),
+      stuck = Crown.nailed(f) === a,
+      shiver = stuck ? 1.6 * sin(this.t * 70) * ease((a.t - a.warn) / 1.4) : hot * 0.9 * sin(this.t * 57),
+      S = a.kind === 'spear' ? BIG * 0.75 : BIG,
+      m: Mesh = {
+        mesh: 'digit',
+        model:
+          a.kind === 'spear'
+            ? /* Laid along the halo and bent with it, its knuckles up. */ [
+                ...[0, S, 0, 0],
+                ...[-a.dir * S, 0, 0, 0],
+                ...[0, 0, a.dir * S, 0],
+                ...[x, HEAD[1] + HALO_Y + y + shiver, 0, 1],
+              ]
+            : /* It goes into the bone, not on to it. */ stand(
+                x + shiver,
+                y - (a.kind === 'impale' && a.n ? 16 * ease(1 - y / 30) : 0),
+                0,
+                a.kind === 'thrust' ? Math.PI : 0,
+                x > 0 ? 1 : -1,
+                S,
+              ),
+        tile: 120,
+        keen: max(0.15, hot, stuck ? 0.35 : 0),
+      };
+    if (a.kind === 'spear') m.bend = [2, RING, HEAD[0], HEAD[2]];
+    if (stuck) {
+      const q = onHalo(x);
+      m.boss = 1;
+      m.quick = { at: [[...add(q.p, q.u, 84), 46]], cold: 0.8, cord: 21 };
+    }
+    clear.quiet = max(clear.quiet, 0.75 * hot);
+    if (a.kind === 'impale' && u > -1.4 && !a.hit) clear.shade([onHalo(x).p], y, Crown.CLAW.r + 5, 0.35 + 0.65 * hot);
+    return m;
+  }
   draw(f: Crown.Fight, clear: Clear, g: Blood, end: number): Mesh[] {
     const q = this.look(f, end),
       out: Mesh[] = [],
@@ -311,7 +348,11 @@ export class Face {
     /* While it stands up its fingers are gone, and they come back down from above. */ const N = this.beaten,
       away = N === null ? 0 : N < GONE ? 900 * max(0, N - 0.1) ** 1.6 : 900 * (1 - ease((N - Stands.END) / 0.8));
     f.fingers.forEach((p, i) => {
-      if (away > 895) return;
+      /* In the last part of the trial there is only the great one. */ if (
+        away > 895 ||
+        (f.trial && f.phase === 2 && (N === null || N > GONE))
+      )
+        return;
       const dir = i < 3 ? -1 : 1;
       if (p.cut) {
         const u = p.cut;
@@ -380,13 +421,19 @@ export class Face {
     for (const c of this.chunks)
       out.push({
         mesh: 'halo',
-        model: stand(c.x, -26 - 330 * c.t * c.t, 20 + 30 * c.t, c.t * 0.9 * c.dir, 1, 0.8, -TILE * 0.4),
+        model: stand(Crown.lies(f, c.i), -26 - 330 * c.t * c.t, 20 + 30 * c.t, c.t * 0.9 * c.dir, 1, 0.8, -TILE * 0.4),
         tile: 120,
       });
+    for (const a of f.attacks) {
+      const p = Crown.point(f, a);
+      if (p) out.push(this.claw(f, a, p, clear));
+    }
     return out;
   }
 }
 const SKULLS = ['skull', 'skull-torn', 'skull-bare'];
 /** From the front of its mouth to the middle of its head. */
 export const REACH = 77;
+/** How much bigger its great claw is than the sculpture. */
+const BIG = 1.5;
 const DIGIT = 0.85;
