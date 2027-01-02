@@ -13,7 +13,7 @@ import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
 import { out as reached, spine } from '../chosen/Reach';
 import { LEVELS, touches, type Level, type Target } from '../combat';
-import { MATRON, heart, type Bolt, type Foe } from '../enemies/Brood';
+import { MATRON, flesh, heart, limbs, type Bolt, type Bone, type Foe } from '../enemies/Brood';
 import { Run } from '../Run';
 import { Unseen } from '../gaze/Unseen';
 import { Swarm } from '../swarm/Swarm';
@@ -70,17 +70,20 @@ const spot = (name: string, x: number, wide: number, y0: number, y1: number, com
   area: box(x - wide, x + wide, y0, y1),
   coming,
 });
+/** A bone, as the circles along it. */
+const bone = (name: string, [a, b, c, d, r]: Bone): Shape[] =>
+  (a === c && b === d ? [0] : [0, 0.5, 1]).map(k => ball(name, a + (c - a) * k, b + (d - b) * k, r));
 const brood = (foes: readonly Foe[], bolts: readonly Bolt[], level: Level = 'normal'): Shape[] => [
   ...foes.flatMap(f =>
     isPest(f.kind)
       ? pests(f, level, foes)
       : f.kind === 'husk'
-        ? [ball('Husk', f.x, f.y + 11, 6)]
+        ? limbs(f, level).flatMap(b => bone('Husk', b))
         : f.kind === 'bearer'
-          ? [ball('Bearer', f.x, f.y + 14, 6)]
+          ? limbs(f, level).flatMap(b => bone('Bearer', b))
           : f.kind === 'matron'
             ? [
-                ball('Matron', f.x, f.y + 22, 12),
+                ...limbs(f, level).flatMap(b => bone('Matron', b)),
                 ...(f.mode === 'rear'
                   ? [
                       spot(
@@ -115,11 +118,23 @@ function road(r: Run): Shape[] {
   for (const f of r.fires) out.push(spot('Fire on the floor', f.x, 11, -80, 7, f.t <= 0.1));
   for (const x of Zone.VENTS) {
     const c = r.vent(x);
-    if (c > 1.2 && c < 2.35) out.push(spot('Fire vent', x, 13, -80, 46, c <= 1.65));
+    if (c > 1.2 && c < 2.35)
+      out.push(
+        spot(
+          'Fire vent',
+          x,
+          Zone.FLARE.half,
+          -80,
+          Math.max(4, Zone.FLARE.hurts * Zone.flare(c) - 2),
+          Zone.flare(c) < 0.05,
+        ),
+      );
   }
   Zone.LUNGS.forEach((l, i) => {
     const s = r.lungs[i],
       y = Lungs.top(l, r.time, s);
+    const high = Lungs.scorch(s);
+    if (high > 0) out.push(spot('Burning lung', l.x, Lungs.SCORCH.half, y - 8, y + Math.max(high - 4, 1), high <= 4));
     if (s.ash >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high * Lungs.ashes(s)));
     else if (s.cough >= 0) out.push(spot('Burning ash', l.x, Lungs.ASH.half + 5, y - 8, y + Lungs.ASH.high, true));
   });
@@ -562,10 +577,13 @@ export function weak(w: World): [number, number, number][] {
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.weak(w);
   if (w instanceof Unseen) return w.room.soft();
-  const foes = w.foes
-    .map(heart)
-    .filter(o => o?.[3])
-    .map(o => [o![0], o![1], o![2]] as [number, number, number]);
+  const foes = w.foes.flatMap(f => {
+    const o = heart(f),
+      b = flesh(f);
+    return o?.[3]
+      ? [[o[0], o[1], o[2]] as [number, number, number], ...(b ? bone('', b).map(q => q.circle!) : [])]
+      : [];
+  });
   return w instanceof Run
     ? w.fight
       ? Saint.targets(w.fight).map(([x, y, r]) => [x, y, r])

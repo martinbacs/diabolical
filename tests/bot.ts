@@ -3,7 +3,7 @@ import type { Run } from '../game/Run';
 import { Hero, type Keys } from '../game/player/Hero';
 import { heart } from '../game/enemies/Brood';
 import { floorAt, CHASE, FURNACE, LUNGS, SEGMENTS, SLABS } from '../game/zone/level';
-import { THROW } from '../game/zone/lungs';
+import { HALF } from '../game/zone/lungs';
 import { step, targets, MOUTH } from '../game/bosses/SaintFight';
 import type { Target } from '../game/combat';
 const DT = 1 / 60;
@@ -66,11 +66,12 @@ export class Crosser {
     if (over && h.x > BRIDGE) d = cross(h) + wrong;
     else if (over) {
       const l = [...PIT].sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
-      if (h.x < l.x - 60) this.goal = l.x;
-      else if (h.vy > 150 && this.was <= 0)
-        this.goal = h.vy > THROW - 30 ? (PIT.find(q => q.x > l.x && q.x < l.x + 110)?.x ?? l.x + 80) : l.x;
+      if (!this.goal || h.x < l.x - 60) this.goal = l.x;
+      else if (h.vy > 150 && this.was <= 0 && Math.abs(h.x - l.x) < HALF)
+        this.goal = PIT.find(q => q.x > l.x && q.x < l.x + 110)?.x ?? l.x + 80;
       d = this.goal - h.x + wrong;
     }
+    if (h.grounded) this.goal = 0;
     this.was = h.vy;
     return { right: d > 3, left: d < -3, jump, sprint: sprint && h.x > BRIDGE && h.x < CHASE.at.at(-1)! };
   }
