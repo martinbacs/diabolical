@@ -4,7 +4,8 @@
 import { Ride } from '../flight/Ride';
 import { Ascent } from '../colossus/ascent/Ascent';
 import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
-import { LANCE } from '../colossus/ascent/Flank';
+import { REAP, STAB } from '../colossus/ascent/Flank';
+import { CLIMBER, FLYER } from '../colossus/ascent/Vermin';
 import { HALF, ROUND } from '../colossus/ascent/shape';
 import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
@@ -404,11 +405,24 @@ function picked(w: Chosen): Shape[] {
 function climbing(w: Ascent): Shape[] {
   if (w.scene !== 'climb') return [];
   const r = w.rules;
-  if (w.flank)
-    return w.flank.claws
-      .filter(n => n.t - n.warn < LANCE.hurts)
-      .map(n => ball('Claw from the side', w.hero.on ? w.hero.x : -ROUND - 17, n.y, LANCE.r, { coming: n.t < n.warn }));
+  const f = w.flank;
+  if (f) {
+    const means = f.mode === 'rear' || (f.mode === 'stuck' && f.t < STAB.hurts) || f.mode === 'reap';
+    return [
+      ...(means
+        ? [
+            ball('The claw', w.hero.on ? w.hero.x : -ROUND - 17, f.y, f.mode === 'reap' ? REAP.r : STAB.r, {
+              coming: f.mode === 'rear',
+            }),
+          ]
+        : []),
+      ...f.spits.map(s => ball('Spat fire', s.x - ROUND, s.y, FLYER.r)),
+    ];
+  }
   return [
+    ...r.climbers
+      .filter(c => c.mode !== 'off')
+      .map(c => ball('Climber', c.x, c.y, CLIMBER.r, { coming: c.mode === 'coil' })),
     ...r.nails.flatMap(n => {
       const u = n.t - n.warn;
       return n.t > 0 && u < NAIL.hurts

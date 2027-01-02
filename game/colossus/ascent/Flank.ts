@@ -1,476 +1,377 @@
-// The second half of the ascent, as rules only. The arm has twisted under him, and he climbs its side: seen from the side there is only up and down, and the open air to his left, where the hand comes from. x is 0 at the skin and negative out in the air, y goes on from the first half (shape.ts).
-// Every finger of that hand is a creature that guards a gate of bone across the arm. Shots do nothing to the gate; it bursts when its finger is broken. One at a time has its jaws open, the chief: it gapes while it is drawn back and while it is stuck in the arm, and only then can it be hurt. The others stab with it, but shut.
-// Each has a temper of its own (PLAN), and each that breaks makes the next one quicker: the first is patient, the second lies, the third hammers, the last does all of it.
-// The lie: stabs that stop just short, and after a few of them one that doesn't. The real one can be told from the others: that finger is first drawn back far and held there, while the rest of the hand goes still. After it the hand goes all the way out of the picture, and only then is there time to sprint. Whoever runs early is struck at ahead of where he is; the first taunt always strikes too far ahead to hurt, so that it frightens before it costs anything.
+// The second half of the ascent, as rules only. The arm has twisted under him and he climbs its side: seen from the side there is only up and down, and the open air to his left. x is 0 at the skin and negative out in the air, y goes on from the first half (shape.ts) and has no end: the arm ends only once the claw is dead.
+// One finger of the giant's free hand hunts him here. It never leaves the picture, it follows him wherever he climbs, and the raw flesh between its jaws can always be hurt; twice as much while it hangs there spent.
+// It plays with him first: it slides in close to his back and out again, slowly, and none of that touches him. What is meant can be told from it: it draws back further than it ever does in play, its jaws snap shut, and it goes quite still. Then it stabs at where he is going, and if it has missed it tears on through the skin after him, so that one step aside is not enough: he has to keep running, or to have gone the other way.
+// Three tempers, each a resting point: patient, then it lies with quick stabs that stop short, then it strikes again and again. From the second on something flies out there as well (Vermin.ts).
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../../combat';
 import { missed } from '../../clear';
 import { from as held } from './Scythe';
-import type { Piece } from './rules';
-import { END, FLANK, SCYTHE, SIDE_RESTS, SIDE_ROWS } from './shape';
+import { flutter, flyer, spit, type Flyer, type Spit } from './Vermin';
+import { FLANK, SCYTHE } from './shape';
 /** How far out from the skin the middle of his body hangs. */
 export const OFF = 17;
-/** One claw that stabs across. hover: how far out its point waits; back: how far it is drawn back before the blow, for `lock` seconds, and no longer follows him. Until then it aims at where he will be if he goes on as he does, so that a steady climber climbs into it. then: later on a second claw comes so long after the first. */
-export const LANCE = {
-  warn: 1.4,
-  lock: 0.8,
-  then: 1.05,
+/** wait: how far out its point hangs while it only watches. follow: how fast it can climb after him. */
+export const PROWL = { wait: 104, lasts: 1.15, follow: 120 };
+/** The slow game: in to `to`, held there, out again. */
+export const TEASE = { in: 0.8, held: 0.34, out: 0.5, to: 45 };
+/** The quick one. */
+export const FAKE = { draw: 0.2, thrust: 0.07, held: 0.06, every: 0.46, back: 122, to: 47 };
+/** The blow that is meant. warn: from the first sign; lock: so long before it, it goes still and no longer follows. again: the same for a blow straight after another. */
+export const STAB = {
+  warn: 1.12,
+  lock: 0.66,
+  again: 0.86,
+  lockAgain: 0.5,
+  back: 138,
   thrust: 0.09,
   hurts: 0.12,
-  stuck: 0.95,
-  lift: 0.5,
-  hover: 118,
-  back: 168,
-  far: 330,
+  stuck: 0.34,
   r: 14,
 };
-/** The taunt. come: it hangs close, and then draws back to `out` as if it were leaving. lure: how long it beckons before the feints. bite: how far he may climb before it strikes. ahead: how far above him, and how much further the first time. leave: how long the way is really free after it has given up. */
-export const TAUNT = {
-  come: 0.95,
-  lure: 0.85,
-  bite: 30,
-  ahead: 52,
-  first: 24,
-  warn: 0.42,
-  stuck: 1.1,
-  leave: 1.9,
-  out: 176,
-};
-/** Stabs that are not meant. every: seconds from one to the next; draw: how long it is drawn back, a little; to: how far from the skin the point stops, well clear of his body; runs: how many, taunt by taunt. Then the real one: back: how far it is drawn back, warn and lock as for LANCE. */
-export const FEINT = { every: 0.44, draw: 0.2, thrust: 0.07, held: 0.05, back: 192, to: 52, runs: [2, 3, 1, 4, 2] };
-export const REAL = { back: 238, warn: 1, lock: 0.78 };
-/** What a finger holds out, in the order they come: a second of rifle fire is 12. r: how large the raw flesh is for a shot. gape: how wide open it has to be. */
-export const LIFE = [42, 50, 58, 70],
-  FLESH = { r: 25, gape: 0.35 };
-/** One finger that strikes again and again, each time at where he is now. beat: seconds from one blow to the next; stuck: how long it stays in between, and after the last one. */
-export const HAMMER = { blows: 3, beat: 1.1, lock: 0.46, stuck: 0.3, last: 1.25 };
-/** Every finger that breaks makes what is left of the hand so much quicker. */
-export const ANGER = 0.93;
-/** How high the bone of the gate is. */
-export const GATE = 64;
-export interface Lance {
-  /** Which finger. */
-  i: number;
-  y: number;
-  /** Seconds until the blow are counted up to warn. */
-  t: number;
-  warn: number;
-  lock: number;
-  stuck: number;
-  /** It follows him until it is drawn back. */
-  follows: boolean;
-  struck: boolean;
-  /** Where its point was when it got its order, so that it never jumps. */
-  from: number;
-  hover: number;
-  back: number;
-  /** The height it comes from, so that it doesn't jump there either. */
-  y0: number;
-  /** How often it strikes again after this blow. */
+/** Then it tears on along the skin: how far, and how fast. He climbs 67, sprints 96, and sinks 91. */
+export const REAP = { far: 84, speed: 118, r: 13 };
+/** How long it hangs there, and comes out again. */
+export const SPENT = { lasts: 1.35, last: 1.7, free: 0.55 };
+/** What each temper stands: a second of rifle fire is 12. */
+export const LIFE = [105, 125, 140],
+  FLESH = { r: 25, spent: 2 };
+/** What it does, temper by temper: how it plays, how often, how many blows follow, and whether they tear. */
+export interface Turn {
+  play: 'tease' | 'fake';
+  n: number;
   blows: number;
-  /** It is the one that opens its jaws. */
-  chief: boolean;
+  reaps: boolean;
 }
-export type Act = 'lance' | 'pair' | 'taunt' | 'hammer';
-/** From which height each finger waits for him, and what it does. */
-export const PLAN: { from: number; acts: Act[] }[] = [
-  { from: FLANK + 120, acts: ['lance', 'lance', 'pair'] },
-  { from: 1870, acts: ['taunt', 'pair', 'lance'] },
-  { from: 2190, acts: ['hammer', 'taunt'] },
-  { from: 2500, acts: ['hammer', 'taunt', 'lance'] },
+const turn = (play: Turn['play'], n: number, blows = 1, reaps = true): Turn => ({ play, n, blows, reaps });
+export const PLAN: Turn[][] = [
+  [turn('tease', 2, 1, false), turn('tease', 1), turn('tease', 3), turn('tease', 2)],
+  [turn('fake', 2), turn('tease', 1), turn('fake', 4), turn('fake', 1)],
+  [turn('tease', 1, 2), turn('fake', 3, 2), turn('fake', 1, 3)],
 ];
-export const pieces = (): Piece[] =>
-  SIDE_ROWS.map((y, row) => ({
-    row,
-    x: 0,
-    y,
-    off: -1,
-    look: row % 3,
-    hp: 1,
-    hit: 0,
-  }));
-/** Half the height of a piece of bone on the side. */
-export const HIGH = GATE / 2;
-/** How wide a claw has its jaws open. It shuts them for the blow. */
-export function gape(n: Lance): number {
-  const u = n.t - n.warn;
-  if (!n.chief) return 0;
-  if (u < 0)
-    return (
-      0.12 + 0.88 * ease((u + n.lock + 0.25) / 0.25) * (1 - ease((u + 0.17) / 0.09)) - 0.12 * ease((u + 0.17) / 0.09)
-    );
-  return 0.78 * ease((u - 0.1) / 0.2) * (1 - ease((u - n.stuck + 0.08) / 0.2));
-}
-/** How the whole finger is turned while it strikes: it rears before the blow. */
-export function lean(n: Lance): number {
-  const u = n.t - n.warn;
-  return u < 0
-    ? 0.06 - 0.2 * ease((u + n.lock) / 0.25) * (1 - ease((u + 0.1) / 0.1))
-    : 0.06 - 0.2 * ease((u - 0.1) / 0.2) * (1 - ease((u - n.stuck + 0.08) / 0.2));
-}
-/** How far out the point of a claw is, u seconds after its blow (before it, under 0). */
-export function tip(n: Lance): number {
-  const u = n.t - n.warn,
-    L = LANCE;
-  if (u < 0) {
-    const come = ease(n.t / 0.5),
-      wait = n.from + (n.hover - n.from) * come,
-      back = wait + (n.back - wait) * ease((u + n.lock) / (n.lock * 0.6));
-    return back * (1 - clamp((u + L.thrust) / L.thrust, 0, 1) ** 2);
-  }
-  return u < n.stuck ? 0 : L.far * ease((u - n.stuck) / L.lift) ** 1.4;
-}
-/** How far out the point of a finger is that only pretends, u seconds into its turn. */
-export function feint(u: number): number {
-  const F = FEINT,
-    out = TAUNT.out,
-    a = F.draw + F.thrust + F.held;
-  if (u < F.draw) return out + (F.back - out) * ease(u / (F.draw * 0.8));
-  if (u < a) return F.back + (F.to - F.back) * clamp((u - F.draw) / F.thrust, 0, 1) ** 2;
-  return F.to + (out - F.to) * ease((u - a) / (F.every - a));
-}
-/** Where in the hand a finger is while it waits. */
-export const slot = (i: number, handY: number) => handY + 92 - (i - 1.5) * 46;
+/** How many fly beside it. */
+export const FLYERS = [0, 1, 2];
+/** Once it is dead there is so much left to climb, in peace. */
+export const LEFT = 250;
+export type Mode =
+  'come' | 'prowl' | 'tease' | 'fake' | 'rear' | 'stuck' | 'reap' | 'spent' | 'free' | 'writhe' | 'dead';
 export class Flank {
-  plates = pieces();
-  claws: Lance[] = [];
-  act: Act | null = null;
-  /** Seconds into the taunt, or -1. fled: seconds since the hand really gave up, or -1. */
-  lure = -1;
-  fled = -1;
-  /** The finger that is being snapped off, until Ascent has shown it. */
-  snap: {
-    i: number;
-    y: number;
-    from: number;
-    at: number;
-    open: number;
-    lean: number;
-    stuck: boolean;
-    gate: number;
-  } | null = null;
-  /** What is left of the broken ones, in the arm for good. */
-  spoils: { i: number; y: number }[] = [];
-  /** Seconds into its feints, or -1, and how many there will be this time. */
-  feints = -1;
-  get run() {
-    return FEINT.runs[this.taunts % FEINT.runs.length];
-  }
-  /** Which finger has its turn: the two that are nearest to him, one after the other. */
-  turn(k: number) {
-    const s = this.sound;
-    return s[s.length - 1 - (k % Math.min(2, s.length))];
-  }
-  /** The rest of the hand waits while one of it strikes. */
-  waits = false;
-  /** Which finger beckons, and where the hand hangs. */
-  beckons = 0;
-  handY = FLANK;
-  rest = 0;
+  mode: Mode = 'come';
+  /** Seconds in this mode. */
+  t = 0;
+  /** Its point: how far out from the skin, and how high. */
+  out = 260;
+  y = FLANK + 120;
+  lean = 0.06;
+  open = 0.4;
+  hp: number;
+  /** Shaken by a shot, 1 falling to 0. */
+  hurt = 0;
+  /** It is being snapped off, until Ascent has shown it. */
+  snap: { i: number; y: number; from: number; at: number; open: number; lean: number; stuck: boolean } | null = null;
+  /** Where what is left of it hangs in the arm for good. */
+  spoils: { y: number }[] = [];
+  /** Where the climb ends, once that is settled. */
+  goal = Infinity;
   done = false;
-  skids = false;
-  hurt = [0, 0, 0, 0];
-  taunts = 0;
-  /** Holes that the claws have left. */
+  flyers: Flyer[] = [];
+  spits: Spit[] = [];
+  /** Holes that it has left, and the furrows it tore. */
   holes: { y: number; t: number; id: number }[] = [];
-  private from = 0;
-  private wait = 1.2;
-  private stage = -1;
-  private next = 0;
-  private skid = 0;
+  tears: { a: number; b: number; t: number }[] = [];
+  /** Which of its turns this is, and how many blows are left of it. */
+  count = 0;
+  private blows = 0;
+  private reaps = false;
+  private way = 1;
+  private torn = 0;
+  private start = 0;
   /** How fast he climbs, smoothed, and where he was. */
   private speed = 0;
   private was = NaN;
   private born = 0;
-  /** What each finger still holds out. The lowest in the hand comes first. */
-  readonly hp = [...LIFE].reverse();
+  private away = 1.5;
   constructor(
     readonly level: Level,
-    rest = 0,
+    /** Its temper, 0 to 2. */
+    public rest = 0,
   ) {
-    this.rest = rest;
-    for (const p of this.plates) if (p.y < SIDE_RESTS[rest]) p.off = 99;
-    for (let k = 0; k < rest; k++) this.hp[3 - k] = 0;
+    this.hp = LIFE[rest];
   }
-  again() {
-    this.claws = [];
-    this.act = null;
-    this.speed = 0;
-    this.was = NaN;
-    this.lure = this.fled = this.feints = -1;
-    this.waits = false;
-    this.wait = 1.5;
-    this.snap = null;
-    this.stage = -1;
-    this.hp.forEach((v, i) => v > 0 && (this.hp[i] = LIFE[3 - i]));
-  }
-  /** The one that fights him now. */
-  get chief() {
-    const s = this.sound;
-    return s[s.length - 1];
-  }
-  private get pace() {
-    return ANGER ** this.torn;
-  }
-  get torn() {
-    return this.hp.filter(v => v <= 0).length;
-  }
-  get sound() {
-    return this.hp.flatMap((v, i) => (v > 0 ? [i] : []));
-  }
-  soft = (x: number, y: number) =>
-    x > -40 && y > FLANK - 60 && y < END && !this.plates.some(p => p.off < 0 && Math.abs(y - p.y) < HIGH);
-  roof(y: number): number {
-    for (const p of this.plates) if (p.off < 0 && y + 38 > p.y - HIGH && y + 20 < p.y) return p.y - HIGH - 38;
-    return Infinity;
-  }
-  /** Where its raw flesh is, if it shows it. */
-  joint(n: Lance): [number, number, number] | null {
-    const open = gape(n);
-    if (!n.chief || open < FLESH.gape) return null;
-    const [x, y] = held(SCYTHE.gum, lean(n), open);
-    return [5 - tip(n) + x, n.y + y, FLESH.r];
-  }
-  private claw(i: number, y: number, more: Partial<Lance> = {}): Lance {
-    return {
-      i,
-      y,
+  /** A new try at the same temper. */
+  again(y: number) {
+    Object.assign(this, {
+      mode: 'come',
       t: 0,
-      warn: LANCE.warn * LEVELS[this.level].warn * this.pace,
-      lock: LANCE.lock * this.pace,
-      stuck: LANCE.stuck,
-      follows: false,
-      struck: false,
-      from: LANCE.far,
-      hover: LANCE.hover,
-      back: LANCE.back,
-      y0: y,
-      blows: 0,
-      chief: i === this.chief,
-      ...more,
-    };
+      out: 260,
+      y: y + 90,
+      lean: 0.06,
+      open: 0.4,
+      hurt: 0,
+      snap: null,
+      flyers: [],
+      spits: [],
+      count: 0,
+      speed: 0,
+      was: NaN,
+      away: 1.5,
+    });
+    this.hp = LIFE[this.rest];
   }
-  private begin(h: Target) {
-    const s = this.sound,
+  get dead() {
+    return this.mode === 'dead';
+  }
+  soft = (x: number, y: number) => x > -40 && y < this.goal;
+  /** Where its raw flesh is. */
+  get joint(): [number, number, number] | null {
+    if (this.dead || this.mode === 'come') return null;
+    const [x, y] = held(SCYTHE.gum, this.lean, this.open);
+    return [5 - this.out + x, this.y + y, FLESH.r];
+  }
+  /** It hangs in the arm and can't get out at once. */
+  get spent() {
+    return this.mode === 'spent' || this.mode === 'stuck';
+  }
+  private get turn() {
+    const p = PLAN[this.rest];
+    return p[this.count % p.length];
+  }
+  /** From the first sign to the blow, and the still part of it. */
+  get sign(): [number, number] {
+    const k = LEVELS[this.level].warn,
+      first = this.blows === this.turn.blows;
+    return first ? [STAB.warn * k, STAB.lock * k] : [STAB.again * k, STAB.lockAgain * k];
+  }
+  private go(m: Mode) {
+    this.mode = m;
+    this.t = 0;
+    this.start = this.out;
+  }
+  /** It climbs after him. */
+  private follow(dt: number, to: number, quick = PROWL.follow) {
+    const d = to - this.y;
+    this.y += clamp(d * Math.min(1, dt * 9), -quick * dt, quick * dt);
+  }
+  /** How it holds itself. Its jaws never shut over the flesh, but for the moment before a blow. */
+  private pose(dt: number, lean: number, open: number, k = 9) {
+    const q = Math.min(1, dt * k);
+    this.lean += (lean - this.lean) * q;
+    this.open += (open - this.open) * q;
+  }
+  step(dt: number, h: Target, alive: boolean, events: Event[]) {
+    const say = (kind: string, x = h.x, y = h.y + 20) => events.push({ kind, x, y }),
+      L = LEVELS[this.level],
       at = h.y + 23;
-    this.handY = at;
-    if (this.act === 'lance' || this.act === 'pair')
-      for (let k = 0; k < (this.act === 'pair' ? 2 : 1); k++)
-        this.claws.push(this.claw(s[s.length - 1 - k], at, { follows: true, t: -k * LANCE.then }));
-    if (this.act === 'hammer')
-      this.claws.push(this.claw(this.chief, at, { follows: true, blows: HAMMER.blows - 1, stuck: HAMMER.stuck }));
-    if (this.act === 'taunt') {
-      this.lure = 0;
-      this.feints = -1;
-      this.from = h.y;
-      this.beckons = s[s.length - 1];
+    for (const o of this.holes) o.t += dt;
+    for (const o of this.tears) o.t += dt;
+    if (this.was === this.was)
+      this.speed += (clamp((h.y - this.was) / dt, -130, 130) - this.speed) * Math.min(1, dt * 7);
+    this.was = h.y;
+    this.hurt = Math.max(0, this.hurt - dt * 5);
+    this.air(dt, h, alive, events);
+    for (const q of h.shots) if (!q.dead && q.x > 4) q.dead = true;
+    if (this.dead) {
+      if (h.y >= this.goal - 40 && alive) this.done = true;
+      return;
     }
+    const was = this.t,
+      u = (this.t += dt),
+      now = (q: number) => was < q && u >= q,
+      look = clamp((at - this.y) / 260, -0.16, 0.16),
+      breath = 0.05 * Math.sin(u * 3.1);
+    if (this.mode === 'come') {
+      if (was === 0) say('handNear', -140, this.y);
+      this.out = 260 + (PROWL.wait - 260) * ease(u / 1.1);
+      this.follow(dt, at);
+      this.pose(dt, 0.02, 0.55);
+      if (u > 1.1) this.go('prowl');
+    } else if (this.mode === 'prowl') {
+      /* It watches him, and its jaws work. */
+      this.out += (PROWL.wait + 7 * Math.sin(u * 2.3) - this.out) * Math.min(1, dt * 5);
+      this.follow(dt, at);
+      const chew = Math.max(0, Math.sin(u * 17)) * (u % 1.9 > 1.35 ? 0.2 : 0);
+      this.pose(dt, 0.04 + look + breath, 0.5 + breath - chew, 12);
+      if (u > PROWL.lasts * (0.5 + 0.5 * L.rest) && alive) {
+        this.blows = this.turn.blows;
+        this.reaps = this.turn.reaps;
+        this.go(this.turn.play);
+        say('beckon', -120, this.y);
+      }
+    } else if (this.mode === 'tease') {
+      const T = TEASE,
+        long = T.in + T.held + T.out,
+        v = u % long,
+        near = ease(v / T.in) * (1 - ease((v - T.in - T.held) / T.out));
+      if (Math.floor(u / long) >= this.turn.n) this.go('rear');
+      else {
+        this.out = PROWL.wait + (T.to - PROWL.wait) * near + 1.6 * Math.sin(u * 23) * near;
+        this.follow(dt, at);
+        this.pose(dt, 0.04 + look, 0.5 + 0.3 * near, 7);
+        if (
+          Math.floor(was / long) < Math.floor((u - T.in * 0.55) / long + 1) &&
+          v - dt < T.in * 0.55 &&
+          v >= T.in * 0.55
+        )
+          say('feint', -80, this.y);
+      }
+    } else if (this.mode === 'fake') {
+      const F = FAKE,
+        k = Math.floor(u / F.every),
+        v = u - k * F.every,
+        a = F.draw + F.thrust + F.held;
+      if (k >= this.turn.n) this.go('rear');
+      else {
+        this.out =
+          v < F.draw
+            ? this.start + (F.back - this.start) * ease(v / (F.draw * 0.8))
+            : v < a
+              ? F.back + (F.to - F.back) * clamp((v - F.draw) / F.thrust, 0, 1) ** 2
+              : F.to + (PROWL.wait - F.to) * ease((v - a) / (F.every - a));
+        if (v + dt >= F.every) this.start = PROWL.wait;
+        this.follow(dt, at, 150);
+        this.pose(dt, 0.04 + look, v < F.draw ? 0.75 : 0.4, 20);
+        if (v - dt < F.draw && v >= F.draw) say('feint', -60, this.y);
+      }
+    }
+    if (this.mode === 'rear') this.rear(dt, h, at, now, say);
+    else if (this.mode === 'stuck') {
+      this.out = 0;
+      this.pose(dt, -0.1, 0.8, 14);
+      if (this.t < STAB.hurts && touches(h, h.x, this.y, STAB.r)) h.blow(h.x - 20, 'The claw');
+      if (this.t > STAB.stuck) {
+        this.blows--;
+        if (this.reaps && !this.blows) {
+          this.way = Math.sign(at - this.y) || 1;
+          this.torn = 0;
+          this.tears.push({ a: this.y, b: this.y, t: 0 });
+          if (this.tears.length > 6) this.tears.shift();
+          say('nailDrag', -4, this.y);
+          this.go('reap');
+        } else if (this.blows) this.go('rear');
+        else this.go('spent');
+      }
+    } else if (this.mode === 'reap') {
+      const d = Math.min(REAP.far - this.torn, REAP.speed * ease((this.t + 0.05) / 0.18) * dt),
+        o = this.tears[this.tears.length - 1];
+      this.torn += d;
+      this.y += d * this.way;
+      if (o) o.b = this.y;
+      this.pose(dt, 0.06 - 0.3 * this.way, 0.7, 12);
+      /* Its blade lies across the air in front of the skin, so nobody gets past it out there either. */
+      for (const x of [h.x, h.x - 26]) if (touches(h, x, this.y, REAP.r)) h.blow(h.x - 20, 'The claw tore on');
+      if (this.torn >= REAP.far - 0.01) this.go('spent');
+    } else if (this.mode === 'spent') {
+      const pulls = Math.max(0, Math.sin(this.t * 9)) * ease(this.t / 0.4);
+      this.out = 0;
+      this.pose(dt, -0.14 - 0.06 * pulls, 0.95, 9);
+      if (this.t > (this.turn.blows > 1 ? SPENT.last : SPENT.lasts)) {
+        say('handGone', -60, this.y);
+        this.count++;
+        this.go('free');
+      }
+    } else if (this.mode === 'free') {
+      this.out = PROWL.wait * ease(this.t / SPENT.free) ** 1.3;
+      this.pose(dt, 0.1, 0.5, 8);
+      if (this.t > SPENT.free) this.go('prowl');
+    } else if (this.mode === 'writhe') {
+      /* It has had enough of this, and comes back angrier. */
+      this.out = this.start + (118 - this.start) * ease(this.t / 0.35);
+      this.follow(dt, at, 60);
+      this.lean = 0.06 + 0.3 * Math.sin(this.t * 13) * Math.exp(-1.6 * this.t);
+      this.open = 0.6 + 0.4 * Math.abs(Math.sin(this.t * 19));
+      if (this.t > 1.7) this.go('prowl');
+    }
+    this.shot(h, alive, events);
   }
-  /** It has had enough. One last blow into the arm, and there it stays: everything else lets go of him. */
-  private breaks(n: Lance, h: Target) {
-    const u = n.t - n.warn,
-      /* Every finger guards one gate. If that is near, it goes through it. */
-      gate = this.plates[this.torn - 1].y,
-      near = gate - h.y < 170 && gate > h.y,
-      stuck = u >= 0 && u < n.stuck && !near;
+  /** It draws back, snaps its jaws shut, and holds its breath. */
+  private rear(
+    dt: number,
+    h: Target,
+    at: number,
+    now: (q: number) => boolean,
+    say: (k: string, x?: number, y?: number) => void,
+  ) {
+    const [warn, lock] = this.sign,
+      u = this.t - warn;
+    if (u < -lock) this.follow(dt, at + this.speed * (lock - 0.1), 165);
+    if (now(warn - lock)) say('nailDraw', -STAB.back, this.y);
+    const back = this.start + (STAB.back - this.start) * ease(this.t / (warn - lock * 0.8));
+    this.out = back * (1 - clamp((u + STAB.thrust) / STAB.thrust, 0, 1) ** 2);
+    if (u < -lock) this.pose(dt, -0.1, 0.95, 10);
+    else this.pose(dt, u > -0.14 ? 0.06 : -0.16, 0.16, 26);
+    if (u < 0) return;
+    this.out = 0;
+    say('nailIn', -4, this.y);
+    this.holes.push({ y: this.y, t: 0, id: this.born++ });
+    if (this.holes.length > 14) this.holes.shift();
+    if (!touches(h, h.x, this.y, STAB.r) && missed([this.y - at], STAB.r + 11, v => v) !== null)
+      say('close', h.x, this.y);
+    this.go('stuck');
+    if (touches(h, h.x, this.y, STAB.r)) h.blow(h.x - 20, 'The claw');
+  }
+  private shot(h: Target, alive: boolean, events: Event[]) {
+    const j = this.joint;
+    if (!j || !alive) return;
+    for (const s of h.shots)
+      if (!s.dead && Math.hypot(s.x - j[0], s.y - j[1]) < j[2] + (s.wide ?? 0) + 3) {
+        s.dead = true;
+        this.hurt = 1;
+        events.push({ kind: 'hit', x: s.x, y: s.y, deep: this.spent });
+        if (this.mode === 'writhe') continue;
+        this.hp -= harm(h, s) * (this.spent ? FLESH.spent : 1);
+        if (this.hp > 0) continue;
+        if (this.rest < LIFE.length - 1) {
+          this.hp = LIFE[++this.rest];
+          this.count = 0;
+          this.spits = [];
+          events.push({ kind: 'enraged', x: j[0], y: j[1] });
+          this.go('writhe');
+        } else this.breaks(h, events);
+        return;
+      }
+  }
+  /** One last blow into the arm, and there it stays. */
+  private breaks(h: Target, events: Event[]) {
+    const stuck = this.spent || this.mode === 'reap';
+    this.hp = 0;
     this.snap = {
-      i: n.i,
-      from: n.y,
-      at: 5 - tip(n),
-      open: gape(n),
-      lean: lean(n),
+      i: 3,
+      from: this.y,
+      at: 5 - this.out,
+      open: this.open,
+      lean: this.lean,
       stuck,
-      gate,
-      y: stuck ? n.y : near ? gate - 6 : h.y + 23 + 62,
+      y: stuck ? this.y : h.y + 23 + 62,
     };
-    this.claws = this.claws.filter(q => q !== n && q.t > 0.2);
-    for (const q of this.claws) q.t = Math.max(q.t, q.warn + q.stuck);
-    this.act = null;
-    this.lure = this.fled = this.feints = -1;
-    this.waits = false;
+    for (const f of this.flyers) {
+      f.gone = true;
+      events.push({ kind: 'enemyDie', x: f.x, y: f.y });
+    }
+    this.flyers = [];
+    this.spits = [];
   }
   /** While it is snapped off nothing else happens. */
   idle(dt: number) {
-    for (const p of this.plates) if (p.off >= 0) p.off += dt;
     for (const o of this.holes) o.t += dt;
-    for (const n of this.claws) n.t += dt;
-    this.claws = this.claws.filter(n => n.t - n.warn < n.stuck + LANCE.lift);
+    for (const o of this.tears) o.t += dt;
   }
-  /** The blow goes through whatever bone is near. */
-  shatter(y: number, far = 50): boolean {
-    const hit = this.plates.filter(p => p.off < 0 && Math.abs(p.y - y) < far);
-    for (const p of hit) p.off = 0;
-    return hit.length > 0;
-  }
-  /** It is off. Now there is time to breathe. */
-  broken() {
-    const s = this.snap;
-    if (!s) return;
-    this.spoils.push({ i: s.i, y: s.y });
-    this.shatter(s.gate);
+  /** It is off. From here the arm has an end. */
+  broken(y: number) {
+    if (!this.snap) return;
+    this.spoils.push({ y: this.snap.y });
     this.snap = null;
-    this.claws = [];
-    this.was = NaN;
-    this.speed = 0;
-    this.wait = 2.2;
+    this.mode = 'dead';
+    this.goal = y + LEFT + 40;
   }
-  step(dt: number, h: Target, up: boolean, alive: boolean, events: Event[]) {
-    const say = (kind: string, x = h.x, y = h.y + 20) => events.push({ kind, x, y }),
-      L = LEVELS[this.level];
-    for (const p of this.plates) {
-      if (p.off >= 0) p.off += dt;
-      p.hit = Math.max(0, p.hit - dt * 7);
+  /** What flies out there. */
+  private air(dt: number, h: Target, alive: boolean, events: Event[]) {
+    const n = this.dead || this.mode === 'come' || this.mode === 'writhe' ? 0 : FLYERS[this.rest];
+    if (this.flyers.length < n && alive && (this.away -= dt) <= 0) {
+      const place = [0, 1].find(i => !this.flyers.some(f => f.place === i)) ?? 0;
+      this.flyers.push(flyer(this.born++, place, h.y + 23));
+      this.away = 5.5 * LEVELS[this.level].rest;
     }
-    for (const o of this.holes) o.t += dt;
-    if (this.was === this.was)
-      this.speed += (clamp((h.y - this.was) / dt, -100, 100) - this.speed) * Math.min(1, dt * 7);
-    this.was = h.y;
-    for (let i = 0; i < 4; i++) this.hurt[i] = Math.max(0, this.hurt[i] - dt * 5);
-    this.skids = up && this.soft(0, h.y + 26) && !this.soft(0, h.y + 29) && h.y < END - 40;
-    if (this.skids && (this.skid -= dt) <= 0) {
-      this.skid = 0.24;
-      say('skid', h.x + 8, h.y + 38);
-    }
-    while (this.rest < SIDE_RESTS.length - 1 && h.y > SIDE_RESTS[this.rest + 1] && alive) this.rest++;
-    // The taunt.
-    if (this.lure >= 0) {
-      /* It keeps its place above him until it has settled, and only from there does it count how far he has come. */
-      if (this.lure < TAUNT.come) this.from = h.y;
-      this.handY += (h.y + 23 - this.handY) * Math.min(1, dt * 3);
-      const was = this.lure,
-        F = FEINT;
-      this.lure += dt;
-      if (was === 0) say('handNear', h.x - 120);
-      if (was < TAUNT.come && this.lure >= TAUNT.come) say('beckon', h.x - 120, h.y + 80);
-      const k = Math.floor(this.feints / F.every);
-      if (this.lure > TAUNT.come + TAUNT.lure) {
-        const before = this.feints;
-        this.feints = before < 0 ? 0 : before + dt;
-        const at = k * F.every + F.draw;
-        if (before >= 0 && k < this.run && before < at && this.feints >= at) say('feint', h.x - 60, h.y + 23);
-      }
-      const strike = (i: number, y: number, more: Partial<Lance>) => {
-        this.claws.push(
-          this.claw(i, y, { from: TAUNT.out, hover: TAUNT.out, stuck: TAUNT.stuck, y0: slot(i, this.handY), ...more }),
-        );
-        say('nailDraw', h.x - 140, y);
-        this.taunts++;
-        this.lure = this.feints = -1;
-        this.waits = true;
-      };
-      /* It gives way before him, and always stays above. */
-      if (h.y > this.from + TAUNT.bite && this.lure > TAUNT.come && alive)
-        strike(this.beckons, h.y + 23 + TAUNT.ahead + (this.taunts ? 0 : TAUNT.first), {
-          warn: TAUNT.warn,
-          lock: TAUNT.warn * 0.8,
-        });
-      else if (this.feints >= this.run * F.every)
-        /* This one is meant. */
-        strike(this.chief, h.y + 23, {
-          warn: REAL.warn * this.pace,
-          lock: REAL.lock * this.pace,
-          back: REAL.back,
-          follows: true,
-          /* The last one bites again. */
-          ...(this.torn > 2 ? { blows: 1, stuck: 0.4 } : {}),
-        });
-    }
-    if (this.waits && !this.claws.some(n => n.t - n.warn < n.stuck)) {
-      this.waits = false;
-      this.fled = 0;
-      say('handGone', h.x - 160, h.y + 60);
-    }
-    if (this.fled >= 0 && (this.fled += dt) > TAUNT.leave) this.fled = -1;
-    // The claws.
-    for (const n of this.claws) {
-      const was = n.t - n.warn;
-      n.t += dt;
-      const u = n.t - n.warn;
-      if (n.follows && u < -n.lock) {
-        const d = h.y + 23 + this.speed * (n.lock - 0.08) - n.y;
-        n.y += clamp(d, -130 * dt, 130 * dt) * Math.min(1, 0.35 + Math.abs(d) / 12);
-      }
-      if (was < -n.lock && u >= -n.lock && this.act !== 'taunt') say('nailDraw', -LANCE.back, n.y);
-      if (u >= 0 && !n.struck) {
-        n.struck = true;
-        say('nailIn', -4, n.y);
-        this.holes.push({ y: n.y, t: 0, id: this.born++ });
-        if (this.holes.length > 14) this.holes.shift();
-        if (!touches(h, h.x, n.y, LANCE.r) && missed([n.y - h.y - 23], LANCE.r + 11, v => v) !== null)
-          say('close', h.x, n.y);
-      }
-      if (u >= 0 && u < LANCE.hurts && touches(h, h.x, n.y, LANCE.r)) h.blow(h.x - 20, 'Claw from the side');
-      if (n.blows && u >= n.stuck) {
-        /* Out again, and once more at where he is now. */
-        const last = !--n.blows,
-          beat = HAMMER.beat * this.pace;
-        Object.assign(n, {
-          t: 0,
-          warn: beat - n.stuck,
-          lock: HAMMER.lock * this.pace,
-          from: 0,
-          y0: n.y,
-          struck: false,
-          follows: true,
-        });
-        n.stuck = last ? HAMMER.last : HAMMER.stuck;
-      }
-      const j = this.joint(n);
-      if (j && alive)
-        for (const s of h.shots)
-          if (!s.dead && Math.hypot(s.x - j[0], s.y - j[1]) < j[2] + (s.wide ?? 0) + 3) {
-            s.dead = true;
-            this.hp[n.i] -= harm(h, s);
-            this.hurt[n.i] = 1;
-            say('hit', s.x, s.y);
-            if (this.hp[n.i] <= 0) {
-              this.hp[n.i] = 0;
-              this.breaks(n, h);
-              return;
-            }
-          }
-    }
-    for (const q of h.shots)
-      if (!q.dead && q.x > -24) {
-        for (const p of this.plates)
-          if (p.off < 0 && Math.abs(q.y - p.y) < HIGH) {
-            q.dead = true;
-            p.hit = 1;
-            say('chip', q.x, q.y);
-            break;
-          }
-        /* The arm itself swallows them. */
-        if (q.x > 4) q.dead = true;
-      }
-    this.claws = this.claws.filter(n => n.t - n.warn < n.stuck + LANCE.lift);
-    // What comes next.
-    const busy = this.claws.length > 0 || this.waits || this.lure >= 0 || this.fled >= 0;
-    if (!busy) this.act = null;
-    const k = this.torn,
-      stage = k < PLAN.length && (this.stage === k || h.y > PLAN[k].from) ? k : -1;
-    if (stage !== this.stage) {
-      this.stage = stage;
-      this.next = 0;
-      this.wait = Math.max(this.wait, 0.7);
-    }
-    if (
-      !this.act &&
-      this.stage >= 0 &&
-      this.stage < PLAN.length &&
-      alive &&
-      !this.done &&
-      h.y < END - 90 &&
-      (this.wait -= dt) <= 0
-    ) {
-      const acts = PLAN[this.stage].acts;
-      this.act = acts[this.next++ % acts.length];
-      this.begin(h);
-      this.wait = 0.5 * (0.6 + 0.5 * L.rest);
-    }
-    if (h.y >= END - 40 && alive && !this.done) {
-      this.done = true;
-      this.claws = [];
-      this.lure = this.fled = -1;
-      this.waits = false;
-    }
+    for (const f of this.flyers) flutter(f, h, this.level, dt, this.spits, events);
+    for (const s of this.spits) spit(s, h, dt, events);
+    this.flyers = this.flyers.filter(f => !f.gone);
+    this.spits = this.spits.filter(s => !s.dead);
   }
 }

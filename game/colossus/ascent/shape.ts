@@ -29,11 +29,10 @@ export const FOOT = 340;
 export const FLANK = 1446;
 /** The same sculpture of the forearm once more, so much higher up. Its lowest rib lies over the topmost of the first. */
 export const AGAIN = TOP - LEDGE;
-/** The end of the whole climb. */
+/** How far up the whole climb leads on the giant. The side of the arm goes on for as long as it takes; what lies behind it is stretched to fit. */
 export const END = TOP + AGAIN;
-/** The bone on the side: in profile each row is one piece that shuts the way. Each is the gate of one finger of the hand: shots do nothing to it, it only bursts when that finger is broken. */
-export const SIDE_ROWS = [1790, 2120, 2400, 2700];
-export const SIDE_RESTS = [FLANK, 1900, 2330];
+/** The claw on the side has three tempers, each of them a resting point. */
+export const TEMPERS = 3;
 /** How thick the arm is from its middle to the skin. */
 export const ROUND = 176;
 /** The places that count on a scythe (tools/colossus/scythe.ts): the point of its blade while it is shut, what the blade and the jaws turn about, the raw flesh between them, and the knuckle where it snaps off. */

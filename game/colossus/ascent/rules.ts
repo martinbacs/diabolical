@@ -4,6 +4,7 @@
 // And the arm is alive: its muscles tense and roll down it to shake him off, and he has to let go and leap over them. Whatever wound they roll over is pressed out once more, so where he lets the claw strike matters again later.
 import { missed } from '../../clear';
 import { LEVELS, clamp, ease, harm, touches, type Event, type Level, type Target } from '../../combat';
+import { CLIMBER, climber, crawl, thrown, type Climber } from './Vermin';
 import { HALF, LEDGE, PIECE, RESTS, ROWS, TALL, TOP } from './shape';
 /** How high above his feet his claws hold on (Hero.cling). */
 export const GRIP = 26;
@@ -73,6 +74,13 @@ export const PLAN: { from: number; kinds: Kind[] }[] = [
   { from: 772, kinds: ['comb', 'wave', 'three', 'press'] },
   { from: 1032, kinds: ['waves', 'comb', 'press', 'three'] },
 ];
+/** What climbs about on the wall, by how high he is: how many at once, and the seconds from one to the next. */
+export const CLIMBERS: { from: number; most: number; every: number }[] = [
+  { from: 40, most: 1, every: 3.2 },
+  { from: 372, most: 2, every: 3.6 },
+  { from: 772, most: 2, every: 2.6 },
+  { from: 1032, most: 3, every: 2.4 },
+];
 /** Seconds between two attacks. */
 export const REST = 0.6;
 export const pieces = (): Piece[] =>
@@ -102,6 +110,9 @@ export const stuck = (n: Nail) => (n.drag < 0 ? NAIL.stuck : COMB.after + COMB.f
 export class Ascent {
   plates = pieces();
   nails: Nail[] = [];
+  climbers: Climber[] = [];
+  private nest = 2.2;
+  private bred = 0;
   wounds: Wound[] = [];
   waves: Wave[] = [];
   kind: Kind | null = null;
@@ -127,6 +138,8 @@ export class Ascent {
   /** A new try: what is broken stays broken. */
   again() {
     this.nails = [];
+    this.climbers = [];
+    this.nest = 2.4;
     this.waves = [];
     this.wounds = this.wounds.filter(w => w.t > w.from + 3);
     this.wait = 1.6;
@@ -182,6 +195,36 @@ export class Ascent {
       at = (i: number) => (i - 1 - shift) * APART;
     return sound.filter(i => shift || i < 3).map(i => nail(i, 0, at(i)));
   }
+  /** They come from above and from below in turn, and keep away while the whole hand is at work. What shakes him off shakes them off too. */
+  private vermin(dt: number, h: Target, alive: boolean, events: Event[]) {
+    const k = CLIMBERS.reduce((a, c, i) => (h.y > c.from ? i : a), -1),
+      C = CLIMBERS[k];
+    if (k >= 0 && alive && !this.done && h.y < TOP - 120 && this.kind !== 'comb' && this.climbers.length < C.most)
+      if ((this.nest -= dt) <= 0) {
+        const n = this.bred++,
+          down = n % 3 !== 1 || h.y < 200;
+        this.climbers.push(
+          climber(n, [-70, 84, 20, -104, 60, -24][n % 6], h.y + (down ? CLIMBER.above : CLIMBER.below), down),
+        );
+        this.nest = C.every * LEVELS[this.level].rest;
+      }
+    for (const c of this.climbers) {
+      if (c.mode === 'climb' || c.mode === 'coil' || c.mode === 'rest') {
+        if (this.waves.some(v => v.t > 0 && Math.abs(v.y - c.y) < WAVE.r + 5)) thrown(c, events);
+        for (const n of this.nails) {
+          const u = n.t - n.warn;
+          if (u >= 0 && u < stuck(n) && Math.hypot(n.x - c.x, n.y - c.y) < NAIL.r + 6)
+            thrown(c, events, (c.x - n.x) * 6);
+        }
+        for (const w of this.wounds) {
+          const p = this.pour(w);
+          if (p && Math.abs(w.x - c.x) < POUR.r + 6 && c.y > p[0] && c.y < p[1]) thrown(c, events);
+        }
+      }
+      crawl(c, this.climbers, h, this.level, dt, events);
+    }
+    this.climbers = this.climbers.filter(c => !c.gone);
+  }
   step(dt: number, h: Target, up: boolean, alive: boolean, events: Event[], clings = true) {
     const say = (kind: string, x = h.x, y = h.y + 20) => events.push({ kind, x, y }),
       L = LEVELS[this.level];
@@ -224,6 +267,8 @@ export class Ascent {
       }
     }
     this.waves = this.waves.filter(v => v.y > h.y - WAVE.far && v.y > LEDGE);
+    // What climbs on it with him.
+    this.vermin(dt, h, alive, events);
     // The fire.
     for (const w of this.wounds) {
       w.t += dt;
@@ -328,6 +373,7 @@ export class Ascent {
     }
     if (h.y >= TOP - 1 && alive && !this.done) {
       this.done = true;
+      this.climbers = [];
       this.nails = [];
       this.waves = [];
     }
