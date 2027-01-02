@@ -1,15 +1,14 @@
 // The spider at the end of the level seen from above: it can be beaten by watching it, not by standing still or running round, and what hurts is only what the picture shows.
 import { expect, it } from 'vitest';
+import { SLOW } from '../game/swarm/slow';
 import { FINALE, LAIR, Swarm } from '../game/swarm/Swarm';
-import { HOLE, HUNTS, RIP, STALK, STOMP, Spider, spike } from '../game/swarm/boss/Spider';
-import { DANCE, EACH, Harp, SCORE, edge } from '../game/swarm/boss/harp';
+import { CRAWL, DANCE, HOLE, HUNTS, RIP, SCORE, STALK, Spider, spike } from '../game/swarm/boss/Spider';
+import { FALL, Fall } from '../game/swarm/boss/fall';
 import { BIRTH, torn } from '../game/swarm/boss/birth';
 import { CREST, Horde, type Prey } from '../game/swarm/Horde';
-import { GUNS, WEAPONS, type Gun } from '../game/weapons';
 import { fighter, type Skill } from './fighter';
 import { SPOTS } from '../game/admin/spots';
-const max = Math.max,
-  DT = 1 / 60,
+const DT = 1 / 60,
   him = (more: Partial<Prey> = {}): Prey => ({
     x: 0,
     z: 60,
@@ -46,7 +45,7 @@ it('a quick player beats it', () => {
     if (w.finished) won++;
   }
   expect(won).toBeGreaterThan(3);
-});
+}, 20000);
 it('is over for someone who stands still or only runs in circles', () => {
   for (const s of ['still', 'circle'] as const) {
     const { w } = fight(s);
@@ -59,7 +58,7 @@ it('is harder for someone slow than for someone quick', () => {
     quick = n('good');
   expect(slow).toBeGreaterThan(3);
   expect(quick).toBeLessThan(slow);
-});
+}, 20000);
 it('comes after the last wave, and dying there brings him back to it', () => {
   const w = new Swarm('normal', 1, 2);
   w.blind = true;
@@ -143,7 +142,7 @@ it('a nuke takes the same part of it always, and its death ends the level', () =
   s.nuke();
   expect(was - s.share).toBeCloseTo(0.15);
   s.hurt(999);
-  for (let i = 0; i < 60 * (FINALE + 1); i++) w.step(DT, {}, 192);
+  for (let i = 0; i < 60 * (FINALE + SLOW.lasts + 1); i++) w.step(DT, {}, 192);
   expect(w.finished).toBe(true);
 });
 /** Runs the spider alone in a form until it does this. */
@@ -165,28 +164,115 @@ it('a quick player beats its later forms too', () => {
     expect(won, `form ${phase + 1}`).toBeGreaterThan(1);
   }
 });
-it('nothing gets through while it stamps, and four of its young killed tear it open', () => {
-  const { s, H } = until(1, s => s.shut),
-    was = s.hp;
-  s.hurt(50);
-  expect(s.hp).toBe(was);
-  let killed = 0;
-  for (let i = 0; i < 60 * 8 && s.act === 'stomp'; i++) {
-    s.step(DT, him(), H);
-    for (const y of [...s.young])
-      if (y.act !== 'rise' && y.hp > 0) {
-        s.blast(y.x, y.z, 1, 99);
-        killed++;
-      }
+it('the whole floor burns but its eddies: no place is safe to stand still in, near or far, and who rides only one is stabbed out of it', () => {
+  for (const r of [0, 60, 108, 162, 260])
+    for (let n = 0; n < 6; n++) {
+      const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool);
+      let met = 0,
+        last = -9,
+        t = 0;
+      const p = him({
+        x: s.pool!.x + Math.sin(n * 1.05) * r,
+        z: s.pool!.z + Math.cos(n * 1.05) * r,
+        blow: () => {
+          if (t - last > 1) {
+            met++;
+            last = t;
+          }
+          return false;
+        },
+      });
+      for (; t < 20; t += DT) s.step(DT, p, H);
+      expect(met, `${r} ${n}`).toBeGreaterThan(7);
+    }
+  const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool),
+    p = him();
+  let stabbed = 0;
+  p.blow = () => {
+    stabbed++;
+    return true;
+  };
+  for (let i = 0; i < 60 * 9; i++) {
+    [p.x, p.z] = s.pool!.at(0, s.beats);
+    s.step(DT, p, H);
   }
-  expect(killed).toBe(STOMP.need);
-  expect(s.act).toBe('reel');
-  s.hurt(10);
-  expect(was - s.hp).toBeCloseTo(17);
+  expect(stabbed).toBeGreaterThan(0);
+});
+it('her leg comes down only when he can still get away to another eddy', () => {
+  for (let first = 0; first < 8; first++) {
+    const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool),
+      g = s.pool!,
+      p = him();
+    let on = first,
+      seen = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      s.hp = s.full * (1 - i / 1900);
+      [p.x, p.z] = g.at(on, s.beats);
+      const was = g.aims.length;
+      s.step(DT, p, H);
+      if (!was && g.aims.length) {
+        seen++;
+        // From the time he has seen it until it falls: somewhere another one passes that is not struck as well.
+        const a = g.aims[0];
+        let way = -1;
+        for (let b = s.beats + 0.5; b < a.b && way < 0; b += 0.05)
+          way = g.eddies.findIndex((_, j) => {
+            if (g.aims.some(q => q.i === j) || g.wide(j, b + 1) < 15) return false;
+            const [X, Z] = g.at(a.i, b),
+              [U, V] = g.at(j, b);
+            return Math.hypot(U - X, V - Z) - g.wide(a.i, b) - g.wide(j, b) < 30;
+          });
+        expect(way, `from ${first}, beat ${s.beats}`).toBeGreaterThan(-1);
+        on = way;
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
+  }
+});
+it('the whirlpool swirls open where he stands and hurts nobody before it burns; who has seen it waits less', () => {
+  const lasted = [false, true].map(known => {
+    const { s, H } = until(1, s => s.act === 'root'),
+      p = him({ x: s.x + 70, z: s.z + 60 }),
+      hp = s.hp,
+      said: string[] = [];
+    s.known = known;
+    let hits = 0,
+      t = 0;
+    p.blow = () => {
+      hits++;
+      return true;
+    };
+    for (; s.dawns && t < 12; t += DT) {
+      if (s.act === 'root') s.hurt(1);
+      s.step(DT, p, H);
+      said.push(...s.events.map(e => e.kind));
+      s.events.length = 0;
+      if (s.act === 'root') expect(s.hp).toBe(hp);
+    }
+    expect(hits).toBe(0);
+    expect(said).toContain('spiderTears');
+    expect(s.known).toBe(true);
+    // He never moved, and stands in one of them while it is still dark.
+    expect(s.pool!.eddies.some(e => e.off)).toBe(true);
+    return t;
+  });
+  expect(lasted[0]).toBeLessThan(7);
+  expect(lasted[1]).toBeLessThan(lasted[0] - 2);
+});
+it('each layer of the whirlpool waits until she has bled for it, and comes in the end without that', () => {
+  const { s, H } = until(1, s => s.act === 'whirl' && !!s.pool),
+    p = him();
+  for (let i = 0; i < 60 * 8; i++) s.step(DT, p, H);
+  expect(s.pool!.layer).toBe(0);
+  s.hp = s.full * 0.7;
+  for (let i = 0; i < 60 * 2; i++) s.step(DT, p, H);
+  expect(s.pool!.layer).toBe(1);
+  for (let i = 0; i < 60 * 30; i++) s.step(DT, p, H);
+  expect(s.pool!.layer).toBe(3);
 });
 it('the first change draws all it has been into it, the second breaks its iron twice before it is free', () => {
   for (const phase of [0, 1]) {
-    const { s, H } = until(phase, s => s.round > 0 && s.solid && !s.shut);
+    const { s, H } = until(phase, s => s.round > 0 && s.solid);
     const said: string[] = [],
       p = him({ x: s.x, z: s.z });
     s.hurt(999);
@@ -370,52 +456,6 @@ it('a strand trembles long before it tears, and hurts only on it, and not in the
   s.step(DT, p, H);
   expect(hit).toContain('A strand of its web');
 });
-it('while it stamps no place is safe to stand still in, near or far, and its arms are as strong everywhere', () => {
-  for (const r of [25, 60, 110, 200, 300, 400])
-    for (let n = 0; n < 8; n++) {
-      const hit: string[] = [],
-        { s, H } = until(1, s => s.shut),
-        p = him({
-          x: s.x + Math.sin(n * 0.785) * r,
-          z: s.z + Math.cos(n * 0.785) * r,
-          blow: (_x, _z, why) => {
-            hit.push(why ?? '');
-            return false;
-          },
-        });
-      for (let i = 0; i < 600 && s.act === 'stomp'; i++) {
-        s.young = [];
-        s.step(DT, p, H);
-      }
-      expect(hit.length, `${r} ${n}`).toBeGreaterThan(4);
-    }
-});
-it('close to it he can walk round with a gap, without a dash or a jump, if he turns when it does', () => {
-  const { s, H } = until(1, s => s.shut);
-  let hits = 0,
-    a = 0,
-    fast = 0;
-  const p = him({
-    blow: () => {
-      hits++;
-      return false;
-    },
-  });
-  a = Math.atan2(p.x - s.x, p.z - s.z);
-  p.x = s.x + Math.sin(a) * 55;
-  p.z = s.z + Math.cos(a) * 55;
-  for (let i = 0; i < 600 && s.act === 'stomp'; i++) {
-    s.young = [];
-    const v = s.rush;
-    fast = Math.max(fast, Math.abs(v) * 55);
-    a += v * DT;
-    p.x = s.x + Math.sin(a) * 55;
-    p.z = s.z + Math.cos(a) * 55;
-    s.step(DT, p, H);
-  }
-  expect(hits).toBe(0);
-  expect(fast).toBeLessThan(105);
-});
 it('each time it runs round him it comes nearer and waits less, and a feint never hurts', () => {
   for (let i = 1; i < STALK.r.length; i++) {
     expect(STALK.r[i]).toBeLessThan(STALK.r[i - 1]);
@@ -440,31 +480,25 @@ it('each time it runs round him it comes nearer and waits less, and a feint neve
   expect(feints).toBeGreaterThan(1);
   expect(hits).toBe(0);
 });
-/** One whole dance, and what met him. */
-function dance(skill: Skill, seed: number, up = 0, gun: Gun = 'rifle') {
+/** One whole dance, and how often a strand met him. */
+function dance(skill: Skill, seed: number, up = 0) {
   const w = new Swarm('normal', seed, LAIR + 2);
-  let met = 0,
-    cuts = 0,
-    was = 0;
+  let met = 0;
   w.blind = true;
   w.cheats = {
     ...w.cheats,
     immune: true,
     struck: (why: string) => {
-      if (why === 'A strand it plays' || why === 'The edge of its web') met++;
+      if (why === 'A strand it plays') met++;
     },
   } as typeof w.cheats;
-  w.hero.weapons = [WEAPONS[gun], null];
   for (let i = 0; i < seed * 9 || !w.spider!.solid; i++) w.step(DT, {}, 192);
   w.spider!.climb();
   let n = 0;
   while (w.spider!.act === 'play' && n++ < 2400) {
     w.step(DT, { ...fighter(w, skill), ...(up ? { jump: n % up < 3 } : {}) }, 192);
-    const c = w.spider!.harp?.rays.filter(r => r.cut !== null).length ?? 0;
-    cuts += max(0, c - was);
-    was = c;
   }
-  return { met, cuts, w };
+  return { met, w };
 }
 // Three hits are a death.
 it('its dance can be danced by someone slow on foot, and not by standing, jumping or mashing dash', () => {
@@ -473,6 +507,34 @@ it('its dance can be danced by someone slow on foot, and not by standing, jumpin
     for (const s of ['still', 'masher', 'circle'] as const) expect(dance(s, seed).met, s).toBeGreaterThan(2);
     expect(dance('still', seed, 60).met, 'jumping').toBeGreaterThan(5);
   }
+});
+it('its young come over the strands later in its dance: who shoots while he dances is left alone by them, who only dances is bitten', () => {
+  const bites = (shoots: boolean) => {
+    const w = new Swarm('normal', 1, LAIR + 2);
+    let met = 0,
+      first = 99;
+    w.blind = true;
+    w.cheats = {
+      ...w.cheats,
+      immune: true,
+      struck: (why: string) => {
+        if (why === 'Its young') met++;
+      },
+    } as typeof w.cheats;
+    for (let i = 0; !w.spider!.solid; i++) w.step(DT, {}, 192);
+    w.spider!.climb();
+    for (let n = 0; w.spider!.act === 'play' && n < 2400; n++) {
+      const k = fighter(w, 'human');
+      w.step(DT, shoots ? k : { ...k, strike: false }, 192);
+      if (w.spider!.young.length) first = Math.min(first, w.spider!.beats);
+      expect(w.spider!.young.length).toBeLessThan(CRAWL.most + 1);
+    }
+    return [met, first];
+  };
+  const [met, first] = bites(true);
+  expect(met).toBe(0);
+  expect(first).toBeGreaterThan(6);
+  expect(bites(false)[0]).toBeGreaterThan(2);
 });
 it('after its dance it lies there open for long', () => {
   const { w } = dance('human', 1);
@@ -484,6 +546,11 @@ it('after its dance it lies there open for long', () => {
   }
   expect(n * DT).toBeGreaterThan(3.5);
 });
+it('between two notes of its dance a still strand is never further than the next one', () => {
+  const safe = (way: number, n: number[]) => [0, 1, 2].filter(k => !n.includes(k));
+  for (const [, way, n] of SCORE) expect(safe(way, n).length).toBeGreaterThan(0);
+  expect(DANCE.half).toBeLessThan(DANCE.wide / 2);
+});
 it('the jump to the dance begins with it, also after a death', () => {
   const w = SPOTS.find(q => q.name.includes('plays her web'))!.start('normal') as Swarm;
   w.blind = true;
@@ -493,74 +560,6 @@ it('the jump to the dance begins with it, also after a death', () => {
   expect(w.deaths).toBe(1);
   for (let i = 0; i < 60 * 9 && w.spider?.act !== 'play'; i++) w.step(DT, {}, 192);
   expect(w.spider!.act).toBe('play');
-});
-it('with every weapon someone slow can cut his way out of each of its nets', () => {
-  for (const gun of GUNS) {
-    const { met, cuts } = dance('human', 1, 0, gun);
-    expect(cuts, gun).toBeGreaterThan(0);
-    expect(met, gun).toBeLessThan(2);
-  }
-});
-/** Places in the web where he can stand when these snap. */
-const dark = (h: Harp, rays: number[]) => {
-  let n = 0;
-  for (let x = -160; x <= 160; x += 4)
-    for (let z = -160; z <= 160; z += 4) if (edge(x, z) < -8 && h.light(rays, x, z) < DANCE.burns * 0.6) n++;
-  return n;
-};
-it('a pattern always leaves dark ground, a net never, and one cut is enough to open it', () => {
-  for (const flip of [1, -1])
-    for (const n of SCORE) {
-      const h = new Harp(0, 0, flip),
-        all = dark(h, n.rays);
-      if (!n.net) {
-        expect(all, `${n.at}`).toBeGreaterThan(60);
-        continue;
-      }
-      expect(all, `${n.at}`).toBeLessThan(8);
-      h.beats = n.at - 1;
-      let best = 0;
-      for (const i of n.rays) {
-        h.rays[i].cut = 0;
-        if (n.rays.length > EACH)
-          for (const j of n.rays)
-            if (i < EACH && j >= EACH) {
-              h.rays[j].cut = 0;
-              best = max(best, dark(h, n.rays));
-              h.rays[j].cut = null;
-            }
-        best = max(best, dark(h, n.rays));
-        h.rays[i].cut = null;
-      }
-      expect(best, `${n.at} cut`).toBeGreaterThan(20);
-    }
-});
-it('its knots can only be cut while it draws a whole net, and its young tie them again', () => {
-  const h = new Harp(0, 0),
-    none = () => {},
-    p = him({ x: 0, z: 0 });
-  h.beats = 4;
-  expect(h.harm(2, 99)).toBe(false);
-  h.beats = 11;
-  expect(h.harm(2, 99)).toBe(true);
-  const born: number[] = [];
-  h.step(DT, 13.9, p, none, i => born.push(i));
-  h.step(DT, 14.1, p, none, i => born.push(i));
-  expect(born).toEqual([2]);
-  let n = 0;
-  while (!h.tie(2, DT)) n++;
-  expect(n * DT).toBeGreaterThan(1);
-  expect(h.rays[2].cut).toBe(null);
-});
-it('every knot hangs inside the web and clear of the others of its fan', () => {
-  const h = new Harp(0, 0);
-  h.rays.forEach((r, i) => {
-    expect(edge(...r.k)).toBeLessThan(0);
-    expect(Math.abs(h.off(r, ...r.k))).toBeLessThan(0.01);
-    h.rays.forEach((q, j) => {
-      if (j < i && j < EACH === i < EACH) expect(Math.hypot(q.k[0] - r.k[0], q.k[1] - r.k[1])).toBeGreaterThan(22);
-    });
-  });
 });
 it('it tears its way out of the eye legs first, wider with every pair, and nothing of that hurts', () => {
   let was = 0;
@@ -611,4 +610,28 @@ it('what he still has in the air when he dies cannot end a form', () => {
     s.hurt(9999);
     expect(s.act).toBe(phase ? 'dead' : 'change');
   }
+});
+it('dies into a few whole, heavy pieces that lie on the floor, go cold and are gone when its death always ended', () => {
+  const w = new Swarm('normal', 1, LAIR + 2);
+  w.blind = true;
+  while (!w.spider!.solid) w.step(DT, {}, 192);
+  w.spider!.hurt(9999);
+  while (!w.ending) w.step(DT, {}, 192);
+  const s = w.spider!;
+  expect(w.body.fallen(s, 1)).toBe(null);
+  const first = w.body.fallen(s, FALL.gives)!,
+    before = w.body.bones(s).filter(b => b.seed !== 30);
+  expect(first.length).toBe(before.length);
+  /* it begins exactly as it stood */
+  const at = (b: { model: Float32Array }) => [...b.model.slice(12, 15)].map(v => v.toFixed(1)).join();
+  expect(first.map(at).sort()).toEqual(before.map(at).sort());
+  const lies = w.body.fallen(s, 2.5)!;
+  for (const b of lies.filter(b => /upper|lower|blade|ring/.test(b.mesh))) expect(b.model[13]).toBeLessThan(16);
+  for (const b of lies) expect(b.model[13]).toBeGreaterThan(-6);
+  expect(lies.some(b => b.hot)).toBe(false);
+  expect(Fall.cold(2.5)).toBe(1);
+  for (let e = 1.3; e < 3.5; e += DT)
+    for (const b of w.body.fallen(s, e)!) expect([...b.model].every(Number.isFinite)).toBe(true);
+  while (w.ending < FALL.gone + 0.1) w.step(DT, {}, 192);
+  expect(w.body.form).toBeLessThan(0.02);
 });

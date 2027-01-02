@@ -24,8 +24,6 @@ export interface Under {
     d: number;
     k: number;
   }[];
-  /** Arms that wind out: how far a point is from the nearest. */
-  arms?: ((x: number, z: number) => number) | null;
   /** What treads on it: x, z, how wide, how hard 0..1. */
   feet?: number[][];
   /** Waves from elsewhere, such as a boss. */
@@ -303,13 +301,6 @@ export class Cloth {
         if (S > 0) {
           const i4 = i * 4;
           a += run[i4] * c1 + run[i4 + 1] * s1 + run[i4 + 2] * c2 + run[i4 + 3] * s2;
-        }
-        if (w.arms) {
-          const o = abs(w.arms(X, Z));
-          if (o < 24) {
-            a += 21 * (1 - o / 24) ** 1.5;
-            if (o < 9) r = max(r, 1 - o / 9);
-          }
         }
         for (let n = 0; n < crests.length; n++) {
           const q = crests[n];

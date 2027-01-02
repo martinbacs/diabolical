@@ -1,8 +1,8 @@
 // How the spider stands and moves: eight legs that find their own footing, and where every carved piece of it goes. No rules here. Lengths as carved in tools/spider/shapes.ts, times SIZE.
 import type { Bone } from '../../../engine/renderer/Beast';
-import { DANCE } from './harp';
 import { BIRTH, HOLDS, grip, heave, torn } from './birth';
-import { DART, DIVE, STAB, STOMP, YOUNG, spike, type Spider } from './Spider';
+import { FALL, Fall } from './fall';
+import { CRAWL, DANCE, DART, DIVE, STAB, YOUNG, spike, type Spider } from './Spider';
 const { sin, cos, min, max, hypot, PI } = Math;
 type V = [number, number, number];
 export const FILES = Object.fromEntries(
@@ -325,21 +325,25 @@ export class Body {
       crouch =
         a === 'change' || a === 'dead' || a === 'reel'
           ? 1
-          : a === 'stomp'
-            ? 0.45
-            : a === 'dart' && s.t < 0
-              ? 1
-              : a === 'sink'
+          : a === 'whirl'
+            ? 0.5
+            : a === 'root'
+              ? s.beats < s.roots.slams
+                ? 0.1
+                : 1
+              : a === 'dart' && s.t < 0
                 ? 1
-                : a === 'turn'
-                  ? 0.75
-                  : a === 'stab'
-                    ? 0.2
-                    : a === 'stalk'
-                      ? 0.55
-                      : a === 'feint'
-                        ? 0.8
-                        : 0;
+                : a === 'sink'
+                  ? 1
+                  : a === 'turn'
+                    ? 0.75
+                    : a === 'stab'
+                      ? 0.2
+                      : a === 'stalk'
+                        ? 0.55
+                        : a === 'feint'
+                          ? 0.8
+                          : 0;
     // It rages at its web with its blades in the air, and when it has missed it hangs there and tears at what holds it.
     if (a === 'rage') {
       this.tilt += dt * 7 * (0.1 + 0.07 * sin(this.time * 11));
@@ -354,19 +358,19 @@ export class Body {
     this.yaw += Math.atan2(sin(q), cos(q)) * min(1, dt * 16);
     this.low = to(this.low, crouch, 13);
     this.form = form;
-    this.clench = to(this.clench, s.shut || s.locked ? 1 : 0, 12);
+    this.clench = to(this.clench, s.locked || s.shut ? 1 : 0, 12);
     this.tuck = to(this.tuck, s.locked ? 1 : 0, 9);
     const hold = s.locked ? (s.t - s.shift.back) / (s.shift.blow - s.shift.back) : 0;
     this.tilt = to(this.tilt, 0, 7) + hold * 0.035 * sin(this.time * 71);
     this.lift = to(this.lift, 0, 7) + hold * 1.3 * sin(this.time * 83);
     this.fire = to(this.fire, 1, 6);
-    this.raw = to(this.raw, !s.solid || s.shut ? 0 : s.open ? 1 : 0.6, 9);
-    if (a === 'stomp' && s.t > STOMP.rears) {
-      this.tilt += 0.05 * sin(this.time * 37);
-      this.lift += 1.1 * sin(this.time * 42);
-    }
-    this.gape = to(this.gape, s.open ? 1 : 0.12, 7);
-    this.spin += dt * (a === 'change' ? -14 : s.shut ? 0 : a === 'turn' ? (s.back ? -9 : s.ridge?.still ? 0 : 5) : 0.4);
+    this.raw = to(this.raw, !s.solid ? 0 : s.open ? 1 : 0.6, 9);
+    // She screams for her young: thrown back, blades wide, trembling.
+    const cry = a === 'play' && s.cried < 1.1 ? ease(s.cried / 0.12) * ease((1.1 - s.cried) / 0.4) : 0;
+    this.gape = to(this.gape, s.open || cry ? 1 : 0.12, cry ? 20 : 7);
+    this.tilt += cry * dt * (2.6 + 0.9 * sin(this.time * 67));
+    this.lift += cry * dt * 30 * (1 + sin(this.time * 53));
+    this.spin += dt * (a === 'change' ? -14 : a === 'turn' ? (s.back ? -9 : s.ridge?.still ? 0 : 5) : 0.4);
     this.high =
       a === 'rise' && s.t >= 0
         ? sin(min(1, s.t / DIVE.lands) * PI) * 34
@@ -385,19 +389,22 @@ export class Body {
         const [x, , z] = this.home(s, i);
         return { x: s.x + (x - s.x) * 0.5, y: 0, z: s.z + (z - s.z) * 0.5, from: [0, 0, 0], to: [0, 0, 0], t: 9 };
       });
+    const r = s.roots;
     this.feet.forEach((f, i) => {
-      // It stamps with all of them at once, each in its own time.
-      if (a === 'stomp') {
+      // All of them high, then all of them through the floor at once; and there they drag at it.
+      if (a === 'root' && s.beats > r.rises) {
         const [x, , z] = this.home(s, i),
-          w = this.time * 21 + i * 2.4 + sin(this.time * 3.1 + i) * 0.8,
-          up = max(0, sin(w)) ** 0.7,
-          k = min(1, dt * 26),
-          rear = s.t < STOMP.rears && i % 4 === 0 ? 46 : 0,
-          was = f.y;
-        f.x += (s.x + (x - s.x) * 0.92 - f.x) * k;
-        f.z += (s.z + (z - s.z) * 0.92 - f.z) * k;
-        f.y = rear ? f.y + (rear - f.y) * k : up * (i % 4 === 0 ? 46 : 33);
-        if (was > 1 && f.y <= 1) this.falls.push([f.x, f.z]);
+          up = ease((s.beats - r.rises - 0.06 * (i % 4)) / ((r.slams - r.rises) * 0.7)),
+          falls = ease((s.beats - r.slams + 0.22) / 0.22),
+          q =
+            1 +
+            0.22 * up -
+            0.3 * min(1, max(0, (s.beats - r.slams) / 4)) +
+            (falls >= 1 ? 0.012 * sin(this.time * 70 + i * 2) : 0),
+          k = min(1, dt * 30);
+        f.x += (s.x + (x - s.x) * q - f.x) * k;
+        f.z += (s.z + (z - s.z) * q - f.z) * k;
+        f.y = (up * (i % 4 === 0 ? 74 : 54) + up * 1.5 * sin(this.time * 37 + i * 3)) * (1 - falls);
         f.t = 9;
         return;
       }
@@ -536,17 +543,31 @@ export class Body {
   young(s: Spider): Bone[] {
     return s.young.map((y, i) => {
       const a = y.act,
-        hop = a === 'leap' ? sin(min(1, y.t / YOUNG.lasts) * PI) * 9 : a === 'coil' ? -1.5 : 0,
+        hop =
+          a === 'rise' && y.on
+            ? -17 * (1 - ease(y.t / CRAWL.rises))
+            : a === 'leap'
+              ? sin(min(1, y.t / YOUNG.lasts) * PI) * 9
+              : a === 'coil'
+                ? -1.5
+                : 0,
         k = 0.78 * (a === 'coil' ? 1 + 0.07 * sin(this.time * 60) : 1),
         n = sin(y.yaw) * k,
         m = cos(y.yaw) * k,
-        run = a === 'run' || a === 'tie' ? Math.floor(this.time * 15 + i) % 2 : a === 'leap' ? 1 : 0;
+        climbs = a === 'rise' && y.on ? 1 - ease(y.t / CRAWL.rises) : 0,
+        run = climbs
+          ? Math.floor(this.time * 18 + i) % 2
+          : a === 'run'
+            ? Math.floor(this.time * 15 + i) % 2
+            : a === 'leap'
+              ? 1
+              : 0;
       return {
         mesh: `spider-young-${run ? 'b' : 'a'}`,
         model: new Float32Array([m, 0, -n, 0, 0, k, 0, 0, n, 0, m, 0, y.x, hop, y.z, 1]),
         seed: i,
         hot: a === 'leap',
-        form: a === 'rise' ? y.t / YOUNG.rises : 1.02,
+        form: a === 'rise' ? (y.on ? min(1.02, y.t * 5) : y.t / YOUNG.rises) : 1.02,
         flash: y.flash,
       };
     });
@@ -576,6 +597,16 @@ export class Body {
     return s.darting
       ? [7, 3].map((i, n) => ({ bones: this.old[i]?.bones ?? [], k: [0.12, 0.26][n] })).filter(g => g.bones.length)
       : [];
+  }
+  private ruin: Fall | null = null;
+  /** Its heavy pieces, once what held it has let go. ending: seconds since its last hit. */
+  fallen(s: Spider, ending: number): Bone[] | null {
+    if (s.act !== 'dead' || ending < FALL.gives) {
+      this.ruin = null;
+      return null;
+    }
+    this.ruin ??= new Fall(this.bones(s), s.x, s.z, this.yaw);
+    return this.ruin.bones(ending);
   }
   bones(s: Spider): Bone[] {
     const o: Bone[] = [],

@@ -1,4 +1,5 @@
 // Under the cloth, as a World: seen from above, he runs in every direction. Moves him and the camera, and draws; the rules of the horde are in Horde.ts, the cloth in Cloth.ts.
+import { POOL } from './boss/pool';
 import { Arsenal, type Field, type Thing } from '../Arsenal';
 import { GUNS, loosen, NUKE, seek, type Shot as Pulse } from '../weapons';
 import { bombLook, drawKit, kitLights } from '../player/shots';
@@ -7,6 +8,8 @@ import type { Look } from '../../engine/renderer/settings';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
 import { MOST_IMPS, type Stir } from '../../engine/renderer/Fabric';
 import { CROSS, doubles, leaves, sinks, storm, sways } from './Crossing';
+import { Slow, last, type Last } from './slow';
+import { ROUNDS } from '../player/sheet';
 import { END, Gaze, SHOW } from './Gaze';
 import { Camera, T as TAN, type V3 } from '../colossus/space';
 import { LEVELS, clamp, ease, type Event, type Level } from '../combat';
@@ -36,14 +39,17 @@ import {
   type Prey,
 } from './Horde';
 import { CELL, Cloth, NX, NZ, type Ripple } from './Cloth';
-import { LUNGE, RIP, torn, DIVE, PHASES, Spider } from './boss/Spider';
+import { DANCE, LUNGE, RIP, torn, DIVE, PHASES, Spider } from './boss/Spider';
+import { Hull, rods } from './boss/hull';
 import { Body, FILES } from './boss/body';
-import { DANCE } from './boss/harp';
 import { BIRTH } from './boss/birth';
+import { FALL, Fall } from './boss/fall';
 export const NAME = 'The Weaver of Hours',
   SKIES: Sky[] = ['unseen', 'cloth'];
 const { sin, cos, abs, min, max, hypot, atan2, PI, floor } = Math;
 /** How he moves up here, units a second. gain: how quickly he is at full speed; stop: how quickly he stands. Both a few steps: what he asks for happens now. */
+/** Shift held in the air: so much faster, how quickly it comes and goes, and the share of his breath it takes, a second. Less than a jump from a sprint, and for who sees too late that he falls short. */
+export const SURGE = { speed: 30, in: 7, out: 5, costs: 0.85 };
 export const PACE = { run: 116, sprint: 172, gain: 1900, stop: 2300, turn: 3000, dash: 1.32 };
 /** The act's own colour of danger. */
 export const DANGER = '#ff2458';
@@ -121,7 +127,6 @@ const SHOVE: Record<string, [number, number]> = {
   spiderRise: [70, 260],
   spiderStomp: [60, 220],
   spiderGone: [170, 340],
-  spiderShut: [80, -110],
   spiderLock: [90, -160],
   spiderLunge: [120, 380],
   spiderRip: [60, 200],
@@ -221,6 +226,10 @@ export class Swarm implements World {
   private fell: { s: Spire; t: number } | null = null;
   /** Seconds he has stood in its mouth. */
   private edge = 0;
+  /** How far he has sped up in this jump, 0..1. */
+  private surge = 0;
+  /** He has seen her tear the floor: the next time it goes quickly. */
+  private rooted = false;
   /** Where he last stood out of reach of them all. */
   private safe: [number, number] = [0, 0];
   private imps = new Float32Array(MOST_IMPS * 12);
@@ -387,6 +396,11 @@ export class Swarm implements World {
     t: number;
     push: number;
   }[] = [];
+  /** The blow that ends her, held: time almost stands still. */
+  private slow: Slow | null = null;
+  get slowed() {
+    return !!this.slow?.on;
+  }
   /** Her coming, on its own clock, or nothing if it is another way. */
   private get cross() {
     return this.spider?.act === 'come' && this.spider.birth !== null ? this.coming : -1;
@@ -452,12 +466,28 @@ export class Swarm implements World {
   bar = 0;
   private told = 0;
   tune = [0, 0, 9, 0];
-  hear(bar: number, /** how much of it is playing in this beat, 0..1 */ loud = 1) {
+  hear(
+    bar: number,
+    /** how much of it is playing in this beat, 0..1 */
+    loud = 1,
+    /** how hard the bass is played now, 0..1 */
+    low?: number,
+  ) {
+    this.low = low ?? null;
     this.bar = bar;
     this.told = 0.2;
     this.loudness = loud;
   }
   private loudness = 1;
+  private low: number | null = null;
+  /** How far the bass makes her web swell, -1..1. Only a little while her strands burn: there light means harm. */
+  private bass = 0;
+  private swell(dt: number) {
+    const s = this.spider,
+      v = this.told > 0 && this.low !== null ? this.low : 0.5 - 0.35 * Math.cos((this.bar * 4 - 0.2) * 2 * PI),
+      much = !s || this.still || this.ending || s.act === 'change' ? 0 : s.act === 'play' ? 0.35 : 1;
+    this.bass += ((v * 2 - 1) * much - this.bass) * min(1, dt * 16);
+  }
   /** What the field does to the music: a soft wave from him on every kick, and the long waves breathe with the bar. Nobody has to read anything in it, so it steps back for whatever does want to be read. */
   kicks: [number, number, number, number][] = [];
   breath = 1;
@@ -472,6 +502,7 @@ export class Swarm implements World {
         this.ending ||
         String(s?.act) === 'play' /* her dance has the beat to itself */ ||
         s?.act === 'change' ||
+        s?.act === 'root' ||
         s?.act === 'come'
           ? 0
           : s
@@ -481,6 +512,7 @@ export class Swarm implements World {
               : H.clock < 0 || this.since < 3 || (H.flood >= 0 && H.flood < FLOOD.swells)
                 ? 0.85
                 : 0.5;
+    this.swell(dt);
     this.groove += (goal - this.groove) * min(1, dt * (goal < this.groove ? 5 : 2));
     for (const k of this.kicks) k[2] += dt;
     if (this.kicks[0]?.[2] > 1.5) this.kicks.shift();
@@ -566,7 +598,9 @@ export class Swarm implements World {
     const m = min(1, dt * 1.6);
     this.mid = [this.mid[0] + (this.x - this.mid[0]) * m, this.mid[1] + (this.z - this.mid[1]) * m];
     this.ring = [this.ring[0], this.ring[1], this.ring[2] + dt, this.ring[3]];
-    this.glow += ((this.spider && this.spider.act !== 'come' ? 0.42 : 0.85) - this.glow) * min(1, dt * 0.8);
+    this.glow +=
+      ((this.spider && this.spider.act !== 'come' ? (this.spider.act === 'whirl' ? 0.2 : 0.42) : 0.85) - this.glow) *
+      min(1, dt * (this.spider?.act === 'whirl' ? 2 : 0.8));
   }
   /** At the start of a part a weapon he doesn't hold lies near him; before the storm a nuke as well. */
   private supply() {
@@ -607,7 +641,9 @@ export class Swarm implements World {
     this.horde.mend(this.x, this.z, 95);
     this.comes = comes;
     this.coming = 0;
+    this.slow = null;
     this.spider = new Spider(this.level, this.x, this.z - 74, phase);
+    this.spider.holds = by => this.holds(by);
     if (this.erupts && !phase && comes > 2) {
       this.comes = CROSS.stands;
       this.spider.birth = -END.hands;
@@ -624,9 +660,35 @@ export class Swarm implements World {
     this.rnd = (this.rnd * 16807) % 2147483647;
     return this.rnd / 2147483647;
   }
+  /** The shot that ends her has met her, or something else has: then he fires a last one. True: wait with it. */
+  private holds(by: Pulse | null) {
+    if (this.still || this.slow || this.dying || this.kit.bomb !== null) return false;
+    const s = this.spider!,
+      shot = { ...last(), ...(by ?? {}), dead: false } as Last,
+      hit: [number, number] = by ? [by.x, by.y] : [s.x, s.z],
+      d = hypot(hit[0] - this.x, hit[1] - this.z) || 1,
+      v = by ? hypot(by.vx, by.vy) : 420;
+    // It hangs on a straight line from his gun to where it has met her.
+    shot.vx = ((hit[0] - this.x) / d) * v;
+    shot.vy = ((hit[1] - this.z) / d) * v;
+    shot.tail = undefined;
+    this.slow = new Slow({ x: this.x, z: this.z }, { x: s.x, z: s.z }, shot, hit, this.hero.y);
+    this.hero.dir = this.slow.side;
+    // No other one hangs beside it.
+    this.shots = [shot];
+    this.say('webStill');
+    return true;
+  }
+  /** Time goes on, and it hits. */
+  private struckDown() {
+    this.shots = this.shots.filter(s => s !== this.slow!.shot);
+    this.spider!.fall();
+    this.glow = 1;
+    this.shocks.push({ x: this.spider!.x, z: this.spider!.z, t: 0, push: 12 });
+  }
   private blow(x: number, z: number, what: string) {
     const h = this.hero;
-    if (this.ending || this.dying || !h.hit(h.x + (x - this.x), this.cheats.immune)) return false;
+    if (this.ending || this.dying || this.slowed || !h.hit(h.x + (x - this.x), this.cheats.immune)) return false;
     this.cheats.struck?.(what, this.x, this.z);
     const X = this.x - x,
       Z = this.z - z,
@@ -650,11 +712,10 @@ export class Swarm implements World {
   }
   /** The camera. He is a little below the middle, and it leans to where he aims. */
   private look() {
-    this.camera.aim(
-      { p: [this.eye[0], 0, this.eye[1]], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] },
-      { half: this.half, x: 0, y: 0, yaw: 0, pitch: this.pitch, roll: this.still ? 0 : sways(this.cross) },
-      16 / 9,
-    );
+    let p: V3 = [this.eye[0], 0, this.eye[1]],
+      shot = { half: this.half, x: 0, y: 0, yaw: 0, pitch: this.pitch, roll: this.still ? 0 : sways(this.cross) };
+    if (this.slowed) ({ p, shot } = this.slow!.shoot(shot, this.eye, this.hero.y * 0.7));
+    this.camera.aim({ p, t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] }, shot, 16 / 9);
   }
   /** For admin mode. */
   place(x: number, y: number): [number, number] {
@@ -685,6 +746,13 @@ export class Swarm implements World {
     const go = this.halt.pass(keys);
     if (!go) return;
     keys = go;
+    const real = dt;
+    if (this.slowed) {
+      if (this.dying) this.slow!.r = Infinity;
+      dt = this.slow!.step(dt);
+      keys = { aim: keys.aim };
+      if (!this.slow!.on) this.struckDown();
+    }
     const h = this.hero,
       H = this.horde,
       arriving = this.since < ARRIVE;
@@ -695,6 +763,7 @@ export class Swarm implements World {
     if (arriving || this.ending > 4.8) keys = {};
     this.move(dt, keys);
     this.fly(dt);
+    if (this.slowed) this.slow!.place();
     H.step(dt, this.prey, !this.dying && !arriving && !this.ending && !this.spider);
     if (H.part > this.checkpoint && !this.spider) {
       this.checkpoint = H.part;
@@ -794,11 +863,13 @@ export class Swarm implements World {
     }
     this.motes = this.motes.filter(m => m.t < m.life);
     const turning = this.spider?.act === 'change';
-    this.hush += ((this.spider?.hidden ? 1 : 0) - this.hush) * min(1, dt * (this.spider?.hidden ? 5 : 14));
+    const w = this.spider,
+      dim = w?.hidden ? 1 : w?.act === 'root' ? (w.beats < w.roots.slams ? 0.9 : 0.5) : 0;
+    this.hush += (dim - this.hush) * min(1, dt * (dim > this.hush ? 5 : 14));
     this.hell +=
       ((turning && this.spider!.born < 0 ? 0 : this.ending ? 1 : H.flood >= 0 ? 0.82 : H.now.hell) - this.hell) *
       min(1, dt * (turning ? 5 : 0.8));
-    this.follow(dt);
+    this.follow(real);
     if (!this.blind)
       this.cloth.step(this.eye[0], this.eye[1] - 8, {
         foes: H.foes,
@@ -810,7 +881,6 @@ export class Swarm implements World {
         pulses: this.burst?.[3]
           ? [{ x: this.burst[0], z: this.burst[1], d: this.burst[2], k: 1.3 * this.burst[3] }]
           : [],
-        arms: this.spider?.act === 'stomp' ? (x, z) => this.spider!.arm(x, z) : null,
         storm: this.storm,
         time: this.time,
       });
@@ -822,16 +892,26 @@ export class Swarm implements World {
   }
   /** For testing: it begins with its dance. */
   straight = false;
+  /** Her whirlpool, for the eye, and what comes before it. Until it tears its time stands still. */
+  private get pool() {
+    const s = this.spider;
+    if (!s?.pool || s.still >= 1) return undefined;
+    return s.pool.show(s.act === 'root' ? POOL.torn : s.beats, s.still);
+  }
+  private get wring(): [number, number, number] | undefined {
+    const s = this.spider;
+    if (!s?.pool) return undefined;
+    if (s.act === 'whirl')
+      return s.beats < 7 ? [s.wound, min(s.pool.over(s.beats), 1 - ease((s.beats - 5) / 2)), 0] : undefined;
+    // Where the legs go through, the whole web lights up once.
+    return s.act === 'root' ? [s.wound, 0, 0.9 * Math.exp(-2.5 * (s.beats - s.roots.slams))] : undefined;
+  }
   /** The harp it plays, for the eye. */
   private get harp() {
-    const s = this.spider,
-      h = s?.harp;
-    if (!s || !h || (s.act !== 'play' && !(s.act === 'reel' && s.fell && s.t < 0.7))) return undefined;
-    return {
-      lane: [h.x, h.z, s.act === 'play' ? ease(s.t / 1.6) : 1 - ease(s.t / 0.7), DANCE.rim],
-      rays: h.lines.map((v, i) => (i % 4 === 3 && this.still ? v * 0.6 : v)),
-      knots: h.knots,
-    };
+    const s = this.spider;
+    if (!s || (s.act !== 'play' && !(s.act === 'reel' && s.beats > 9 && s.t < 0.7))) return undefined;
+    const on = s.act === 'play' ? ease(s.t / 1.6) : 1 - ease(s.t / 0.7);
+    return { lane: [...s.harp, DANCE.way, on], keys: s.keys.flat().map((v, i) => (i % 2 && this.still ? v * 0.6 : v)) };
   }
   /** Its strands, for the eye: where they run, and for each how bright, how hot, how far it trembles. */
   private get web() {
@@ -899,8 +979,7 @@ export class Swarm implements World {
     h.prey = [
       ...this.horde.foes.filter(q => q.state !== 'under').map(q => [q.x, q.z]),
       ...(this.spider?.young.map(q => [q.x, q.z]) ?? []),
-      ...(this.spider?.act === 'play' ? (this.spider.harp?.targets ?? []) : []).map(q => [q[0], q[1]]),
-      ...(this.spider?.shut ? [] : (this.spider?.targets ?? [])).slice(0, 1).map(q => [q[0], q[1]]),
+      ...(this.spider?.solid ? [this.spider.hull?.heart ?? this.spider.targets[0]] : []).map(q => [q[0], q[1]]),
     ] as typeof h.prey;
     h.update(dt, { ...k, up: false, down: false, claw: false, aim, right: side > 0, left: side < 0 }, 1e6, this.time);
     if ((h.state === 'slide' || h.state === 'dash') && was !== h.state) {
@@ -920,7 +999,15 @@ export class Swarm implements World {
       this.vx = this.dashed![0] * v;
       this.vz = this.dashed![1] * v;
     } else if (free) {
-      const v = both && h.grounded ? 0 : h.sprinting || (h.swift && !h.grounded) ? PACE.sprint : PACE.run,
+      const on = !h.grounded && !h.swift && go && !!k.sprint && h.strain(dt, SURGE.costs);
+      if (on && !this.surge) this.motes.push(...Array.from({ length: 4 }, () => this.mote(this.x, this.z, 45)));
+      this.surge = h.grounded ? 0 : clamp(this.surge + dt * (on ? SURGE.in : -SURGE.out), 0, 1);
+      const v =
+          both && h.grounded
+            ? 0
+            : h.sprinting || (h.swift && !h.grounded)
+              ? PACE.sprint
+              : PACE.run + SURGE.speed * this.surge * this.surge * (3 - 2 * this.surge),
         turning = X * this.vx + Z * this.vz < 0;
       ease(go ? (X / L) * v : 0, go ? (Z / L) * v : 0, !go ? PACE.stop : turning ? PACE.turn : PACE.gain);
     } else ease(0, 0, 420);
@@ -1170,8 +1257,25 @@ export class Swarm implements World {
       burst(3, 60);
       this.cloth.tear(e.x, e.y, 9);
     }
+    if (k === 'spiderCall') {
+      this.jolt = max(this.jolt, 3.5);
+      this.cloth.drum(e.x, e.y, 16, 5);
+    }
     if (k === 'spiderStomp') {
-      this.jolt = max(this.jolt, 1.6);
+      this.jolt = max(this.jolt, 4.5);
+      this.cloth.drum(e.x, e.y, 14, 4);
+      this.cloth.tear(e.x, e.y, 26);
+    }
+    if (k === 'spiderHeave') {
+      this.jolt = max(this.jolt, 2 + 3 * (e.level ?? 1));
+      this.cloth.drum(e.x, e.y, -9, 9);
+    }
+    if (k === 'spiderTears') {
+      this.halt.hold(8);
+      this.jolt = 13;
+      this.glow = 0.9;
+      this.cloth.drum(e.x, e.y, 16, 7);
+      this.shocks.push({ x: e.x, z: e.y, t: 0, push: 12 });
     }
     if (k === 'spiderTorn') {
       this.halt.hold(7);
@@ -1255,13 +1359,17 @@ export class Swarm implements World {
       w = this.spider,
       show = !!w && w.act === 'come' && this.coming < this.comes - 0.7,
       born = w && w.act === 'come' && w.birth !== null && w.birth > -1.3 ? w.birth : null,
+      digs = w?.act === 'root' && !w.known ? ease(w.beats / w.roots.slams) : 0,
       turns = w?.act === 'change' && w.t < w.shift.lasts - 0.6,
       wait = turns
         ? [(w.x - this.x) * 0.75, (w.z - this.z) * 0.75 - (w.born > 0 && w.shift.snaps.length ? 34 : 0)]
         : born !== null
           ? [(w!.x - this.x) * 0.8, (w!.z - this.z) * 0.7 - (born > BIRTH.out ? 34 : 24)]
           : w && !e
-            ? [clamp((w.x - this.x) * 0.2, -24, 24), clamp((w.z - this.z) * 0.2, -18, 14)]
+            ? [
+                clamp((w.x - this.x) * (0.2 + 0.3 * digs), -24 - 60 * digs, 24 + 60 * digs),
+                clamp((w.z - this.z) * (0.2 + 0.3 * digs), -18 - 50 * digs, 14 + 50 * digs),
+              ]
             : [0, 0],
       want = e
         ? SIGHT.fight + (SIGHT.show - SIGHT.fight) * ease((e - 0.3) / 2.4)
@@ -1276,9 +1384,9 @@ export class Swarm implements World {
               ? 142 - 14 * ease(born / BIRTH.out)
               : 168 + 30 * sinks(this.cross)
             : w
-              ? show
+              ? show || (w.act === 'whirl' && w.beats < POOL.lit)
                 ? SIGHT.show
-                : SIGHT.fight
+                : SIGHT.fight - 34 * digs
               : this.since < 0.5 && !this.deaths && !this.checkpoint
                 ? 124
                 : this.gaze.holds
@@ -1291,7 +1399,9 @@ export class Swarm implements World {
       q = min(1, dt * 7);
     this.eye[0] += (X - this.eye[0]) * q;
     this.eye[1] += (Z - this.eye[1]) * q;
-    this.half += (want - this.half) * min(1, dt * (e ? 3 : turns ? (w!.born < 0 ? 3 : 7) : 1.4));
+    this.half +=
+      (want - this.half) *
+      min(1, dt * (e ? 3 : turns ? (w!.born < 0 ? 3 : 7) : w?.act === 'whirl' && w.beats < 3 ? 6 : 1.4));
     this.pitch +=
       ((e ? 1.12 : turns ? 0.74 : this.steep ? ANGLES.high : ANGLES.low) - this.pitch) *
       min(1, dt * (e ? 1.2 : turns ? 2.6 : 3));
@@ -1340,6 +1450,7 @@ export class Swarm implements World {
         s.birth = null;
       }
     }
+    if (this.rooted) s.known = true;
     s.tune = this.told > 0 ? (this.bar * 4) % 1 : null;
     s.step(dt, this.prey, this.horde);
     if (this.straight && s.solid && !s.dances) s.climb();
@@ -1347,6 +1458,7 @@ export class Swarm implements World {
       this.horde.events.push(e);
       if (e.kind === 'spiderGrip' || e.kind === 'spiderBurst')
         this.jolt = max(this.jolt, e.kind === 'spiderBurst' ? 13 : 5);
+      if (e.kind === 'spiderTears') this.rooted = true;
       if (e.kind === 'spiderForm') {
         this.checkpoint = LAIR + s.phase;
         this.health = this.max;
@@ -1364,7 +1476,9 @@ export class Swarm implements World {
             ? 1
             : 1 - 0.4 * ease(s.t / s.shift.back)
           : this.ending
-            ? 1 - ease((this.ending - 1.3) / 2.2)
+            ? this.ending < FALL.gone
+              ? 1
+              : 0
             : s.act === 'come'
               ? ease((k - 0.3) / 0.6)
               : s.act === 'sink' || s.act === 'hide'
@@ -1399,6 +1513,7 @@ export class Swarm implements World {
     if (snaps && u >= 0 && u < 1.75) this.body.play('scream', min(1, u / 0.7));
     else if (s.act !== 'dead') this.body.play(null);
     this.body.step(dt, s, form * 1.02);
+    s.hull = s.solid ? new Hull(rods(this.body.bones(s)), this.camera.eye, this.camera.back[1], TARGET) : null;
     for (const [x, z] of this.body.falls) this.cloth.drum(x, z, 1.8, 1.6);
     for (const h of s.holes) this.cloth.tear(h.x, h.z, 7);
     if (s.act === 'dart') {
@@ -1451,7 +1566,56 @@ export class Swarm implements World {
       this.cloth.drum(this.spider!.x, this.spider!.z, 26, 5);
     }
   }
-  frame(look: Look, _half: number): Frame {
+  frame(look: Look, half: number): Frame {
+    const f = this.scene(look, half);
+    if (this.spider || this.horde.part > 1) f.soon = ROUNDS;
+    if (!this.slowed) return f;
+    /* Time stands still: him from all sides, everything else as it hangs. */
+    const q = this.slow!.picture,
+      at = this.see(this.x, this.z, this.hero.y),
+      beast = f.fabric!.beast,
+      d = f.limbs.data;
+    const [X, Z] = this.slow!.off;
+    if (beast && X * X + Z * Z > 0.01) {
+      /* Copies: her pose may be kept for the next picture. */
+      const off = <T extends { model: Float32Array }>(b: T): T => {
+        const model = new Float32Array(b.model);
+        model[12] += X;
+        model[14] += Z;
+        return { ...b, model };
+      };
+      beast.bones = beast.bones.map(off);
+      beast.ghosts = beast.ghosts.map(g => ({ ...g, bones: g.bones.map(off) }));
+      beast.at[0] += X;
+      beast.at[2] += Z;
+    }
+    if (q.before)
+      for (let i = 0; i < f.limbs.n * 12; i += 12) {
+        d[i + 2] += 50;
+        d[i + 6] += 50;
+      }
+    f.sprites = [
+      {
+        sheet: ROUNDS,
+        or: f.sprites,
+        frame: q.frame,
+        x: at.x,
+        y: at.y,
+        z: 44,
+        scale: 1.05 * at.k,
+        mirror: this.slow!.side,
+        glow: f.sprites[0]?.glow ?? 0.8,
+      },
+    ];
+    f.shake = f.shake!.map(v => v * q.shakes) as [number, number];
+    return f;
+  }
+  /** How far something lies before the lens. */
+  private deep(x: number, y: number, z: number) {
+    const { eye: e, back: b } = this.camera;
+    return (e[0] - x) * b[0] + (e[1] - y) * b[1] + (e[2] - z) * b[2];
+  }
+  private scene(look: Look, _half: number): Frame {
     const C = colours('unseen'),
       t = this.time,
       h = this.hero,
@@ -1472,21 +1636,22 @@ export class Swarm implements World {
         return [(p.x - foot.x) / K, (p.y - foot.y) / K];
       };
     h.x = 0;
-    const shots = this.shots.map(s => {
-      const y = (s as Pulse & { high: number }).high,
-        a = flat(s.x, s.y, y),
-        b = flat(s.x + s.vx * 0.02, s.y + s.vy * 0.02, y);
-      return {
-        ...s,
-        x: a[0],
-        y: a[1],
-        vx: (b[0] - a[0]) * 50,
-        vy: (b[1] - a[1]) * 50,
-        tail: s.tail?.map(q => flat(q[0], q[1], y)),
-      };
-    });
+    const slowed = this.slowed,
+      shots = (slowed ? this.shots.filter(s => this.deep(s.x, 20, s.y) > 19) : this.shots).map(s => {
+        const y = (s as Pulse & { high: number }).high,
+          a = flat(s.x, s.y, y),
+          b = flat(s.x + s.vx * 0.02, s.y + s.vy * 0.02, y);
+        return {
+          ...s,
+          x: a[0],
+          y: a[1],
+          vx: (b[0] - a[0]) * 50,
+          vy: (b[1] - a[1]) * 50,
+          tail: s.tail?.map(q => flat(q[0], q[1], y)),
+        };
+      });
     const kit = {
-      drops: this.kit.drops.map(d => {
+      drops: (slowed ? [] : this.kit.drops).map(d => {
         const [x, y] = flat(d.x, d.y, 0);
         return { ...d, x, y };
       }),
@@ -1556,6 +1721,7 @@ export class Swarm implements World {
         storm: this.storm,
         field: {
           web: [this.blow3[0], this.blow3[1], this.blow3[2] < 0 ? 0 : this.time - this.blow3[2] + 0.001, this.glow],
+          bass: this.bass,
           mood: this.mood,
           mid: [...this.mid, this.tide],
           ring: this.ring,
@@ -1586,6 +1752,11 @@ export class Swarm implements World {
         hell: this.hell * (1 - 0.8 * this.hush),
         hush: this.hush,
         harp: this.harp,
+        rifts: this.spider?.rifts
+          .slice(-8)
+          .flatMap(r => [r.x, r.z, ease(r.t / 0.14) * (1 - ease((r.t - 0.8) / 0.9)), (r.x * 0.37) % 7]),
+        wring: this.wring,
+        pool: this.pool,
         ...this.web,
         burst: this.burst ?? undefined,
         feet: s?.act === 'change' ? this.body.soles : undefined,
@@ -1600,14 +1771,14 @@ export class Swarm implements World {
           s && this.body.form > 0.02
             ? {
                 bones: [
-                  ...this.body.bones(s),
+                  ...(this.body.fallen(s, this.ending) ?? this.body.bones(s)),
                   ...this.body.young(s),
                   ...(s.act === 'change' && s.shift.snaps.length ? this.body.husk(s, s.born) : []),
                 ],
                 ghosts: [...this.body.pasts(s), ...this.body.ghosts(s), ...this.body.doubles(s, doubles(this.cross))],
                 wild: (s.phase / 2 + s.rage * (0.5 + 0.5 * sin(this.time * 9)) * 0.7) * this.body.fire,
                 raw: this.body.raw,
-                shut: max(this.body.clench, 0.8 * (1 - min(1, this.body.fire))),
+                shut: max(this.body.clench, 0.8 * (1 - min(1, this.body.fire)), Fall.cold(this.ending)),
                 black:
                   s.act === 'stalk'
                     ? 0.5 * ease(s.t / 0.25)
@@ -1618,7 +1789,7 @@ export class Swarm implements World {
                         : 0,
                 at: [s.x, this.body.up, s.z],
                 eye: [...eye],
-                hole: this.body.hole(s),
+                hole: this.ending > FALL.gives ? [1e5, 1e5, 0.01, 1] : this.body.hole(s),
                 near: -((this.x - eye[0]) * back[0] - eye[1] * back[1] + (this.z - eye[2]) * back[2]),
                 form: this.body.form,
                 gape: this.body.gape,
@@ -1707,20 +1878,13 @@ export class Swarm implements World {
       w = this.spider;
     const shade = (x: number, z: number, r: number, k: number) => put(x, z, 0.5, 5, [k, 0, 1, 0], [0, 0, r, r * 0.62]);
     if (w && this.body.form > 0.1) {
-      const k = this.body.form,
+      const k = this.body.form * (1 - Fall.sunk(e)),
         up = max(0, this.body.high);
       if (!(w.birth! < 1.5 && w.birth !== null)) shade(w.x, w.z, (27 - up * 0.2) * k, 0.8);
       shade(w.x - sin(w.yaw) * 30, w.z - cos(w.yaw) * 30, 24 * k, 0.7);
     }
     if (w) for (const y of w.young) if (y.act !== 'rise') shade(y.x, y.z, 9, 0.7);
     const under = n;
-    if (w?.act === 'stomp')
-      for (const y of w.young)
-        if (y.tied)
-          for (let i = 0; i < 9; i++) {
-            const q = (i / 9 + t * 0.7) % 1;
-            put(y.x + (w.x - y.x) * q, y.z + (w.z - y.z) * q, 5 + 12 * sin(q * PI), 4, [0.55, 0, 1, 0], [0, 0, 0, 0]);
-          }
     if (!this.fell) shade(this.x, this.z, 10 - min(4, this.hero.y * 0.05), 0.8);
     for (const f of H.foes) if (f.state === 'up') shade(f.x, f.z, KINDS[f.kind].r * 1.15, 0.75);
     // Before it is anything, a wave near him already shows what it wants to be: a ghost of a few points, there and gone again.

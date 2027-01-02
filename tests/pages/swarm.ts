@@ -38,5 +38,6 @@ W.draw = () => {
   r.gl.readPixels(0, 0, 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, u);
   return `${r.gl.getError()} t=${w.time.toFixed(1)} foes=${w.horde.foes.length} health=${w.health} deaths=${w.deaths} kills=${w.horde.kills} best=${w.horde.best}`;
 };
+W.bot = () => fighter(w, 'good');
 console.log(W.draw());
 document.body.dataset.ok = '1';

@@ -931,6 +931,14 @@ export class Hero {
       gap = goal - this.vx;
     this.vx += sign(gap) * min(abs(gap), rate * dt);
   }
+  /** Takes breath for so long an effort, or says no. share: of all he has, a second. */
+  strain(dt: number, share: number) {
+    if (this.winded || this.stamina <= 0) return false;
+    this.stamina = max(0, this.stamina - dt * share);
+    this.breath = 0.45;
+    if (!this.stamina) this.winded = true;
+    return true;
+  }
   private catchBreath(dt: number) {
     if (this.breath > 0) {
       this.breath -= dt;

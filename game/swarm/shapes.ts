@@ -1,9 +1,9 @@
 // What can hurt him seen from above, and what he can hurt, as shapes that lie on the field, for admin mode: x to the right, y is z. A blow lands when the point he stands on is inside and he is not above it.
-import type { Shape } from '../admin/shapes';
+import type { Point, Shape } from '../admin/shapes';
 import { cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
 import type { Swarm } from './Swarm';
-import { DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, spike } from './boss/Spider';
-import { DANCE } from './boss/harp';
+import { DANCE, DART, LUNGE, RIP, DIVE, HOLE, STAB, YOUNG, spike } from './boss/Spider';
+import { POOL } from './boss/pool';
 const { sin, cos } = Math,
   LONG = 420;
 /** How wide a blow is for the point he stands on, and how high he must be to be over it. */
@@ -84,39 +84,51 @@ export function dangers(w: Swarm): Shape[] {
       else if (f.act === 'coil' && (f.dx || f.dz)) lane(name, f.x, f.z, f.dx, f.dz, f.kind === 'ram' ? 285 : 70, k.r);
     }
   if (!s) return out;
-  if (s.act === 'play' && s.harp) {
-    const h = s.harp;
-    out.push({
-      name: 'The edge of its web',
-      by: 'feet',
-      circle: [h.x, h.z, DANCE.rim + 300],
-      hole: DANCE.rim,
-      coming: h.beats < -1,
-    });
-    h.keys.forEach(([tight, hits], i) => {
+  if (s.act === 'play')
+    s.keys.forEach(([tight, hits], i) => {
       if (!tight && hits < 1) return;
-      const { a, c } = h.rays[i],
-        k = DANCE.glow * 1.277,
-        p = (u: number, l: number): [number, number] => [
-          h.x + (c + u) * cos(a) + l * sin(a),
-          h.z - (c + u) * sin(a) + l * cos(a),
-        ];
-      out.push({
-        name: 'A strand it plays',
-        by: 'feet',
-        area: [p(-k, -DANCE.rim), p(k, -DANCE.rim), p(k, DANCE.rim), p(-k, DANCE.rim)],
-        coming: hits < 1,
-      });
+      const way = i < 3 ? 0 : 1,
+        a = DANCE.way + (way * Math.PI) / 2,
+        mid = Math.round(((w.x - s.harp[0]) * cos(a) - (w.z - s.harp[1]) * sin(a)) / DANCE.wide),
+        along = (w.x - s.harp[0]) * sin(a) + (w.z - s.harp[1]) * cos(a);
+      for (let n = mid - 7; n <= mid + 7; n++)
+        if (((n % 3) + 3) % 3 === i % 3) {
+          const c = n * DANCE.wide,
+            p = (u: number, l: number): [number, number] => [
+              s.harp[0] + u * cos(a) + (along + l) * sin(a),
+              s.harp[1] - u * sin(a) + (along + l) * cos(a),
+            ],
+            h = DANCE.half;
+          out.push({
+            name: 'A strand it plays',
+            by: 'feet',
+            area: [p(c - h, -260), p(c + h, -260), p(c + h, 260), p(c - h, 260)],
+            coming: hits < 1,
+          });
+        }
     });
+  if (s.act === 'whirl' && s.pool) {
+    const q = s.pool,
+      b = s.beats;
+    for (const d of q.rings(b))
+      out.push({
+        name: 'The ring',
+        by: 'feet',
+        circle: [q.x, q.z, d + POOL.half],
+        hole: d - POOL.half,
+        coming: up >= POOL.over,
+      });
+    // All of it burns but the eddies, and so it counts as soon as he stands in none of them.
+    out.push({
+      name: 'The burning floor',
+      by: 'feet',
+      circle: [w.x, w.z, LONG],
+      coming: b < POOL.lit || up >= POOL.low || q.on(w.x, w.z, b) >= 0,
+    });
+    q.eddies.forEach((_, i) =>
+      out.push({ name: 'Dark: safe', by: 'feet', circle: [...q.at(i, b), q.wide(i, b)], coming: true }),
+    );
   }
-  if (s.act === 'stomp')
-    for (let r = 20; r < 300; r += 18)
-      for (let n = 0; n < 72; n++) {
-        const a = (n / 72) * 2 * Math.PI,
-          x = s.x + sin(a) * r,
-          z = s.z + cos(a) * r;
-        if (Math.abs(s.arm(x, z)) < STOMP.half * 0.5) ring('Its waves', x, z, STOMP.half, STOMP.high);
-      }
   for (const y of s.young) {
     if (y.act === 'leap') ring('Its young', y.x, y.z, 11, YOUNG.high);
     else if (y.act === 'coil') lane('Its young', y.x, y.z, y.dx, y.dz, 75, 11);
@@ -136,12 +148,12 @@ export function dangers(w: Swarm): Shape[] {
   for (const h of s.holes) ring('What its leg left behind', h.x, h.z, HOLE.r, STAB.high, spike(h) < 1);
   return out;
 }
+/** All of the spider that his shots hurt right now, piece by piece. */
+export const hull = (w: Swarm): Point[][] => (w.spider ? (w.spider.hull?.edges ?? []) : []);
 /** Circles his shots hurt right now. */
 export const weak = (w: Swarm): [number, number, number][] => [
   ...w.horde.foes
     .filter(f => f.hp > 0 && Math.hypot(f.x - w.x, f.z - w.z) < 300)
     .map(f => [f.x, f.z, KINDS[f.kind].r] as [number, number, number]),
   ...(w.spider?.young.map(y => [y.x, y.z, YOUNG.r + 1] as [number, number, number]) ?? []),
-  ...(w.spider?.act === 'play' ? (w.spider.harp?.targets ?? []) : []),
-  ...(w.spider && !w.spider.shut ? w.spider.targets : []),
 ];

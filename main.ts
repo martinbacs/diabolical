@@ -24,6 +24,7 @@ import { gate } from './game/ui/gate';
 import { Front } from './game/ui/front';
 import type { Place } from './game/ui/levels';
 import { Controls } from './game/ui/controls';
+import { bass } from './game/audio/bass';
 import { GameAudio, TRACKS, type TrackName } from './game/audio/GameAudio';
 /** What the third zone's events sound like where they share a sound with something else. */
 const DEEP_SOUND: Record<string, string> = {
@@ -53,6 +54,9 @@ const CLOTH_SOUND: Record<string, string> = {
   checkpoint: 'stilled',
   shadeGrip: 'crawlLeap',
   spiderProwl: 'spiderTurn',
+  spiderCall: 'spiderRage',
+  spiderHeave: 'spiderLock',
+  spiderTears: 'webLock',
   spiderFeint: 'spiderDraw',
   eyeOpen: 'greatOpen',
 };
@@ -285,7 +289,7 @@ document.addEventListener('visibilitychange', () => {
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function each() {
   const hidden = run instanceof Swarm && run.spider?.act === 'hide';
-  audio.hush(hidden);
+  audio.hush(hidden || (run instanceof Swarm && (run.slowed || !!run.spider?.dawns)));
   audio.heat((run.hero.prey ?? []).some(p => Math.hypot(p[0] - run!.hero.x, p[1] - run!.hero.y) < 260));
   audio.near(
     'holeHum',
@@ -306,7 +310,7 @@ function each() {
     audio.view(run.ear, 230);
     audio.gaze(run.loud ? 1 : 0);
     const tune = audio.engine?.where();
-    if (tune?.id.startsWith('gates')) run.hear(tune.bar, kick(tune.bar));
+    if (tune?.id.startsWith('gates')) run.hear(tune.bar, kick(tune.bar), bass(tune.bar));
   } else if (run instanceof Unseen) {
     audio.view(run.ear, 260);
     audio.gaze(run.room.held);
@@ -376,6 +380,7 @@ function each() {
     'away',
     (run instanceof Run && (!!run.last || !!run.grasp)) ||
       (run instanceof Colossus && run.scene === 'cast') ||
+      (run instanceof Swarm && run.slowed) ||
       (run instanceof Chosen && run.ending),
   );
   arms.show(run.kit, run.hero);

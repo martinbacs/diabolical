@@ -19,8 +19,11 @@ import overF from '../shaders/passes/over.glsl';
 import { BeastPass, type Beast } from './Beast';
 import type { Loaded } from './Deep';
 /** data: per point its height, light, danger and how torn it is. at: the first cell and how wide a cell is. imps: twelve numbers each, the farthest first; the first `behind` of them stand behind him. */
+const NOWRING = [0, 0, 0],
+  NOFIG = new Array(16).fill(0),
+  NOLIST = new Array(32).fill(0);
 const NONE = [0, 0, 0, 0],
-  RAYS = new Array(64).fill(0),
+  KEYS = new Array(12).fill(0),
   DARK = new Array(16).fill(1e5),
   four = (a: number[] = []) => [...a, ...new Array(16).fill(0)].slice(0, 16);
 export interface Fabric {
@@ -45,12 +48,17 @@ export interface Fabric {
   strands?: number[];
   /** For each: how bright, how hot, how far it trembles, nothing. */
   taut?: number[];
-  /** Her harp: see harp() in cloth.frag.glsl. lane: x, z, how much of it, how wide. rays, knots: sixteen times four. */
+  /** Her harp: see harp() in cloth.frag.glsl. lane: x, z, way, how much of it. keys: six times two. */
   harp?: {
     lane: number[];
-    rays: number[];
-    knots: number[];
+    keys: number[];
   };
+  /** Where her web is torn open from below, up to eight: x, z, how wide 0..1, a number of its own. */
+  rifts?: number[];
+  /** Her whirlpool, see pool.glsl. */
+  pool?: { fig: number[]; list: number[] };
+  /** Her web before it is the whirlpool: how far it has run round her, how much of it has gone over, how it glows; 0..1. */
+  wring?: [number, number, number];
   /** What gets out between them before it breaks. */
   leak?: number;
   /** 0 it is cold, 1 it burns. */
@@ -80,6 +88,8 @@ export interface Stir {
 /** web: where her web has its middle, seconds since her blow (0: not yet), how bright it is. mood: tide, something beneath, storm, flood. mid: where they turn, and how far they have come. ring: one that runs out from here, for so many seconds, so strong. */
 export interface Field {
   web: number[];
+  /** How far the bass makes her web swell, -1..1. */
+  bass?: number;
   mood: number[];
   mid: number[];
   ring: number[];
@@ -403,11 +413,15 @@ export class Weaver {
       uHush: f.hush ?? 0,
       uStrand: four(f.strands),
       uTaut: four(f.taut),
+      uRift: Array.from({ length: 32 }, (_, i) => f.rifts?.[i] ?? 0),
       uLane: f.harp?.lane ?? NONE,
-      uRay: f.harp?.rays ?? RAYS,
-      uKnot: f.harp?.knots ?? RAYS,
+      uKey: f.harp?.keys ?? KEYS,
+      uFig: f.pool?.fig ?? NOFIG,
+      uWring: f.wring ?? NOWRING,
+      uList: f.pool?.list ?? NOLIST,
       uEmber: f.ember ?? 0,
       uWeb: web,
+      uBass: f.field.bass ?? 0,
       uEye: f.field.eye,
     });
     gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
@@ -447,14 +461,17 @@ export class Weaver {
         uCalm: calm * (1 - rest[0] * 0.35),
       },
       S = 14;
+    /* Her web has settled everywhere one can see: no points are left to draw. */
+    const gone = web[2] - (Math.hypot(f.hero[0] - web[0], f.hero[1] - web[1]) + 500) / 250 > 2.6;
     this.field.use(points);
-    gl.drawArraysInstanced(
-      gl.TRIANGLE_STRIP,
-      0,
-      4,
-      Math.ceil((f.nx * f.at[2]) / S) * (Math.ceil((f.nz * f.at[2]) / S) + 1),
-    );
-    if (f.field.themes?.some(t => t[0] > 0)) {
+    if (!gone)
+      gl.drawArraysInstanced(
+        gl.TRIANGLE_STRIP,
+        0,
+        4,
+        Math.ceil((f.nx * f.at[2]) / S) * (Math.ceil((f.nz * f.at[2]) / S) + 1),
+      );
+    if (!gone && f.field.themes?.some(t => t[0] > 0)) {
       this.field.use({ ...points, uFine: 1 });
       gl.drawArraysInstanced(
         gl.TRIANGLE_STRIP,
@@ -515,10 +532,19 @@ export class Weaver {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     some(under, Math.min(n, f.behind));
     gl.bindVertexArray(this.quad);
-    this.over.use({ uLit: lit, uH0: hero });
+    this.over.use({ uLit: lit, uH0: hero, uMuch: 1 });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (f.beast) {
       this.beast.put(f.beast, to, true, w);
+      // Where he has to keep his footing he shows through her.
+      if (f.pool?.fig[1]) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(this.quad);
+        this.over.use({ uLit: lit, uH0: hero, uMuch: 0.75 });
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
