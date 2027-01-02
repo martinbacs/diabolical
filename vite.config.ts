@@ -42,6 +42,21 @@ const carvings = (): Plugin => ({
         res.end('ok');
       });
     });
+    server.middlewares.use('/__cover', (req, res) => {
+      const name = /^\/([a-z-]+)$/.exec(req.url ?? '')?.[1],
+        own = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host;
+      if (!name || !own || req.method !== 'POST') {
+        res.statusCode = 400;
+        res.end('Bad layer');
+        return;
+      }
+      const parts: Buffer[] = [];
+      req.on('data', d => parts.push(d));
+      req.on('end', () => {
+        writeFileSync(resolve('assets/cover', `${name}.webp`), Buffer.concat(parts));
+        res.end('ok');
+      });
+    });
     server.middlewares.use('/__carving', (req, res) => {
       const [, mark, name] = /^\/(?:(roar|slop|spaghetti|supper)\/)?([a-z]+)$/.exec(req.url ?? '') ?? [],
         own = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host;
@@ -73,7 +88,13 @@ export default defineConfig({
   server: {
     port: 8200,
     watch: {
-      ignored: ['**/assets/carvings/**', '**/assets/hearts.webp', '**/assets/hero/**', '**/marbac-games/*/carvings/**'],
+      ignored: [
+        '**/assets/carvings/**',
+        '**/assets/cover/**',
+        '**/assets/hearts.webp',
+        '**/assets/hero/**',
+        '**/marbac-games/*/carvings/**',
+      ],
     },
   },
 });

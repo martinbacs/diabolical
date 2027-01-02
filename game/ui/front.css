@@ -1,0 +1,39 @@
+@font-face { font-family: 'Press Start 2P'; src: url(../../assets/fonts/press-start-2p.woff2) format('woff2'); font-display: block; }
+/* The start screen. The frame has the picture's shape and everything in it is measured by it, so the words always lie on the same spot of the picture. */
+.front { position: absolute; inset: 0; z-index: 2; background: #020103; transition: opacity .8s; font: 16px/1.5 'Press Start 2P', ui-monospace, monospace; color: #cfc2b2; -webkit-font-smoothing: none; }
+.front[hidden], .front [hidden] { display: none !important; }
+.front.fade { opacity: 0; pointer-events: none; }
+.front-frame { position: absolute; inset: 0; margin: auto; width: min(100cqw, 177.78cqh); height: min(100cqh, 56.25cqw); container-type: size; background: center / 100% 100%; }
+.front-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: default; }
+:where(.front) :is(button, a, label) { all: unset; box-sizing: border-box; display: block; cursor: pointer; font: inherit; }
+.front-press { position: absolute; left: 7.2cqw; top: 62cqh; padding: 1cqh 0; font-size: max(11px, 1.75cqw); color: #efe2cf; text-shadow: 0 .3cqw 0 #000; animation: front-blink 1.3s steps(1) infinite; }
+@keyframes front-blink { 62% { opacity: 0; } }
+.front-menu { position: absolute; left: 4.4cqw; top: 51cqh; width: 36cqw; font-size: max(10px, 1.67cqw); line-height: 1; animation: front-in .35s steps(5) backwards; }
+@keyframes front-in { from { opacity: 0; transform: translateX(-2cqw); } }
+.front-page > * { position: relative; padding: 1.35cqh 0 1.35cqh 2.8cqw; white-space: nowrap; color: #a8988c; text-shadow: 0 .25cqw 0 #000, 0 0 1cqw #000; }
+/* Long lists sit closer together and stay clear of the skulls. */
+.front-page[aria-label='Levels'] > *, .front-page[aria-label='In progress'] > *, .front-page[aria-label='Options'] > * { font-size: max(10px, 1.4cqw); padding-block: 1.05cqh !important; }
+.front-page > .back { margin-top: .6cqh; color: #7d6d68; }
+.front-page > :focus, .front-page > :focus-within { outline: none; color: #fff1dc; }
+/* The mark is a shot from his rifle, on its way to the word. */
+.front-page > *::before { content: ''; position: absolute; left: 0; top: 50%; width: 1.9cqw; height: .96cqw; margin-top: -.52cqw; background: #59e6ff; clip-path: polygon(0 40%, 45% 40%, 45% 0, 62% 0, 62% 20%, 80% 20%, 80% 40%, 100% 40%, 100% 60%, 80% 60%, 80% 80%, 62% 80%, 62% 100%, 45% 100%, 45% 60%, 0 60%); opacity: 0; }
+.front-page > :focus::before, .front-page > :focus-within::before { opacity: 1; animation: front-shot .5s steps(3) infinite alternate; }
+@keyframes front-shot { to { transform: translateX(.45cqw); background: #d6fbff; } }
+.front-page label { display: flex; align-items: center; justify-content: space-between; width: 25.6cqw; }
+.front-page input { appearance: none; flex: none; width: 12cqw; height: 1.6cqw; min-height: 10px; margin: 0; cursor: pointer; background: linear-gradient(90deg, #d3303c var(--at, 100%), #2a1a20 0); clip-path: polygon(0 55%, 100% 0, 100% 100%, 0 100%); outline: none; }
+.front-page input::-webkit-slider-thumb { appearance: none; width: 1cqw; height: 1.6cqw; background: #fff1dc; }
+.front-page input::-moz-range-thumb { width: 1cqw; height: 1.6cqw; border: 0; border-radius: 0; background: #fff1dc; }
+.front-text { position: absolute; left: 7.2cqw; bottom: 3.4cqh; width: fit-content; max-width: 52cqw; margin: 0; font-size: max(10px, 1.02cqw); line-height: 1.7; color: #efe2cf; text-shadow: 0 2px 0 #000, 0 0 8px #000, 0 0 8px #000; }
+.front-text.says { left: 6cqw; bottom: 2cqh; padding: 1.2cqw; background: #050307d8; }
+.front progress { position: absolute; left: 7.2cqw; bottom: 10cqh; appearance: none; width: 30cqw; height: max(4px, .7cqw); border: 0; background: #1a0f14; }
+.front progress::-webkit-progress-bar { background: #1a0f14; }
+.front progress::-webkit-progress-value { background: #59e6ff; }
+.front progress::-moz-progress-bar { background: #59e6ff; }
+/* Nothing under the picture while it stands there. */
+body:has(.front:not([hidden]):not(.fade)) > nav { display: none; }
+.front .version { inset: auto 1.4cqw 1.6cqh auto; padding: 0; background: none; font-size: max(9px, .84cqw); color: #a4968c; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+/* Held upright the picture is small: the words go under it. */
+@container (max-aspect-ratio: 1/1) {
+  .front-frame { margin-top: 12cqh; }
+}
+@media (prefers-reduced-motion: reduce) { .front, .front-menu, .front-press, .front-page > *::before { transition: none; animation: none !important; } }
