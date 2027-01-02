@@ -20,6 +20,8 @@ export interface Weapon {
   blast?: [number, number];
   /** How fast it turns after a target, radians a second. */
   turn?: number;
+  /** How many seconds it flies with nothing to go after, before it burns out. About as far as the picture reaches: nobody can fill the air with them and wait for a creature to come. */
+  idle?: number;
   /** It fires several at once: how many, and how far to each side of the aim the outermost go, radians: when he aims right before him, and when he aims far away. */
   fan?: [number, number, number];
   /** For so many seconds its shots are still too close together to do more than this share: what he nearly touches burns faster in the flames. */
@@ -78,11 +80,12 @@ export const WEAPONS: Record<Gun, Weapon> = {
     id: 'seeker',
     name: 'Seeker',
     gap: 8 / 60,
-    speed: 265,
+    speed: 420,
     power: 0.95,
-    life: 1.8,
+    life: 1.15,
+    idle: 0.6,
     wide: [2, 2],
-    turn: 7.4,
+    turn: 13,
     sound: 'seeker',
   },
 };
@@ -145,6 +148,8 @@ export interface Shot {
   turned?: number;
   /** what it is after */
   goal?: [number, number] | null;
+  /** for how long it has had nothing to go after */
+  lone?: number;
   /** where it has been */
   tail?: [number, number][];
   burst?: boolean;
@@ -165,7 +170,7 @@ export function ripen(s: Shot, dt: number) {
   if (g.ripe) s.power = ((s.power ?? 1) * (1 + (g.ripe - 1) * u)) / (1 + (g.ripe - 1) * was);
   if (g.life && s.t > g.life) s.dead = s.burst = true;
 }
-/** Once a step for every shot in the air. A seeker looks for what lies ahead of it, the nearer the better, and stays with it. When that is gone, or was never settled, it flies straight on. prey: what can be hurt now. */
+/** Once a step for every shot in the air. A seeker looks for what lies ahead of it, the nearer the better, and stays with it. When that is gone, or was never settled, it flies straight on and soon burns out. prey: what can be hurt now. */
 export function seek(s: Shot, prey: readonly (readonly number[])[], dt: number) {
   if (s.tight && s.t >= s.gun!.tight![0]) loosen(s);
   s.turned = 0;
@@ -179,7 +184,7 @@ export function seek(s: Shot, prey: readonly (readonly number[])[], dt: number) 
         .sort((a, b) => Math.hypot(a[0] - gx, a[1] - gy) - Math.hypot(b[0] - gx, b[1] - gy))[0];
     s.goal = q ? [q[0], q[1]] : null;
   }
-  if (!s.goal && s.t > 0.05) {
+  if (!s.goal && s.t > 0.03) {
     let top = 1e9;
     for (const p of prey) {
       const d = Math.hypot(p[0] - s.x, p[1] - s.y),
@@ -192,7 +197,9 @@ export function seek(s: Shot, prey: readonly (readonly number[])[], dt: number) 
       }
     }
   }
-  if (!s.goal || s.t < 0.1) return;
+  s.lone = s.goal ? 0 : (s.lone ?? 0) + dt;
+  if (s.lone > (s.gun!.idle ?? 1e9)) s.dead = s.burst = true;
+  if (!s.goal || s.t < 0.06) return;
   const a = Math.max(-turn * dt, Math.min(turn * dt, turnTo(at, Math.atan2(s.goal[1] - s.y, s.goal[0] - s.x)))),
     c = Math.cos(a),
     n = Math.sin(a);
