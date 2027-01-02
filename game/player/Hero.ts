@@ -55,7 +55,9 @@ export const COST = 0.4;
 export const PUSH = 0.28;
 /** Where the far rifle lies when he holds two, seen from the near one: along the barrel, and above it. As TWIN in tools/hero/poses.ts. */
 const TWIN = [2.5, 6.4],
-  TWIN_AIR = [8, 3.6];
+  TWIN_AIR = [8, 3.6],
+  /** Lying down, from the near muzzle to the far one. */
+  TWIN_LOW = [5, 5];
 /** Height of his gripping hand above his feet when he hangs. */
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
@@ -158,7 +160,7 @@ export class Hero {
   refused = 0;
   /** Left and right hand. With nothing in the second he can't fire two. */
   weapons: [Weapon, Weapon | null] = [WEAPONS.rifle, null];
-  /** Firing both: he stands, or goes straight up and down. */
+  /** Firing both: he stands or lies still, or goes straight up and down. */
   twin = false;
   /** the hand that fired last */
   hand = 0;
@@ -317,7 +319,7 @@ export class Hero {
       } else if (way) this.dir = way;
     }
     // Held down he lies flat, and left or right crawls. With keys alone, down while running aims down instead, so he has to lie down first.
-    this.prone = free && ground && !both && !!k.down && (!w || !!k.aim || this.prone) && !k.hold && !k.jump;
+    this.prone = free && ground && !!k.down && (!w || !!k.aim || this.prone) && !k.hold && !k.jump;
     // One button: a slide on the ground, and once in every jump a level dash through the air.
     // Down and dash, with neither left nor right: straight down through a platform. It takes no breath. When dash came a moment before down, the slide it began is taken back.
     const late = this.state === 'slide' && this.since < 0.06 && tap('down');
@@ -966,13 +968,13 @@ export class Hero {
       return [f[8] * SIZE - (this.twin && this.hand ? 22 : 0), (f[9] - 24) * SIZE];
     }
     let [n, x, y] = this.barrel(false);
-    if (this.twin && !this.split) n = 'twinFar';
+    if (this.twin && !this.split && !this.prone) n = 'twinFar';
     const i = this.prone ? 0 : round(aim) + 4,
       f = HERO.frames[clip(n, i)];
     // The far rifle is not in the frame list: it always lies the same way from the near one.
     if (this.twin && this.hand) {
-      const a = ((i - 4) * PI) / 8,
-        [u, v] = this.split ? TWIN_AIR : TWIN;
+      const a = this.prone ? 0 : ((i - 4) * PI) / 8,
+        [u, v] = this.prone ? TWIN_LOW : this.split ? TWIN_AIR : TWIN;
       x += u * cos(a) - v * sin(a);
       y += u * sin(a) + v * cos(a);
     }
@@ -1101,6 +1103,22 @@ export class Hero {
     if (this.on === 'rope') return this.hung(one);
     if (this.state === 'hurt') return [one(clip('hurt', this.since * 6))];
     if (this.state === 'slide') return [one(clip('slide', this.since < 0.05 || this.since > 0.29 ? 0 : 1))];
+    if (this.prone && this.twin) {
+      // The far rifle lies beside the near one: his arm with it, laid so that its mouth is where its shots begin.
+      const kicks = (hand: number) => (this.fire > 0.45 && this.hand === hand ? 1 : 0),
+        low = HERO.frames[clip('prone', 0)],
+        far = HERO.frames[clip('arm', 4)];
+      return [
+        one(
+          clip(kicks(1) ? 'armFire' : 'arm', 4),
+          low[8] + TWIN_LOW[0] - far[8],
+          low[9] + TWIN_LOW[1] - far[9],
+          this.dir,
+          34,
+        ),
+        one(clip('prone', kicks(0))),
+      ];
+    }
     if (this.prone)
       return this.crawling && this.fire <= 0.45
         ? [one(clip('crawl', (((((this.stride * STRIDE) / 20) % 1) + 1) % 1) * 8))]
