@@ -83,12 +83,11 @@ it('a shot that misses stops nothing', () => {
   expect(run(w).slow).toBe(0);
   expect(w.spider!.won).toBe(false);
 });
-it('a fresh jump or dash skips it, one that was held does not, and she dies either way', () => {
+it('no key ends it by accident, however he hammers on them', () => {
   for (const key of ['jump', 'dash'] as const) {
     const w = nearly(80, -60);
-    expect(run(w, t => ({ [key]: t > 2 })).slow).toBeLessThan(2.2);
+    expect(run(w, t => ({ [key]: t % 0.3 < 0.1 })).slow).toBeCloseTo(SLOW.lasts, 1);
     expect(w.spider!.won).toBe(true);
-    expect(run(nearly(80, -60), () => ({ [key]: true })).slow).toBeCloseTo(SLOW.lasts, 1);
   }
 });
 it('there is none of it with reduced motion, and none in her arrival', () => {

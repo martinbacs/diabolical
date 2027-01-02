@@ -2,11 +2,10 @@
 import { clamp, ease } from '../combat';
 import { mixShot, type Shot as Shot3, type V3 } from '../colossus/space';
 import { WEAPONS, type Shot as Pulse } from '../weapons';
-import type { Keys } from '../player/Hero';
 const { PI, abs, max, min, sin, cos, atan2, hypot } = Math,
   mix = (a: number, b: number, k: number) => a + (b - a) * k;
-/** lasts: seconds of the one who watches. stops, goes: how long time takes to stop and to go on. rate: how fast it runs in between. skip: seconds before a fresh jump or dash ends it. */
-export const SLOW = { lasts: 4.2, stops: 0.45, goes: 0.22, rate: 0.022, skip: 1.3 };
+/** lasts: seconds of the one who watches. stops, goes: how long time takes to stop and to go on. rate: how fast it runs in between. */
+export const SLOW = { lasts: 4.2, stops: 0.45, goes: 0.22, rate: 0.022 };
 /** So many pictures of him, from all sides: see tools/hero/clips.ts. */
 export const ROUND = 96;
 /** How near she may be in it: nearer, and she is shown a little further off. And how much further while the camera goes through between them. */
@@ -26,7 +25,6 @@ export type Last = Pulse & { high: number; hangs?: boolean };
 export class Slow {
   /** Real seconds into it. */
   r = 0;
-  private held = true;
   /** Which way he faces. The camera goes round him on that side. */
   readonly side: number;
   /** Where she is from him, 0: to his front, a quarter turn: up the field. And how far. */
@@ -54,12 +52,9 @@ export class Slow {
   get on() {
     return this.r < SLOW.lasts;
   }
-  /** One step of real time. Returns how much of it passes in the world. */
-  step(dt: number, keys: Keys): number {
-    const press = !!(keys.jump || keys.dash);
-    if (press && !this.held && this.r > SLOW.skip) this.r = SLOW.lasts;
-    else this.r += dt;
-    this.held = press;
+  /** One step of real time. Returns how much of it passes in the world. No key ends it: it comes once, when she is beaten, and his thumb is still on jump. */
+  step(dt: number): number {
+    this.r += dt;
     return this.on ? dt * pace(this.r) : dt;
   }
   /** The shot creeps on, and is let go with the rest. */
