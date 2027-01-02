@@ -11,8 +11,7 @@ import { Marks } from '../../Marks';
 import { FAIR, type Cheats } from '../../admin/cheats';
 import { Clear } from '../../clear';
 import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../../combat';
-import { BROOD } from '../../enemies/carvings';
-import { CLINGERS } from './carvings';
+import { ARM } from './carvings';
 import { Halt } from '../../halt';
 import { THEMES, lin } from '../../levels/themes';
 import { Hero, SHOULDER, type Keys } from '../../player/Hero';
@@ -127,7 +126,7 @@ export class Ascent implements World {
   time = 0;
   pointer: [number, number] | null = null;
   onHit: (x: number, y: number, cold?: 1 | 2 | 3 | 4) => void = () => {};
-  readonly places = [...Object.keys(BROOD), ...Object.keys(CLINGERS), 'hide'];
+  readonly places = ARM;
   readonly meshes = FILES;
   readonly skies: Sky[] = ['storm'];
   readonly hero = new Hero();

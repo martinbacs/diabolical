@@ -24,7 +24,7 @@ import { heart, scorch, type Yard } from '../enemies/Brood';
 import { bleed, menace } from './vermin/draw';
 import { Keeper } from './vermin/bodies';
 import { putter } from '../enemies/draw';
-import { BROOD } from '../enemies/carvings';
+import { ARM } from './ascent/carvings';
 import { drawRing } from '../player/claw';
 import * as Up from './Climb';
 import * as Crown from './CrownFight';
@@ -135,7 +135,7 @@ export class Colossus implements World {
   private blaze: Blaze[] = [];
   pointer: [number, number] | null = null;
   onHit: (x: number, y: number, /** 1 and 2: his own shots. 3: its blood. */ cold?: 1 | 2 | 3 | 4) => void = () => {};
-  readonly places = [...Object.keys(BROOD), 'hide'];
+  readonly places = ARM;
   readonly meshes = FILES;
   readonly skies = SKIES;
   hero = new Hero();
