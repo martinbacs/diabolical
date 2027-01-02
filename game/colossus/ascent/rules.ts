@@ -30,37 +30,33 @@ export const AGAIN = {
   lift: 0.3,
   high: 92,
 };
-/** Its rage. from: how high up. parts: how many stabs, and the seconds between them. breath: the gap between the two parts, with one roll of the muscle in it. hush: how still it goes before the last one. */
+/** Its rage: it looks like madness and keeps time like a drum. from: how high up. bursts: how many stabs are meant for him, the seconds from one to the next, and how many land far from him after each, only for show. breath: the calm after each burst. roll: the same with one roll of the muscle in it. hush: how still it goes before the last stab. In a burst the hand drives him one way across the arm, away from the edge he is closest to: whoever keeps moving with it is never hit. */
 export const RAGE = {
   from: 2350,
-  parts: [
-    { n: 10, every: 0.36 },
-    { n: 17, every: 0.27 },
+  bursts: [
+    { n: 3, every: 0.95, show: 1 },
+    { n: 4, every: 0.86, show: 1 },
+    { n: 5, every: 0.78, show: 2 },
   ],
-  breath: 2.1,
-  hush: 0.9,
-  warn: 0.66,
-  lock: 0.44,
+  breath: 1.3,
+  roll: 2.5,
+  hush: 1,
+  warn: 1.2,
+  lock: 0.84,
   stuck: 0.16,
   lift: 0.26,
-  last: { warn: 2.1, lock: 0.62, r: 25, size: 1.55, turns: 0.75 },
+  show: { warn: 0.74, lock: 0.46 },
+  last: { warn: 2.3, lock: 1.05, r: 25, size: 1.55, turns: 0.75 },
 };
-/** Where it stabs in its rage, from where he is. It looks like chance. Every third one is meant for him, and what comes around it never shuts him in: one side is always free. */
-const WILD: [number, number][] = [
-  [0, 0],
-  [74, 46],
-  [-88, 20],
-  [0, 8],
-  [-58, -34],
-  [-96, 62],
-  [0, 34],
-  [62, -40],
-  [104, 30],
-  [0, -6],
-  [84, 78],
-  [56, 4],
-  [0, 30],
-  [-70, 58],
+/** Where the ones for show land, from where he is: behind him as he is driven, high above him or far below. Never nearer than FAR. */
+const SHOW: [number, number][] = [
+  [-112, 30],
+  [-40, 112],
+  [-126, -44],
+  [64, 124],
+  [-104, 74],
+  [-24, -108],
+  [-90, 104],
 ];
 /** What one piece of bone stands from his weapons: eight shots of the rifle. */
 export const BONE = 18;
@@ -131,6 +127,8 @@ export interface Nail {
   wild: boolean;
   /** It comes from straight above and not from the right, so that its finger never hides him. */
   above: boolean;
+  /** It lands far from him, and only looks mad. */
+  show: boolean;
 }
 export interface Wound {
   x: number;
@@ -259,6 +257,8 @@ export class Ascent {
   /** Seconds into its rage, or -1. */
   rage = -1;
   private wild = 0;
+  /** Which way across the arm it drives him. */
+  private drives = 1;
   /** His claws scrape over bone. */
   skids = false;
   private wait = 1.4;
@@ -332,6 +332,7 @@ export class Ascent {
         last: false,
         wild: false,
         above: drag >= 0,
+        show: false,
       });
     if (kind === 'wave' || kind === 'waves' || kind === 'swell' || kind === 'rage') return [];
     if (kind === 'comb') {
@@ -383,31 +384,37 @@ export class Ascent {
         last: false,
         wild: true,
         above: false,
+        show: false,
         ...more,
       });
     if (was <= 0) say('rage');
     let from = 1;
-    R.parts.forEach((p, k) => {
-      const every = p.every * (0.5 + 0.5 * w);
-      for (let i = 0; i < p.n; i++)
-        if (now(from + i * every)) {
-          const [dx, dy] = WILD[this.wild++ % WILD.length],
-            out = Math.abs(h.x + dx) > HALF - 8;
-          this.nails.push(
-            claw(this.wild % 4, out ? -dx : dx, dy, R.warn * w, {
-              above: (out ? -dx : dx) < -20,
-            }),
-          );
-        }
+    R.bursts.forEach((p, k) => {
+      const every = p.every * (0.4 + 0.6 * w);
+      if (now(from)) this.drives = h.x > 0 ? -1 : 1;
+      for (let i = 0; i < p.n; i++) {
+        /* The one that is meant comes a little from behind, so that going the other way is the worse answer. */
+        if (now(from + i * every)) this.nails.push(claw(k, -4 * this.drives, 0, R.warn * w, {}));
+        for (let j = 0; j < p.show; j++)
+          if (now(from + (i + (j + 1) / (p.show + 1)) * every)) {
+            let q = SHOW[0];
+            for (let n = 0; n < SHOW.length; n++) {
+              q = SHOW[this.wild++ % SHOW.length];
+              if (Math.abs(h.x + q[0] * this.drives) < HALF - 8) break;
+            }
+            const dx = q[0] * this.drives;
+            this.nails.push(claw(3, dx, q[1], R.show.warn * w, { lock: R.show.lock * w, show: true, above: dx < -20 }));
+          }
+      }
       from += p.n * every;
-      if (!k) {
-        if (now(from + 0.1)) {
+      if (k === 1) {
+        if (now(from + 0.5)) {
           this.waves.push({ y: h.y + 22 + WAVE.from, t: 0, spent: false });
           say('flex');
           say('rage');
         }
-        from += R.breath;
-      }
+        from += R.roll;
+      } else if (!k) from += R.breath;
     });
     from += R.warn * w + R.hush;
     if (now(from)) {
