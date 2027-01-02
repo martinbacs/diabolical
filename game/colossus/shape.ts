@@ -10,20 +10,7 @@ export const WOUNDS: [number, number][] = [
   [2850, 2958],
   [3214, 3280],
 ];
-/** Hoops of rib over the road: where, and how much higher than the lowest. */
-export const HOOPS: [number, number][] = [
-  [230, 0],
-  [797, 45],
-  [1252, 10],
-  [1537, 80],
-  [2097, 0],
-  [2542, 45],
-  [2952, 45],
-  [3450, 0],
-];
-/** These are snapped off at their tops: nothing may stand in front of him where he leaps over a wound or fights, nor of the picture as the arm tips. */
-export const BROKEN = [1, 3, 5, 6, 7];
-/** The iron ring over the raised arm (in store, see HOOK in Climb.ts): along the road, above it. A hoop leans back, so its top is 22 before its foot. */
+/** The iron ring over the raised arm (in store, see HOOK in Climb.ts): along the road, above it. It hangs free: the hoops of rib that stood round the arm are gone with the claw. */
 export const HANGS: [number, number] = [1515, 160];
 /** The arm: wrist at 0. The elbow bends between these two. */
 export const ELBOW = 1800,

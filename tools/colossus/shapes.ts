@@ -47,8 +47,6 @@ import {
   ELBOW,
   FINGERS,
   FINGER,
-  BROKEN,
-  HOOPS,
   RIB,
   SHOULDER_AT,
   gulpAt,
@@ -128,34 +126,6 @@ const arm: Shape = (x, y, z, r) => {
     );
     for (let k = -1; k < 2; k++)
       r.add(cone(px, y, z, [k * 27, -26, w + 2], [k * 27 + 3, -52 - 34 * h1(id * 3 + k + 9), w + 13], 9, 1), TOOTH, 8);
-  }
-  // Hoops of rib that the road runs through.
-  for (let hp = 0; hp < HOOPS.length; hp++) {
-    const hx = x - HOOPS[hp][0];
-    if (abs(hx) > 150 || (BROKEN.includes(hp) && z > 26 + 14 * h1(floor(cy / 9)))) continue;
-    const hr = R + 105 + 26 * h1(hp) + HOOPS[hp][1],
-      aa = atan2(z, cy);
-    r.add(
-      (hypot(d - hr + 12 * cos(aa * 2), hx + 22 * cos(aa)) -
-        (17 - 6 * max(0, cos(aa))) * (0.88 + 0.12 * abs(sin(aa * 26)))) *
-        0.8,
-      BONE,
-      14,
-    );
-    for (const q of [-1, 1])
-      r.add(
-        cone(
-          hx,
-          cy,
-          z,
-          [0, cos(0.9) * hr, q * sin(0.9) * hr],
-          [-46, cos(0.75) * (hr + 95), q * sin(0.75) * (hr + 95)],
-          13,
-          1,
-        ),
-        BONE,
-        10,
-      );
   }
   // Faces pressing out through the side.
   const fp = round(x / 205),

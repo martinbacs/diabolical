@@ -141,7 +141,7 @@ The hand on the climb is its own size, `HAND` (.62) in Climb.ts, with `FINGERTIP
 
 The user's note: the road threw everything at him at once. Now each thing is met alone, and they are only joined further in.
 
-1. Ticks, then a cantor, then the look back. 2. The blood gap, and nobody there. 3. A stretch with creatures only. 4. When the last one is dead and it is quiet (`SWAT.quiet`), the claw, once. The camera steps back only when the hand is already on its way. 5. The raised arm: each wave adds a kind. Half way (`HALF`) the flat hand sweeps the road, alone; its ring hangs there from the start, on a rib that is snapped off (`BROKEN`) so that it hides nothing. In the last two waves the claw comes among the creatures. 6. The hand from behind comes in two turns (`RAKE.turns`), with few creatures ahead, and lets go between them so that he can stand and shoot.
+1. Ticks, then a cantor, then the look back. 2. The blood gap, and nobody there. 3. A stretch with creatures only. 4. When the last one is dead and it is quiet (`SWAT.quiet`), the claw, once. The camera steps back only when the hand is already on its way. 5. The raised arm: each wave adds a kind. Half way (`HALF`) the flat hand sweeps the road, alone; its ring hangs there from the start. In the last two waves the claw comes among the creatures. 6. The hand from behind comes in two turns (`RAKE.turns`), with few creatures ahead, and lets go between them so that he can stand and shoot.
 
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
 
@@ -179,7 +179,7 @@ The user's choice on 2027-01-02. The road now goes: palm, look back, blood gap w
 - **The seam.** `Colossus.tips` makes an `Ascent` (`ascent/`) and plays it until its hand has thrown him onto the halo; scene `'ascent'`. Everything about the climb is its own: hero, kit, camera, lives, halts. `Colossus.ascend` only passes on what the page and the admin mode need, and translates the names of its sounds. What he carries goes in and comes out again.
 - **The film of the tip** (`TIP`, `Road` in Ascent.ts) goes on from the picture of the road without a cut. He loses his footing and falls back along all of the arm that he has run, which is why the climb begins at its wrist. It is shown once: who dies begins at a resting point of the climb. Checkpoints from `CHECKPOINTS.length` on are those.
 - **The throw** is the old one, second by second, only from its palm instead of from its shoulder (Grasp.ts). The head fight begins in the frame where he lands.
-- The hoops over the wide wounds, and the last one, are snapped off (`BROKEN`): their near legs would stand in front of him in the middle of a leap, and of the picture as the arm tips.
+- The hoops of rib round the arm are gone: without the hook claw's rings they were only in the way (the user, 2027-01-02).
 
 ## In store: the raised arm
 
