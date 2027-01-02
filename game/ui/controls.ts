@@ -47,15 +47,6 @@ export const PARTS: Record<Way, Part[]> = {
       ],
     },
     { name: 'Fight', rows: [...SHOOT, ['R', 'Swap for the weapon at your feet'], ['G', 'Set off a nuke']] },
-    {
-      name: 'Hook claw',
-      rows: [
-        ['E', 'Throw it at an iron ring'],
-        ['A D', 'Swing'],
-        ['W S', 'Wind the cable in or out'],
-        ['Space', 'Leap off'],
-      ],
-    },
     KEYS,
     GAME,
   ],
