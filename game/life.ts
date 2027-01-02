@@ -1,5 +1,5 @@
 // How much life he gets back, and where he goes on from after dying. All of it is here, so that it can be changed in one place.
-// The rule: every boss begins with full hearts. On the way there, passing a checkpoint gives nothing back; only the few places in MENDS do.
+// The rule: every boss begins with full hearts, and nothing comes back when it changes form. Whoever dies goes on from the form he died in, with full hearts. On the way there, passing a checkpoint gives nothing back; only the few places in MENDS do.
 // Dying always gives full hearts, at the last place that was kept. How many hearts there are: `lives` in combat.ts.
 /** Which of the places he can start from (CHECKPOINTS of each zone) are kept when he passes them. Admin mode and the Levels screen still reach all of them.
  * Meant to be 15 to 50 seconds apart: dying costs something, but never more than one real stretch. */

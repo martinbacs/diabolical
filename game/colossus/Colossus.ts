@@ -885,7 +885,6 @@ export class Colossus implements World {
         ...e,
         kind: e.kind === 'break' && f.phase !== phase ? (f.phase === 1 ? 'blind' : 'bare') : (NAMES[e.kind] ?? e.kind),
       });
-    if (f.phase !== phase) this.health = this.max;
     if (!f.won) this.pit((x: number) => Crown.firm(f, x));
     if (f.won && (this.wait = f.won && this.since > 0 ? this.wait + dt : 0) > 1.5) {
       this.wait = 0;
@@ -949,7 +948,6 @@ export class Colossus implements World {
         this.camS = x;
         this.shot = Depths.SHOT;
         this.air = null;
-        this.health = this.max;
         this.say('landHalo', x);
         this.jolt = 7;
       }
