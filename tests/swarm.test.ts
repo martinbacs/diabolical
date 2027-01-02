@@ -1,13 +1,18 @@
 // Under the cloth: the one rule holds, only what shows its rose hurts, and it is won by playing well, not by standing still or running round.
 import { SLOW } from '../game/swarm/slow';
 import { expect, it } from 'vitest';
-import { LAIR, Swarm } from '../game/swarm/Swarm';
+import { LAIR, Swarm, TAKEN } from '../game/swarm/Swarm';
 import {
   FLOOD,
   CLEAVE,
   REAP,
   PACK,
   RUSH,
+  APART,
+  BURROW,
+  CREST,
+  HEAVE,
+  SPEW,
   bare,
   cuts,
   Horde,
@@ -134,6 +139,8 @@ it('nothing hurts by touch alone: only a leap, a charge, a blade, spit or the cr
       'A butcher',
       'The one that leads the herd',
       'A hunter',
+      'A hunter from below',
+      "A spitter's shot",
       /* whoever never moves is drawn in */ 'A hole',
     ]).toContain(q);
 });
@@ -554,7 +561,7 @@ it('crawlers, the herd, the mouth, a flood of crawlers: each part has only its o
   }
   expect([...seen[0]].sort()).toEqual(['reaper', 'shade']);
   expect([...seen[1]].sort()).toEqual(['cow', 'king']);
-  expect([...seen[2]].sort()).toEqual(['hunter']);
+  expect([...seen[2]].sort()).toEqual(['hunter', 'spitter']);
   expect([...seen[3]]).toEqual(['shade']);
   expect(w.spider).toBeTruthy();
   expect(w.horde.spires(w.x, w.z, 500)).toEqual([]);
@@ -959,4 +966,114 @@ it('crawlers charge from afar: they crouch first, few at a time and one after th
   };
   expect(go(0)).toBeGreaterThan(0);
   expect(go(116)).toBe(0);
+});
+
+const below = (go: (phase: number) => [number, number]) => {
+  const h = new Horde('normal', 1);
+  h.begin(2);
+  const f = h.add('hunter', 120, 0);
+  Object.assign(f, { state: 'up', dive: 1, act: 'coil', at: BURROW.sinks });
+  let hits = 0,
+    x = 0,
+    z = 0,
+    most = 0;
+  for (let i = 0; i < 60 * 4 && f.dive; i++) {
+    const [vx, vz] = go(f.dive);
+    x += vx * DT;
+    z += vz * DT;
+    h.clock = -99;
+    most = Math.max(most, f.dive);
+    h.step(DT, him({ x, z, vx, vz, blow: () => !!++hits }), true);
+  }
+  expect(most).toBe(4);
+  expect(f.act).toBe('rest');
+  return hits;
+};
+it('a hunter under the field catches who stands still or only runs straight on, and misses who turns when it stops', () => {
+  expect(below(() => [0, 0])).toBeGreaterThan(0);
+  expect(below(() => [0, 116])).toBeGreaterThan(0);
+  expect(below(d => [0, d > 2 ? -116 : 116])).toBe(0);
+  expect(below(d => (d > 2 ? [0, 116] : [0, 0]))).toBe(0);
+});
+it('a spitter fills itself first, spits to where he is going, and out of that place a ridge runs that leaves its own kind alone', () => {
+  const h = new Horde('normal', 1);
+  h.begin(2);
+  const f = h.add('spitter', 130, 0),
+    g = h.add('hunter', 30, 30);
+  f.state = g.state = 'up';
+  g.act = 'rest';
+  g.at = 99;
+  let filled = 0,
+    hits = 0;
+  for (let i = 0; i < 60 * 6 && !h.crests.length; i++) {
+    h.clock = -99;
+    h.step(DT, him({ blow: () => !!++hits }), true);
+    if (f.act === 'coil') filled += DT;
+  }
+  expect(filled).toBeGreaterThan(SPEW.coil * 0.9);
+  expect(hits).toBe(1);
+  const c = h.crests[0];
+  expect(Math.hypot(...c.from!)).toBeLessThan(2);
+  hits = 0;
+  for (let i = 0; i < 60; i++) {
+    h.clock = -99;
+    h.step(DT, him({ x: 60, up: 20, blow: () => !!++hits }), true);
+    expect(g.daze).toBe(0);
+  }
+  expect(hits).toBe(0);
+  expect(h.crests.length).toBe(0);
+});
+it('the field heaves more and more often, sometimes in two places, and never so that two ridges reach him with no way between', () => {
+  let n = 0,
+    two = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const h = new Horde('normal', seed);
+    h.begin(2);
+    const met: number[] = [],
+      seen = new Set<object>();
+    for (let i = 0; i < 60 * PARTS[2].lasts; i++) {
+      h.foes = [];
+      h.step(DT, him({ up: 99 }), true);
+      two = Math.max(two, h.heaves.length);
+      for (const c of h.crests)
+        if (!seen.has(c) && Math.hypot(...c.from!) <= c.d) {
+          seen.add(c);
+          met.push(i * DT);
+        }
+    }
+    n += met.length;
+    met.forEach((t, i) => {
+      if (!i) return;
+      const gap = t - met[i - 1];
+      expect(gap < APART.same + 0.05 || gap > APART.next - 0.05, `${gap}`).toBe(true);
+    });
+  }
+  expect(n / 4).toBeGreaterThan(7);
+  expect(two).toBe(2);
+  expect(HEAVE.ends / CREST.speed).toBeGreaterThan(1);
+});
+it('what was slain lands, lies there, and only then the field takes it back', () => {
+  const w = new Swarm('normal', 1, 2) as unknown as {
+    horde: Horde;
+    halves: { c: { y: number; still: number; sunk: number }; lies: number }[];
+    step: Swarm['step'];
+    cheats: Swarm['cheats'];
+    blind: boolean;
+  };
+  w.blind = true;
+  w.cheats = { ...w.cheats, immune: true };
+  const f = w.horde.add('hunter', 60, 0);
+  f.state = 'up';
+  w.horde.hurt(f, 99);
+  w.step(DT, {}, 192);
+  const mine = [...w.halves];
+  expect(mine.length).toBe(2);
+  let lay = 0;
+  for (let i = 0; i < 60 * 6 && w.halves.includes(mine[0]); i++) {
+    w.step(DT, {}, 192);
+    if (mine[0].c.still > 0) lay += DT;
+  }
+  expect(w.halves.includes(mine[0])).toBe(false);
+  expect(lay).toBeGreaterThan(TAKEN.big * 0.7 + TAKEN.melts * 0.9);
+  expect(mine[0].c.sunk).toBe(0);
 });

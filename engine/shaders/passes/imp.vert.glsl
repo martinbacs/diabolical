@@ -3,7 +3,7 @@ layout(location = 0) in vec4 a;
 layout(location = 1) in vec4 b;
 layout(location = 2) in vec4 c;
 uniform vec4 uView;
-out vec2 p;
+out vec2 vP;
 flat out vec4 A, B, C, D;
 float tall(int k) {
   return k == 0
@@ -18,8 +18,9 @@ float tall(int k) {
             ? 78.0
             : 42.0;
 }
-// Half of something slain: a.w is 32 more for the upper half, 64 for the lower. Then b.y is how cold it is, c.y how far it has turned, c.z how high the ground is that takes it, from its middle.
+// Half of something slain: a.w is 32 more for the upper half, 64 for the lower. Then b.y is how cold it is and, from 1 to 2, how far the field has taken it back, c.y how far it has turned, c.z how high the ground is that takes it, from its middle.
 void main() {
+  vec2 p;
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   int part = int(a.w / 32.0),
     k = int(a.w - 32.0 * float(part) + 0.5);
@@ -57,6 +58,7 @@ void main() {
       m = cos(c.y);
     vec2 e = (q * 2.0 - 1.0) * r;
     p = mid + e;
+    vP = p;
     A = vec4(a.xyz, a.w - 32.0 * float(part));
     B = vec4(b.x, 0, 1, b.w);
     C = vec4(c.x, 0, 0, c.w);
@@ -65,6 +67,7 @@ void main() {
     return;
   }
   p = mix(box.xy, box.zw, q);
+  vP = p;
   vec2 s = p;
   if (k == 3 || k == 4) {
     float n = sin(c.x),
