@@ -22,6 +22,7 @@ import {
   type P,
   type Shape,
 } from './kit.ts';
+import { slapper } from './shapes.ts';
 import type { Part } from './mesh.ts';
 import { SCYTHE } from '../../game/colossus/ascent/shape.ts';
 const [KX, KY] = SCYTHE.knuckle;
@@ -183,5 +184,7 @@ export const SCYTHES: Record<string, Part> = {
   'scythe-head': { shape: head, lo: [-150, -48, -34], hi: [46, 62, 34], cell: 2.3 },
   'scythe-blade': { shape: blade, lo: [-122, -34, -36], hi: [124, 84, 36], cell: 2.3 },
   'scythe-jaw': { shape: jaw, lo: [-30, -44, -26], hi: [92, 10, 26], cell: 2 },
+  /** The whole hand, far away, when he has broken all four. */
+  palm: { shape: slapper(true), lo: [-560, -90, -1060], hi: [320, 460, 90], cell: 10 },
   'scythe-stump': { shape: stump, lo: [-232, 0, -60], hi: [-92, 372, 44], cell: 3.2 },
 };

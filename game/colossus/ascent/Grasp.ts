@@ -83,8 +83,8 @@ const turn = (a: number): [V3, V3, V3] => [
   [0, -sin(a), -cos(a)],
   [0, cos(a), -sin(a)],
 ];
-/** Its free hand: behind him while it rises, over him as it falls, round him, and under him when it opens. whole: which fingers it still has. */
-export function hand(t: number, fist: Spot, him: V3, whole: (i: number) => boolean): Mesh[] {
+/** Its free hand: behind him while it rises, over him as it falls, round him, and under him when it opens. It has no fingers any more: what covers the sun is a palm with four stumps that burn. */
+export function hand(t: number, fist: Spot, him: V3): Mesh[] {
   const sh: V3 = [1700, 4080, 0],
     K = 1.9;
   if (t < AT.shut) {
@@ -96,33 +96,13 @@ export function hand(t: number, fist: Spot, him: V3, whole: (i: number) => boole
       w = add(o, z, -1000 * K),
       mid = add(add(w, [520, -700, -500]), y, 0);
     return [
-      { mesh: 'claw', model: Giant.place(o, x, y, z, [K, K, K]) },
+      { mesh: 'palm', model: Giant.place(o, x, y, z, [K, K, K]) },
       Giant.limb(mid, add(w, y, 250 * K), 1.3),
       Giant.limb(sh, mid, 1.9),
     ];
   }
   const out: Mesh[] = [];
-  const u = t - AT.shut,
-    shut = ease(u / 1.9) + 0.05 * sin(t * 31) * ease(u / 1.5),
-    o = ease((t - AT.open + 0.12) / 0.4);
-  if (t < AT.open + 0.6)
-    for (let i = 0; i < 4; i++) {
-      if (!whole(i)) continue;
-      const y = 62 - i * 42 + 5 * sin(i * 9),
-        a = 0.35 + 0.9 * o,
-        p = add(
-          add(add(fist.p, [1, 0, 0], -96 + 60 * (1 - shut) + 300 * o), [0, 1, 0], y * (1 + 0.5 * (1 - shut) + 3 * o)),
-          [0, 0, 1],
-          24 + 40 * (1 - shut) + 90 * o,
-        );
-      const W: V3 = [cos(a), 0, sin(a) * 0.5],
-        l = Math.hypot(...W);
-      out.push({
-        mesh: 'digit',
-        model: Giant.place(p, [W[0] / l, 0, W[2] / l], [-W[2] / l, 0, W[0] / l], [0, -1, 0], [0.5, 0.3, 0.5]),
-        tile: 70,
-      });
-    }
+
   if (t >= AT.open) {
     /* It snaps open under him and drops away. */
     const v = t - AT.open,
@@ -131,7 +111,7 @@ export function hand(t: number, fist: Spot, him: V3, whole: (i: number) => boole
       w = add(p, z, -1000 * K),
       mid = add(w, [420, -600, -300]);
     out.push(
-      { mesh: 'claw', model: Giant.place(p, x, y, z, [K, K, K]) },
+      { mesh: 'palm', model: Giant.place(p, x, y, z, [K, K, K]) },
       Giant.limb(mid, add(w, y, 250 * K), 1.3),
       Giant.limb(sh, mid, 1.9),
     );
