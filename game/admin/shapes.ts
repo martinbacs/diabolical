@@ -406,7 +406,7 @@ function climbing(w: Ascent): Shape[] {
   const r = w.rules;
   if (w.flank)
     return w.flank.claws
-      .filter(n => n.t - n.warn < LANCE.hurts && n.torn < 0)
+      .filter(n => n.t - n.warn < LANCE.hurts)
       .map(n => ball('Claw from the side', w.hero.on ? w.hero.x : -ROUND - 17, n.y, LANCE.r, { coming: n.t < n.warn }));
   return [
     ...r.nails.flatMap(n => {

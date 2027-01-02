@@ -16,14 +16,16 @@ const go = (w: Ascent, s: number, keys: Keys | ((i: number) => Keys) = {}) => {
   }
   return heard;
 };
-test('a player who reads the hand reaches the top, on every difficulty', () => {
-  for (const level of LEVELS) {
+test.each(LEVELS)(
+  'a player who reads the hand reaches the top: %s',
+  level => {
     const w = new Ascent(level);
     for (let i = 0; i < 240 * 60 && !w.ending; i++) w.step(1 / 60, dodger(w, i), 192);
     expect(w.ending).toBe(true);
     expect(w.deaths).toBeLessThan(level === 'normal' ? 1 : 3);
-  }
-}, 120000);
+  },
+  60000,
+);
 test('hanging still is punished at every rest, and nothing comes in the first stretch', () => {
   const calm = new Ascent('normal');
   expect(go(calm, 12)).not.toContain('hurt');
@@ -149,8 +151,6 @@ const onSide = (act: 'lance' | 'saw' | 'taunt', taunts = 1) => {
   go(w, 0.3);
   f.act = act;
   f.begin({ y: w.hero.y });
-  /* one claw at a time */
-  if (act === 'lance') f.claws.length = 1;
   return w;
 };
 test('the arm turns under him once, and after it nothing comes for a while', () => {
@@ -270,4 +270,47 @@ test('a claw on the side never jumps', () => {
     expect(Math.abs(at - was)).toBeLessThan(75);
     was = at;
   }
+});
+
+const breaking = () => {
+  const w = onSide('lance'),
+    f = w.flank!;
+  f.hp[f.chief] = 1;
+  const heard = go(w, 6, () => {
+    const j = w.soft()[0],
+      n = f.claws[0];
+    if (j) return { aim: [j[0] - w.hero.x, j[1] - w.hero.y - 24], strike: true };
+    return n && n.t > n.warn - 0.4 ? { up: true } : {};
+  });
+  return { w, f, heard };
+};
+test('a finger can only be hurt while it gapes, and only the one whose turn it is', () => {
+  const f = onSide('lance').flank!,
+    n = f.claws[0];
+  n.t = n.warn - 0.02;
+  expect(f.joint(n)).toBeNull();
+  n.t = n.warn - n.lock * 0.6;
+  expect(f.joint(n)).not.toBeNull();
+  expect(f.joint({ ...n, chief: false })).toBeNull();
+});
+test('a broken finger is snapped off once, opens its gate and stays broken after a death', () => {
+  const { w, f, heard } = breaking();
+  for (const k of ['strain', 'crack', 'snapped']) expect(heard.filter(q => q === k).length).toBe(1);
+  expect(heard).not.toContain('hurt');
+  expect(w.scene).toBe('climb');
+  expect(f.torn).toBe(1);
+  expect(f.spoils.length).toBe(1);
+  expect(f.plates.map(p => p.off >= 0)).toEqual([true, false, false, false]);
+  w.health = 1;
+  (w as any).lose('test');
+  expect(go(w, 4)).not.toContain('snapped');
+  expect(f.torn).toBe(1);
+  expect(f.spoils.length).toBe(1);
+});
+test('no shot opens a gate', () => {
+  const w = onSide('lance');
+  w.flank!.claws = [];
+  w.flank!.act = null;
+  go(w, 6, { aim: [6, 160], strike: true, up: true });
+  expect(w.flank!.plates[0].off).toBe(-1);
 });

@@ -1,25 +1,14 @@
 // The hand as it reaches for him from the side: how its fingers are held, second by second. Flank.ts decides, this only shows it.
-// A finger's point is always exactly where the rules have it; what it does with the rest of itself is free, and that is where it speaks: spread and tense while it means something, curled and limp once it has given up.
+// The point of a blade is always exactly where the rules have it; what a finger does with the rest of itself is free, and that is where it speaks: reared and gaping while it means something, curled and shut once it has given up.
 import type { Mesh } from '../../../engine/renderer/Deep';
 import { clamp, ease } from '../../combat';
-import * as Giant from '../giant';
-import { add, type V3 } from '../space';
-import { FEINT, LANCE, TAUNT, feint, slot, tip, type Flank } from './Flank';
-const { sin, cos, max } = Math;
-const SIZE = 0.8;
-/** One finger, its point at p and the rest of it off to the left: droop is how far the far end hangs or rises, in radians. */
-function finger(p: V3, droop: number, size = SIZE, deep = 0.22): Mesh {
-  const c = cos(droop),
-    s = sin(droop),
-    l = Math.hypot(1, deep),
-    /* y runs from the point back to the hand, x is the back of the finger, z its side */
-    y: V3 = [-c / l, s / l, -deep / l],
-    x: V3 = [s, c, 0],
-    z: V3 = [x[1] * y[2], -x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
-  return { mesh: 'digit', model: Giant.place(p, x, y, z, [size, size, size]), tile: 120 };
-}
+import type { V3 } from '../space';
+import { FEINT, LANCE, TAUNT, feint, gape, lean, slot, tip, type Flank } from './Flank';
+import { from, scythe, stump } from './Scythe';
+import { SCYTHE } from './shape';
+const { sin, max, PI } = Math;
 export interface Finger {
-  f: Mesh;
+  f: Mesh[];
   /** How much its edge burns, 0 to 1. */
   threat: number;
   /** Where it can be hurt, if it can now. */
@@ -30,21 +19,17 @@ export function reach(f: Flank, t: number, on: (x: number, y: number, z?: number
   const out: Finger[] = [];
   for (const n of f.claws) {
     const u = n.t - n.warn,
-      torn = max(0, n.torn),
       back = tip(n),
       tense = u > -n.lock && u < -LANCE.thrust ? 1 : 0,
       calm = u < -n.lock ? 1 : 0,
       /* In the flesh it stops a little inside the skin. */
-      x = 5 - back - 300 * torn * torn,
-      y = n.y + (n.y0 - n.y) * (1 - ease(n.t / 0.28)) + 2.4 * sin(t * 2.6 + n.i) * calm + tense * 0.9 * sin(t * 70) - 260 * torn * torn,
+      x = 5 - back,
+      y = n.y + (n.y0 - n.y) * (1 - ease(n.t / 0.28)) + 2.4 * sin(t * 2.6 + n.i) * calm + tense * 0.9 * sin(t * 70),
       j = f.joint(n);
     out.push({
-      f: finger(
-        on(x + f.hurt[n.i] * 2 * sin(t * 90), y),
-        0.1 + 0.16 * ease((u + n.lock) / 0.25) * (u < 0 ? 1 - ease((u + 0.1) / 0.1) : 0) + 0.9 * torn,
-      ),
-      threat: u < LANCE.hurts && n.torn < 0 ? ease(n.t / 0.4) * (0.28 + 0.55 * ease((u + n.lock) / 0.3)) : 0,
-      joint: j ? on(j[0], j[1]) : null,
+      f: scythe({ p: on(x + f.hurt[n.i] * 2 * sin(t * 90), y), lean: lean(n), open: gape(n) }),
+      threat: u < LANCE.hurts ? ease(n.t / 0.4) * (0.28 + 0.55 * ease((u + n.lock) / 0.3)) : 0,
+      joint: j ? on(j[0], j[1], 8) : null,
     });
   }
   const going = f.fled >= 0,
@@ -57,25 +42,33 @@ export function reach(f: Flank, t: number, on: (x: number, y: number, z?: number
     away = going ? 330 * ease((f.fled - 0.25) / 0.6) ** 1.5 : 0,
     k = Math.floor(f.feints / FEINT.every),
     turn = f.feints >= 0 && k < f.run ? f.turn(k) : -1;
-  for (const i of f.sound) {
+  for (let i = 0; i < 4; i++) {
     if (f.claws.some(n => n.i === i)) continue;
-    const q = i - 1.5,
+    const whole = f.hp[i] > 0,
+      q = i - 1.5,
       calls = i === f.beckons && a > TAUNT.come && a < TAUNT.come + TAUNT.lure,
-      beat = calls ? max(0, sin(((a - TAUNT.come) / TAUNT.lure) * Math.PI * 2 - 0.6)) : 0,
+      beat = calls ? max(0, sin(((a - TAUNT.come) / TAUNT.lure) * PI * 2 - 0.6)) : 0,
       u = turn === i ? f.feints - k * FEINT.every : -1,
       /* While it stabs its point is at his height. */
       go = u < 0 ? 0 : ease(u / FEINT.draw) * (1 - ease((u - FEINT.every + 0.12) / 0.12)),
       rest = slot(i, f.handY) + 22 * q * shut - 46 * shut + 3 * sin(t * 2.1 + i) * (1 - shut) * (f.waits ? 0.2 : 1),
-      x = u < 0 ? -TAUNT.out + 62 * (1 - draw) - 240 * (1 - come) - away - 10 * Math.abs(q) + 20 * beat : -feint(u) - 10 * Math.abs(q) * (1 - go);
-    out.push({
-      f: finger(
-        on(x, rest + (f.handY - rest) * go - 26 * beat, -10 * (1 - go)),
-        (0.12 - 0.13 * q * (1 - shut)) * (1 - go) + 0.1 * go + 0.5 * shut + 0.5 * beat,
-        SIZE,
-      ),
-      threat: going ? 0 : 0.3 * clamp(come, 0, 1),
-      joint: null,
-    });
+      x =
+        u < 0
+          ? -TAUNT.out + 62 * (1 - draw) - 240 * (1 - come) - away - 10 * Math.abs(q) + 20 * beat
+          : -feint(u) - 10 * Math.abs(q) * (1 - go),
+      y = rest + (f.handY - rest) * go - 26 * beat,
+      z = -30 * (i + 0.2) * (1 - go),
+      turned = (0.1 - 0.1 * q * (1 - shut)) * (1 - go) + 0.06 * go + 0.45 * shut;
+    if (whole)
+      out.push({
+        f: scythe({ p: on(x, y, z), lean: turned, open: 0.3 * beat + 0.06 * sin(t * 1.7 + i) ** 2 * (1 - go) }),
+        threat: going ? 0 : 0.3 * clamp(come, 0, 1),
+        joint: null,
+      });
+    else {
+      const [kx, ky] = from(SCYTHE.knuckle, turned, 0);
+      out.push({ f: [stump(on(x + kx, y + ky, z), turned)], threat: 0, joint: null });
+    }
   }
   return out;
 }

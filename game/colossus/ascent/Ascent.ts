@@ -22,6 +22,8 @@ import { Camera, add, mixShot, onArm, type Pose, type Shot, type Spot, type V3 }
 import { Flank, OFF } from './Flank';
 import * as Grasp from './Grasp';
 import { reach as hand } from './Reach';
+import { scythe } from './Scythe';
+import { SNAP, remains, shot as snapShot, snapping } from './Snap';
 import { Ascent as Rules, BONE, COMB, NAIL, POUR, WAVE, out, stuck } from './rules';
 import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, RESTS, ROUND, SIDE_RESTS, TOP } from './shape';
 const { sin, cos, max, min, abs, PI } = Math;
@@ -53,7 +55,10 @@ export const SOUND: Record<string, string> = {
   giantHurt: 'giantRoar',
   fling: 'throw',
   nailDrag: 'handScrape',
-  nailTorn: 'fingerCut',
+  strain: 'palmTear',
+  crack: 'boneOut',
+  snapped: 'fingerCut',
+  roar: 'giantRoar',
   skid: 'bone',
   pour: 'vesselSpit',
   tipOver: 'worldTurn',
@@ -93,7 +98,7 @@ const round = (x: number): [number, number, number] => {
   const a = abs(x);
   return a < 90 ? [x, 0, 0] : a < 130 ? [x, -9, 0.3 * Math.sign(x)] : [149 * Math.sign(x), -38, 1 * Math.sign(x)];
 };
-type Scene = 'tip' | 'climb' | 'twist' | 'top' | 'won';
+type Scene = 'tip' | 'climb' | 'twist' | 'snap' | 'top' | 'won';
 /** The end: how many seconds into it its parts begin, see Grasp.ts. */
 const END = Grasp.AT.end;
 /** The last resting point of the whole climb. */
@@ -226,7 +231,7 @@ export class Ascent implements World {
     return this.scene === 'top' || this.scene === 'won';
   }
   get song(): 'zone' | null {
-    return this.scene === 'climb' ? 'zone' : null;
+    return this.scene === 'climb' || this.scene === 'snap' ? 'zone' : null;
   }
   get checkpoint() {
     return this.flank ? RESTS.length + this.flank.rest : this.rules.rest;
@@ -237,9 +242,7 @@ export class Ascent implements World {
   soft(): [number, number, number][] {
     const f = this.flank;
     if (this.scene !== 'climb') return [];
-    return f
-      ? f.claws.flatMap(n => [f.joint(n)].filter(j => !!j)).map(([x, y, r]) => [x + WALL, y, r])
-      : this.rules.nails.flatMap(n => [this.rules.joint(n)].filter(j => !!j));
+    return f ? f.claws.flatMap(n => [f.joint(n)].filter(j => !!j)).map(([x, y, r]) => [x + WALL, y, r]) : [];
   }
   aim(p: [number, number]): [number, number] {
     const h = this.hero,
@@ -292,7 +295,7 @@ export class Ascent implements World {
     this.since = 0;
     if (side) {
       if (this.flank) this.flank.again();
-      else this.flank = new Flank(this.level, this.rules.hp, far);
+      else this.flank = new Flank(this.level, far);
       this.rules.nails = [];
       this.rules.waves = [];
       this.twist = PI / 2;
@@ -362,6 +365,7 @@ export class Ascent implements World {
         if (this.flank) this.aside(dt, keys);
         else this.ahead(dt, keys);
       } else if (this.scene === 'twist') this.twisting(dt, keys);
+      else if (this.scene === 'snap') this.snapped(dt, keys);
       else if (this.scene === 'top') this.grasped(dt, keys);
       if (this.scene === 'climb') this.kit.step(dt, keys, this.field);
     }
@@ -422,6 +426,16 @@ export class Ascent implements World {
     for (const s of shots) s.x += WALL;
     for (const e of this.events.slice(n)) e.x += WALL;
     this.cling(dt);
+    if (f.snap) {
+      this.scene = 'snap';
+      this.since = 0;
+      this.held = true;
+      this.halt.hold(5);
+      this.jolt = max(this.jolt, 4);
+      if (f.snap.stuck) this.since = SNAP.in;
+      else this.say('nailDraw');
+      return;
+    }
     if (f.done) {
       this.scene = 'top';
       this.since = 0;
@@ -431,6 +445,54 @@ export class Ascent implements World {
       this.held = true;
     }
   }
+  /** The finger that had enough is snapped off. He only watches, nothing can touch him, and no try ever shows it again. Jump skips it. */
+  private snapped(dt: number, keys: Keys) {
+    const h = this.hero,
+      f = this.flank!,
+      s = f.snap!,
+      now = (at: number) => this.since >= at && this.since - dt < at;
+    if (keys.jump && !this.held && this.since > 0.5) this.since = max(this.since, SNAP.end);
+    this.held = !!keys.jump;
+    h.shots = h.shots.filter(q => !q.dead && q.x < WALL);
+    h.vx = 0;
+    h.update(dt, h.on ? { aim: [-120, 40] } : { up: true }, 300, this.time);
+    h.x += (WALL - OFF - h.x) * min(1, dt * 14);
+    this.cling(dt);
+    f.idle(dt);
+    const t = this.since,
+      [kx, ky] = this.gives;
+    if (now(SNAP.in) && !s.stuck) {
+      this.say('nailIn', WALL - 4, s.y);
+      f.holes.push({ y: s.y, t: 0, id: s.i + 40 });
+      if (f.shatter(s.y)) this.say('boneBreak', WALL - 4, s.y);
+      this.jolt = 8;
+      this.halt.hold(4);
+    }
+    if (now(SNAP.pull)) this.say('strain', kx, ky);
+    if (t > SNAP.pull && t < SNAP.off) this.jolt = max(this.jolt, 0.8 + 0.9 * ease((t - SNAP.pull) / 1));
+    if (now(SNAP.crack)) {
+      this.say('crack', kx, ky);
+      this.jolt = 5;
+      this.halt.hold(4);
+    }
+    if (now(SNAP.off)) {
+      this.say('snapped', kx, ky);
+      this.jolt = 11;
+      this.halt.hold(8);
+    }
+    if (now(SNAP.roar)) {
+      this.say('roar', kx, ky);
+      if (f.shatter(s.gate)) this.say('boneBreak', WALL - 4, s.gate);
+    }
+    if (t >= SNAP.end) {
+      f.broken();
+      this.scene = 'climb';
+      this.since = 0;
+      h.safe = max(h.safe, 0.6);
+    }
+  }
+  /** Where the knuckle gives, in the last picture. */
+  private gives: [number, number] = [WALL - 200, 0];
   private bump(top: number) {
     const h = this.hero;
     if (h.y <= top) return;
@@ -655,17 +717,23 @@ export class Ascent implements World {
           : mixShot(a, NEAR, ease((t - TIP.dig - 0.3) / 1));
       return;
     }
+    if (this.scene === 'snap') {
+      this.cam[0] += (h.x - this.cam[0]) * min(1, dt * 6);
+      this.cam[1] += (h.y - this.cam[1]) * min(1, dt * 4);
+      this.shot = mixShot(
+        this.shot,
+        snapShot(t, SIDE_SHOT, this.flank!.snap!.y - h.y - 23, this.still),
+        min(1, dt * 12),
+      );
+      return;
+    }
     if (this.scene === 'twist' || this.flank) {
       /* For the twist the picture steps back, so that the whole arm is seen turning, and comes close again before he can play. */
       const out = this.scene === 'twist' ? ease((t - 0.4) / 0.7) * (1 - ease((t - TWIST.round - 0.15) / 1)) : 0,
         k = this.scene === 'twist' ? ease((t - TWIST.go) / 1.3) : 1;
       this.cam[0] += (h.x * (0.45 + 0.55 * k) - this.cam[0]) * min(1, dt * 6);
       this.cam[1] += (h.y - this.cam[1]) * min(1, dt * (h.on ? 4 : 2.4));
-      const to = mixShot(
-        mixShot(NEAR, SIDE_SHOT, k),
-        { half: 330, x: 0, y: 40, yaw: 0, pitch: -0.05, roll: 0 },
-        out,
-      );
+      const to = mixShot(mixShot(NEAR, SIDE_SHOT, k), { half: 330, x: 0, y: 40, yaw: 0, pitch: -0.05, roll: 0 }, out);
       this.shot = mixShot(this.shot, to, min(1, dt * (this.scene === 'twist' ? 9 : 3)));
       return;
     }
@@ -716,11 +784,7 @@ export class Ascent implements World {
       for (const s of [-16, 0, 16]) puff(e.x + s, e.y + 4, 4);
     }
     if (k === 'pressed') for (const s of [-5, 5]) puff(e.x + s, e.y, 3);
-    if (k === 'nailTorn') {
-      this.jolt = 7;
-      this.halt.hold(5);
-      for (let i = 0; i < 6; i++) puff(e.x + 20 + 12 * cos(i), e.y + 9 + 12 * sin(i), 3);
-    }
+    if (k === 'crack' || k === 'snapped') for (let i = 0; i < 6; i++) puff(e.x + 10 * cos(i), e.y + 10 * sin(i), 3);
     if (k === 'digIn') for (const s of [-8, 0, 8]) puff(e.x + s, this.hero.y + 34);
     if (k === 'close') {
       this.clear.near = 1;
@@ -729,25 +793,27 @@ export class Ascent implements World {
     }
   }
   /** One finger, its point at a place on the skin, pulled out by up. */
-  private finger(x: number, y: number, up: number, comb = false): Mesh {
+  private finger(x: number, y: number, up: number, comb = false): Mesh[] {
     /* The comb comes down from above, each finger over the lane it will plough. */
-    if (comb)
-      return {
-        mesh: 'digit',
-        model: Giant.place(
-          add(this.on(x, y), [0, 0.7, 0.714], up),
-          [0, 0.89, -0.456],
-          [0, 0.456, 0.89],
-          [1, 0, 0],
-          [SIZE * 0.8, SIZE * 0.8, SIZE * 0.8],
-        ),
-        tile: 120,
-      };
-    return {
-      mesh: 'digit',
-      model: Giant.place(add(this.on(x, y), S, up), X, S, Z, [SIZE, SIZE, SIZE]),
-      tile: 120,
-    };
+    return comb
+      ? scythe({
+          p: add(this.on(x, y), [0, 0.7, 0.714], up),
+          lean: 0.45,
+          open: 0,
+          axes: [
+            [0, -0.456, -0.89],
+            [0, 0.89, -0.456],
+            [1, 0, 0],
+          ],
+          size: SIZE * 0.8,
+        })
+      : scythe({
+          p: add(this.on(x, y), S, up),
+          lean: 0.55,
+          open: 0,
+          axes: [[-S[0], -S[1], -S[2]], X, [-Z[0], -Z[1], -Z[2]]],
+          size: SIZE * 0.9,
+        });
   }
   frame(look: Look, _half: number): Frame {
     const T = THEMES.giant,
@@ -829,7 +895,7 @@ export class Ascent implements World {
         ...more,
       };
     };
-    if (end >= Grasp.AT.rise) meshes.push(...Grasp.hand(end, this.fist, this.on(h.x, SUMMIT), (i: number) => r.hp[i] > 0));
+    if (end >= Grasp.AT.rise) meshes.push(...Grasp.hand(end, this.fist, this.on(h.x, SUMMIT), () => true));
     if (held) meshes.push(own('sleeve', 0, -560, 0, 0.12, 1.25, { tile: 190 }));
     else if (!flies && (this.scene !== 'tip' || this.since > TIP.slide))
       for (const up of [0, AGAIN])
@@ -873,12 +939,13 @@ export class Ascent implements World {
           if (p.off > 1.6) continue;
           meshes.push(
             own(
-              p.hp < BONE * 0.6 && !s ? 'scute-x' : ['scute-a', 'scute-b', 'scute-c'][(p.look + s + 3) % 3],
-              x + 40 * u * s + 1.6 * p.hit * sin(t * 95),
-              p.y + 4 * o + 60 * u - 420 * u * u,
-              z + 130 * min(u, 0.6),
+              ['scute-a', 'scute-b', 'scute-c'][(p.look + s + 3) % 3],
+              x - 300 * u + 1.6 * p.hit * sin(t * 95),
+              p.y + 4 * o + 60 * u - 460 * u * u,
+              /* Out into the air and away from us, clear of him. */
+              z + 150 * u,
               0.07 * o + u * 4 * o,
-              1.12,
+              1.62 * (1 - 0.35 * min(u, 1)),
               { tile: 260, pale: 0.3 },
               turn,
             ),
@@ -886,8 +953,7 @@ export class Ascent implements World {
         }
       }
       for (const o of f.holes)
-        if (near(o.y))
-          meshes.push(own('pock', 0, o.y, 6, o.id * 2.1, min(1, 0.5 + o.t * 4) * 0.9, { tile: 60 }));
+        if (near(o.y)) meshes.push(own('pock', 0, o.y, 6, o.id * 2.1, min(1, 0.5 + o.t * 4) * 0.9, { tile: 60 }));
     }
     if (!wide && !held && !flies)
       for (const w of r.wounds) {
@@ -923,31 +989,35 @@ export class Ascent implements World {
     for (const n of r.nails) {
       if (n.t < 0) continue;
       const u = n.t - n.warn,
-        torn = max(0, n.torn),
-        up = out(u, n.warn, stuck(n)) + 420 * torn * torn,
-        shake = r.hurt[n.i] * 2 * sin(t * 90) + (u > -NAIL.lock && u < -0.09 ? 0.9 * sin(t * 70) : 0),
+        up = out(u, n.warn, stuck(n)),
+        shake = u > -NAIL.lock && u < -0.09 ? 0.9 * sin(t * 70) : 0,
         calm = n.t > 0 && u < -NAIL.lock ? 3 * sin(t * 3 + n.i) : 0,
         f = this.finger(n.x + shake, n.y + calm * 0.5, up + calm, n.drag >= 0),
-        j = r.joint(n),
         live = u < NAIL.hurts || (n.drag >= 0 && u > COMB.after - 0.25 && n.drag < COMB.far);
       /* Only as it is drawn back does its point begin to burn. */
-      if (live) this.clear.threat(ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + NAIL.lock) / 0.3)), f);
-      if (j) {
-        const c = add(this.on(n.x, n.y), S, 62 * SIZE);
-        f.quick = { at: [[...c, 30]], cold: 0.5, cord: 12 };
-      }
-      meshes.push(f);
+      if (live) this.clear.threat(ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + NAIL.lock) / 0.3)), ...f);
+      meshes.push(...f);
       if (u < 0) shades.push([this.on(n.x, n.y), up]);
       if (n.drag > 0) G.stream(n.x, n.y + min(n.drag, 120), n.x, n.y + 6, 2.2, 0.2, n.i);
     }
     let claw: V3 | null = null;
-    if (f && this.scene === 'climb')
-      for (const g of hand(f, t, (x, y, z = 0) => this.on(x + WALL, y, z))) {
-        if (g.threat) this.clear.threat(g.threat, g.f);
-        if (g.joint) g.f.quick = { at: [[...g.joint, 30]], cold: 0.5, cord: 12 };
-        if (g.threat > 0.3) claw = [g.f.model[12], g.f.model[13], g.f.model[14]] as V3;
-        meshes.push(g.f);
+    const beside = (x: number, y: number, z = 0) => this.on(x + WALL, y, z);
+    if (f && !held && !flies) {
+      if (this.scene === 'climb' || this.scene === 'snap')
+        for (const g of hand(f, t, beside)) {
+          if (g.threat) this.clear.threat(g.threat, ...g.f);
+          if (g.joint) g.f[0].quick = { at: [[...g.joint, 19]], cold: 0.35, cord: 7, red: 0.85 };
+          meshes.push(...g.f);
+        }
+      for (const o of f.spoils) if (near(o.y)) meshes.push(...remains(o.y, beside));
+      if (f.snap) {
+        const q = snapping(f.snap, this.since, beside, G, WALL);
+        meshes.push(...q.meshes);
+        this.gives = q.at;
+        const at = this.show(...this.gives);
+        if (q.glow > 0.02) l.push({ at: [at.x, at.y, 40], range: 150, color: fire, k: 2.2 * q.glow * flick, air: 0.3 });
       }
+    }
     if (shades.length) {
       /* One finger alone throws the shadow of all of it, several only of their points. It lies where the nail will land. */
       const [[p, up]] = shades,

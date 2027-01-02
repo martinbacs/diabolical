@@ -2,7 +2,7 @@
 import type { Ascent } from '../game/colossus/ascent/Ascent';
 import type { Keys } from '../game/player/Hero';
 import { TOP } from '../game/colossus/ascent/shape';
-import { OFF } from '../game/colossus/ascent/Flank';
+import { OFF, HIGH } from '../game/colossus/ascent/Flank';
 import { copy, target } from './bot';
 const MOVES: Keys[] = [
   { up: true },
@@ -77,7 +77,7 @@ function aside(w: Ascent, i: number, shoots: boolean): Keys {
           const q = structuredClone({ ...f, soft: null }) as any;
           Object.setPrototypeOf(q, Object.getPrototypeOf(f));
           q.soft = (x: number, y: number) =>
-            x > -40 && y > 1386 && y < 2874 && !q.plates.some((p: any) => p.off < 0 && Math.abs(y - p.y) < 21);
+            x > -40 && y > 1386 && y < 2874 && !q.plates.some((p: any) => p.off < 0 && Math.abs(y - p.y) < HIGH);
           const p = copy(h);
           p.grip = (_x, y) => (q.soft(0, y) ? 'wall' : null);
           p.floor = () => -Infinity;
@@ -101,8 +101,7 @@ function aside(w: Ascent, i: number, shoots: boolean): Keys {
           }
         }
   }
-  const over = f.plates.find(p => p.off < 0 && p.y > h.y && p.y < h.y + 130),
-    j = shoots ? (w.soft()[0] ?? (over && [h.x + 8, over.y])) : null;
+  const j = shoots ? w.soft()[0] : null;
   return j ? { ...held, aim: [j[0] - h.x, j[1] - h.y - 24], strike: true } : { ...held };
 }
 const ASIDE: Keys[] = [{ up: true }, {}, { down: true }, { up: true, sprint: true }];

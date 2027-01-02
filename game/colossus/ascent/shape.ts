@@ -31,8 +31,15 @@ export const FLANK = 1446;
 export const AGAIN = TOP - LEDGE;
 /** The end of the whole climb. */
 export const END = TOP + AGAIN;
-/** The bone on the side: in profile each row is one piece that shuts the way. */
-export const SIDE_ROWS = [1790, 2120, 2440, 2660];
+/** The bone on the side: in profile each row is one piece that shuts the way. Each is the gate of one finger of the hand: shots do nothing to it, it only bursts when that finger is broken. */
+export const SIDE_ROWS = [1790, 2120, 2400, 2700];
 export const SIDE_RESTS = [FLANK, 1900, 2330];
 /** How thick the arm is from its middle to the skin. */
 export const ROUND = 176;
+/** The places that count on a scythe (tools/colossus/scythe.ts): the point of its blade while it is shut, what the blade and the jaws turn about, the raw flesh between them, and the knuckle where it snaps off. */
+export const SCYTHE = {
+  tip: [114, -26] as [number, number],
+  hinge: [-8, 2] as [number, number],
+  gum: [14, -1] as [number, number],
+  knuckle: [-128, 40] as [number, number],
+};
