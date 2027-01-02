@@ -27,16 +27,21 @@ const FINGERTIPS = CLAWS.map(f => f * HAND),
 export { FINGERTIPS, WIDE };
 /** So far behind the line he runs on the hand is held that its fingers, which slant, cross that line at the height of his body. Nearer, and the further a finger is from the middle of the picture, the further beside its drawing it hurts. */
 export const BACK = 80 * HAND;
-/** Where the arm is open its heart pushes the blood up, slowly and always at the same pace: every so many seconds, first after `at`. The surface swells before it. up, g: how it flies. Two beat in the first wounds, in turns, so that both jumps have to be timed. */
-export const WELL = { swell: 0.9, from: -46, r: 9 },
-  WELLS: { x: number; every: number; at: number; up: number; g: number }[] = [
-    { x: 702, every: 3.4, at: 1, up: 330, g: 300 },
-    { x: 848, every: 3.4, at: 1.75, up: 330, g: 300 },
-    { x: 2494, every: 2.6, at: 0.4, up: 280, g: 360 },
-    { x: 2904, every: 2.6, at: 1.5, up: 280, g: 360 },
-  ];
+/** Where the arm is open its heart burns, and with every beat the fire stands up out of the wound, over the road. a, b: from where to where; at: when it goes out, in every round of `every` seconds; burn: how long it has stood by then. In the first four the beat runs away from him along the arm: each goes out just as he gets there if he runs on at once, and each burns a little longer, so that he has less and less time. Nobody has to wait there but those who hesitate, and from the second on whoever does is spat at (SPIT). */
+export const FIRES: { a: number; b: number; every: number; at: number; burn: number; spits: number[] }[] = [
+    { a: 672, b: 746, every: 2.5, at: 0, burn: 0.8, spits: [] },
+    { a: 812, b: 886, every: 2.5, at: 1.3, burn: 0.9, spits: [] },
+    { a: 944, b: 1018, every: 2.5, at: 2.55, burn: 1.05, spits: [915] },
+    { a: 1068, b: 1142, every: 2.5, at: 3.72, burn: 1.15, spits: [1043] },
+    { a: 2472, b: 2516, every: 2.6, at: 0.4, burn: 0.6, spits: [] },
+    { a: 2882, b: 2926, every: 2.6, at: 1.5, burn: 0.6, spits: [] },
+  ],
+  /** high: how high it stands. swell: so long before, it climbs up to the brim and glows. */
+  FIRE = { high: 62, swell: 0.9 },
+  /** A fire that stands up throws a coal onto the strip before it, always the same way: fly: seconds in the air, high: how far above a straight line it goes, r: its size. */
+  SPIT = { fly: 0.85, g: 620, r: 7 };
 /** The first blow comes in the open, when the last creature has been dead for `quiet` seconds and he has got as far as `from`; nobody gets past `to` before it. The others come among the creatures of a wave, `after` seconds into it. */
-export const SWAT = { from: 1160, to: 1395, quiet: 1.3, warn: 1.8, lock: 0.85, down: 0.55, waves: [4, 5], after: 2.2 };
+export const SWAT = { from: 1215, to: 1395, quiet: 1.3, warn: 1.8, lock: 0.85, down: 0.55, waves: [4, 5], after: 2.2 };
 /** Half way through the fight on the raised arm it gives up on fingers and wipes him away like crumbs: the hand lies down flat on the road ahead and sweeps back over it, and nothing else happens then. No way round and none through: he has to hang over it, in the ring that has been there since he came. low: what it leaves free. */
 export const WIPE = { ahead: 270, warn: 1.9, speed: 250, wide: 2 * (FINGERTIPS[3] + WIDE), low: 42, gone: 560 };
 /** x: the edge that comes at him. */
@@ -77,15 +82,15 @@ export const RAKE = {
 };
 const at = (kind: Spawn['kind'], x: number, more: Partial<Spawn> = {}): Spawn => ({ kind, x, ...more }),
   A = ARENA.x;
-/** Each kind is met alone first. Nobody stands at the blood gap. While the hand chases there are few, and all of them ahead. */
+/** Each kind is met alone first. Nobody stands between the fires at the start; one sings over the last of them. While the hand chases there are few, and all of them ahead. */
 const FIRST: Spawn[] = [
   at('tick', 235),
   at('tick', 390),
   at('tick', 430),
   at('cantor', 520, { y: 170 }),
-  at('tick', 1125),
-  at('tick', 1180),
-  at('tick', 1240),
+  at('cantor', 1080, { y: 165 }),
+  at('tick', 1250),
+  at('tick', 1275),
   at('blister', 1290, { y: 135 }),
   at('tick', 1330),
   at('tick', 1365),
@@ -189,9 +194,19 @@ export interface Slap {
   hit: boolean;
   side: number;
 }
-/** How far a well has swollen, 0 to 1. */
-export const swell = (w: (typeof WELLS)[number], tide: number) =>
-  clamp(1 - (w.every - ((((tide - w.at) % w.every) + w.every) % w.every)) / WELL.swell, 0, 1);
+const turnOf = (f: (typeof FIRES)[number], tide: number) => (((tide - f.at) % f.every) + f.every) % f.every;
+/** How high a fire stands: -1 only embers far down, up to -.35 while it climbs, 1 over the road. It hurts as soon as it is over 0. */
+export const blazeAt = (f: (typeof FIRES)[number], tide: number) => {
+  const u = turnOf(f, tide),
+    k = u - (f.every - f.burn);
+  return u < 0.22
+    ? 1 - (2 * u) / 0.22
+    : k < -FIRE.swell
+      ? -1
+      : k < 0
+        ? -1 + 0.65 * (1 + k / FIRE.swell)
+        : Math.min(1, -0.35 + (1.35 * k) / 0.14);
+};
 export class Climb {
   /** Seconds into the great look back, -1 before it. */
   reveal = -1;
@@ -216,7 +231,7 @@ export class Climb {
   raked = 0;
   /** Whether he has the hook claw. */
   claw = HOOK;
-  /** Seconds the wells have run. */
+  /** Seconds the fires have run. */
   tide = 0;
   /** The wave the fight on the raised arm starts with: who dies in its second half begins there. */
   since = 0;
@@ -314,24 +329,32 @@ export class Climb {
       };
     y.pull = 0;
     this.tide += dt;
-    // The wells beat all the time, whether he looks or not.
-    for (const w of WELLS)
-      if (Math.abs(w.x - h.x) < 420 && (this.reveal < 0 || this.reveal > REVEAL.end)) {
-        const n = (t: number) => Math.floor((t - w.at) / w.every);
-        if (n(this.tide) > n(this.tide - dt)) {
-          y.bolts.push({
-            x: w.x,
-            y: WELL.from,
-            vx: 0,
-            vy: w.up,
-            g: w.g,
-            r: WELL.r,
-            hp: 4,
-            what: 'Blood from the wound',
-          });
-          say('wellUp', w.x);
-        } else if (n(this.tide + WELL.swell) > n(this.tide + WELL.swell - dt)) say('wellSwell', w.x);
+    // The fires beat all the time, whether he looks or not.
+    for (const f of FIRES) {
+      const x = (f.a + f.b) / 2;
+      if (Math.abs(x - h.x) > 420 || (this.reveal >= 0 && this.reveal < REVEAL.end)) continue;
+      const up = f.every - f.burn,
+        u = turnOf(f, this.tide),
+        passed = (v: number) => u >= v && u - dt < v;
+      if (passed(up - FIRE.swell)) say('wellSwell', x);
+      if (passed(up)) {
+        say('vent', x);
+        /* never from outside the picture */ if (Math.abs(x - h.x) < 150)
+          for (const to of f.spits)
+            y.bolts.push({
+              x,
+              y: 20,
+              vx: (to - x) / SPIT.fly,
+              vy: (SPIT.g * SPIT.fly) / 2 - 12 / SPIT.fly,
+              g: SPIT.g,
+              r: SPIT.r,
+              hp: 2,
+              what: 'Coal from the wound',
+            });
       }
+      if (alive && h.x > f.a + 6 && h.x < f.b - 6 && h.y > -70 && h.y < FIRE.high * blazeAt(f, this.tide))
+        h.blow(h.x, 'Fire from the wound');
+    }
     // It has been there all the time. While he finds out, nothing else happens.
     if (this.reveal < 0 && h.x > REVEAL.at && alive && !y.foes.length && !this.coming.some(s => s.x < REVEAL.at)) {
       this.reveal = 0;
@@ -363,7 +386,7 @@ export class Climb {
       this.slap = { x: h.x, t: 0, warn: SWAT.warn * L.warn, hit: false, side: n % 2 ? 1 : -1 };
       say('handRise');
     };
-    if (!this.slap && this.slaps < 1 && alive && this.reveal >= REVEAL.end && h.x > WOUNDS[2][1]) {
+    if (!this.slap && this.slaps < 1 && alive && this.reveal >= REVEAL.end && h.x > WOUNDS[3][1]) {
       this.still = y.foes.length || this.coming.some(s => s.x < SWAT.to) ? 0 : this.still + dt;
       if (this.still > SWAT.quiet && h.x > SWAT.from) {
         this.slaps++;

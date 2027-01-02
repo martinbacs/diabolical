@@ -54,6 +54,7 @@ import {
   type Shot,
   type Spot,
   type V3,
+  unit,
 } from './space';
 import { mate, rope } from './vermin/Stars';
 import { gullet, winding } from './throat';
@@ -1480,6 +1481,8 @@ export class Colossus implements World {
                   : 0.15,
           fell || deep,
         ),
+        /* Under 0 tells abyss.glsl that he falls: the sun is then where the throat leads, far below the last ring that is drawn. */
+        ...(fell ? { sun: this.bottom(), sunSize: -1 } : {}),
         ...(out ? { look: Beyond.look(this.since) } : {}),
       },
       fade:
@@ -1492,6 +1495,13 @@ export class Colossus implements World {
             ),
       shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * 0.6],
     };
+  }
+  /** Where the throat disappears from sight, seen from him. */
+  private bottom(): V3 {
+    const far = 4100,
+      [a, b] = winding(Down.travel(this.fall!.t), far),
+      e = this.camera.eye;
+    return unit([a - e[0], b - e[1], -far - e[2]]);
   }
   /** How large the black sun stands: it flares up once, behind its naked head. */
   private get sun() {
@@ -1668,6 +1678,29 @@ export class Colossus implements World {
         a[i + 3] *= q.k;
       }
   }
+  /** The fire in a wound: embers far down, a glow that climbs to the brim, and then it stands over the road. The same fire as the furnace at the end of act 1, because it is the same place. */
+  private fire(a: number, b: number, l: Light[], m: Marks, flick: number, reach: number) {
+    const x = (a + b) / 2;
+    if (Math.abs(x - this.camS) > reach) return;
+    const w = Up.FIRES.find(f => f.a >= a && f.b <= b),
+      n = Math.round((b - a) / 15),
+      over = w ? Up.blazeAt(w, this.climb.tide) : -1,
+      hot = ease((over + 1) / 0.6),
+      top = (k: number) => (k > 0 ? Up.FIRE.high : 42) * k;
+    for (let i = 0; i < n; i++) {
+      const at = a + 15 + ((b - a - 30) * i) / (n - 1),
+        k = w && at > w.a - 1 && at < w.b + 1 ? over : -1;
+      m.fire(at, -66, 13, 66 + top(k) + 7 * Math.sin(this.time * 7 + i * 2.3), a + i * 4.1);
+    }
+    const q = this.show(x, Math.min(0, top(over)) - 4);
+    l.push({
+      at: [q.x, q.y, 50],
+      range: (95 + 75 * hot) * q.k,
+      color: lin(THEMES.ossuary.fire),
+      k: (0.7 + 2.6 * hot) * flick,
+      air: 0.15 + 0.25 * hot,
+    });
+  }
   private arm(l: Light[], m: Marks, F: Limbs, meshes: Mesh[], flick: number) {
     const c = this.climb,
       h = this.hero,
@@ -1676,23 +1709,7 @@ export class Colossus implements World {
       fire = lin(THEMES.giant.blood!),
       wide = this.shot.half > 600,
       reach = this.shot.half * 2.1;
-    if (!wide)
-      for (const w of Up.WELLS)
-        if (Math.abs(w.x - this.camS) < reach) {
-          const k = Up.swell(w, c.tide),
-            u = (((c.tide - w.at) % w.every) + w.every) % w.every;
-          G.clot(w.x, -39 + 8 * k, 11 + 12 * k, k, true, w.x);
-          if (u < 0.45 && c.tide > w.at) G.spout(w.x, -40, 11, 74 * Math.sin((u / 0.45) * Math.PI) ** 0.7, w.x);
-        }
-    const near = WOUNDS.map(w => (w[0] + w[1]) / 2)
-      .sort((a, b) => Math.abs(a - h.x) - Math.abs(b - h.x))
-      .slice(0, 2);
-    if (!wide)
-      for (const x of near) {
-        const q = this.show(x, -12);
-        if (q.k > 0.2 && Math.abs(q.x) < 240)
-          l.push({ at: [q.x, q.y, 40], range: 95 * q.k, color: fire, k: 0.7, air: 0.05 });
-      }
+    if (!wide) for (const [a, b] of WOUNDS) this.fire(a, b, l, m, flick, reach);
     if (!wide) {
       meshes.push(...this.keeper.draw(x => this.at(x), [h.x, h.y], t, this.level));
       bleed(this.yard.foes, G, t, this.level);
@@ -1736,7 +1753,8 @@ export class Colossus implements World {
             h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
           );
     for (const [i, b] of this.yard.bolts.entries())
-      if (b.y > -26) G.drop(b.x, b.y, b.vx, b.vy, b.r + 1.5, b.what === 'Blood from the wound' ? b.x : i);
+      if (b.what === 'Coal from the wound') m.coal(b.x, b.y, b.r + 1.5, 0, b.r);
+      else if (b.y > -26) G.drop(b.x, b.y, b.vx, b.vy, b.r + 1.5, i);
     const K = Up.HAND,
       s = c.slap;
     if (s) {
@@ -2045,10 +2063,10 @@ export class Colossus implements World {
       s.scale *= q.k;
     }
     l.push(
-      { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.7 + 4.5 * f.heat, air: 0.08 + 0.6 * f.heat },
+      { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.25 + 2.4 * f.heat, air: 0.05 + 0.2 * f.heat },
       { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: 0.0001 },
       { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: 0.0001 },
-      { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: 0.05 },
+      { at: [me.x, me.y, 60], range: 84, color: cy, k: 1.3 + 0.4 * h.fire, air: 0.42 },
     );
     // The furnace far down throws its light back up over whatever he comes to next: that is how the next thing stands out from the walls.
     const g = f.gates.find(g => g.at > far + 30);

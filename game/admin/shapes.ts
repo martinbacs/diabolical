@@ -186,6 +186,17 @@ function climb(w: Colossus): Shape[] {
   const c = w.climb,
     out = brood(w.foes, w.bolts, w.level),
     s = c.slap;
+  for (const f of Up.FIRES)
+    if (Math.abs(f.a - w.hero.x) < 420) {
+      const k = Up.blazeAt(f, c.tide);
+      if (k > -0.99)
+        out.push({
+          name: 'Fire from the wound',
+          by: 'feet',
+          area: box(f.a + 6, f.b - 6, -70, Up.FIRE.high * Math.max(k, 0.1)),
+          coming: k <= 0,
+        });
+    }
   if (s) {
     const u = s.t - s.warn;
     if (u > -Up.SWAT.lock && u < 0.12)

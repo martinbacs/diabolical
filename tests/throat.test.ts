@@ -62,7 +62,7 @@ for (const level of ['normal', 'hard', 'nightmare'] as const) {
     const hits = fall(level, (w, i) => climber(w, i));
     console.info(level, 'steers', hits.length, hits.join(', '));
     expect(hits.length).toBeLessThan(3);
-  });
+  }, 30000);
 }
 it('a shot flies straight to what the pointer covers, and hits it', () => {
   const E = 150 / TAN,

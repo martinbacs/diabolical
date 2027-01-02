@@ -17,7 +17,7 @@ uniform float uT, uFar, uUnit, uTile, uDim, uPale, uOwn, uGlow, uBloody, uKeen, 
 uniform vec4 uCast[4], uCastUp, uCut, uQuick[3];
 uniform vec3 uCold;
 uniform vec4 uChar; // the claw: see Deep.ts
-uniform vec4 uVein, uVeinB;
+uniform vec4 uVein, uVeinB, uBend;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
@@ -413,6 +413,13 @@ void surface() {
   }
   n = normalize(n + on * 1.05);
   vec3 e = n * uCamera;
+  // The walls of the throat: every hoop of gristle stands out pale, and the folds between two lie in the dark, so that the way down reads ring by ring.
+  if (uBend.x == 3.0 && uDim < 1.0) {
+    float hoop = (vO.z + 160.0) / 62.0;
+    hoop = exp(-hoop * hoop);
+    c *= mix(0.48, 1.8, hoop);
+    ao *= mix(0.55, 1.0, hoop);
+  }
   if (uOwn > 0.0 && m != 8) {
     float q = 1.0 - max(e.z, 0.0);
     float edge = uOwn * 0.42 * q * q * smoothstep(-0.3, 0.7, e.y);

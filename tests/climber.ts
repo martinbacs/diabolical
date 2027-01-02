@@ -196,6 +196,17 @@ export function climber(w: Colossus, i: number): Keys {
     } else if (!(near && near.f.kind === 'throat' && near.f.x > h.x && near.f.x - h.x < 78) || !h.grounded || chased)
       k.right = true;
     k.jump = h.grounded ? (pit || threat) && i % 8 < 5 : h.vy > 0;
+    // A fire that will stand up before he is over: he waits for it at the very edge, where the coals don't land.
+    const fire = h.grounded && Up.FIRES.find(f => f.b > h.x && f.a - h.x < 24);
+    if (fire) {
+      const free = (u: number) => Up.blazeAt(fire, c.tide + u) < -0.2,
+        d = fire.a - h.x;
+      if (![0.1, 0.3, 0.5, 0.7, 0.8].every(free)) {
+        k.jump = false;
+        k.right = d > 9 && h.vx < 30;
+        k.left = d < 3 || h.vx > 45;
+      }
+    }
     // A wide wound wants a sprint.
     if (WOUNDS.some(([a, b]) => b - a > 90 && h.x > a - 90 && h.x < b)) k.sprint = true;
     // The last wound is wider than a plain jump is sure to clear with the hand behind him.

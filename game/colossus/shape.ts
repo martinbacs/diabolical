@@ -1,9 +1,10 @@
 // Measurements that the sculpture, the rules and the drawing share. Stage units; the hero stands 40 tall.
-/** Open wounds in the giant's arm: from, to. You have to jump them. A run carries 91, a sprint 123, and a dash in the air adds 64. The first two lie on either side of a strip that holds, and the two of about 100 want a sprint or a dash. */
+/** Open wounds in the giant's arm: from, to. You have to jump them. A run carries 91, a sprint 123, and a dash in the air adds 64. The first four lie in a row with strips that hold between them, each strip narrower than the last, and fire runs through them (FIRES in Climb.ts). The two of about 100 want a sprint or a dash. */
 export const WOUNDS: [number, number][] = [
-  [665, 739],
-  [811, 885],
-  [1010, 1068],
+  [672, 746],
+  [812, 886],
+  [944, 1018],
+  [1068, 1142],
   [1955, 2016],
   [2170, 2234],
   [2440, 2548],
