@@ -57,7 +57,11 @@ export const PUSH = 0.28;
 const TWIN = [2.5, 6.4],
   TWIN_AIR = [8, 3.6],
   /** Lying down, from the near muzzle to the far one. */
-  TWIN_LOW = [5, 5];
+  TWIN_LOW = [5, 5],
+  /** Where the gun points in the first picture of the roll in which he holds it close. As `tuck` in tools/hero/clips.ts. */
+  TUCKED = (-62 * PI) / 180,
+  /** How far the roll is drawn above where it was carved. */
+  LIFT = 4;
 /** Height of his gripping hand above his feet when he hangs. */
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
@@ -1058,6 +1062,10 @@ export class Hero {
   private get curled() {
     return !this.grounded && !this.open && this.state === 'free' && this.air > 0.07 && this.vy > -290;
   }
+  /** His picture in the roll while he holds the gun close. */
+  private get balled() {
+    return clip('spin', (this.air * 22) % 8);
+  }
   /** The arm with the rifle is drawn apart from his body. */
   private get split() {
     return !!this.on || this.curled;
@@ -1162,7 +1170,7 @@ export class Hero {
             this.on ? one(clip(body, i)) : one(clip(body, i), 0, 4, this.roll),
             one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ...this.arm, this.dir, 50),
           ]
-        : [one(clip('spin', i), 0, 4, this.roll)];
+        : [one(this.balled, 0, LIFT, this.roll)];
     }
     const [x, y] = this.waist();
     return [
@@ -1205,11 +1213,22 @@ export class Hero {
     r.n = 0;
     const d = this.dir;
     /* as the gun is drawn, which turns a little later than he aims */ const a =
-        ((this.prone ? 0 : this.shown) * PI) / 8,
-      [mx, my] = this.muzzle(this.shown),
-      m: V = [ox + this.x + mx, G + this.y + my, 60],
+      ((this.prone ? 0 : this.shown) * PI) / 8;
+    let [mx, my] = this.muzzle(this.shown),
       ux = cos(a) * d,
       uy = sin(a);
+    const idle = this.armed <= 0 && this.state === 'free';
+    // When he doesn't fire he rolls with the gun held close, and what sits at its mouth rolls with it.
+    if (idle && this.curled && !this.on) {
+      const i = this.balled,
+        f = HERO.frames[i],
+        [at, n] = HERO.clips.spin,
+        b = TUCKED - ((i - at) / n) * 2 * PI;
+      [mx, my] = [f[8] * SIZE * this.roll, (f[9] + LIFT) * SIZE];
+      ux = cos(b) * this.roll;
+      uy = sin(b);
+    }
+    const m: V = [ox + this.x + mx, G + this.y + my, 60];
     if (this.fire > 0.35 && this.state === 'free' && !this.falling) {
       const k = this.fire;
       r.part([m[0] - ux * 3, m[1] - uy * 3, 62], 2.6 * k, [m[0] + ux * 9 * k, m[1] + uy * 9 * k, 62], 0.3, 6, 0, 1);
@@ -1224,7 +1243,7 @@ export class Hero {
           1,
         );
     }
-    if (this.state === 'free' && !this.falling && !this.blink)
+    if (this.state === 'free' && !this.falling && !this.blink && !(idle && this.on === 'flung'))
       drawLoaded(r, this.weapons[this.hand] ?? this.weapons[0], m, ux, uy, (this.breathing += 0.016));
     if (this.claw) {
       const [x, y] = this.fist;

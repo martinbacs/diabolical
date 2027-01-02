@@ -161,30 +161,30 @@ export function drawLoaded(r: Limbs, w: Weapon, m: V, x: number, y: number, t: n
       r.part(at(-1.5, d * 1.9, 61), 0.7, at(-0.5, d * 1.9, 61), 0.7, LIGHT, 0, 0.9);
     }
 }
-/** Something that lies there for him: the thing itself, held up in a claw of bone, turning slowly in its own light. */
+/** How big something that lies there is drawn. */
+const LAID = 0.8;
+/** Something that lies there for him: the thing itself and nothing around it, hovering slowly in its own light. */
 export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: number, t: number, fade: number) {
   if (fade < 1 && sin(t * 22) > 0.35) return;
-  const h = y + 15 + 1.8 * sin(t * 2.6),
-    p = (a: number, b: number, z = 40): V => [x + a, h + b, z];
-  for (const d of [-1, 1]) {
-    r.part([x + d * 2, y + 1, 36], 1.6, [x + d * 9, y + 7, 36], 1.2, BONE, 3);
-    r.part([x + d * 9, y + 7, 36], 1.2, [x + d * 7.5, y + 15, 36], 0.3, BONE);
-  }
+  const h = y + 13 + 1.8 * sin(t * 2.6),
+    p = (a: number, b: number, z = 40): V => [x + a * LAID, h + b * LAID, z],
+    part = (a: V, u: number, b: V, v: number, mat: number, rings = 0, glow = 0) =>
+      r.part(a, u * LAID, b, v * LAID, mat, rings, glow);
   if (what === 'rifle') {
-    r.part(p(-9, -1), 1.9, p(3, 0), 1.7, DARK);
-    r.part(p(3, 0), 1, p(11, 0.5), 0.8, TEAL);
-    r.part(p(-3, -1), 1.3, p(-5, -5), 0.8, DARK);
-    r.part(p(-4, 0.4, 44), 0.7, p(3, 0.6, 44), 0.7, LIGHT, 0, 1);
+    part(p(-9, -1), 1.9, p(3, 0), 1.7, DARK);
+    part(p(3, 0), 1, p(11, 0.5), 0.8, TEAL);
+    part(p(-3, -1), 1.3, p(-5, -5), 0.8, DARK);
+    part(p(-4, 0.4, 44), 0.7, p(3, 0.6, 44), 0.7, LIGHT, 0, 1);
   } else if (what === 'flame') {
-    r.part(p(-7, -3), 2.6, p(0, -2), 2, DARK);
-    r.part(p(0, -2), 1.5, p(5, 0), 1.7, BONE);
-    m.lick(x + 8, h + 3, 4, 0.25, 0.6, 0.3);
+    part(p(-7, -3), 2.6, p(0, -2), 2, DARK);
+    part(p(0, -2), 1.5, p(5, 0), 1.7, BONE);
+    m.lick(x + 8 * LAID, h + 3 * LAID, 4 * LAID, 0.25, 0.6, 0.3);
   } else if (what === 'fan') {
-    r.part(p(-9, -4), 1.7, p(-1, -1), 2.2, DARK);
+    part(p(-9, -4), 1.7, p(-1, -1), 2.2, DARK);
     for (const d of [-1, 0, 1]) {
       const u = 0.42 + d * 0.42;
-      r.part(p(-1, -1), 1.3, p(-1 + 9 * cos(u), -1 + 9 * sin(u)), 1.1, d ? BONE : TEAL);
-      r.part(
+      part(p(-1, -1), 1.3, p(-1 + 9 * cos(u), -1 + 9 * sin(u)), 1.1, d ? BONE : TEAL);
+      part(
         p(-1 + 9.5 * cos(u), -1 + 9.5 * sin(u), 44),
         0.9,
         p(-1 + 12 * cos(u), -1 + 12 * sin(u), 44),
@@ -195,29 +195,29 @@ export function drawThing(r: Limbs, m: Marks, what: Gun | 'nuke', x: number, y: 
       );
     }
   } else if (what === 'missile') {
-    r.part(p(-7, -4), 2.6, p(2, 1), 2.4, DARK);
-    r.part(p(2, 1), 2.2, p(9, 5), 0.3, BONE);
-    r.part(p(-5, -1), 1, p(-10, 0), 0.3, TEAL);
-    r.part(p(-5, -5), 1, p(-6, -9), 0.3, TEAL);
-    r.part(p(-3, -1.8, 44), 1, p(0, 0, 44), 1, LIGHT, 0, 1);
+    part(p(-7, -4), 2.6, p(2, 1), 2.4, DARK);
+    part(p(2, 1), 2.2, p(9, 5), 0.3, BONE);
+    part(p(-5, -1), 1, p(-10, 0), 0.3, TEAL);
+    part(p(-5, -5), 1, p(-6, -9), 0.3, TEAL);
+    part(p(-3, -1.8, 44), 1, p(0, 0, 44), 1, LIGHT, 0, 1);
   } else if (what === 'seeker')
     for (const [a, b] of [
       [-3, 3.5],
       [2, -2.5],
     ]) {
       const q = (u: number, v: number, z = 42) => p(a + u * 0.9 - v * 0.42, b + u * 0.42 + v * 0.9, z);
-      r.part(q(-6, 0), 1.7, q(3, 0), 1.9, RED);
-      r.part(q(3, 0), 1.7, q(8.5, 0), 0.3, BONE);
-      for (const d of [-1, 1]) r.part(q(-3.5, d), 1, q(-8.5, d * 4.4), 0.5, RED);
-      r.part(q(0.4, 0, 46), 1.1, q(1.2, 0, 46), 1.1, LIGHT, 0, 1);
+      part(q(-6, 0), 1.7, q(3, 0), 1.9, RED);
+      part(q(3, 0), 1.7, q(8.5, 0), 0.3, BONE);
+      for (const d of [-1, 1]) part(q(-3.5, d), 1, q(-8.5, d * 4.4), 0.5, RED);
+      part(q(0.4, 0, 46), 1.1, q(1.2, 0, 46), 1.1, LIGHT, 0, 1);
     }
   else {
     const k = 0.5 + 0.5 * sin(t * 4.4);
-    r.part(p(0, 0, 38), 5.4, p(0, 0.1, 38), 5.4, DARK);
-    r.part(p(0, 0, 45), 2.4 + k, p(0, 0.1, 45), 2.4 + k, LIGHT, 0, 1);
+    part(p(0, 0, 38), 5.4, p(0, 0.1, 38), 5.4, DARK);
+    part(p(0, 0, 45), 2.4 + k, p(0, 0.1, 45), 2.4 + k, LIGHT, 0, 1);
     for (let i = 0; i < 6; i++) {
       const a = (i * PI) / 3 + t * 0.5;
-      r.part(p(cos(a) * 5, sin(a) * 5, 40), 1.3, p(cos(a) * 9.5, sin(a) * 9.5, 40), 0.25, BONE);
+      part(p(cos(a) * 5, sin(a) * 5, 40), 1.3, p(cos(a) * 9.5, sin(a) * 9.5, 40), 0.25, BONE);
     }
   }
 }
