@@ -193,15 +193,37 @@ export const IMPACT = {
   reels: 0.32,
   through: 0.4,
 };
-/** What a shot meets of a creature, as it is drawn: a rounded rod from its legs to its head, for each end how far towards where it looks, how high, and how thick, in the picture's units at its own size. open: the same while it strikes. Spindly legs, tails and blades stand outside of it. */
-type Trunk = [number, number, number, number, number, number];
-export const TRUNKS: Partial<Record<Kind, { is: Trunk; open?: Trunk; dives?: Trunk }>> = {
-  shade: { is: [0, 6, 9, -2, 13, 7] },
-  cow: { is: [0, 7, 9, 3, 28, 11] },
-  king: { is: [0, 11, 12, 4, 48, 16] },
-  reaper: { is: [2, 12, 17, 4, 54, 11] },
-  hunter: { is: [0, 12, 11, 4, 30, 10], open: [0, 12, 11, 2, 47, 11], dives: [0, 4, 9, 4, 10, 8] },
-  spitter: { is: [-2, 14, 12, 5, 36, 8], open: [-2, 14, 12, -3, 36, 8] },
+/** What a shot meets of a creature, as it is drawn: rounded rods from its legs to its head, for each end how far towards where it looks, how high, and how thick, in the picture's units for one of size 1. Measured on the drawn body in every pose. Only the tips of legs, horns and blades stand outside. */
+type Rod = [number, number, number, number, number, number];
+export const RODS: Partial<Record<Kind, Partial<Record<'is' | 'coil' | 'strike' | 'deep' | 'burst', Rod[]>>>> = {
+  shade: { is: [[0, 10, 18, -1, 21, 14]] },
+  cow: { is: [[0, 9, 13, 4, 36, 16]], coil: [[0, 9, 13, -2, 38, 16]], strike: [[0, 11, 16, 3, 24, 16]] },
+  king: { is: [[0, 8, 12, 2, 42, 16]], coil: [[0, 8, 13, 0, 42, 18]], strike: [[0, 9, 14, 3, 31, 19]] },
+  reaper: {
+    is: [
+      [1, 15, 23, 5, 54, 12],
+      [-19, 26, 8, -18, 66, 9],
+      [24, 18, 9, 24, 32, 8],
+    ],
+  },
+  hunter: {
+    is: [[0, 16, 18, 2, 32, 17]],
+    coil: [[0, 14, 19, 2, 26, 17]],
+    strike: [[0, 14, 14, 0, 58, 18]],
+    deep: [[0, 10, 11, 9, 17, 12]],
+    burst: [[0, 15, 15, 0, 72, 18]],
+  },
+  spitter: {
+    is: [[0, 15, 19, 4, 42, 13]],
+    coil: [
+      [0, 14, 19, -2, 34, 12],
+      [4, 18, 9, 24, 18, 9],
+    ],
+    strike: [
+      [0, 14, 19, -2, 34, 12],
+      [4, 18, 9, 26, 18, 9],
+    ],
+  },
 };
 /** How high his shots fly over the field. */
 export const FLIES = 9;
@@ -209,13 +231,13 @@ export const FLIES = 9;
 export const SIZES: Record<Kind, number> = {
   gnaw: 0.85,
   stilt: 0.82,
-  shade: 0.62,
+  shade: 0.56,
   ram: 0.84,
-  cow: 0.78,
-  king: 1.2,
-  reaper: 1,
-  hunter: 0.84,
-  spitter: 0.86,
+  cow: 0.7,
+  king: 1.08,
+  reaper: 0.9,
+  hunter: 0.74,
+  spitter: 0.76,
   knot: 0.85,
 };
 /** daze: seconds. wake: how near his dash must pass. every: seconds between two creatures from a knot. long: the wave of a knot, and so how wide its bands are. */
@@ -263,22 +285,29 @@ export const RING_SPEED = 236,
   },
   CREST = { speed: 150, half: 9, high: 13 };
 /** The herd walks, all in one step, and nothing hurries it. near: how close it comes before it lifts the blade. coil: how long the blade is up. reach, wide: how far in front of it and how far aside the blade comes down. The king's blow lands as much farther away (king) and is as much wider (broad), so close to his feet he can't reach. */
-export const CLEAVE = { near: 28, coil: 0.6, lasts: 0.16, rest: 1.05, reach: 19, wide: 14, king: 2.1, broad: 1.7 };
+export const CLEAVE = {
+  near: 28,
+  coil: 0.6,
+  lasts: 0.16,
+  rest: 1.05,
+  reach: 12,
+  wide: 11,
+  steps: 10,
+  king: 2.1,
+  broad: 1.6,
+};
 /** How far apart two of the herd stay, in their own widths, so that each can be told from the next. */
 const ROOM = 1.45;
-/** Where a blade comes down, and how wide. */
+/** Where a blade comes down, and how wide. It strikes with a step forward, and while it still lifts the blade this is where that step ends. */
 export const cleaves = (f: Foe) => {
-  const k = f.kind === 'king' ? CLEAVE.king : 1;
-  return {
-    x: f.x + f.dx * CLEAVE.reach * k,
-    z: f.z + f.dz * CLEAVE.reach * k,
-    r: CLEAVE.wide * (k > 1 ? CLEAVE.broad : 1),
-  };
+  const k = f.kind === 'king' ? CLEAVE.king : 1,
+    d = (CLEAVE.reach + (f.act === 'coil' ? CLEAVE.steps : 0)) * k;
+  return { x: f.x + f.dx * d, z: f.z + f.dz * d, r: CLEAVE.wide * (k > 1 ? CLEAVE.broad : 1) };
 };
 /** What the crawlers grow into. slash: both blades come down in front of it. pounce: it throws itself along a line, from afar. call: every third time it draws the field in, lets a ridge run out of it, and crawlers climb up round it. near: from how close. coil: how long it shows it. reach, wide: where the blades come down, and how far aside they cut. shut: how little a shot does while the light in its chest is covered; whatever it does uncovers it. */
 export const REAP = {
-  slash: { near: 58, coil: 0.8, lasts: 0.18, rest: 1.15, reach: 34, wide: 23 },
-  pounce: { near: 200, coil: 0.9, lasts: 0.55, rest: 1.25, speed: 290, wide: 17 },
+  slash: { near: 58, coil: 0.8, lasts: 0.18, rest: 1.15, reach: 27, wide: 18, steps: 12 },
+  pounce: { near: 200, coil: 0.9, lasts: 0.55, rest: 1.25, speed: 290, wide: 15 },
   call: { near: 200, coil: 1.7, lasts: 0.2, rest: 1, brood: 5 },
   waits: 1,
   settles: 0.3,
@@ -298,7 +327,7 @@ export const PACK = {
   creeps: 74,
   rest: 1.05,
   reach: 9,
-  broad: 15,
+  broad: 14,
   waits: 0.7,
   torn: 2,
   apart: 50,
@@ -379,19 +408,25 @@ export const faces = (f: Foe, x: number) =>
       ? -1
       : 1;
 /** What of it can be hit in this step. */
-export const trunk = (f: Foe): Trunk | null => {
-  const t = TRUNKS[f.kind];
+export const rods = (f: Foe): Rod[] | null => {
+  const t = RODS[f.kind];
   if (!t || f.state === 'under') return null;
   const q =
-    f.dive === 2 || f.dive === 3
-      ? t.dives!
-      : t.open && (f.kind === 'hunter' ? gaping(f) : f.act === 'coil')
-        ? t.open
-        : t.is;
-  if (f.state === 'up') return q;
-  // It is still climbing out of the ground.
-  const k = min(1, 0.35 + (max(0, f.t) * f.at) / KINDS[f.kind].rise);
-  return [q[0], q[1], q[2], q[3], max(q[1], q[4] * k), q[5]];
+      (f.dive
+        ? f.dive > 3
+          ? t.burst
+          : f.dive > 1
+            ? t.deep
+            : t.is
+        : f.act === 'coil'
+          ? t.coil
+          : f.act === 'strike' || (f.kind === 'hunter' && gaping(f))
+            ? t.strike
+            : t.is) ?? t.is!,
+    s = SIZES[f.kind],
+    // While it is still climbing out of the ground, only so much of it.
+    k = f.state === 'up' ? 1 : min(1, 0.35 + (max(0, f.t) * f.at) / KINDS[f.kind].rise);
+  return q.map(([a, b, c, d, e, g]) => [a * s, b * k * s, c * s, d * s, max(b * k, e * k) * s, g * s]);
 };
 /** Whether the light in its chest lies open. */
 export const bare = (f: Foe) => f.kind !== 'reaper' || (f.state === 'up' && f.act !== 'walk');
@@ -399,7 +434,11 @@ export const bare = (f: Foe) => f.kind !== 'reaper' || (f.state === 'up' && f.ac
 export const cuts = (f: Foe) =>
   f.way === 'pounce'
     ? { x: f.x, z: f.z, r: REAP.pounce.wide }
-    : { x: f.x + f.dx * REAP.slash.reach, z: f.z + f.dz * REAP.slash.reach, r: REAP.slash.wide };
+    : {
+        x: f.x + f.dx * (REAP.slash.reach + (f.act === 'coil' ? REAP.slash.steps : 0)),
+        z: f.z + f.dz * (REAP.slash.reach + (f.act === 'coil' ? REAP.slash.steps : 0)),
+        r: REAP.slash.wide,
+      };
 /** Seconds between two parts in which nothing comes: the ring that runs out from him takes what is there, and the eye has the field to itself. */
 export const pause = (q: Part) => lasts(q.shows);
 /** What difficulty changes: how many leap at once, how many bolts, how many come. */
@@ -1012,14 +1051,18 @@ export class Horde {
   }
   /** How far a shot is from what one sees of a creature, under 0 inside. Shots fly low and the creatures stand high above the field, which one sees at a slant: so both are laid into the picture, and a shot hits what it is over there. */
   gap(f: Foe, x: number, z: number, high: number, him: number): number {
-    const t = trunk(f);
-    if (!t) return hypot(f.x - x, f.z - z) - KINDS[f.kind].r;
+    const all = rods(f);
+    if (!all) return hypot(f.x - x, f.z - z) - KINDS[f.kind].r;
     const X = (x - f.x) * faces(f, him),
-      Y = high * cos(this.slant) - (z - f.z) * sin(this.slant),
-      a = t[3] - t[0],
-      b = t[4] - t[1],
-      u = max(0, min(1, ((X - t[0]) * a + (Y - t[1]) * b) / (a * a + b * b || 1)));
-    return hypot(X - t[0] - a * u, Y - t[1] - b * u) - t[2] - (t[5] - t[2]) * u;
+      Y = high * cos(this.slant) - (z - f.z) * sin(this.slant);
+    let least = 1e9;
+    for (const t of all) {
+      const a = t[3] - t[0],
+        b = t[4] - t[1],
+        u = max(0, min(1, ((X - t[0]) * a + (Y - t[1]) * b) / (a * a + b * b || 1)));
+      least = min(least, hypot(X - t[0] - a * u, Y - t[1] - b * u) - t[2] - (t[5] - t[2]) * u);
+    }
+    return least;
   }
   /** The first creature a shot has met on its way through this step. */
   private meets(s: Shot & { high?: number }, dt: number, him: number): Foe | null {
@@ -1028,7 +1071,7 @@ export class Horde {
     for (let i = n - 1; i >= 0; i--) {
       const x = s.x - (s.vx * dt * i) / n,
         z = s.y - (s.vy * dt * i) / n,
-        R = 24 + w;
+        R = 36 + w;
       let hit: Foe | null = null,
         best = w;
       // The tall ones stand nearer to the eye than the place one sees them over.
@@ -1574,7 +1617,8 @@ export class Horde {
         });
       }
     } else if (f.act === 'strike') {
-      to(0, 0, 20);
+      f.vx = (f.dx * CLEAVE.steps * big) / CLEAVE.lasts;
+      f.vz = (f.dz * CLEAVE.steps * big) / CLEAVE.lasts;
       const c = cleaves(f);
       if (hypot(c.x - p.x, c.z - p.z) < c.r && p.up < 22)
         p.blow(f.x, f.z, f.kind === 'king' ? 'The one that leads the herd' : 'A butcher');
@@ -1847,7 +1891,11 @@ export class Horde {
       if (way === 'pounce') {
         f.vx = f.dx * REAP.pounce.speed;
         f.vz = f.dz * REAP.pounce.speed;
-      } else to(0, 0, 20);
+      } else {
+        const v = way === 'slash' ? REAP.slash.steps / REAP.slash.lasts : 0;
+        f.vx = f.dx * v;
+        f.vz = f.dz * v;
+      }
       if (way !== 'call') {
         const c = cuts(f);
         if (hypot(c.x - p.x, c.z - p.z) < c.r && p.up < 22) p.blow(f.x, f.z, 'What the crawlers grow into');
