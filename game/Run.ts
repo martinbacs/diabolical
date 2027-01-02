@@ -14,6 +14,7 @@ import { Limbs } from './player/Limbs';
 import { Hero, SHOULDER, type Keys } from './player/Hero';
 import { Marks } from './Marks';
 import { visage } from './zone/visage';
+import { Haunt } from './zone/haunt';
 import { Halt } from './halt';
 import { BLOW, Omen } from './omens';
 import { Clear, missed } from './clear';
@@ -1007,6 +1008,7 @@ export class Run implements World {
   private blaze: Blaze[] = [];
   /** How far his heart's light steps back because many shots cross the walls it lights, and when that was last worked out. */
   private hush = [0, 0];
+  private haunt = new Haunt();
   /** Blows that drive the smoke along the floor: where, when, how hard. */
   private gusts: [number, number, number][] = [];
   private airWas: Record<string, [number, number]> = {};
@@ -1823,6 +1825,7 @@ export class Run implements World {
       })),
     );
     this.loud = quiet;
+    const haunted = road ? this.haunt.at(t, this.cam, h.x, h.dir) : null;
     const out: Frame = {
       soft: h.prey.map(([x, y, r]) => [...this.place(x, y), r]),
       marks: m,
@@ -1879,7 +1882,12 @@ export class Run implements World {
               };
             }),
       shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * 0.6],
-      ...(road ? { road: { x: this.cam, far: 'choir', near: 'columns', segs: this.segs, n: segs } } : {}),
+      ...(haunted
+        ? {
+            road: { x: this.cam, far: 'choir', near: 'columns', segs: this.segs, n: segs, stir: haunted.stir },
+            ghost: haunted.ghost,
+          }
+        : {}),
     };
     return this.last
       ? this.last.dress(out)

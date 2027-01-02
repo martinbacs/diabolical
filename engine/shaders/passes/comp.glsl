@@ -30,6 +30,40 @@ uniform float uT,
   uOpen,
   uQuiet;
 uniform vec4 uCasts[4];
+#if !defined(STORM) &&                                                                                                 \
+    !defined(THROAT) &&                                                                                                \
+    !defined(RIFT) &&                                                                                                  \
+    !defined(UNSEEN) &&                                                                                                \
+    !defined(SHAFT) &&                                                                                                 \
+    !defined(CHOSEN) &&                                                                                                \
+    !defined(LIVING)
+#define HAUNTED
+// A face in the smoke far behind everything: x, y, half its height, how much of it is there.
+uniform vec4 uGhost;
+vec2 ghost(vec2 p) {
+  vec2 v = (p - uGhost.xy) / uGhost.z;
+  // smoke: it drifts, and is drawn upwards in strands
+  v += (vec2(vn(p * 0.03 + uT * 0.16), vn(p * 0.034 + 7.0 - uT * 0.13)) - 0.5) * 0.24;
+  v.y += (vn(vec2(p.x * 0.13, p.y * 0.022 - uT * 0.3)) - 0.5) * 0.3;
+  float x = abs(v.x),
+    jaw = 0.5 + 0.5 * uGhost.w;
+  // small deep sockets under a brow that cuts them off, no lids: a skull, and a horned one
+  vec2 e = vec2(x - 0.25, v.y - 0.2);
+  float eye = max(length(e / vec2(0.15, 0.15)), 1.0 + (e.y - 0.05 - 0.55 * e.x) * 8.0),
+    nose = length(vec2(x - 0.055, v.y + 0.12 - 0.4 * x) / vec2(0.055, 0.11)),
+    mouth = length(vec2(v.x, v.y + 0.56 + 0.06 * jaw) / vec2(0.23, 0.08 + 0.2 * jaw)),
+    tooth = smoothstep(0.35, 0.5, abs(fract(v.x * 9.0) - 0.5)) * smoothstep(0.1, 0.2, abs(v.y + 0.6)),
+    up = clamp((v.y - 0.42) / 0.85, 0.0, 1.0),
+    horn =
+      smoothstep(1.0, 0.25, abs(x - 0.36 - 0.5 * sin(up * 2.4)) / (0.2 * (1.0 - up) + 0.02)) *
+      smoothstep(0.36, 0.5, v.y),
+    wide = mix(0.3, 0.6, smoothstep(-0.95, 0.0, v.y)),
+    skull = smoothstep(1.2, 0.75, x / wide) * smoothstep(-1.1, -0.8, v.y) * smoothstep(0.85, 0.5, v.y);
+  float hollow = max(smoothstep(1.3, 0.75, min(eye, nose)), smoothstep(1.25, 0.8, mouth) * (1.0 - 0.6 * tooth));
+  hollow = max(hollow, 0.3 * smoothstep(1.3, 0.5, length(vec2(x - 0.42, v.y + 0.3) / vec2(0.12, 0.26))));
+  return vec2(hollow * skull, max(skull * (1.0 - hollow), horn)) * uGhost.w;
+}
+#endif
 #ifdef LIVING
 // The hall's own air: smoke that flows, and the light of everything that shines in it. See renderer/Air.ts.
 #include "../common/air.glsl"
@@ -261,6 +295,13 @@ void main() {
     h *= 0.55 + 0.45 * smoothstep(250.0, 20.0, p.y);
     c = mix(c, veil * (0.55 + 0.45 * g2.y), clamp(h, 0.0, 0.97));
   }
+  #ifdef HAUNTED
+  if (uGhost.w > 0.0 && w0.z < -190.0) {
+    vec2 g = ghost(p);
+    c = mix(c, uHazeIn * (0.3 + 0.5 * smoothstep(-0.9, 0.9, (p.y - uGhost.y) / uGhost.z)), 0.48 * g.y);
+    c *= 1.0 - 0.76 * g.x;
+  }
+  #endif
   // smoke behind the creature
   vec2 sq = swirl(vec2((p.x + uAlong.x * 0.4) * 0.016 - uT * 0.045, p.y * 0.034), uT * 0.13);
   float sm = fbm(sq * 1.5),

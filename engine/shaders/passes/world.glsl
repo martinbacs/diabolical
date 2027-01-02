@@ -1,6 +1,7 @@
 #include "../common/noise.glsl"
 #include "../common/living.glsl"
 #include "../common/stripped.glsl"
+#include "../common/mouths.glsl"
 // Places the baked architecture on stage, slowly breathing.
 in vec2 uv;
 uniform sampler2D uNA, uNB, uNC, uLA, uLB, uLC;
@@ -24,12 +25,15 @@ void main() {
   o2 = vec4(0);
   // ledge, tiled sideways
   {
-    vec2 l = (Ps + uCam - vec2(0, uGround)) / uLScale;
-    l.y += 0.0;
+    vec2 fs = Ps + uCam - vec2(0, uGround),
+      fc = br(Pc, 0.25 * smoothstep(uGround - 12.0, uGround - 40.0, Pc.y)) + uCam - vec2(0, uGround);
+    float eye = 0.0,
+      deep = gape(fs, fc, uLScale, uT, eye);
+    vec2 l = fs / uLScale;
     float W = uLBox.z * 2.0;
     vec2 q = (l - uLBox.xy) / uLBox.zw * 0.5 + 0.5;
     q.x = fract(q.x);
-    vec2 lc = (br(Pc, 0.25 * smoothstep(uGround - 12.0, uGround - 40.0, Pc.y)) + uCam - vec2(0, uGround)) / uLScale;
+    vec2 lc = fc / uLScale;
     vec2 k = (lc - uLBox.xy) / uLBox.zw * 0.5 + 0.5;
     k.x = fract(k.x);
     if (q.y > 0.0 && q.y < 1.0) {
@@ -48,6 +52,7 @@ void main() {
         o1 = textureLod(uLB, kt, 0.0);
         o2 = textureLod(uLC, k, 0.0);
         living(t, o0, o1, o2);
+        if (deep > 0.0) throat(eye, Ps.y, o0, o1, o2);
         return;
       }
     }
