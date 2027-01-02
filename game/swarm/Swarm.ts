@@ -749,7 +749,8 @@ export class Swarm implements World {
     shot.tail = undefined;
     this.slow = new Slow({ x: this.x, z: this.z }, { x: s.x, z: s.z }, shot, hit, this.hero.y);
     this.hero.dir = this.slow.side;
-    this.shots = [...this.shots.filter(q => q !== by && !q.dead), shot];
+    // No other one hangs beside it.
+    this.shots = [shot];
     this.say('webStill');
     return true;
   }
