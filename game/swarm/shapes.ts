@@ -1,6 +1,20 @@
 // What can hurt him seen from above, and what he can hurt, as shapes that lie on the field, for admin mode: x to the right, y is z. A blow lands when the point he stands on is inside and he is not above it.
 import type { Shape } from '../admin/shapes';
-import { BURROW, SPEW, cleaves, cuts, CREST, REAP, PACK, rakes, KINDS, type Crest } from './Horde';
+import {
+  BURROW,
+  SPEW,
+  cleaves,
+  cuts,
+  CREST,
+  REAP,
+  PACK,
+  rakes,
+  KINDS,
+  faces,
+  trunk,
+  type Crest,
+  type Foe,
+} from './Horde';
 import type { Swarm } from './Swarm';
 import { DART, LUNGE, RIP, DIVE, HOLE, STAB, STOMP, YOUNG, spike } from './boss/Spider';
 import { DANCE } from './boss/harp';
@@ -141,11 +155,19 @@ export function dangers(w: Swarm): Shape[] {
   for (const h of s.holes) ring('What its leg left behind', h.x, h.z, HOLE.r, STAB.high, spike(h) < 1);
   return out;
 }
+/** What a shot meets of a creature, see TRUNKS: a row of circles from its legs to its head. */
+const body = (w: Swarm, f: Foe): [number, number, number][] => {
+  const t = trunk(f);
+  if (!t) return [[f.x, f.z, KINDS[f.kind].r]];
+  return [0, 0.25, 0.5, 0.75, 1].map(u => [
+    f.x + faces(f, w.x) * (t[0] + (t[3] - t[0]) * u),
+    f.z - (t[1] + (t[4] - t[1]) * u) / sin(w.horde.slant),
+    t[2] + (t[5] - t[2]) * u,
+  ]);
+};
 /** Circles his shots hurt right now. */
 export const weak = (w: Swarm): [number, number, number][] => [
-  ...w.horde.foes
-    .filter(f => f.hp > 0 && Math.hypot(f.x - w.x, f.z - w.z) < 300)
-    .map(f => [f.x, f.z, KINDS[f.kind].r] as [number, number, number]),
+  ...w.horde.foes.filter(f => f.hp > 0 && Math.hypot(f.x - w.x, f.z - w.z) < 300).flatMap(f => body(w, f)),
   ...(w.spider?.young.map(y => [y.x, y.z, YOUNG.r + 1] as [number, number, number]) ?? []),
   ...(w.spider?.act === 'play' ? (w.spider.harp?.targets ?? []) : []),
   ...(w.spider && !w.spider.shut ? w.spider.targets : []),

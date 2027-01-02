@@ -12,6 +12,7 @@ import {
   CREST,
   HEAVE,
   SPEW,
+  TRUNKS,
   bare,
   cuts,
   Horde,
@@ -1075,4 +1076,34 @@ it('what was slain lands, lies there, and only then the field takes it back', ()
   expect(w.halves.includes(mine[0])).toBe(false);
   expect(lay).toBeGreaterThan(TAKEN.big * 0.7 + TAKEN.melts * 0.9);
   expect(mine[0].c.sunk).toBe(0);
+});
+
+it('a shot hits what it is over in the picture: the chest and the head of every creature, and nothing beside it', () => {
+  for (const kind of Object.keys(TRUNKS) as Kind[]) {
+    const [x0, y0, , x1, y1, r1] = TRUNKS[kind]!.is;
+    for (const a of [0.4, 2, 3.6, 5.2])
+      for (const [name, x, y, meant] of [
+        ['legs', x0, y0, true],
+        ['chest', (x0 + x1) / 2, (y0 + y1) / 2, true],
+        ['head', x1, y1, true],
+        ['over its head', x1, y1 + r1 + 16, false],
+      ] as const) {
+        const w = new Swarm('normal', 1, 1);
+        w.blind = true;
+        for (let i = 0; i < 60; i++) {
+          w.horde.clock = -9;
+          w.step(DT, {}, 192);
+        }
+        w.horde.foes = [];
+        const X = w.x + Math.cos(a) * 95,
+          Z = w.z + Math.sin(a) * 95,
+          f = w.horde.add(kind, X, Z),
+          p = w.see(X, Z),
+          side = w.x < X ? -1 : 1,
+          // Where a shot flies that is over this spot of it.
+          [sx, sz] = w.under([p.x + x * side * p.k, p.y + y * p.k]);
+        f.state = 'up';
+        expect(w.horde.gap(f, sx, sz, 9, w.x) < 2, `${kind} ${name} ${a}`).toBe(meant);
+      }
+  }
 });
