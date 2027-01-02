@@ -50,7 +50,8 @@ Everything that hurts is in his own plane and comes at him from its mouth, its f
 - What he shoots at all the time: the nearest eye in phase 1, the hole in phase 2, the eye in its forehead in phase 3, which its bowed head brings down into the picture. The zone sets `eye` and `wound` before each step, and `aim()` follows the round halo, so that what he aims at is what he hits (`crown-aim.test.ts`: from everywhere, also in a 4 to 3 window and beside the test panel).
 - Length: 20 to 26 seconds a part with the rifle if every shot hits, about 110 in all at 60 % (it was 185: the user felt it drag).
 - The goat demon that used to climb out of the eye made no sense there. It is saved, with rules, movements and sculptures, in `Stalker.ts` for another encounter.
-- Between its phases (`Turns.ts`, only looks): its eye bursts, and its fire stands out of the hole as a shaft it can't shut, until its hand closes over it, which is the next phase; then its face burns off from that hole, and it rises horned in front of the black sun and opens the one eye it has left. The fight waits 2.4 and 3 seconds (`change`).
+- Between its phases (`Turns.ts`, only looks): its eye bursts, and its fire stands out of the hole as a shaft it can't shut, until its hand closes over it, which is the next phase. The fight waits 2.4 seconds (`change`).
+- After its second form the giant stands up, for the first time (`Stands.ts`, 17 seconds, jump has it over): everything goes quiet, the clouds begin to sink, it heaves itself up and tears its robe, its last eye opens and its heart catches in front of the black sun. The last form is fought up there, and it still stands while it swallows him. One number in the zone, `tall`, counts the seconds since; whoever dies in the last form starts again up there. Its head and the halo never move: it is the world that sinks (`rise`), so no sum of the fight changes. Everything is drawn from parts of their own (`tools/colossus/stands.ts`), and the sun's direction moves behind its chest for the picture from below. The fight's rules stand still until its head comes back beside him. With reduced motion it is three standing pictures with the dark between them. `tests/pages/stands.html` shows any second of it.
 - Tests: `crown.test.ts` (rules), `crown.solve.ts` and `crown-ways-*` (a search that finds a way through every bar without shooting).
 
 ## Second pass: the hook and its own vermin
@@ -142,3 +143,40 @@ The user's note: the road threw everything at him at once. Now each thing is met
 1. Ticks, then a cantor, then the look back. 2. The blood gap with its ring, and nobody there. 3. A stretch with creatures only. 4. When the last one is dead and it is quiet (`SWAT.quiet`), the claw, once. The camera steps back only when the hand is already on its way. 5. The raised arm: each wave adds a kind. Half way (`HALF`) the flat hand sweeps the road, alone; its ring hangs there from the start, on a rib that is snapped off (`BROKEN`) so that it hides nothing. In the last two waves the claw comes among the creatures. 6. The hand from behind comes in two turns (`RAKE.turns`), with few creatures ahead, and lets go between them so that he can stand and shoot.
 
 The claw follows the rule in game/clear.ts: shadows under the fingers, pale nails, an answer to a close miss.
+
+## The head's last form drags the halo (trial, 2027-01-01)
+
+The user: the turning platform should come back after the giant has stood up, as the hardest part, not too crazy; the bites make it hard by themselves.
+
+- Attack `turn` in `CrownFight.ts`: a whole hand reaches over from behind, hooks in and drags the halo two pieces in 4.5 beats, about 72 a second against his run of 105. Only at set beats, never all the time. It does not hurt and is not a target.
+- It lands at the far edge: towards its mouth. It lands in the middle: away from it, and what was bitten comes back.
+- Everything goes along: he (`carry`, only when he stands), stuck fingers, waves, burning blood, a weapon that lies there. In the air the ground passes under him.
+- `gone` counts pieces all round the halo; `missing(f, lane)` says whether there is ground in a lane now. Two pieces just outside broke when it stood up (`TORN`). Never two holes side by side, never more than three in reach.
+- `tests/crown-ways-*` find a way through every bar on all levels without the dash on Normal.
+
+## The head: the great claw, and the halo that turns (trial, 2027-01-02)
+
+It lives beside today's fight until the user has picked one: `TRIAL` instead of `PHASES`, `Fight.trial`, `new Colossus(level, { crown, trial: true })`, F2 under "TRIAL, head". Whichever loses is removed, with its tests (`crown-trial*`, `crown-ways-trial-*`, or what they share).
+
+The user: away with the bite; instead a new big stab that tricks him like the claw in the climb and breaks a piece of the platform. Later the giant does something that sets the platform spinning, so that he has to jump the holes, and there is something to dodge as well.
+
+- One claw, three ways. From above (`impale`): it taps and feints (`TEASES`), and only when it is drawn back high and burns it means it. Stuck, it can be shot for twice as much. From below (`thrust`): it peeps out of a hole and then shoots up through it. From the side (`spear`): at the height of his chest, he lies down or leaps.
+- A blow breaks the ring in all four quarters (`LOBE`), so the holes he lured it into come back every 943 units, in his own order. Two at most in the second form, three in all, never side by side.
+- `wrench`: its hand grips the rim, holds it quite still for a beat and pulls. Then the halo turns by itself (`WRENCH.speed`, slower than he runs). The next time it goes the other way, and its face goes over there first: it always turns towards its mouth.
+- `MOAT`: where the halo carries him, its blood burns on the ground, so standing still is never the answer.
+- `tests/crown-ways-*` find a way through every bar on all levels, without the dash on Normal.
+
+The molten blood has crust and relief since the same day: `blood()` in `common/blood.glsl` takes the slope of the shape, and its pattern moves with the thing itself. `Blood.burst` is a clot that has landed.
+
+## The hold: first part of a new battle with the head (a trial)
+
+Why: the head is so huge that standing in front of it and shooting feels silly. So the giant itself becomes the level: he fights his way through it in three parts, and destroys what keeps it up. The hand, then the eye, then the jaw. Only the hand is built (`hold/`, place "The hand" under WIP). Today's fight in `CrownFight.ts` stays as it is until the new one has been judged.
+
+- The giant holds its halo up with one hand. Four fingers carry it, each with a cord over its knuckle. He climbs them (`Hero.claws`, as on the arm) and cuts the cords.
+- The one idea: a finger can't strike and hold at the same time. When one lifts, the weight goes to its neighbours: their cords swell out of the knuckle, and only then can they be cut.
+- A collar of bone keeps off shots from below. Its own nail, lured on to a knuckle, breaks the collar; the next one cuts half the cord.
+- Every cut is for good: the finger falls, the halo sags towards the side nobody holds, and the stump bleeds fire that runs downhill. So the order in which he cuts decides how the rest is fought.
+- Layers: one blow at a time; then every third time the finger he is on; then two blows in a row; with one finger left the other hand comes for him, three blows.
+- The end: silence. It draws breath and all light goes with it, the sun's too. The halo goes over in the dark with him on it. When it strikes, the roar lights the whole giant at once (the `drink` omen from its own mouth).
+- After dying, what is cut stays cut, and nothing is shown twice.
+- Tests: `tests/hold.test.ts`, with a simple player in `tests/cutter.ts`. By itself: `tests/pages/hold.html`.

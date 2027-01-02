@@ -8,7 +8,7 @@ import { PARTS } from '../swarm/Horde';
 import { PHASES as SPIDER } from '../swarm/boss/Spider';
 import { CHECKPOINTS, WATCH } from '../gaze/shape';
 import { PHASES as SAINT } from '../bosses/SaintFight';
-import { PHASES as GIANT } from '../colossus/CrownFight';
+import { PHASES as GIANT, TRIAL } from '../colossus/CrownFight';
 import { PHASES as HEART } from '../colossus/Heart';
 /** The zones by number. The start screen has its own order: see PLACES in main.ts. */
 export const ZONES = ['The Procession', 'The One Who Kneels', 'The Unseen', 'Under the Cloth'] as const;
@@ -58,6 +58,7 @@ export const SPOTS: Spot[] = [
     (n, checkpoint) => two(n, { checkpoint }),
   ),
   ...GIANT.map((p, crown) => two(`Head ${crown + 1}: ${p.name}`, { crown })),
+  ...TRIAL.map((p, crown) => two(`TRIAL, head ${crown + 1}: ${p.name}`, { crown, trial: true })),
   two('Down the throat', { fall: true }),
   ...HEART.map((p, heart) => two(`Heart ${heart + 1}: ${p.name}`, { heart })),
   two('It bursts', { blast: true }),

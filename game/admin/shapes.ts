@@ -2,6 +2,11 @@
 // The rules test some attacks against his body and others against the point between his feet, so each shape says which one counts.
 // tests/admin.test.ts plays both zones and fails when a hit lands where no shape with its name was.
 import { Ride } from '../flight/Ride';
+import { Ascent } from '../colossus/ascent/Ascent';
+import { Hold } from '../colossus/hold/Hold';
+import { BLOW, RUN, SHAKE } from '../colossus/hold/rules';
+import { COMB, NAIL, POUR, WAVE } from '../colossus/ascent/rules';
+import { HALF } from '../colossus/ascent/shape';
 import { COUNT, Chosen } from '../chosen/Chosen';
 import { touch } from '../chosen/Strung';
 import { out as reached, spine } from '../chosen/Reach';
@@ -170,7 +175,12 @@ function saint(f: Saint.Fight): Shape[] {
           [-240, a.x - Saint.OFFER.half],
           [a.x + Saint.OFFER.half, 240],
         ])
-          out.push({ name: 'His whole weight', by: 'feet', area: box(p, q, -80, TALL), coming: v < 0 });
+          out.push({
+            name: 'His whole weight',
+            by: 'feet',
+            area: box(p, q, -80, TALL),
+            coming: v < 0,
+          });
     }
     if (a.kind === 'bite' && u > -Saint.SKULL.still && u < 0.12)
       out.push(spot('Falling skull', a.gap, Saint.SKULL.half + 5, -80, TALL, u < 0));
@@ -195,7 +205,11 @@ function climb(w: Colossus): Shape[] {
       coming: !p.landed,
     });
   if (c.rake !== null)
-    out.push({ name: 'Hand that chases', by: 'feet', area: box(c.rake - 260, c.rake + 9, -80, TALL) });
+    out.push({
+      name: 'Hand that chases',
+      by: 'feet',
+      area: box(c.rake - 260, c.rake + 9, -80, TALL),
+    });
   return out;
 }
 function crown(w: Colossus): Shape[] {
@@ -204,6 +218,16 @@ function crown(w: Colossus): Shape[] {
   for (const q of f.fingers) {
     const u = q.t - q.warn;
     if (q.on && u > -0.6 && u < Crown.STAB.hurts) out.push(spot('Finger', q.x, Crown.STAB.r + 5, -80, TALL, u < 0));
+  }
+  if (f.moat > 0.5) {
+    const a = f.side * (Crown.EDGE - Crown.MOAT.wide),
+      b = f.side * (Crown.EDGE + 9);
+    out.push({
+      name: 'Blood from its mouth',
+      by: 'feet',
+      area: box(Math.min(a, b), Math.max(a, b), -80, Crown.MOAT.high),
+      coming: f.moat < 1,
+    });
   }
   for (const s of f.spits) out.push(ball('Spat blood', s.x, s.y, Crown.SPIT.r - 1));
   for (const s of f.waves)
@@ -228,6 +252,7 @@ function crown(w: Colossus): Shape[] {
     );
   for (const a of f.attacks) {
     const u = a.t - a.warn,
+      p = Crown.point(f, a),
       x = a.x - f.side * -5;
     if (a.kind === 'bite' && u > -Crown.BITE.lock && u < Crown.BITE.hurts)
       out.push({
@@ -236,6 +261,16 @@ function crown(w: Colossus): Shape[] {
         area: box(f.side < 0 ? -240 : x, f.side < 0 ? x : 240, -80, TALL),
         coming: u < 0,
       });
+    if (!p) continue;
+    const r = Crown.CLAW.r + 5,
+      S = Crown.SPEAR;
+    if (a.kind === 'impale' && (!a.hit || u < (a.times - 1) * Crown.CLAW.again * Crown.BEAT + Crown.CLAW.hurts))
+      out.push(spot('Its great claw', p[0], r, -80, TALL, p[1] > 1));
+    if (a.kind === 'thrust' && u > -0.6 && u < Crown.THRUST.up + Crown.THRUST.hold)
+      out.push(spot('Its claw from below', p[0], Crown.THRUST.r + 5, -80, u < 0 ? Crown.THRUST.top : p[1], u < 0));
+    if (a.kind === 'spear' && u > -0.6 && u < S.go + S.hold)
+      for (let d = 0; d <= S.long; d += S.r)
+        out.push(ball('Its claw from the side', p[0] - a.dir * d, S.y, S.r, { coming: u < 0 }));
   }
   return out;
 }
@@ -250,7 +285,12 @@ function fall(f: Down.Fall): Shape[] {
     s = Math.sin(g.angle),
     L = 260,
     turn = ([x, y]: Point): Point => [x * c - y * s, x * s + y * c],
-    area = (a: Point[]): Shape => ({ name, by: 'feet', area: a.map(turn), coming });
+    area = (a: Point[]): Shape => ({
+      name,
+      by: 'feet',
+      area: a.map(turn),
+      coming,
+    });
   if (g.kind === 'flap')
     return [
       area([
@@ -340,12 +380,21 @@ function unseen(w: Unseen): Shape[] {
     for (const [x, y, d] of looks(r.watcher)) out.push(ball('Its burning look', x, y, d));
   if (r.watcher && !r.watcher.won)
     for (const q of watched(r.watcher))
-      out.push({ name: q.name, by: 'feet', area: box(q.x0, q.x1, -80, q.y1), coming: q.coming });
+      out.push({
+        name: q.name,
+        by: 'feet',
+        area: box(q.x0, q.x1, -80, q.y1),
+        coming: q.coming,
+      });
   if (r.choir.over) return out;
   for (const v of r.vigils)
     if (!v.dead) {
       const [x, y] = Vigil.weight(Vigil.pose(v));
-      out.push(ball('The Vigil', x, y, Vigil.SIZE, { coming: v.run <= 0.3 || v.come < 1 }));
+      out.push(
+        ball('The Vigil', x, y, Vigil.SIZE, {
+          coming: v.run <= 0.3 || v.come < 1,
+        }),
+      );
     }
   if (r.vow) for (const [x, y, d] of Vow.hurts(Vow.pose(r.vow, w.level))) out.push(ball('The Vow', x, y, d));
   for (const [x, y, d] of bites(r.many, w.level)) out.push(ball('The Many', x, y, d));
@@ -359,7 +408,12 @@ function unseen(w: Unseen): Shape[] {
         const on = fire(c, x) > SONG.deep;
         if (on && from === null) from = x;
         if (!on && from !== null) {
-          out.push({ name: 'The Choir', by: 'feet', area: box(from, x, -80, 46), coming: burn <= 0.9 });
+          out.push({
+            name: 'The Choir',
+            by: 'feet',
+            area: box(from, x, -80, 46),
+            coming: burn <= 0.9,
+          });
           from = null;
         }
       }
@@ -396,8 +450,77 @@ function picked(w: Chosen): Shape[] {
       : []),
   ];
 }
-export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen;
+/** The nails where they strike, and the fire that runs out of its wounds. */
+function climbing(w: Ascent): Shape[] {
+  if (w.scene !== 'climb') return [];
+  const r = w.rules;
+  return [
+    ...r.nails.flatMap(n => {
+      const u = n.t - n.warn;
+      return n.t > 0 && u < NAIL.hurts
+        ? [ball('Nail', n.x, n.y, NAIL.r, { coming: u < 0 })]
+        : n.drag >= 0 && n.drag < COMB.far && u > 0
+          ? [
+              ball('Claws dragged down', n.x, n.y, COMB.r, {
+                coming: u < COMB.after,
+              }),
+            ]
+          : [];
+    }),
+    ...r.waves
+      .filter(v => v.t > 0 && !v.spent)
+      .map(v => ({
+        name: 'The arm shook him off',
+        by: 'body' as const,
+        area: box(-HALF, HALF, v.y - WAVE.r, v.y + WAVE.r),
+        coming: w.hero.on !== 'wall',
+      })),
+    ...r.wounds.flatMap(o => {
+      const p = r.pour(o);
+      return p
+        ? [
+            {
+              name: 'Fire from a wound',
+              by: 'body' as const,
+              area: box(o.x - POUR.r, o.x + POUR.r, p[0], p[1] - 8),
+            },
+          ]
+        : [];
+    }),
+  ];
+}
+/** The nails of both hands, and the blood that runs down the halo. */
+function holding(w: Hold): Shape[] {
+  if (w.scene !== 'fight') return [];
+  const r = w.rules;
+  return [
+    ...r.left
+      .filter(f => f.t > SHAKE && f.t - f.warn < BLOW.hurts)
+      .map(f =>
+        ball('A finger of the hand', f.tx, f.ty, BLOW.r, {
+          coming: f.t < f.warn,
+        }),
+      ),
+    ...r.nails
+      .filter(n => n.t > 0 && n.t - n.warn < BLOW.hurts)
+      .map(n => ball('The other hand', n.x, n.y, BLOW.r, { coming: n.t < n.warn })),
+    ...r.runs
+      .filter(q => q.t >= 0)
+      .map(q => {
+        const tail = q.x - q.dir * RUN.long,
+          y = r.top(q.x);
+        return {
+          name: 'Blood that runs down the halo',
+          by: 'body' as const,
+          area: box(Math.min(q.x, tail), Math.max(q.x, tail), y - 6, y + RUN.high * r.heat(q)),
+        };
+      }),
+  ];
+}
+export type World = Run | Colossus | Unseen | Swarm | Ride | Chosen | Ascent | Hold;
 export function dangers(w: World): Shape[] {
+  if (w instanceof Hold) return holding(w);
+  if (w instanceof Ascent) return climbing(w);
   if (w instanceof Chosen) return picked(w);
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.dangers(w);
@@ -415,7 +538,7 @@ export function dangers(w: World): Shape[] {
 }
 /** Circles his shots hurt right now. */
 export function weak(w: World): [number, number, number][] {
-  if (w instanceof Chosen) return w.soft();
+  if (w instanceof Hold || w instanceof Ascent || w instanceof Chosen) return w.soft();
   if (w instanceof Ride) return [];
   if (w instanceof Swarm) return Field.weak(w);
   if (w instanceof Unseen) return w.room.soft();

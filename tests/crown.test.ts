@@ -13,10 +13,12 @@ import {
   WAVE,
   begin,
   biting,
+  carry,
   firm,
   floorAt,
   hand,
   middle,
+  missing,
   piece,
   step,
   stuck,
@@ -246,9 +248,10 @@ it('it bites off the piece he stood on, never two side by side, and three at the
   for (const x of [-100, 40, 120]) {
     const f = begin('normal', 2),
       h = ghost(x);
-    until(f, h, f => f.gone.some(Boolean));
-    const i = f.gone.indexOf(true);
-    expect(Math.abs(middle(i) - x)).toBeLessThan(TILE * 2);
+    const old = [...f.gone];
+    until(f, h, f => f.gone.some((g, i) => g && !old[i]));
+    const i = f.gone.findIndex((g, i) => g && !old[i]);
+    expect(Math.abs(middle((i + f.shift + TILES) % TILES) - x)).toBeLessThan(TILE * 2);
     until(
       f,
       h,
@@ -256,13 +259,13 @@ it('it bites off the piece he stood on, never two side by side, and three at the
         f.gone.forEach((g, i) => {
           if (g) expect(f.gone[i + 1]).not.toBe(true);
         });
-        expect(f.gone.filter(Boolean).length).toBeLessThanOrEqual(BITE.most);
+        expect([...Array(LANES).keys()].filter(i => missing(f, i)).length).toBeLessThanOrEqual(BITE.most);
         return f.round > 8;
       },
       200,
     );
-    expect(floorAt(f, middle(i))).toBe(-Infinity);
-    expect(floorAt(f, firm(f, middle(i)))).toBe(0);
+    expect(f.gone[i]).toBe(true);
+    for (let i = 0; i < LANES; i++) expect(floorAt(f, firm(f, middle(i)))).toBe(0);
   }
 });
 it('while its teeth are stuck a shot into its mouth does three times as much', () => {
@@ -337,4 +340,46 @@ it('in the zone he can fight it, and the picture stands still for a moment when 
   const x = w.fight!.clock;
   w.step(DT, {}, 192);
   expect(w.fight!.clock).toBe(x);
+});
+it('it drags the halo towards its mouth, slower than he runs; whoever stands goes along, whoever is in the air does not, and the holes travel', () => {
+  const f = ready('normal', 2, 0, false, -1, [4]),
+    h = { x: 60, grounded: true };
+  let fast = 0,
+    total = 0;
+  until(f, ghost(h.x), f => {
+    fast = Math.max(fast, Math.abs(f.slide) / DT);
+    total += f.slide;
+    carry(f, h);
+    return f.events.some(e => e.kind === 'dragOff');
+  });
+  expect(fast).toBeGreaterThan(50);
+  expect(fast).toBeLessThan(80);
+  expect(total).toBeCloseTo(-2 * TILE);
+  expect(h.x).toBeCloseTo(60 - 2 * TILE);
+  expect(floorAt(f, middle(4))).toBe(0);
+  expect(floorAt(f, middle(2))).toBe(-Infinity);
+  f.slide = -5;
+  carry(f, Object.assign(h, { grounded: false }));
+  expect(h.x).toBeCloseTo(60 - 2 * TILE);
+});
+it('however long it goes on, what it has bitten comes back to him, never two holes side by side, and never more than three', () => {
+  for (const x of [-150, -60, 30, 120]) {
+    const f = begin('normal', 2),
+      h = ghost(x),
+      holes: number[] = [];
+    until(
+      f,
+      h,
+      f => {
+        const all = [...Array(LANES).keys()].filter(i => missing(f, i));
+        holes.push(all.length);
+        all.forEach(i => expect(missing(f, i + 1)).toBe(false));
+        return f.round > 12;
+      },
+      200,
+    );
+    expect(Math.max(...holes)).toBeLessThanOrEqual(3);
+    const late = holes.slice(holes.length / 2);
+    expect(late.reduce((a, b) => a + b) / late.length).toBeGreaterThan(1);
+  }
 });

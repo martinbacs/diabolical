@@ -41,8 +41,6 @@ export interface Mesh {
   keen?: number;
   /** 1: part of the boss, for what happens to him between his phases. */
   boss?: number;
-  /** It has burnt away round this point of its own space, so far out; under 0 only what lies inside that is left. */
-  cut?: [number, number, number, number];
   /** Only the half on this side of its middle is left: -1 or 1. */
   half?: number;
   /** Part of a boss that can be hurt somewhere: up to three balls in the world where he is raw flesh. Everywhere else he turns cold, by so much, 0..1. cord: how thick the flesh is corded, in the mesh's own units. */
@@ -205,7 +203,7 @@ const NONE = new Float32Array(16),
 /** A copy of a mesh for far away has this after its name. */
 const FAR = '-far';
 /** How many lines of the picture's grid a face of the far copy may span: stiff, arm, ring, throat. The ring's far side is behind the head, and the haze of the throat hides more. */
-const ROUGH = [1.3, 1.3, 2.2, 4, 1.3];
+const ROUGH = [1.3, 1.3, 2.2, 4, 1.3, 1.3];
 export class Deep {
   private mesh: Program;
   private ghost: Program | null = null;
@@ -447,7 +445,6 @@ export class Deep {
           uKeen: m.keen ?? 0,
           uBoss: m.boss ?? 0,
           uNeat: look.neat ?? 0,
-          uCut: m.cut ?? OFF,
           uVein: m.vein ? [...m.vein.lumps, m.vein.wide, m.vein.swell] : OFF,
           uVeinB: m.vein ? [m.vein.sag, m.vein.writhe, m.vein.phase, m.vein.lit] : OFF,
           uSway: T * 1.7,

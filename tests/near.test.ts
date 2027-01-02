@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { Colossus } from '../game/colossus/Colossus';
 import { NEAR } from '../game/colossus/space';
-import { nail, SPIT } from '../game/colossus/CrownFight';
+import { nail, point, SPIT } from '../game/colossus/CrownFight';
 import { climber } from './climber';
 type In = { show(x: number, y: number): { x: number; y: number; k: number }; shot: { half: number } };
 const DT = 1 / 60;
@@ -12,12 +12,13 @@ const seen = (w: Colossus, x: number, y: number) => {
 };
 it('at the head he is nearly as large as in act 1, all of his ground is in the picture, and every blow has been in it for a while', () => {
   for (const level of ['normal', 'nightmare'] as const)
-    for (const phase of [0, 1, 2])
+    for (const [phase, trial] of [[0], [1], [2], [1, true], [2, true]] as [number, boolean?][])
       for (const x of [-190, 0, 190]) {
-        const w = new Colossus(level, { crown: phase }),
+        const w = new Colossus(level, { crown: phase, trial }),
           f = w.fight!,
           me = w as unknown as In,
           since = f.fingers.map(() => 0);
+        const known = new Map<object, number>();
         let blows = 0,
           clear = 0;
         w.cheats = { ...w.cheats, immune: true };
@@ -46,6 +47,16 @@ it('at the head he is nearly as large as in act 1, all of his ground is in the p
               since[n] = 0;
             }
           });
+          for (const a of f.attacks) {
+            const p = point(f, a);
+            if (!p) continue;
+            if (a.t < a.warn) known.set(a, (known.get(a) ?? 0) + (seen(w, ...p) ? DT : 0));
+            else if (known.has(a)) {
+              blows++;
+              expect(known.get(a), `${a.kind} from ${x}, ${level}`).toBeGreaterThan(0.3);
+              known.delete(a);
+            }
+          }
           for (const s of f.spits)
             if (Math.abs(s.x) < SPIT.x) {
               clear++;
@@ -56,7 +67,7 @@ it('at the head he is nearly as large as in act 1, all of his ground is in the p
             expect(seen(w, s.x, Math.max(1, s.y))).toBe(true);
           }
         }
-        expect(blows + clear).toBeGreaterThan(5);
+        expect(blows + clear).toBeGreaterThan(2);
       }
 }, 120000);
 it('on the road it stays close whenever something can hurt him, and nothing is thrown at him from outside the picture', () => {

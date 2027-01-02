@@ -4,6 +4,7 @@
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO, vW, vN, vON;
 in float vAO, vTooth;
+in vec2 vTense;
 flat in int vM;
 uniform sampler2D uHA, uHB, uHC;
 uniform mat3 uCamera;
@@ -12,7 +13,7 @@ uniform vec3 uEye, uEyes[3];
 uniform vec4 uHeat;
 uniform vec2 uFog;
 uniform float uT, uFar, uUnit, uTile, uDim, uPale, uOwn, uGlow, uBloody, uKeen, uCastLight, uBoss, uHalf, uNeat;
-uniform vec4 uCast[4], uCastUp, uCut, uQuick[3];
+uniform vec4 uCast[4], uCastUp, uQuick[3];
 uniform vec3 uCold;
 uniform vec4 uVein, uVeinB;
 layout(location = 0) out vec4 o0;
@@ -301,7 +302,8 @@ void surface() {
       float level = 1.0 - smoothstep(12.0, 30.0, abs(y));
       if (level <= 0.0) continue;
       d -= uCastUp.xyz * y;
-      float l = length(vec2(dot(d, uCamera[0]), 0.4 * dot(d, uCamera[2])));
+      /* On a wall that faces us a shadow is round; on the ground it is seen from the side. */
+      float l = uCastUp.z > 0.7 ? length(d) : length(vec2(dot(d, uCamera[0]), 0.4 * dot(d, uCamera[2])));
       near = min(near, l + 130.0 * (1.0 - level));
       dark = max(dark, level * uCast[i].w * smoothstep(uCastUp.w * 1.25, uCastUp.w * 0.7, l + 7.0 * (r2 - 0.5)));
     }
@@ -311,6 +313,15 @@ void surface() {
     al *= 1.0 - 0.96 * dark;
     ao *= 1.0 - dark;
     gl *= 1.0 - dark;
+  }
+  if (vTense.x + vTense.y > 0.01) {
+    /* Stretched over the muscle the skin turns pale, and the blood pressed along under it shines through its folds. */
+    float k = vTense.x * vTense.x;
+    al = mix(al, al * 1.9 + vec3(0.3, 0.15, 0.1), k);
+    al *= 1.0 - 0.75 * vTense.y * (1.0 - k);
+    ao = mix(ao, 1.0, 0.4 * k);
+    float seam = smoothstep(0.75, 0.25, vAO) * vTense.x;
+    if (seam * 0.9 > em) em = seam * 0.9, fl = 0.0;
   }
   n = normalize(n + on * 1.05);
   vec3 e = n * uCamera;
@@ -342,21 +353,6 @@ void surface() {
   float z = (uFar - w) * uUnit;
   z = z < 0.0 ? -170.0 * log(1.0 - z / 170.0) : min(z, 95.0);
   z -= 1100.0 * smoothstep(uFog.x, uFog.y, vW.y + 260.0 * (fbm(vW.xz * 0.0011 + uT * 0.02) - 0.5));
-  // It burns away from one point outwards: black first, then a thin edge of fire, then gone.
-  if (uCut.w > 0.0) {
-    float q = uCut.w - length(vO - uCut.xyz) - 46.0 * (vn3(vO * 0.021) - 0.5) - 20.0 * (vn3(vO * 0.07) - 0.5),
-      near = smoothstep(-70.0, -6.0, q),
-      line = smoothstep(-9.0, -1.0, q);
-    c *= 1.0 - 0.97 * near;
-    gl *= 1.0 - 0.8 * near;
-    em = mix(em * (1.0 - near), 1.25, line);
-    em = max(em, 0.5 * near * pow(1.0 - abs(2.0 * vn3(vO * 0.05) - 1.0), 7.0));
-    if (line > 0.3) fl = 1.0;
-  } else if (uCut.w < 0.0) {
-    /* What comes out from under it is still white-hot. */
-    float q = -uCut.w - length(vO - uCut.xyz);
-    em = max(em, 0.8 * smoothstep(90.0, -10.0, q) * (0.4 + 0.6 * vn3(vO * 0.04)));
-  }
   // The two halves of a skull that has split: raw and burning along the edge.
   if (uHalf != 0.0) {
     float q = vO.x * uHalf + 9.0 * (vn3(vO.yzz * 0.05) - 0.5);
@@ -390,10 +386,6 @@ void main() {
   else
   #endif
   {
-    if (uCut.w != 0.0) {
-      float far = length(vO - uCut.xyz) + 46.0 * (vn3(vO * 0.021) - 0.5) + 20.0 * (vn3(vO * 0.07) - 0.5);
-      if (uCut.w > 0.0 ? far < uCut.w : far > -uCut.w) discard;
-    }
     if (uHalf != 0.0 && vO.x * uHalf + 9.0 * (vn3(vO.yzz * 0.05) - 0.5) < 0.0) discard;
     surface();
   }
