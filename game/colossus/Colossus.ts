@@ -53,6 +53,7 @@ import {
   type Shot,
   type Spot,
   type V3,
+  unit,
 } from './space';
 import { mate, rope } from './vermin/Stars';
 import { gullet, winding } from './throat';
@@ -1477,6 +1478,8 @@ export class Colossus implements World {
                   : 0.15,
           fell || deep,
         ),
+        /* Under 0 tells abyss.glsl that he falls: the sun is then where the throat leads, far below the last ring that is drawn. */
+        ...(fell ? { sun: this.bottom(), sunSize: -1 } : {}),
         ...(out ? { look: Beyond.look(this.since) } : {}),
       },
       fade:
@@ -1489,6 +1492,13 @@ export class Colossus implements World {
             ),
       shake: [Math.sin(t * 91) * j, Math.cos(t * 73) * j * 0.6],
     };
+  }
+  /** Where the throat disappears from sight, seen from him. */
+  private bottom(): V3 {
+    const far = 4100,
+      [a, b] = winding(Down.travel(this.fall!.t), far),
+      e = this.camera.eye;
+    return unit([a - e[0], b - e[1], -far - e[2]]);
   }
   /** How large the black sun stands: it flares up once, behind its naked head. */
   private get sun() {
@@ -2042,7 +2052,7 @@ export class Colossus implements World {
       s.scale *= q.k;
     }
     l.push(
-      { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.7 + 4.5 * f.heat, air: 0.08 + 0.6 * f.heat },
+      { at: [end.x, end.y, -160], range: 420, color: fire, k: 1.25 + 2.4 * f.heat, air: 0.05 + 0.2 * f.heat },
       { at: [-150, 215, 90], range: 330, color: lin('#8a5cff'), k: 2.2, air: 0.0001 },
       { at: [170, 10, 80], range: 330, color: lin('#ff4a3a'), k: 1.8, air: 0.0001 },
       { at: [me.x, me.y, 60], range: 95, color: cy, k: 1.3 + h.fire, air: 0.05 },
