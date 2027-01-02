@@ -136,7 +136,8 @@ void main() {
   c += vec3(0.0035, 0.0036, 0.0046) * fl.z * fl.z / (1.0 + fl.z * fl.z) * 0.7 * back;
   c += vec3(0.0006, 0.0042, 0.0055) * near;
   if (uWeb.z > 0.0)
-    c += blood(vP, fl.z, fl.xy * 0.1 - g * 9.0 / (1.0 + 0.5 * bend)) * uWeb.w * (0.25 + 0.75 * back) * (1.0 - hole);
+    c +=
+      blood(wound(vP), fl.z, fl.xy * 0.1 - g * 9.0 / (1.0 + 0.5 * bend)) * uWeb.w * (0.25 + 0.75 * back) * (1.0 - hole);
   // The softer pictures: what nothing stands on steps back, and bright threads give up some of their light.
   c *= 1.0 - uRest.x * 0.35 * (1.0 - near) - uRest.y * 0.15;
   // The ridge: a wall of clear glass. Its flanks throw the light aside, and the one colour that hurts burns in its edge.
@@ -216,6 +217,7 @@ void main() {
   }
   if (uLane.w > 0.0) c = c * (1.0 - 0.9 * uLane.w) + harp(vP);
   c = rift(c, vP);
+  if (uWring.x + uWring.y + uWring.z > 0.0) c = strain(c, vP);
   if (uFig[0].y > 0.0) {
     float px = max(fwidth(vP.x), fwidth(vP.y));
     vec3 s = pool(vP - g * 5.0 / (1.0 + bend), px, 1.0);

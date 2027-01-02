@@ -19,7 +19,8 @@ import overF from '../shaders/passes/over.glsl';
 import { BeastPass, type Beast } from './Beast';
 import type { Loaded } from './Deep';
 /** data: per point its height, light, danger and how torn it is. at: the first cell and how wide a cell is. imps: twelve numbers each, the farthest first; the first `behind` of them stand behind him. */
-const NOFIG = new Array(16).fill(0),
+const NOWRING = [0, 0, 0],
+  NOFIG = new Array(16).fill(0),
   NOLIST = new Array(32).fill(0);
 const NONE = [0, 0, 0, 0],
   KEYS = new Array(12).fill(0),
@@ -56,6 +57,8 @@ export interface Fabric {
   rifts?: number[];
   /** Her whirlpool, see pool.glsl. */
   pool?: { fig: number[]; list: number[] };
+  /** Her web before it is the whirlpool: how far it has run round her, how much of it has gone over, how it glows; 0..1. */
+  wring?: [number, number, number];
   /** What gets out between them before it breaks. */
   leak?: number;
   /** 0 it is cold, 1 it burns. */
@@ -416,6 +419,7 @@ export class Weaver {
       uLane: f.harp?.lane ?? NONE,
       uKey: f.harp?.keys ?? KEYS,
       uFig: f.pool?.fig ?? NOFIG,
+      uWring: f.wring ?? NOWRING,
       uList: f.pool?.list ?? NOLIST,
       uEmber: f.ember ?? 0,
       uWeb: web,
@@ -535,7 +539,7 @@ export class Weaver {
     if (f.beast) {
       this.beast.put(f.beast, to, true, w);
       // Where he has to keep his footing he shows through her.
-      if (f.pool) {
+      if (f.pool?.fig[1]) {
         gl.disable(gl.DEPTH_TEST);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

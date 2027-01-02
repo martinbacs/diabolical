@@ -7,8 +7,9 @@ const soft = (a: number, b: number, v: number) => {
   const t = max(0, min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/** Beats and units. lit: the floor catches fire. wind: so long her leg hangs over an eddy. next: the second leg comes so much later. shut: how long an eddy stays closed. hop: from edge to edge, as far as he surely gets. low, over: how high he has to be over the floor and over a ring. wave: how fast a ring runs, a second. least, most: how long a layer lasts. beat: seconds, as her dance. */
+/** Beats and units. torn: where its time begins. lit: the floor catches fire. wind: so long her leg hangs over an eddy. next: the second leg comes so much later. shut: how long an eddy stays closed. hop: from edge to edge, as far as he surely gets. low, over: how high he has to be over the floor and over a ring. wave: how fast a ring runs, a second. least, most: how long a layer lasts. beat: seconds, as her dance. */
 export const POOL = {
+  torn: 1,
   lit: 4,
   wind: 1.5,
   next: 1,
@@ -40,6 +41,8 @@ export interface Eddy {
   a: number;
   /** the beat it was stabbed */
   hit: number;
+  /** It tore loose somewhere else, so far from its way, and slides into it: x, z, since which beat. */
+  off?: [number, number, number];
 }
 export class Pool {
   eddies: Eddy[] = [];
@@ -58,7 +61,7 @@ export class Pool {
     a: number,
   ) {
     RINGS.forEach((q, ring) => {
-      for (let i = 0; i < q.n; i++) this.eddies.push({ ring, a: a + (i * TAU) / q.n + ring * 0.5, hit: -99 });
+      for (let i = 0; i < q.n; i++) this.eddies.push({ ring, a: a + (i * TAU) / q.n + ring * 0.63, hit: -99 });
     });
   }
   private nth(b: number) {
@@ -71,7 +74,8 @@ export class Pool {
   }
   /** How fast and which way. It swings round in about a beat. */
   private pace(b: number) {
-    let s = 1;
+    // It lies still when it is torn, and begins to turn.
+    let s = soft(POOL.torn, POOL.lit + 1, b);
     this.starts.forEach((from, n) => {
       const q = LAYERS[n],
         to = this.starts[n + 1] ?? 1e9;
@@ -91,7 +95,18 @@ export class Pool {
     const e = this.eddies[i],
       q = RINGS[e.ring],
       a = e.a + (q.v / q.r) * this.run(b);
-    return [this.x + sin(a) * q.r, this.z + cos(a) * q.r];
+    const k = e.off ? 1 - soft(e.off[2], e.off[2] + 5, b) : 0;
+    return [this.x + sin(a) * q.r + k * (e.off?.[0] ?? 0), this.z + cos(a) * q.r + k * (e.off?.[1] ?? 0)];
+  }
+  /** The piece of floor he stands on becomes the first he rides: the one that lies nearest is torn out there. */
+  under(x: number, z: number, b: number) {
+    for (const e of this.eddies) e.off = undefined;
+    const all = this.eddies.map((e, i) => ({ e, p: this.at(i, b) })),
+      d = (q: (typeof all)[0]) => hypot(q.p[0] - x, q.p[1] - z),
+      { e, p } = all.reduce((a, q) => (d(q) < d(a) ? q : a)),
+      far = hypot(x - p[0], z - p[1]),
+      k = min(1, 130 / max(1, far));
+    e.off = [(x - p[0]) * k, (z - p[1]) * k, b];
   }
   /** How wide it is. It breathes with the beat; a stabbed one closes, and opens again later. */
   wide(i: number, b: number) {
@@ -190,25 +205,49 @@ export class Pool {
     if (!every || b < from) return false;
     return was < from || floor((was - from) / every) < floor((b - from) / every);
   }
+  /** How far each of them is open while it comes to be, 0..1. */
+  open: number[] = [];
+  /** How much of her web has gone over into it. */
+  over(b: number) {
+    return soft(POOL.torn + 0.5, POOL.torn + 2, b);
+  }
+  /** They open one after the other, from where he stands outwards: first his, k 0..1, then the rest. */
+  unfold(first: number, rest: number) {
+    const o = this.eddies.findIndex(e => e.off),
+      [x, z] = this.at(max(o, 0), POOL.torn),
+      far = this.eddies.map((_, i) => {
+        const [X, Z] = this.at(i, POOL.torn);
+        return hypot(X - x, Z - z);
+      }),
+      order = far.map((_, i) => i).sort((a, b) => far[a] - far[b]);
+    order.forEach((i, n) => (this.open[i] = n ? soft((n - 1) * 0.1, (n - 1) * 0.1 + 0.4, rest) : soft(0, 1, first)));
+  }
   /** For the eye, see pool.glsl. gone: 0..1, it dies. */
   show(b: number, gone: number) {
     const fig = new Array(16).fill(0),
       list = new Array(32).fill(0);
-    fig[0] = (soft(POOL.lit - 1.6, POOL.lit, b) * 0.35 + soft(POOL.lit - 0.1, POOL.lit + 0.1, b) * 0.65) * (1 - gone);
-    fig[1] = soft(-1, 0.5, b) * (1 - soft(0.7, 1, gone));
+    fig[0] = (soft(POOL.lit - 2.6, POOL.lit, b) * 0.35 + soft(POOL.lit - 0.1, POOL.lit + 0.1, b) * 0.65) * (1 - gone);
+    fig[1] = this.over(b) * (1 - soft(0.7, 1, gone));
     fig[2] = b;
     fig[3] = this.run(b);
     fig[4] = this.x;
     fig[5] = this.z;
-    // It grows out of her, and runs back into her.
-    fig[6] = 20 + 680 * min(soft(-1, POOL.lit, b), 1 - soft(0, 1, gone));
+    // It runs back into her.
+    fig[6] = 20 + 680 * (1 - soft(0, 1, gone));
     this.rings(b).forEach((d, i) => (fig[8 + i] = gone ? 0 : d));
     fig[12] = this.blow[0] - this.x;
     fig[13] = this.blow[1] - this.z;
     fig[14] = b - this.blow[2];
     this.eddies.forEach((e, i) => {
       const [X, Z] = this.at(i, b);
-      list.splice(i * 4, 4, X - this.x, Z - this.z, this.wide(i, b) * (1 - gone), e.ring ? -1 : 1);
+      list.splice(
+        i * 4,
+        4,
+        X - this.x,
+        Z - this.z,
+        this.wide(i, b) * (1 - gone) * (this.open[i] ?? 1),
+        e.ring ? -1 : 1,
+      );
     });
     return { fig, list };
   }
