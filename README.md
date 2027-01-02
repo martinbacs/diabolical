@@ -2,7 +2,7 @@
 
 A 2D action game for the browser by MARBAC GAMES. 16-bit soul, 32-bit detail, modern GPU rendering. It runs on its own WebGL 2 renderer, written in TypeScript and GLSL, with no runtime libraries.
 
-**Now:** one playable run through three acts: the Procession, a road that first teaches running, jumping, shooting and dodging one at a time, then three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and five checkpoints, and at its end the fight with the Pelvic Saint. Behind it stands the second zone, The One Who Kneels, and its ending leads into the third, Under the Cloth, seen from above, where a horde moves as waves under a living field (`game/swarm`), and the spider that ends it (`game/swarm/boss`). All three can be chosen on the start screen. What is still being worked on stands under its WIP tab: The Unseen, the first rooms of a zone where nothing is settled until it is looked at, and the mouse is the look (`game/gaze/DESIGN.md`), a shortcut to the spider, and a flying test. The order of the zones is `NEXT_ZONE` in `game/admin/spots.ts`. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects. How everything in it should look is in `STYLE.md`.
+**Now:** one playable run through three acts: the Procession, a road that first teaches running, jumping, shooting and dodging one at a time, then three kinds of enemies, an ambush, breathing lungs that throw him across the pits, and five checkpoints, and at its end the fight with the Pelvic Saint. Behind it stands the second zone, The One Who Kneels, and its ending leads into the third, Under the Cloth, seen from above, where a horde moves as waves under a living field (`game/swarm`), and the spider that ends it (`game/swarm/boss`). All three can be chosen on the start screen. What is still being worked on stands under Levels, In progress: The Unseen, the first rooms of a zone where nothing is settled until it is looked at, and the mouse is the look (`game/gaze/DESIGN.md`), a shortcut to the spider, and a flying test. The order of the zones is `NEXT_ZONE` in `game/admin/spots.ts`. Beside it are the older scene in three places and the Visual Laboratory for tuning how it all looks. It has its own music and sound effects. How everything in it should look is in `STYLE.md`.
 
 ## Run it
 
@@ -39,7 +39,7 @@ Every change to `main` is tested by `.github/workflows/pages.yml` and then publi
 
 Pull requests are tested and built, but not published. GitHub runs the tests in 8 groups side by side, so the slowest single test file sets how long publishing takes: split a file that grows long. This needs one setting, once: in the repository's Settings, Pages, set Source to **GitHub Actions**. A failed first publish can be started again from the Actions tab.
 
-Every published version has a number, shown in the top right corner of the start screen and while paused. It counts the changes merged into `main`, so it goes up by itself. `git rev-list --count --first-parent origin/main` gives the newest one. A build made on your own computer says "Unpublished version".
+Every published version has a number, shown in the bottom right corner of the start screen and while paused. It counts the changes merged into `main`, so it goes up by itself. `git rev-list --count --first-parent origin/main` gives the newest one. A build made on your own computer says "Unpublished version".
 
 ### The preview
 
@@ -113,7 +113,7 @@ The One Who Kneels: the church of the first zone stands in the palm of a giant. 
 
 ## The shaft, a flying test
 
-Choose "The shaft" under WIP on the start screen. It is a trial of a way to play for zone 4; its theme, sounds and music are borrowed or provisional.
+Choose "The shaft" under Levels, In progress on the start screen. It is a trial of a way to play for zone 4; its theme, sounds and music are borrowed or provisional.
 
 - **One button.** Hold Space and the star in the bike's wheel crushes him: he is tiny and can't shoot, and what is fired at him is caught in a ring round him. It drains the breath bar. Let go, or run out, and he is whole again, and all he caught flies where he aims. W, A, S and D steer just as freely either way.
 - **Three stretches,** and between them the shaft itself tips over: up, across, down. Up is always up on the screen, and the controls never change. Nothing can hurt him while it tips, the light outside and the chains stay level, and with reduced motion the picture goes dark instead of turning.
@@ -122,7 +122,7 @@ Choose "The shaft" under WIP on the start screen. It is a trial of a way to play
 
 ## The chosen, a first look at act 4
 
-Choose "The chosen" under WIP on the start screen. Something in another world has picked him for its game, and runs the same short level over and over. Sounds and music are borrowed for now.
+Choose "The chosen" under Levels, In progress on the start screen. Something in another world has picked him for its game, and runs the same short level over and over. Sounds and music are borrowed for now.
 
 - **The number at the top is what holds him.** Coins, kills and the post at the end all make it larger. Shots at it make it smaller, and what falls off it pays it back if he touches it. The first two times it flees and can't be emptied. The third time it fights, and can. At nothing the level falls apart, and there is a way out.
 - **Three times through,** each more rotten (`rot` 0 to 1): the same bricks, hills and clouds turn into what they were all along. Creatures learn something new each time. Where he died, he gets up again on a cord.
@@ -151,7 +151,16 @@ For testing. **F2** turns it on and off while playing. Nothing on the page menti
 
 `game/admin` holds it. The rules only know `game/admin/cheats.ts`. A new attack gives `blow()` its name and gets a shape with the same name in `shapes.ts`; `tests/admin.test.ts` fails when a hit lands where no such shape is.
 
+## The start screen
+
+`game/ui/front.ts` is the menu and `game/ui/cover` the living picture behind it. Before the first press of a key or button only a finished still is shown: no graphics card and no sound. The press opens the giant's eyes, lets the sun break out and starts the boss song, held down as it is while paused. It opens up when the game begins, and the picture frees its graphics memory first. With reduced motion, without WebGL, or after a visit that ended in a crash, two stills (`asleep`, `awake`) stand in for it.
+
+The figures are the game's own: the hero, act 2's giant and act 3's spider, turned into pictures with their shape (`assets/cover`), so that one small shader can light them anew. After changing one, bake it again on the dev server with for example `/tools/cover/index.html?run=hero`, and then `?run=stills`. `/tests/pages/cover.html` shows a single moment. The letters of the menu are Press Start 2P (SIL Open Font License, `assets/fonts`).
+
 ## The studio intros
+
+**Not in the game for now.** It starts straight on the start screen; the intros are kept here in storage. To bring one back, call `playIdent` from `main.ts` before the run starts.
+
 
 `/ident.html` plays all four MARBAC GAMES intros on their own. They last 7 to 10 seconds, and any key, click or gamepad button skips them.
 
