@@ -1155,7 +1155,9 @@ export class Hero {
     if (this.state === 'dash') return [one(clip('dash', 0), 0, 0, this.roll)];
     // The somersault never stops for a shot: the body turns with his flight, the rifle stays on the target.
     if (this.split) {
-      const i = this.on ? this.crept % 8 : (this.air * 22) % 8,
+      /* Once he stands still on a wall he hangs from one straight arm. */
+      const rests = this.on === 'wall' && hypot(this.vx, this.vy) < 14,
+        i = rests ? 6 : this.on ? this.crept % 8 : (this.air * 22) % 8,
         flank = this.on === 'wall' && this.side !== 0,
         out = this.out,
         body = flank

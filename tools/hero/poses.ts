@@ -20,8 +20,14 @@ export interface Pose {
   gun: boolean;
   bendN?: number;
   bendF?: number;
+  /** how much his knees go away from us, into what he climbs */
+  kneeZ?: number;
+  /** there is no floor under him that his toes could go through */
+  aloft?: boolean;
   handN?: V;
   handF?: V;
+  /** The far hand on something that stands still: across, up and away, like the feet. */
+  holdF?: V;
   spin?: number;
   drop?: number;
   chestX?: number;
@@ -119,8 +125,8 @@ export function solve(q: Pose) {
           [3, -2.75],
         ].map(([u, v]) => u * sin(f[2]) + v * cos(f[2])),
       ),
-      a: V = [f[0], max(f[1], -dip), s * (q.spread ?? 2.8)],
-      bend: V = [cos(b ?? 0), sin(b ?? 0), s * 0.12],
+      a: V = [f[0], q.aloft ? f[1] : max(f[1], -dip), s * (q.spread ?? 2.8)],
+      bend: V = [cos(b ?? 0), sin(b ?? 0), q.kneeZ ?? s * 0.12],
       k = joint(h, a, 9.3, 9.3, bend);
     all.push([i, h], [i + 1, k.mid], [i + 2, k.end]);
     const g = f[2] + spin;
@@ -143,7 +149,13 @@ export function solve(q: Pose) {
   const sN = put(chest, cm, [-0.4, 3.1, -6]),
     sF = put(chest, cm, [-0.4, 3.1, 6]);
   const wN = q.handN ? put(chest, cm, q.handN) : put(g, gm, [-0.4, -1.3, -0.2]),
-    wF = q.handF ? put(chest, cm, q.handF) : q.twin ? put(far, gm, [-0.4, -1.3, 0.2]) : put(g, gm, [6, -1.5, 0.2]);
+    wF = q.holdF
+      ? q.holdF
+      : q.handF
+        ? put(chest, cm, q.handF)
+        : q.twin
+          ? put(far, gm, [-0.4, -1.3, 0.2])
+          : put(g, gm, [6, -1.5, 0.2]);
   const eN = joint(sN, wN, 7.6, 7.6, [-0.75, -0.75, -0.35]),
     eF = joint(sF, wF, 8.4, 8.4, [0.1, -1, 0.2]);
   all.push([3, g], [12, sN], [13, eN.mid], [14, eN.end], [15, sF], [16, eF.mid], [17, eF.end]);
