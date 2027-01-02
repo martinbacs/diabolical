@@ -204,6 +204,16 @@ it('keeps turning over while he shoots where he aims', () => {
     expect(s.vy).toBeGreaterThan(0);
   }
 });
+it('rolls tightly folded, about his own middle', () => {
+  for (const name of ['spin', 'ball']) {
+    const [at, n] = HERO.clips[name];
+    for (const [, , w, h, left, bottom] of HERO.frames.slice(at, at + n)) {
+      const t = HERO.texel;
+      // the middle he turns about is AXIS in tools/hero/clips.ts
+      expect(Math.max(-left, left + w * t, 21 - bottom, bottom + h * t - 21)).toBeLessThan(15);
+    }
+  }
+});
 it('sprints until he is out of breath, then gets it back', () => {
   const h = new Hero();
   h.bounds = [-1e4, 1e4];

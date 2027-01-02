@@ -60,7 +60,7 @@ const TWIN = [2.5, 6.4],
 export const HANG = 46;
 /** Moves the arm with the rifle to his shoulder in each pose that has it separate. */
 const ARMS: Record<string, [number, number]> = {
-  spin: [3, -7],
+  spin: [-1, -5.5],
   wall: [9, -1],
   bar: [5, -3],
   flung: [3, -7],
@@ -1177,10 +1177,10 @@ export class Hero {
               : []),
             this.on
               ? one(turning(out ? 'scaleOut' : body, i), 0, 0, flank && !out ? this.side : this.dir)
-              : one(turning(body, i), 0, 4, this.roll),
+              : one(turning(body, i), 0, 2, this.roll),
             one(this.twin ? gun(0) : clip(this.barrel(this.fire > 0.45)[0], q + 4), ax, ay, this.dir, 50),
           ]
-        : [one(turning('spin', i), 0, 4, this.roll)];
+        : [one(turning('spin', i), 0, 2, this.roll)];
     }
     const [x, y] = this.waist();
     return [

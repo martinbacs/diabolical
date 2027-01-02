@@ -23,6 +23,8 @@ export interface Pose {
   handN?: V;
   handF?: V;
   spin?: number;
+  /** what he turns about, seen from his hips */
+  pivot?: [number, number];
   drop?: number;
   chestX?: number;
   reach?: number;
@@ -85,11 +87,12 @@ export function solve(q: Pose) {
     mat = (i: number, m: V[]) => m.forEach((r, k) => M.set(r, (i + k) * 4));
   const spin = q.spin ?? 0,
     hip: V = [q.hip[0], q.hip[1], 0],
-    c0: V = [q.hip[0], q.hip[1], 0];
+    [cx, cy] = q.pivot ?? [0, 5],
+    c0: V = [q.hip[0] + cx, q.hip[1] + cy, 0];
   const turn = (v: V): V => {
     const x = v[0] - c0[0],
-      y = v[1] - (c0[1] + 5);
-    return spin ? [c0[0] + x * cos(spin) - y * sin(spin), c0[1] + 5 + x * sin(spin) + y * cos(spin), v[2]] : v;
+      y = v[1] - c0[1];
+    return spin ? [c0[0] + x * cos(spin) - y * sin(spin), c0[1] + x * sin(spin) + y * cos(spin), v[2]] : v;
   };
   const pm = frame(q.pelYaw, q.pelLean),
     cm = frame(q.chestYaw, q.lean),
