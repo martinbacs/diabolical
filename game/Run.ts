@@ -14,6 +14,7 @@ import { THEMES, lin } from './levels/themes';
 import { Limbs } from './player/Limbs';
 import { Hero, SHOULDER, type Keys } from './player/Hero';
 import { Marks } from './Marks';
+import { visage } from './zone/visage';
 import { Halt } from './halt';
 import { BLOW, Omen } from './omens';
 import { Clear, missed } from './clear';
@@ -1114,6 +1115,8 @@ export class Run implements World {
             if (Math.abs(x) < 215)
               m.fire(x, G - 62, 16, Math.max(8, 62 + top + 8 * Math.sin(t * 7 + i * 2.3)), i * 4.1);
           }
+          const V = visage(t);
+          if (V) m.face.set([V.x + ox, G + V.y, V.size, V.show, V.tilt, V.scream]);
           l.push({
             at: [clamp(h.x + ox, Q.a + ox, Q.b + ox), G + Math.min(0, top) - 4, 60],
             range: 150 + 60 * hot,
