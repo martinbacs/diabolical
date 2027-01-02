@@ -20,6 +20,7 @@ import { Halt } from '../halt';
 import { Omen } from '../omens';
 import { FAIR, type Cheats } from '../admin/cheats';
 import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../combat';
+import { KEPT, caught } from '../life';
 import { heart, scorch, type Yard } from '../enemies/Brood';
 import { bleed, menace } from './vermin/draw';
 import { Keeper } from './vermin/bodies';
@@ -785,7 +786,7 @@ export class Colossus implements World {
       this.heard.push({ kind: 'respawn', x: h.x, y: 0 });
       this.kit.lose();
       if (this.scene === 'chest') this.open(this.heart!.phase);
-      else if (this.fall && this.scene === 'fall') this.plunge(this.fall.t > 33 ? 32.2 : this.fall.t > 18.4 ? 17.9 : 0);
+      else if (this.fall && this.scene === 'fall') this.plunge(caught(this.fall.t));
       else if (this.fight) this.enter(this.fight.phase);
       else this.restart(this.checkpoint);
     }
@@ -848,9 +849,8 @@ export class Colossus implements World {
     this.pit(x => c.out(x));
     if (c.part !== part && !this.dying) {
       const i = c.part === 'swat' ? 1 : c.part === 'turning' ? 2 : c.part === 'scraping' ? 3 : 0;
-      if (i > this.checkpoint) {
+      if (i > this.checkpoint && KEPT.arm.includes(i)) {
         this.checkpoint = i;
-        this.health = this.max;
         if (i > 1) this.say('checkpoint', h.x);
       }
     }
