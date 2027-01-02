@@ -19,6 +19,8 @@ export interface Mesh {
     lit: number;
   };
   mesh: string;
+  /** The dead in its skin that move just now, at most six: see dead.glsl. */
+  dead?: { at: Float32Array; clench: Float32Array };
   model: ArrayLike<number>;
   bend?: [number, number, number, number];
   heat?: [number, number, number, number];
@@ -202,6 +204,7 @@ export function parcels(count: number, most = 5000): number[] {
 }
 const NONE = new Float32Array(16),
   OFF = [0, 0, 0, 0],
+  ASLEEP = { at: new Float32Array(24), clench: new Float32Array(6) },
   WHOLE = new Float32Array(12),
   NO = [0, 1, 0];
 /** A copy of a mesh for far away has this after its name. */
@@ -455,6 +458,8 @@ export class Deep {
           uVeinB: m.vein ? [m.vein.sag, m.vein.writhe, m.vein.phase, m.vein.lit] : OFF,
           uSway: T * 1.7,
           uHalf: m.half ?? 0,
+          uDead: (m.dead ?? ASLEEP).at,
+          uClench: (m.dead ?? ASLEEP).clench,
           uQuick: m.quick ? [...m.quick.at.flat(), ...Array((3 - m.quick.at.length) * 4).fill(0)] : WHOLE,
           uCold: m.quick ? [m.quick.cold, m.quick.cord, m.quick.red ?? 0] : NO,
           uCast: s.casts?.at ?? NONE,

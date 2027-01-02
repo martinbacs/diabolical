@@ -1,6 +1,7 @@
 #include "../common/noise.glsl"
 #include "../common/blood.glsl"
 #include "../common/tender.glsl"
+#include "../common/dead.glsl"
 // The giant's surface. The mesh gives the big shapes; the skin of the dead (assets/carvings/hide) is laid over it at three sizes, so there is always something to see, from his feet to the horizon.
 in vec3 vO, vW, vN, vON;
 in float vAO, vTooth;
@@ -35,7 +36,7 @@ Skin at(vec2 u) {
   return Skin(a.xy / max(a.a, 0.01), c.g, b.a, c.a, b.rgb * b.rgb);
 }
 // Laid on from the side the surface faces most; the edges between sides are torn by noise.
-vec3 lay(float size, float k, vec3 n, inout float ao, inout vec3 al, inout float gl, out float fl) {
+vec3 lay(float size, float k, bool stirs, vec3 n, inout float ao, inout vec3 al, inout float gl, out float fl) {
   vec3 w = abs(vON);
   w.x *= 0.9;
   vec3 q = vO / size;
@@ -55,7 +56,12 @@ vec3 lay(float size, float k, vec3 n, inout float ao, inout vec3 al, inout float
     t = vec3(0, 0, 1);
     b = vec3(0, 1, 0);
   }
+  float hole = 0.0;
+  if (stirs) u = stirred(u, uT, hole);
   Skin s = at(u);
+  s.ao *= 1.0 - 0.95 * hole;
+  s.c *= 1.0 - 0.9 * hole;
+  s.n *= 1.0 - hole;
   ao *= mix(1.0, s.ao, k);
   al = mix(al, al * (0.12 + 4.6 * s.c), k);
   gl = mix(gl, s.g, k * 0.6);
@@ -86,17 +92,18 @@ void surface() {
     (m == 4 ? way ? 0.65 : uBloody > 0.5 && uDim < 0.7 ? 0.55 : 0.25 : m == 3 ? 0.4 : 1.0) * (gate && !way ? 0.3 : 1.0);
   // Each size fades in as its details become larger than a pixel.
   if (!plain) {
-    on = lay(uTile, kt * 0.95 * smoothstep(uTile * 0.05, uTile * 0.012, px), on, ao, al, gl, f1);
+    on = lay(uTile, kt * 0.95 * smoothstep(uTile * 0.05, uTile * 0.012, px), uClench[0] != 0.0, on, ao, al, gl, f1);
     on = lay(
       uTile * 6.3,
       kt * 0.85 * smoothstep(uTile * 0.3, uTile * 0.08, px) * smoothstep(uTile * 0.0012, uTile * 0.007, px),
+      false,
       on,
       ao,
       al,
       gl,
       f2
     );
-    on = lay(uTile * 31.0, kt * 0.6 * smoothstep(uTile * 0.012, uTile * 0.05, px), on, ao, al, gl, f3);
+    on = lay(uTile * 31.0, kt * 0.6 * smoothstep(uTile * 0.012, uTile * 0.05, px), false, on, ao, al, gl, f3);
     fl = mix(f1, f2, smoothstep(uTile * 0.01, uTile * 0.05, px));
   }
   vec3 c;
