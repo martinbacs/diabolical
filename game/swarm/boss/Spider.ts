@@ -162,6 +162,22 @@ export const SCORE: Note[] = [
   [28, 0, [2, 0]],
   [28, 1, [1, 2]],
 ];
+/** Her young come in over the strands while she plays, and they dance as well: on every beat a step nearer, always over strands that are not going to snap. So the lane he needs next has one of them in it, unless he shoots it. None in the first rounds, while he learns the dance.
+ * at: beats at which they come up, and how many. from: how far from him. step: how much nearer with each beat. hp: a third of a second with the rifle. */
+export const CRAWL = {
+  at: [
+    [8, 1],
+    [12.5, 1],
+    [15, 2],
+    [19, 1],
+    [22, 2],
+    [25, 1],
+  ],
+  from: 165,
+  step: 31,
+  most: 3,
+  hp: 5,
+};
 /** So many beats before it snaps a note begins to tighten. */
 export const lead = (at: number) =>
   max(DANCE.least, min(DANCE.shows, ...SCORE.filter(q => q[0] < at).map(q => at - q[0])));
@@ -234,6 +250,8 @@ export interface Young {
   met: boolean;
   /** born while it stamps, and still hanging on it */
   tied: boolean;
+  /** It came while she played: where it stands on this beat. */
+  on?: [number, number];
 }
 /** t under 0: the leg is in the air, it lands at 0. */
 export interface Stab {
@@ -835,6 +853,14 @@ export class Spider {
         };
       if (y.act === 'rise') {
         if (y.t > YOUNG.rises) go('run');
+      } else if (y.act === 'run' && y.on && this.act === 'play') {
+        // A quick step on the beat, then it stands still and looks at him.
+        to((y.on[0] - y.x) * 11, (y.on[1] - y.z) * 11, 30);
+        turn(atan2(X, Z), 12);
+        if (d < YOUNG.near && !p.dead) {
+          go('coil');
+          this.say('youngCoil', y.x, y.z, 0.6);
+        }
       } else if (y.act === 'run') {
         const w = 0.5 * sin(y.t * 5 + y.x),
           a = atan2(X, Z) + w;
@@ -1118,15 +1144,59 @@ export class Spider {
         this.met = false;
       }
     }
+    for (const [at, n] of CRAWL.at)
+      if (was < at && b >= at) for (let i = 0; i < n && this.young.length < CRAWL.most; i++) this.send(p, i);
+    if (Math.floor(was) !== Math.floor(b)) for (const y of this.young) if (y.act === 'run') y.on = this.perch(p, y);
     if (!this.met && !p.dead && p.up < DANCE.high && this.snaps(p.x, p.z))
       this.met = p.blow(p.x, p.z, 'A strand it plays');
     if (b > SCORE[SCORE.length - 1][0] + 1.5) {
       this.from = [this.x, this.z];
       this.breath = DANCE.open;
+      // What is left of her young hangs on her strands, and is torn with them.
+      for (const y of this.young) this.slay(y, 99);
       this.go('reel');
       this.fell = true;
       this.say('spiderTorn');
     }
+  }
+  /** A place so far from him that will lie still for the next beats, as near as possible to where it is. */
+  private perch(p: Prey, y: { x: number; z: number }, r = max(0, hypot(p.x - y.x, p.z - y.z) - CRAWL.step)) {
+    const a = atan2(y.x - p.x, y.z - p.z);
+    let best = 1e9,
+      to: [number, number] = [y.x, y.z];
+    for (let i = -6; i <= 6; i++)
+      for (const q of [0, 14, -14]) {
+        const x = p.x + sin(a + i * 0.13) * (r + q),
+          z = p.z + cos(a + i * 0.13) * (r + q),
+          v = Math.abs(i) * 4 + Math.abs(q) * 0.4 + (this.snaps(x, z, 2.2) ? 200 : 0);
+        if (v < best) {
+          best = v;
+          to = [x, z];
+        }
+      }
+    return to;
+  }
+  private send(p: Prey, i: number) {
+    // From the sides and from below him, never from under her.
+    const a = (((this.done++ * 2 + i) % 5) - 2) * 0.62,
+      [x, z] = this.perch(p, { x: p.x + sin(a) * 9, z: p.z + cos(a) * 9 }, CRAWL.from);
+    this.young.push({
+      x,
+      z,
+      vx: 0,
+      vz: 0,
+      yaw: a + Math.PI,
+      hp: CRAWL.hp,
+      act: 'rise',
+      t: 0,
+      flash: 0,
+      dx: 0,
+      dz: 0,
+      met: false,
+      tied: false,
+      on: [x, z],
+    });
+    this.say('youngRise', x, z, 0.6);
   }
   /** It has fallen out of its web. */
   fell = false;
