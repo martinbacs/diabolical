@@ -71,8 +71,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const look: Look = { ...DEFAULTS, lamp: 0 };
 if (calm) Object.assign(look, { breath: 0, flow: 0.2, flowSpeed: 0.3, warp: 0, distort: 0 });
 const audio = new GameAudio();
-/** The next song comes out of silence, all at once: he is shot into the battle. */
-let strike = false;
+/** A run has just begun: its song grows out of silence. */
+let starts = false;
 let song: TrackName | null = null;
 // The road has its track, the gate a breath of silence, the Saint its own. The unseen has one with a blurred and a sharp side, silent in the white. Under the cloth it is blurred until the first pack comes.
 const arms = new Arms(hud);
@@ -105,10 +105,10 @@ const score = () => {
                   : null;
   if (want !== song) {
     song = want;
-    if (want && strike) audio.strike(want);
+    if (want && starts) audio.rise(want);
     else if (want) audio.music(want);
     else audio.rest(run instanceof Run && run.last ? 0.15 : 1.5);
-    if (want) strike = false;
+    if (want) starts = false;
   }
 };
 /** Straight to the spider, for now, so that it can be tried. */
@@ -603,7 +603,7 @@ gate(
       // The menu falls silent at once, and it stays silent until the game is there.
       audio.music(null, 0.45);
       song = null;
-      strike = true;
+      starts = true;
       for (const n of ['ledge', 'frame', ...CARVED[zone]]) fetch(FILES[n], { priority: 'low' }).catch(() => {});
       for (const u of Object.values(SHAPES[zone])) fetch(u, { priority: 'low' }).catch(() => {});
     },

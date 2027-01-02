@@ -130,6 +130,7 @@ export class Front<P extends Place> {
     addEventListener('keydown', this.key);
     this.box.addEventListener('pointerdown', () => {
       if (!this.awake) this.wake();
+      else this.skip();
     });
     addEventListener('pointermove', e => {
       this.to = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
@@ -177,6 +178,10 @@ export class Front<P extends Place> {
       this.wake();
       return;
     }
+    if (!/^(F\d+|Tab|Shift|Meta|Alt|Control)$/.test(e.key) && this.skip()) {
+      e.preventDefault();
+      return;
+    }
     const rows = this.rows(),
       at = rows.indexOf(document.activeElement as HTMLElement),
       step = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code];
@@ -197,16 +202,11 @@ export class Front<P extends Place> {
     this.awake = true;
     this.press.hidden = true;
     this.o.wake();
-    const menu = (late: number) => {
-      this.menu.hidden = false;
-      this.menu.style.animationDelay = `${late}s`;
-      this.show('main');
-    };
     const finished = () => {
       // The dark one lies under it, so that it never goes black while this one comes.
       this.frame.style.backgroundImage = `url("${STILLS.awake}"), url("${STILLS.asleep}")`;
       this.canvas.hidden = true;
-      if (this.menu.hidden) menu(0);
+      this.opened();
     };
     if (this.o.still || this.careful) {
       finished();
@@ -229,7 +229,6 @@ export class Front<P extends Place> {
           this.size();
           this.frameNow(this.woke);
           this.canvas.hidden = false;
-          menu(BLOW + 0.1);
         } catch (e) {
           console.error(e);
           this.cover = null;
@@ -248,6 +247,18 @@ export class Front<P extends Place> {
       finished();
     });
   }
+  /** The opening is over: here is the menu. */
+  private opened() {
+    if (!this.menu.hidden || this.busy) return;
+    this.menu.hidden = false;
+    this.show('main');
+  }
+  /** While it opens, any key or click goes straight to the first shot. Says whether there was anything to skip. */
+  private skip() {
+    if (!this.awake || !this.menu.hidden || this.busy) return false;
+    if (this.woke) this.woke = Math.min(this.woke, performance.now() - BLOW * 1000);
+    return true;
+  }
   private size() {
     const r = this.frame.getBoundingClientRect(),
       k = Math.min(2, devicePixelRatio || 1),
@@ -264,6 +275,7 @@ export class Front<P extends Place> {
     if (!c) return;
     if (!document.hidden) {
       this.size();
+      if (now - this.woke > BLOW * 1000) this.opened();
       for (const i of [0, 1] as const) this.look[i] += (this.to[i] - this.look[i]) * 0.05;
       c.draw({
         t: (now - this.woke) / 1000,

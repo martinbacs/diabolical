@@ -341,8 +341,10 @@ export const MIX = {
 };
 /** Milliseconds the drums stay after the last creature. */
 const LINGERS = 5000;
-/** And how long they play when the game begins. */
-const STRIKES = 18000;
+/** And how long they wait when a run begins. */
+const STRIDE = 9000;
+/** Seconds until the song has opened up by itself when nothing comes near. */
+const RISES = 18;
 const KEY = 'diabolical-sound';
 export interface Volumes {
   master: number;
@@ -403,22 +405,28 @@ export class GameAudio {
   /** The road's track, the bosses', act 3's, or none. They are one song at three speeds, so it runs on when they change. */
   music(name: TrackName | null, fade = 0.6) {
     this.song = name;
+    this.calmTill = 0;
+    this.engine?.daybreak();
     if (name) void this.start(name, fade);
     else void this.engine?.music(null, null, fade);
   }
-  /** Out of silence straight into the song at full force, without its slow beginning. The drums stay for a while even if nothing is near. */
-  strike(name: TrackName) {
+  /** When a run begins: low and dull out of silence, opening up while he gets moving. The drums wait, and with them the song stands at full strength. */
+  rise(name: TrackName) {
     this.song = name;
-    this.cool = performance.now() + STRIKES;
-    this.hot = true;
-    void this.start(name, 0, TRACKS[name].sections.length - 1);
+    this.hot = false;
+    this.cool = 0;
+    this.calmTill = Infinity;
+    void this.start(name, 0)?.then(() => {
+      this.calmTill = performance.now() + STRIDE;
+      if (this.song === name) this.engine?.dawn(name === 'zone' ? RISES : 6);
+    });
   }
   /** A silence in the game. The music runs on unheard, and `music` brings it back. */
   rest(fade = 0.6) {
     this.song = null;
     this.engine?.rest(fade);
   }
-  private start(name: TrackName, fade: number, from = 0) {
+  private start(name: TrackName, fade: number) {
     const t = TRACKS[name];
     this.mix();
     return this.engine?.music(
@@ -432,19 +440,20 @@ export class GameAudio {
         veiled: name === 'gates',
       },
       fade,
-      from,
     );
   }
   private hot = false;
   private cool = 0;
+  private calmTill = 0;
   private blend = '';
   /** Once per drawn frame: is there something near that he can fight? On the road the drums come with it, and stay a while after it is gone. Elsewhere the whole song always plays. */
   heat(on: boolean) {
     const t = performance.now();
-    if (on) this.cool = Math.max(this.cool, t + LINGERS);
+    if (on && t > this.calmTill) this.cool = t + LINGERS;
     const hot = t < this.cool;
     if (hot !== this.hot) {
       this.hot = hot;
+      if (hot) this.engine?.daybreak();
       this.mix();
     }
   }
