@@ -37,24 +37,12 @@ export function solve(
   // His weight asks for the sprint, on every level.
   if (phase === 2 && (bar < 0 || PHASES[phase].bars[bar].cues.some(c => c.kind === 'offering')))
     moves.push({ left: true, sprint: true }, { right: true, sprint: true });
-  // A ring of skulls may only be open where an iron ring hangs.
-  const claws = bar < 0 ? phase === 1 : PHASES[phase].bars[bar].cues.some(c => c.gaps);
-  const hanging: Keys[] = [{ up: true }, { up: true, left: true }, { up: true, right: true }, { jump: true }];
-  const highest = (f: Fight) => f.attacks.find(a => a.gaps)?.rings?.find(q => q.ring !== undefined);
   let live: [Fight, Hero][] = [[s, h]],
     n = 0;
   for (; n < total; n += HOLD) {
     const grown = new Map<string, [number, Fight, Hero]>();
     for (const [f, g] of live)
-      for (const k of n < 18
-        ? [{}]
-        : !claws
-          ? moves
-          : g.on === 'rope' || g.claw?.state === 'out'
-            ? hanging
-            : (highest(f) || (f.attacks.some(a => a.kind === 'tide') && f.flat.some(v => v >= 0))) && !g.claw
-              ? [...moves, { claw: true, up: true }]
-              : moves) {
+      for (const k of n < 18 ? [{}] : moves) {
         const q = structuredClone(f),
           c = copy(g);
         c.shots = [];
@@ -73,8 +61,7 @@ export function solve(
           Math.sign(c.vy),
           Math.sign(Math.round(c.vx / 40)),
           Math.round(c.stamina * 3),
-          c.on === 'rope',
-          ...(bar < 0 ? [q.flat.map(v => v < 0), q.torn] : []),
+          ...(bar < 0 ? [q.flat.map(v => v < 0)] : []),
         ].join();
         if (!grown.has(key))
           grown.set(key, [Math.min(...safest(q).map(x => Math.abs(c.x - x))) * 0.2 + c.y * 0.3, q, c]);
@@ -85,13 +72,6 @@ export function solve(
     const odd =
       all.length > keep ? all.filter((_, i) => i < keep / 2 || i % Math.ceil(all.length / (keep / 2)) === 0) : all;
     live = odd.map(([, a, b]) => [a, b]);
-    if (claws && all.length > keep)
-      live.push(
-        ...all
-          .filter(o => !odd.includes(o) && o[2].on === 'rope')
-          .slice(0, keep / 2)
-          .map(([, a, b]) => [a, b] as [Fight, Hero]),
-      );
     // Those who wait on each lung stay too, or the crowd in the middle would push them out just before the wall comes.
     if (all.length > keep && live[0][0].attacks.some(a => a.kind === 'tide'))
       for (const x of LUNGS)

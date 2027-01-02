@@ -365,7 +365,6 @@ function each() {
       continue;
     }
     if (e.kind === 'checkpoint' && run.checkpoint === CHECKPOINTS.length - 1) void audio.prepare('boss');
-    if (e.kind === 'clawKey') say('E throws the claw', 4);
     if (e.kind === 'checkpoint') say('The candle takes your name');
     if (e.kind === 'phase') say(run.boss!.phase);
     if (e.kind === 'bossRise') say(run.boss!.name, 3.4);

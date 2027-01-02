@@ -3,7 +3,7 @@ import { bot } from './bot';
 import type { Keys } from '../game/player/Hero';
 import { heart } from '../game/enemies/Brood';
 import { Run } from '../game/Run';
-import { floorAt, SEGMENTS, SLABS, SPAWNS, GATE, LUNGS, RINGS, CHECKPOINTS } from '../game/zone/level';
+import { floorAt, SEGMENTS, SLABS, SPAWNS, GATE, LUNGS, CHECKPOINTS } from '../game/zone/level';
 import { HALF } from '../game/zone/lungs';
 const DT = 1 / 60;
 it('gives the same run for the same input', () => {
@@ -54,8 +54,7 @@ it('can be finished, from the first step to the empty Saint', () => {
 }, 60000);
 it('has no pit wider than a jump without a slab, and nothing standing over a pit', () => {
   for (let i = 1; i < SEGMENTS.length; i++) {
-    if (RINGS.some(q => q.x > SEGMENTS[i - 1][1] && q.x < SEGMENTS[i][0])) continue;
-    /* for the claw */ const edges = [
+    const edges = [
       SEGMENTS[i - 1][1],
       ...[...SLABS.map(s => [s.x - 35, s.x + 35]), ...LUNGS.map(l => [l.x - HALF, l.x + HALF])]
         .filter(([a, b]) => a > SEGMENTS[i - 1][1] - 40 && b < SEGMENTS[i][0] + 40)
@@ -86,7 +85,7 @@ const learn = (level: 'normal' | 'hard' | 'nightmare', wait: number, how = (_r: 
   const r = new Run(level),
     hurts: number[] = [];
   let i = 0,
-    flung = false;
+    bounced = false;
   for (; i < wait; i++) r.step(DT, {}, 192);
   for (; i < 60 * 90 && r.hero.x < 330; i++) {
     const h = r.hero,
@@ -104,12 +103,13 @@ const learn = (level: 'normal' | 'hard' | 'nightmare', wait: number, how = (_r: 
     if (h.grounded && h.x > -165 && h.x < -136 && r.vent(-120) > 0.9 && r.vent(-120) < 2.4) k.right = false;
     k.sprint = wide;
     k.jump = h.grounded ? floorAt(h.x + 8, h.y + 1, r.time) === -Infinity : h.vy > 0;
+    // Steers at the lung, and on from it at once: it burns behind him.
     if (h.x > 170 && h.x < 300 && !h.grounded) {
-      if (h.vy > 300) flung = true;
-      k.right = flung || h.x < 234;
-      k.left = !flung && h.x > 240;
+      if (r.lungs[0].burn >= 0) bounced = true;
+      k.right = bounced || h.x < 234;
+      k.left = !bounced && h.x > 240;
       k.jump = true;
-    } else flung = false; /* he waits on the lung until it throws him */
+    } else bounced = false;
     r.step(DT, how(r, k), 192);
     for (const e of r.heard) if (e.kind === 'hurt') hurts.push(Math.round(e.x));
     r.heard.length = 0;

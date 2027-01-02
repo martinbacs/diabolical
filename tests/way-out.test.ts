@@ -7,6 +7,7 @@ import { Run } from '../game/Run';
 import { BREACH, CRACKS, DARK, END, GAP, SOUNDS } from '../game/bosses/Fist';
 import { Colossus } from '../game/colossus/Colossus';
 import { LAND, SOUNDS as CAST } from '../game/colossus/Cast';
+import { HOLD } from '../game/skip';
 import { START } from '../game/colossus/Climb';
 const DT = 1 / 60,
   look = { ...DEFAULTS };
@@ -52,9 +53,10 @@ it('the hall closes, he walks until it breaks, and then the air has him', () => 
   expect(r.frame(look, 192).sprites).toHaveLength(0);
   expect(r.health).toBeGreaterThan(0);
 });
-it('takes him from an iron ring too', () => {
+it('takes him from his cable too, wherever there is a ring for it', () => {
   const r = until(dead(-70)),
     h = r.hero;
+  h.hooks = [{ id: 0, x: -104, y: 146 }];
   for (let i = 0; r.grasp!.t < BREACH - DT; i++)
     go(r, DT, { claw: h.on !== 'rope' && i % 30 < 3, aim: [-104 - h.x, 146 - h.y - 24], jump: false });
   expect(h.on).toBe('rope');
@@ -73,15 +75,20 @@ it('waits in the dark until the next place is loaded', () => {
   go(r, 4);
   expect(r.finished).toBe(true);
 });
-it('a fresh jump ends it, but only once the walls give', () => {
+it('jumping through it changes nothing, and holding jump ends it', () => {
   const r = until(dead());
   go(r, 1, {});
-  go(r, 0.1, { jump: true });
+  for (let i = 0; i < 6; i++) {
+    go(r, 0.5, { jump: true });
+    go(r, 0.1);
+  }
   expect(r.finished).toBe(false);
-  go(r, CRACKS[0]);
-  go(r, 0.1, { jump: true });
-  expect(r.finished).toBe(true);
-  expect(r.grasp!.skipped).toBe(true);
+  expect(r.grasp!.skipped).toBe(false);
+  const r2 = until(dead());
+  go(r2, 0.2);
+  go(r2, HOLD + 0.1, { jump: true });
+  expect(r2.finished).toBe(true);
+  expect(r2.grasp!.skipped).toBe(true);
 });
 it('stays away when the player asked for less motion', () => {
   const r = dead(-60, true);

@@ -4,7 +4,7 @@ import { Run } from '../game/Run';
 import type { Level } from '../game/combat';
 import type { Hero, Keys } from '../game/player/Hero';
 import { heart } from '../game/enemies/Brood';
-import { Crosser, swing } from './bot';
+import { Crosser, hop } from './bot';
 import { LUNGS, CHASE, FLIGHTS, FURNACE, floorAt } from '../game/zone/level';
 import { BREATH } from '../game/zone/lungs';
 const DT = 1 / 60,
@@ -157,52 +157,83 @@ it('no bird shows itself before he has landed on a lung, then one, two and three
   expect(r.foes.length).toBe(0);
   expect([land(1), land(2), land(3)]).toEqual([1, 2, 3]);
 });
-it('over the pit with the birds, whoever runs on blindly is struck, and whoever waits for the lungs and shoots mostly is not', () => {
+it('over the pit with the birds, whoever runs on blindly is struck, and whoever shoots mostly is not', () => {
   for (const l of levels) {
     expect(clean(all(l, PIT, () => blind(false)))).toBeLessThan(6);
     expect(clean(all(l, PIT, () => armed()))).toBeGreaterThanOrEqual(15);
     expect(all(l, PIT, () => armed()).every(q => q.over && q.hurt <= 1)).toBe(true);
   }
 });
-const rings: Way = (_h, r) => swing(r) ?? { right: true };
-it('the ring carries him over the pit, and nothing else does', () => {
+const slabs: Way = (_h, r) => hop(r) ?? { right: true };
+it('the slab carries him over the pit, walking or sprinting, and no jump does without it', () => {
   for (const l of levels) {
-    expect(clean(all(l, [3745, 4010], () => rings, 12))).toBe(12);
-    expect(
-      all(
-        l,
-        [3745, 4010],
-        () => h => ({
-          right: true,
-          sprint: true,
-          jump: (h.grounded && floorAt(h.x + 12, 1) === -Infinity) || h.vy > 0,
-          dash: !h.grounded && h.vy < 0,
-        }),
-        6,
-      ).filter(q => q.over).length,
-    ).toBe(0);
+    expect(clean(all(l, [3745, 4010], () => slabs, 12))).toBe(12);
+    expect(clean(all(l, [3745, 4010], () => (_h, r) => hop(r, true, false) ?? { right: true }, 12))).toBe(12);
   }
 });
-it('over the furnace, waiting until it has burned is enough, and whoever hangs low burns', () => {
-  for (const l of levels)
-    expect(clean(all(l, [4050, 4480], () => rings, 24, true, FURNACE.every))).toBeGreaterThanOrEqual(20);
-  const r = new Run('normal') as any;
-  r.coming = [];
-  r.slams = 3;
-  r.fought = 1;
-  r.hero.x = 4130;
-  r.cam = 4130;
-  r.hero.y = 0;
-  r.checkpoint = 6;
-  let hurt = 0;
-  r.cheats = {
-    ...r.cheats,
-    struck: (w: string) => {
-      if (w === 'The furnace') hurt++;
-    },
+/** Over the furnace with its birds. wait: on the low slab until they have passed overhead. shoot: he sees them late and points badly. */
+const furnace =
+  (how: 'rush' | 'wait' | 'shoot', sprint = true): (() => Way) =>
+  () => {
+    const seen = new Map<number, number>();
+    let n = 0;
+    return (h, r) => {
+      const k = hop(r, true, sprint) ?? { right: true },
+        back = r.foes.find(f => f.mode === 'swoop' && f.vx > 0 && h.x - f.x < 90 && f.x - h.x < 25),
+        f = r.foes.find(
+          f => f.mode === 'swoop' && f.vx < 0 && f.x > h.x - 6 && (how === 'wait' || Math.abs(f.x - r.cam) < 188),
+        );
+      n++;
+      if (back && how !== 'rush' && h.grounded && h.y > 70) return { down: true };
+      if (!f || how === 'rush') return k;
+      if (how === 'wait') return h.grounded && h.x > 4168 && h.x < 4242 ? {} : k;
+      if (!seen.has(f.id)) seen.set(f.id, n);
+      if (n - seen.get(f.id)! > 21)
+        Object.assign(k, {
+          aim: [f.x + 15 - h.x, f.y - h.y - 24 + 16 * Math.sin(n / 15)],
+          strike: true,
+        });
+      return k;
+    };
   };
-  for (let i = 0; i < 300; i++) r.step(DT, { claw: i > 5 && r.hero.on !== 'rope' && i % 20 < 3, down: true }, 192);
-  expect(hurt).toBeGreaterThan(0);
+it('over the furnace the birds strike whoever only runs, and whoever waits for them or shoots them gets across', () => {
+  const over = (l: Level, way: () => Way) => clean(all(l, [4050, 4480], way, 24, true, FURNACE.every));
+  for (const l of levels) {
+    expect(over(l, furnace('rush'))).toBe(0);
+    expect(over(l, furnace('wait'))).toBeGreaterThanOrEqual(21);
+    expect(over(l, furnace('shoot', false))).toBeGreaterThanOrEqual(21);
+  }
+});
+it('nobody can just stay on the high slab, but he can lie down under each bird', () => {
+  for (const flat of [false, true]) {
+    const r = new Run('normal', { checkpoint: 6 }) as any;
+    Object.assign(r, { coming: [], slams: 3, flock: 0, health: 99, cam: 4305 });
+    r.hero.x = 4305;
+    r.hero.y = 90;
+    let hurt = 0;
+    r.cheats = { ...r.cheats, struck: () => hurt++ };
+    for (let i = 0; i < 60 * 12; i++)
+      r.step(DT, flat && r.foes.some((f: any) => Math.abs(f.x - r.hero.x) < 70) ? { down: true } : {}, 192);
+    expect([flat, hurt > 1, r.hero.y > 70]).toEqual([flat, !flat, true]);
+  }
+});
+it('whoever stands low over the furnace when it comes burns, and up on the high slab he does not', () => {
+  for (const [x, y, burns] of [
+    [4205, 44, true],
+    [4305, 82, false],
+    [4405, 44, true],
+  ] as const) {
+    const r = new Run('normal', { checkpoint: 6 }) as any;
+    r.coming = [];
+    r.slams = 3;
+    r.hero.x = r.cam = x;
+    r.hero.y = y + 6;
+    r.hero.grounded = false;
+    let hurt = 0;
+    r.cheats = { ...r.cheats, immune: true, struck: (w: string) => w === 'The furnace' && hurt++ };
+    for (let i = 0; i < 300; i++) r.step(DT, {}, 192);
+    expect([x, hurt > 0]).toEqual([x, burns]);
+  }
 });
 it('being struck over a pit costs one hit, not a second for the fall', () => {
   const r = new Run('normal') as any;
@@ -250,4 +281,94 @@ it('a shot lung chokes first, then coughs burning ash', () => {
   }
   const at = (k: string) => kinds.find(e => e[0] === k)![1];
   expect(at('lungCough') - at('lungHurt')).toBeCloseTo(0.35, 1);
+});
+
+it('a lung burns when he comes back to it: the first bounce never hurts, the second costs one hit and still carries him', () => {
+  for (const l of levels)
+    for (let k = 0; k < 12; k++) {
+      const r = new Run(l) as any,
+        x = LUNGS[2].x;
+      for (const f of FLIGHTS) r.flown.add(f.lung);
+      let burnt = 0,
+        other = 0;
+      Object.assign(r, {
+        coming: [],
+        fought: 1,
+        rain: 1e9,
+        slams: 3,
+        health: 99,
+        checkpoint: 3,
+        time: 5 + (k / 12) * BREATH,
+      });
+      r.cheats = { ...r.cheats, struck: (w: string) => (w === 'Burning lung' ? burnt++ : other++) };
+      r.hero.x = r.cam = x;
+      r.hero.y = 70;
+      r.hero.grounded = false;
+      let n = 0,
+        was = 0;
+      for (let i = 0; i < 300 && n < 3; i++) {
+        const h = r.hero;
+        r.step(DT, { right: h.x < x - 3, left: h.x > x + 3 }, 192);
+        if (h.vy > 150 && was <= 0) {
+          n++;
+          expect([l, k, n, burnt]).toEqual([l, k, n, n - 1 ? burnt : 0]);
+        }
+        was = h.vy;
+      }
+      expect([l, k, n, other]).toEqual([l, k, 3, 0]);
+      expect(burnt, `${l} ${k}`).toBeGreaterThan(0);
+      expect(burnt).toBeLessThan(3);
+    }
+});
+it('one bounce always reaches the next lung, walking or sprinting, whenever he lands', () => {
+  for (const sprint of [false, true])
+    for (const w of [-8, 0, 8]) {
+      const c = () => {
+        const q = new Crosser();
+        return ((h: Hero) => ({ ...q.keys(h, sprint, w), sprint })) as Way;
+      };
+      expect([sprint, w, clean(all('normal', PIT, c, 24, false))]).toEqual([sprint, w, 24]);
+    }
+});
+
+it('on the high slab one comes from behind: it strikes whoever stands there, mostly also whoever goes back to the low slab, and he can lie down, jump it or turn and shoot it, whatever the furnace does', () => {
+  type How = 'stand' | 'back' | 'lie' | 'jump' | 'shoot' | 'low and lie';
+  const play = (l: Level, how: How, at: number) => {
+    const r = new Run(l, { checkpoint: 6 }) as any;
+    Object.assign(r, { coming: [], slams: 3, flock: 0, health: 99, cam: 4290, time: at });
+    r.hero.x = 4300;
+    r.hero.y = 90;
+    r.hero.safe = 0;
+    let hurt = 0,
+      seen = 0,
+      came = false;
+    r.cheats = { ...r.cheats, struck: (w: string) => w === 'Flock' && hurt++ };
+    for (let i = 0; i < 130; i++) {
+      const h = r.hero,
+        f = r.foes.find((f: any) => f.vx > 0),
+        near = f && h.x - f.x < 75 && f.x - h.x < 25,
+        k: Keys = {};
+      // the others over the furnace are tested above
+      r.foes.splice(0, r.foes.length, ...r.foes.filter((f: any) => f.vx > 0));
+      if (f && f.x > r.cam - 188) seen++;
+      if (f && !came && how === 'low and lie') Object.assign(h, { x: 4205, y: 45 });
+      came ||= !!f;
+      if (how.startsWith('back') && h.x > 4205) Object.assign(k, { left: true });
+      if (how.endsWith('lie') && near && h.grounded) k.down = true;
+      if (how === 'jump' && f && ((h.grounded && h.x - f.x < 62 && h.x > f.x) || h.vy > 0)) k.jump = true;
+      if (how === 'shoot' && seen > 24)
+        Object.assign(k, { strike: true, aim: [f ? f.x + 8 - h.x : -1, f ? f.y - h.y - 24 : 0] });
+      r.step(DT, k, 192);
+    }
+    expect(came).toBe(true);
+    return hurt;
+  };
+  for (const l of levels)
+    for (const how of ['stand', 'back', 'lie', 'jump', 'shoot', 'low and lie'] as const) {
+      const n = Array.from({ length: 12 }, (_, k) => play(l, how, 36 + (k / 12) * FURNACE.every)).filter(
+        Boolean,
+      ).length;
+      if (how === 'back') expect(n).toBeGreaterThan(7);
+      else expect([l, how, n]).toEqual([l, how, how === 'stand' ? 12 : 0]);
+    }
 });

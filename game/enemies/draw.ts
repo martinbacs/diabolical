@@ -4,7 +4,7 @@ import type { Limbs, V } from '../player/Limbs';
 import type { Foe } from './Brood';
 import { ease } from '../combat';
 import { LEVELS, type Level } from '../combat';
-import { BEARER, MATRON, SMALL, reared } from './Brood';
+import { BEARER, MATRON, reared, size } from './Brood';
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math;
 type Put = (
   piece: string,
@@ -16,12 +16,28 @@ type Put = (
   scale?: number,
   flail?: number,
   quick?: Piece['quick'],
+  hot?: number,
 ) => void;
+/** How near a creature is to its blow, 0 to 1. Until then it is pale and lit by nothing of its own: only this heats its edge and the lamp it carries. */
+export const heat = (f: Foe) =>
+  f.mode === 'coil' ||
+  f.mode === 'lock' ||
+  f.mode === 'open' ||
+  f.mode === 'tear' ||
+  f.mode === 'rear' ||
+  f.mode === 'spew' ||
+  f.mode === 'lean'
+    ? ease(f.t / 0.3)
+    : f.mode === 'dive' || f.mode === 'leap' || f.mode === 'spit' || f.mode === 'swoop' || f.mode === 'far'
+      ? 1
+      : 0;
+/** How keen a calm one is. */
+const CALM = 0.8;
 /** keen: see Piece. */
 export const putter =
   (out: Piece[], keen = 0): Put =>
-  (piece, x, y, angle, z, mirror = 1, scale = 15, flail = 0, quick) => {
-    out.push({ piece, x, y, angle, z, mirror, scale, flail, keen: quick ? 0.4 * keen : keen, quick });
+  (piece, x, y, angle, z, mirror = 1, scale = 15, flail = 0, quick, hot = 1) => {
+    out.push({ piece, x, y, angle, z, mirror, scale, flail, keen: quick ? 0.4 * keen : keen * hot, quick });
   };
 /** Two bones from a joint to a palm. bend picks which way the elbow goes. */
 export function arm(
@@ -47,11 +63,12 @@ export function arm(
 }
 /** How large the Saint's children are, against how they were first carved. The rules in Brood.ts know the same number. */
 export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, place: Put, limb: Limbs) {
-  const X0 = f.x + ox,
+  const hot = CALM + (1 - CALM) * heat(f),
+    X0 = f.x + ox,
     Y0 = G + f.y,
-    K = SMALL,
+    K = size(f.kind),
     put: Put = (piece, x, y, a, z, m, s = 15, fl, q) =>
-      place(piece, X0 + (x - X0) * K, Y0 + (y - Y0) * K, a, z, m, s * K, fl, q),
+      place(piece, X0 + (x - X0) * K, Y0 + (y - Y0) * K, a, z, m, s * K, fl, q, hot),
     at = (v: V): V => [X0 + (v[0] - X0) * K, Y0 + (v[1] - Y0) * K, v[2]],
     limbs = {
       part: (a: V, ra: number, b: V, rb: number, mat: number, rings = 0, glow = 0) =>
@@ -68,7 +85,7 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
       ph = (f.x * d) / (9.5 * K),
       bob = air ? 0 : abs(sin(ph)) * 2.2,
       bx = x + hurt - d * coil * 5,
-      by = y + 20 + bob - coil * 7,
+      by = y + 23 + bob - coil * 9,
       tilt = air ? max(-0.5, min(0.6, f.vy / 420)) : coil * 0.22 + sin(ph) * 0.07;
     // Four arms where legs should be. The far pair is a little behind.
     for (const [k, off, z] of [
@@ -78,11 +95,11 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
       [3, -6, 47],
     ]) {
       const q = ph + [0, PI * 0.9, PI, PI * 1.9][k],
-        hx = bx + d * (off * cos(tilt)),
-        hy = by - 3 + off * sin(tilt),
+        hx = bx + d * ((off > 0 ? off : off - 2) * cos(tilt)),
+        hy = by + (off > 0 ? 1 : 3) + off * sin(tilt),
         fx = air ? hx + d * (off > 0 ? 9 : -10) : x + d * (off + sin(q) * 9),
-        fy = air ? y + (off > 0 ? 8 : 3) + 2 : y + 3.5 + max(0, cos(q)) * 6;
-      arm(put, hx, hy, fx, fy, 4.9, (off > 0 ? 1 : -1) * d, z);
+        fy = air ? y + (off > 0 ? 8 : 3) + 2 : y + 2 + max(0, cos(q)) * 6;
+      arm(put, hx, hy, fx, fy, 5.5, (off > 0 ? 1 : -1) * d, z);
     }
     put('husk', bx, by, tilt * d, 38, d, 15);
   } else if (f.kind === 'moth') {
@@ -91,8 +108,14 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
       z = 44 - f.depth * 330,
       dive = f.mode === 'dive',
       lock = f.mode === 'lock' ? ease(f.t / 0.3) : 0,
-      flap = dive ? -0.75 : sin(t * (f.mode === 'lock' ? 26 : 13) + f.id) * 0.62 + 0.15 + lock * 0.4,
-      tilt = dive ? atan2(f.vy, abs(f.vx)) : lock * -0.3 + sin(t * 3 + f.id) * 0.12,
+      /* one that spits hangs upright under wide, slow wings */
+      hang = f.mode === 'hover' ? 0.55 : f.mode === 'spew' ? 0.55 + 0.5 * ease(f.t / 0.3) : 0,
+      flap = hang
+        ? sin(t * 6.5 + f.id) * 0.34 + 0.42
+        : dive
+          ? -0.75
+          : sin(t * (f.mode === 'lock' ? 26 : 13) + f.id) * 0.62 + 0.15 + lock * 0.4,
+      tilt = dive ? atan2(f.vy, abs(f.vx)) : hang + lock * -0.3 + sin(t * 3 + f.id) * 0.12,
       X = x + hurt;
     put('wing', X - d * 2, y + 3 * near, flap, z - 6, 1, S * 1.35);
     put('wing', X - d * 2, y + 3 * near, -flap, z - 6, -1, S * 1.35);
@@ -138,7 +161,7 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
       rock = go * sin(ph) * 0.09 + sin(t * 2.2 + f.id) * 0.03,
       lean = 1.32 + rock + back * 0.42 - whip * 0.75,
       X = x + hurt - d * (back * 4 - whip * 5),
-      by = y + 19 + go * abs(cos(ph)) * 1.6 - back * 3;
+      by = y + 30 + go * abs(cos(ph)) * 1.6 - back * 3;
     for (const [q, z] of [
       [0, 30],
       [PI, 46],
@@ -149,8 +172,8 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
         X + d * s * 2,
         by - 5,
         x + d * (s * 5 + go * sin(ph + q) * 6),
-        y + 3.5 + go * max(0, cos(ph + q)) * 4,
-        5.6,
+        y + 2 + go * max(0, cos(ph + q)) * 4,
+        7.6,
         d,
         z,
       );
@@ -162,8 +185,8 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
         X + d * 3 * s,
         by + 8,
         X + d * (7 + 3 * s + whip * 9 - back * 3),
-        y + 11 + 2 * sin(t * 3 + s) + whip * 12,
-        4.6,
+        y + 17 + 2 * sin(t * 3 + s) + whip * 12,
+        4.9,
         -d,
         s > 0 ? 48 : 28,
       );
@@ -207,7 +230,7 @@ export function drawFoe(f: Foe, ox: number, G: number, t: number, level: Level, 
       4.2,
       0.72 + 0.1 * up,
     ]);
-    put('husk', X, by, (up * 0.62 - fell * 0.2 + rock - 0.06) * d, 38, d, 23);
+    put('hulk', X, by, (up * 0.62 - fell * 0.2 + rock - 0.06) * d, 38, d, 23);
   } else {
     const tear = f.mode === 'tear' ? f.t / (0.6 * W) : 0,
       a = sin(t * 1.1 + f.id) * 0.07 + sin(t * 47) * 0.09 * tear,

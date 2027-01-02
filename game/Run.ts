@@ -20,9 +20,20 @@ import { Clear, missed } from './clear';
 import { FAIR, type Cheats } from './admin/cheats';
 import { LEVELS, clamp, ease, touches, type Event, type Level, type Target } from './combat';
 import * as Zone from './zone/level';
-import { BEARER, flier, hatch, heart, live, scorch, type Bolt, type Foe, type Yard } from './enemies/Brood';
-import { arm, drawFoe, putter } from './enemies/draw';
-import { drawRing } from './player/claw';
+import {
+  BEARER,
+  SPITTER,
+  flier,
+  hatch,
+  chaser,
+  heart,
+  live,
+  scorch,
+  type Bolt,
+  type Foe,
+  type Yard,
+} from './enemies/Brood';
+import { arm, drawFoe, heat, putter } from './enemies/draw';
 import { BROOD } from './enemies/carvings';
 import * as Lungs from './zone/lungs';
 import * as Saint from './bosses/SaintFight';
@@ -88,7 +99,7 @@ export class Run implements World {
   private events: Event[] = [];
   private yard: Yard;
   private coming = [...Zone.SPAWNS];
-  private ambush: { at: number; wave: number; pause: number } | null = null;
+  private ambush: { at: number; wave: number; pause: number; into: number; later: Zone.Spawn[] } | null = null;
   private fought = 0;
   private rain = 0;
   coals: { x: number; y: number; t: number; fly: number; from: [number, number] }[] = [];
@@ -134,12 +145,14 @@ export class Run implements World {
   private fist: [number, number] | null = null;
   /** lungs whose birds have come */
   private flown = new Set<number>();
+  /** The birds over the furnace have been sent: -1 not yet, otherwise in which of its breaths the last one. */
+  private flock = -1;
+  /** the one from behind has come */
+  private chased = false;
   /** birds still up in the dark */
   private due: { at: number; foe: Foe }[] = [];
   /** seconds since something last struck him */
   private knocked = 9;
-  /** how long he has stood before the first ring without throwing his claw */
-  private puzzled = 0;
   private awake = Lungs.rest();
   private limbs = new Limbs();
   private foeLimbs = new Limbs();
@@ -295,7 +308,7 @@ export class Run implements World {
     y.foes = [];
     y.bolts = [];
     this.coming = Zone.SPAWNS.filter(s => s.x > x + 60);
-    h.hooks = Zone.RINGS;
+    h.hooks = null;
     h.floor = (a, b) => Zone.floorAt(a, b, this.time);
     h.shots = [];
     h.rise(x, 0);
@@ -328,6 +341,8 @@ export class Run implements World {
     this.struck = 0;
     this.fist = null;
     this.flown.clear();
+    this.flock = -1;
+    this.chased = false;
     this.due = [];
     if (this.slam?.nth !== undefined) this.slam = null;
   }
@@ -346,7 +361,7 @@ export class Run implements World {
     this.health = this.max;
     this.rise = again ? 0.7 : 0;
     h.floor = () => 0;
-    h.hooks = Saint.RINGS;
+    h.hooks = null;
     h.shots = [];
     h.rise(-150, 0);
     h.grounded = true;
@@ -513,6 +528,10 @@ export class Run implements World {
       this.onHit(e.x - 12, G + 3);
       this.onHit(e.x + 12, G + 3);
     }
+    /* dust trickles where the roof is about to give */ if (k === 'crumble') {
+      for (const d of [-5, 0, 5]) this.onHit(e.x + d, G + e.y, 4);
+      this.say('rubble', e.x, e.y);
+    }
     if (k === 'bite') {
       this.jolt = 7;
       this.onHit(e.x - 45, G + 3);
@@ -591,21 +610,26 @@ export class Run implements World {
         (this.chase >= 0 && h.x < Zone.CHASE.at.at(-1)! ? 84 /* he has to see what comes to meet him */ : h.dir * 26);
     this.cam += (clamp(goal, Zone.START + 152, Zone.END - 192) - this.cam) * Math.min(1, dt * 3.2);
     this.coming = this.coming.filter(s => {
-      if (s.x > see) return true;
-      spawn(s);
+      if (Math.max(s.x, s.out ?? s.x) > see) return true;
+      spawn(s.behind ? { ...s, x: this.cam - 214 } : s);
       return false;
     });
     const next = Zone.AMBUSHES[this.fought];
     if (!this.ambush && next && h.x > next.x - 70 && !this.dying) {
-      this.ambush = { at: this.fought, wave: 0, pause: 0.7 };
+      this.ambush = { at: this.fought, wave: 0, pause: 0.7, into: 0, later: [] };
       this.say('warn', next.x);
     }
     if (this.ambush) {
-      const a = this.ambush;
-      if (!y.foes.some(f => f.x > this.cam - 260 && f.x < this.cam + 260) && (a.pause -= dt) <= 0) {
+      const a = this.ambush,
+        here = y.foes.filter(f => f.x > this.cam - 260 && f.x < this.cam + 260).length;
+      a.into += dt;
+      if (!here && a.later.length) a.into = Math.max(a.into, a.later[0].late!);
+      while (a.later.length && a.into >= a.later[0].late! && y.foes.length < Zone.CROWD) spawn(a.later.shift()!);
+      if (!a.later.length && here <= (next.left[a.wave] ?? 0) && (a.pause -= dt) <= 0) {
         const wave = next.waves[a.wave++];
-        a.pause = 0.8;
-        if (wave) wave.forEach(spawn);
+        a.pause = 0.5;
+        a.into = 0;
+        if (wave) a.later = wave.map(s => ({ ...s, late: s.late ?? 0 })).sort((p, q) => p.late - q.late);
         else {
           this.ambush = null;
           this.fought++;
@@ -673,7 +697,7 @@ export class Run implements World {
     for (const x of Zone.VENTS) {
       const c = this.vent(x);
       if (c >= 1.6 && c - dt < 1.6 && Math.abs(x - this.cam) < 230) this.say('vent', x);
-      if (c > 1.65 && c < 2.35 && Math.abs(h.x - x) < 13 && h.y < 46) T.blow(x, 'Fire vent');
+      if (Math.abs(h.x - x) < Zone.FLARE.half && h.y < Zone.FLARE.hurts * Zone.flare(c) - 2) T.blow(x, 'Fire vent');
     }
     Lungs.breathe(Zone.LUNGS, this.lungs, this.time, dt, h, T, !this.dying, (k, x, b) => this.say(k, x, b));
     Zone.LUNGS.forEach((l, i) => {
@@ -701,6 +725,35 @@ export class Run implements World {
             foe: flier(this.born++, x + f.ahead, b.low, x - 20, x + (f.level ? f.ahead : 125), f.speed),
           });
       }
+    {
+      const Q = Zone.FLOCK,
+        within = ([a, b]: number[]) => h.grounded && h.y > 20 && h.x > a && h.x < b,
+        breath = Math.floor((this.time - Q.again) / Zone.FURNACE.every),
+        send = (late: number) =>
+          this.due.push({
+            at: this.time + late,
+            foe: flier(this.born++, this.cam + Q.ahead, Q.low, Zone.FURNACE.a - 60, this.cam + Q.ahead, Q.speed),
+          });
+      if (!this.chased && within(Q.top)) {
+        const B = Q.back;
+        this.chased = true;
+        this.flock = Math.max(this.flock, breath);
+        this.due.push({
+          at: this.time,
+          foe: chaser(this.born++, this.cam - B.behind, B.low, B.climb, Q.low, B.speed),
+        });
+        this.say('enemyDive', this.cam - 160, 100);
+      } else if (
+        this.flock < 0
+          ? within(Q.on)
+          : this.flock < breath && within(Q.top) && !y.foes.some(f => f.mode === 'swoop' && f.vx > 0)
+      ) {
+        if (this.flock < 0) Q.late.forEach(send);
+        else send(0);
+        this.flock = breath;
+        this.say('enemyDive', this.cam + 160, 100);
+      }
+    }
     this.due = this.due.filter(d => {
       if (d.at > this.time) return true;
       y.foes.push(d.foe);
@@ -717,15 +770,6 @@ export class Run implements World {
       if (Math.abs(X - h.x) < 230) {
         if (c >= at - F.swell && c - dt < at - F.swell) this.say('warnTide', X);
         if (c >= at && c - dt < at) this.say('vent', X);
-      }
-    }
-    // He can't see which key throws the claw. Whoever has stood before the first ring for a while is told that, and nothing more.
-    const first = Zone.RINGS[0].x;
-    if (this.puzzled >= 0 && h.x > first - 175 && h.x < first - 90 && h.grounded) {
-      if (h.claw) this.puzzled = -1;
-      else if ((this.puzzled += dt) > 4) {
-        this.puzzled = -1;
-        this.say('clawKey', h.x);
       }
     }
     // Along the bridge the hand comes after him. Crushed lungs stay flat until he has to start again.
@@ -1040,7 +1084,7 @@ export class Run implements World {
       // Vent fire lights the stone around it.
       for (const x of Zone.VENTS) {
         const k = this.vent(x),
-          h = ease((k - 1.6) / 0.12) * (1 - ease((k - 2.2) / 0.2));
+          h = Zone.flare(k);
         if (h > 0 && Math.abs(x + ox) < 230)
           l.push({
             at: [x + ox, G + 10 + 18 * h, 62],
@@ -1073,20 +1117,21 @@ export class Run implements World {
               f.kind === 'matron'
                 ? [f.x + ox + f.dir * 24, G + f.y + 52, 62]
                 : [o[0] + ox + f.dir * 8, G + o[1] + 4, 62],
-            range: f.kind === 'bearer' ? 95 : f.kind === 'matron' ? 56 : 74,
-            color: c(f.kind === 'bearer' ? '#ffd6a0' : '#ff7a4a'),
-            k:
-              (f.kind === 'bearer' ? 4.5 : 1.7) * flick +
-              f.pain * 2 +
-              (f.mode === 'coil' || f.mode === 'lock' || f.mode === 'open' || f.mode === 'tear'
-                ? 2.4 * ease(f.t / 0.3)
-                : 0),
-            air: 0.22,
+            range: f.kind === 'bearer' ? 80 : f.kind === 'matron' ? 56 : 50 + 20 * heat(f),
+            color: c(f.kind === 'bearer' ? '#ffd6a0' : heat(f) > 0.3 ? '#ff7a4a' : '#ffe2c4'),
+            k: (f.kind === 'bearer' ? 2.2 : 0.7) * flick + f.pain * 2 + (f.kind === 'bearer' ? 1 : 1.8) * heat(f),
+            air: 0.02 + 0.03 * heat(f),
           });
       }
       for (const b of this.yard.bolts)
         if (b.g) m.coal(b.x + ox, G + b.y, 5.6, 0, b.vx);
         else m.bolt(b.x + ox, G + b.y, b.vx, b.vy, 3.5);
+      // The coal that swells under a moth before it spits.
+      for (const f of this.yard.foes)
+        if (f.mode === 'spew') {
+          const k = ease(f.t / (SPITTER.rear * LEVELS[this.level].warn));
+          m.coal(f.x + ox, G + f.y - SPITTER.belly, 1.5 + 3 * k, 0, 0);
+        }
       for (const f of this.yard.foes)
         if (f.kind === 'bearer' && f.mode !== 'spent' && Math.abs(f.x + ox) < 230) {
           const long = BEARER.lean * LEVELS[this.level].warn,
@@ -1094,18 +1139,6 @@ export class Run implements World {
           if (f.mode === 'lean' || f.t > 0.15)
             m.coal(f.x + ox - f.dir * (back * 9 - 3), G + f.y + BEARER.high - back * 4, 5.6 + 0.8 * back, 0, f.id);
         }
-      for (const q of Zone.RINGS)
-        if (Math.abs(q.x + ox) < 240)
-          drawRing(
-            F,
-            q.x + ox,
-            G + q.y,
-            t,
-            h.aimed === q.id ? 1 : 0,
-            h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
-            60,
-            1.6,
-          );
       // The furnace: a glow far down that climbs, and then stands over the road.
       {
         const Q = Zone.FURNACE;
@@ -1146,14 +1179,7 @@ export class Run implements World {
             hot = k < 1.6 ? 0.12 + 0.9 * ease((k - 0.9) / 0.7) : k < 2.4 ? 1 : 0.5;
           for (const q of [-15, -10, -5, 5, 10, 15])
             F.part([X + q * 0.9, G - 2, 46], 2.3, [X + q * 1.12, G + 4 + Math.abs(q) * 0.45, 46], 0.5, 3, 2);
-          m.vent(
-            X,
-            G + 1,
-            11,
-            hot,
-            k >= 1.6 && k < 2.4 ? 58 * ease((k - 1.6) / 0.12) * (1 - ease((k - 2.2) / 0.2)) : 0,
-            x,
-          );
+          m.vent(X, G + 1, 11, hot, Zone.FLARE.tall * Zone.flare(k), x);
         }
       // Lungs: two halves around one windpipe. They spread as they fill, and pale light shows through when they are about to throw.
       Zone.LUNGS.forEach((q, i) => {
@@ -1162,7 +1188,12 @@ export class Run implements World {
         const s = this.lungs[i],
           f = Lungs.swell(q, t, s),
           dead = s.flat >= 0 ? ease(s.flat / 0.1) : 0,
-          hot = s.cough >= 0 ? 1 - s.cough / Lungs.ASH.wait : s.ash >= 0 ? 1 : 0,
+          hot =
+            s.cough >= 0
+              ? 1 - s.cough / Lungs.ASH.wait
+              : s.ash >= 0
+                ? 1
+                : Math.min(1, Lungs.scorch(s) / Lungs.SCORCH.low),
           shake = hot * Math.sin(t * 60) * 0.03,
           Y = G + Lungs.top(q, t, s) - 29 * (0.84 + 0.2 * f) * (1 - 0.1 * s.dent) - 5 * s.dent - 12 * dead;
         this.lung(X, G + Lungs.top(q, t, s), f, s.dent, dead, shake, put);
@@ -1188,6 +1219,16 @@ export class Run implements World {
           );
         const h2 = Lungs.ashes(s);
         if (h2 > 0.02) m.fire(X, G + Lungs.top(q, t, s) - 4, 11, Lungs.ASH.high * h2, q.x);
+        const h3 = Lungs.scorch(s);
+        if (h3 > 1)
+          for (const k of [-1, 1, 0])
+            m.fire(
+              X + k * 17,
+              G + Lungs.top(q, t, s) - 4 - Math.abs(k) * 3,
+              11,
+              (h3 + 8) * (k ? 0.85 : 1.1),
+              q.x + k * 7,
+            );
       });
       // Checkpoints: a candle grown from a finger. Unlit until he passes.
       Zone.CHECKPOINTS.forEach((x, i) => {
@@ -1226,7 +1267,7 @@ export class Run implements World {
         };
         for (const x of Zone.VENTS) {
           const k = this.vent(x),
-            up = ease((k - 1.6) / 0.12) * (1 - ease((k - 2.2) / 0.2));
+            up = Zone.flare(k);
           burn(
             x + ox,
             G + 10 + 22 * up,
@@ -1265,7 +1306,7 @@ export class Run implements World {
         }
         Zone.LUNGS.forEach((q, i) => {
           const s = this.lungs[i],
-            a = Lungs.ashes(s);
+            a = Math.max(Lungs.ashes(s), (0.7 * Lungs.scorch(s)) / Lungs.SCORCH.high);
           burn(q.x + ox, G + Lungs.top(q, t, s) + 12, 0.95 * a * flick, 230, 14);
         });
         Zone.CHECKPOINTS.forEach((x, i) => {
@@ -1367,6 +1408,8 @@ export class Run implements World {
           on * (u < 0 ? 0.6 + 0.4 * ease((u + Saint.SKULL.still) / Saint.SKULL.still) : 1),
         );
       }
+      for (const q of f.drops)
+        if (q.t > 0 && casts.length < 16) casts.push(q.x, floor, 13, -1.5 * Math.min(1, q.t / 0.8));
       for (const o of f.coals)
         if (casts.length < 16) {
           const k = o.t / o.fly;
@@ -1538,7 +1581,8 @@ export class Run implements World {
           });
         const o = f.coals[0],
           w = f.waves.find(q => q.fire),
-          e = f.fires[0];
+          e = f.fires[0],
+          r = f.drops.find(q => q.t > 0);
         if (tide && tide.t > tide.warn)
           B.push({ x: tide.x, y: G + 34, z: 50, reach: 300, wide: 26, color: warm, k: 1.1 * flick });
         else if (w)
@@ -1551,6 +1595,7 @@ export class Run implements World {
             color: warm,
             k: 0.8 * flick * Math.min(1, w.t / 0.1),
           });
+        else if (r) B.push({ x: r.x, y: G + Saint.fallen(r.t), z: 50, reach: 230, wide: 12, color: warm, k: flick });
         else if (o) {
           const k = o.t / o.fly;
           B.push({
@@ -1588,21 +1633,6 @@ export class Run implements World {
           k: 5 * swell(offer) * flick,
           air: 0.7,
         });
-      }
-      // Two iron rings, like the ones he hangs in himself. A torn strap lets the ring sink, and draws it up again as it knits.
-      for (const q of Saint.RINGS) {
-        const w = f.worn[q.id],
-          sag = f.torn[q.id] ? 34 * ease(w / 0.9) : 7 * w;
-        drawRing(
-          F,
-          q.x,
-          G + q.y - sag + (w > 0.6 && !f.torn[q.id] ? Math.sin(t * 55) * w : 0),
-          t,
-          h.aimed === q.id ? 1 : 0.35,
-          h.on === 'rope' && h.claw?.id === q.id ? clamp((h.x - q.x) / 160, -0.6, 0.6) : 0,
-          52 + sag,
-          1.7,
-        );
       }
       // His lungs lie empty on the floor, on windpipes that run up into his ribs, and follow him when he slumps, lifts himself or sinks: without him they lie on the floor. When he draws breath it runs down through them, and they fill.
       f.lungs.forEach((q, i) => {
@@ -1713,6 +1743,21 @@ export class Run implements World {
         const k = o.t / o.fly,
           e = k * k;
         m.coal(o.x * k, G + Saint.HEART[1] * (1 - e) + 95 * 2.2 * k * (1 - k) + 6 * k, 10, 1 - k, o.x);
+      }
+      // What his slams shake loose: a splinter of the roof with its own fire streaming up behind it. Before it lets go its crack glows.
+      for (const q of f.drops) {
+        const y = G + Saint.fallen(q.t) - (q.t < 0 ? 3 * ease(1 + q.t / Saint.RUBBLE.wait) : 0);
+        if (q.t < -Saint.RUBBLE.wait) continue;
+        for (let i = 0; i < 3; i++)
+          F.part(
+            [q.x + Math.sin(q.x + i * 2.1) * 4, y + 5 + i * 2, 50],
+            2.6 - i * 0.5,
+            [q.x + Math.sin(q.x * 3 + i * 1.7) * 3, y - 3 + i, 50],
+            1,
+            3,
+            2,
+          );
+        m.coal(q.x, y, q.t < 0 ? 4 : 7, 0, 0);
       }
       for (const b of f.bolts) b.ring ? m.coal(b.x, G + b.y, 4, 0) : m.bolt(b.x, G + b.y, b.vx, b.vy, 4);
       for (const q of f.fires) m.fire(q.x, G - 2, 9, 25 * (1 - q.t / Saint.FIRE), q.x);
