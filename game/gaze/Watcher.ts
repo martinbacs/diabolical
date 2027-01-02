@@ -352,7 +352,7 @@ const RUN: Record<Attack, (f: Fight, a: Act, L: Rules, h: Target, dt: number) =>
     }
     if (a.stare !== null) {
       a.stare += clamp(h.x - a.stare, -STARE.speed * dt, STARE.speed * dt);
-      if (near(h, a.stare, STARE.r) || glance(f, a.stare).some(([x, y]) => touches(h, x, y, STARE.thin)))
+      if ((h.y < 20 && near(h, a.stare, STARE.r)) || glance(f, a.stare).some(([x, y]) => touches(h, x, y, STARE.thin)))
         h.blow(a.stare, 'Its burning look');
     }
     a.done = u > (a.stare === null ? 0.4 : STARE.lasts);

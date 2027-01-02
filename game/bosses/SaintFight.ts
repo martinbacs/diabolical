@@ -164,7 +164,7 @@ const lead = (k: Attack, L: Rules) => wait(k, L) + (k === 'alms' ? FLY(L) : k ==
 const RING = 4 * BEAT;
 export const SPREAD = 88;
 /** The leap: where a hole stands that is open to a jump, out from the middle of his hall and up, and how much room there is in it. Never higher than a plain jump from the floor carries him. */
-export const LEAP = { x: 105, y: 68, room: 30 };
+export const LEAP = { x: 105, y: 71, room: 31 };
 /** The skull that comes down: how far to each side its teeth crush, when its jaws let the first fire out, the time between fires, and how long it hangs still before it drops. */
 export const SKULL = { half: 34, first: 0.45, gap: 1.05, still: 0.45 };
 /** When the skull lets go of the floor, counted from the slam. */
@@ -346,6 +346,8 @@ function strike(s: Fight, kind: Attack, h: Target, extra: Partial<Act> = {}) {
   say(s, 'warn' + kind[0].toUpperCase() + kind.slice(1), a.x);
   return a;
 }
+/** How high a ring's low opening points: the middle of him as he stands. */
+const CHEST = 16;
 /** Where a ring's opening points: a floor position the hero can reach, never the spot they already stand on. */
 function opening(s: Fight, from: number, gap: Gap = 'low'): Open {
   if (gap === 'high') {
@@ -353,14 +355,14 @@ function opening(s: Fight, from: number, gap: Gap = 'low'): Open {
       up = LEAP.y - HEART[1];
     return { x, angle: Math.atan2(up, x), wide: LEAP.room / Math.hypot(x, up), high: true };
   }
-  const at = (x: number) => Math.atan2(11 - HEART[1], x - HEART[0]),
+  const at = (x: number) => Math.atan2(CHEST - HEART[1], x - HEART[0]),
     here = at(from);
   s.turn = Math.abs(from) > 60 ? -Math.sign(from) : -s.turn;
   let x = from,
     wide = 0;
   for (let i = 0; i < 40; i++) {
     x = clamp(x + s.turn * 3, -170, 170);
-    wide = 21 / Math.hypot(x - HEART[0], 11 - HEART[1]);
+    wide = 24 / Math.hypot(x - HEART[0], CHEST - HEART[1]);
     if (Math.abs(at(x) - here) > wide + 0.16) break;
   }
   return { x, angle: at(x), wide };
