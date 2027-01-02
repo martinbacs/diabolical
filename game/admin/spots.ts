@@ -66,6 +66,7 @@ export const SPOTS: Spot[] = [
     'The climb: above the first bone',
     'The climb: half way up its front',
     'The climb: its last stretch',
+    'The climb: the claw goes berserk',
     'Its side: the claw',
     'Its side: the claw, angry',
     'Its side: the claw, raging',

@@ -20,21 +20,25 @@ import { bombLook, drawKit, kitLights } from '../../player/shots';
 import * as Giant from '../giant';
 import { GAPS } from '../CrownFight';
 import { Camera, add, between, mixShot, onArm, type Pose, type Shot, type Spot, type V3 } from '../space';
-import { Flank, OFF } from './Flank';
-import { drawClimber, drawFlyer } from './beasts';
+import { BATS, Flank, OFF } from './Flank';
+import { drawBat } from './beasts';
 import * as Grasp from './Grasp';
 import { reach as hand } from './Reach';
 import { scythe } from './Scythe';
 import { SNAP, remains, shot as snapShot, snapping } from './Snap';
-import { FLYER } from './Vermin';
-import { Ascent as Rules, BONE, COMB, NAIL, POUR, WAVE, out, stuck } from './rules';
-import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, RESTS, ROUND, TEMPERS, TOP } from './shape';
+import { BAT, bat, flutter, type Bat } from './Bats';
+import { Ascent as Rules, BONE, COMB, NAIL, POUR, RAGE, WAVE, out, stuck } from './rules';
+import { AGAIN, END as SUMMIT, FLANK, FOOT, HALF, PACE, RESTS, ROUND, TEMPERS, TOP } from './shape';
 const { sin, cos, max, min, abs, PI } = Math;
 export const FILES: Record<string, string> = {
   ...Giant.FILES,
   ...Object.fromEntries(
     Object.entries(
-      import.meta.glob<string>('../../../assets/ascent/*.bin', { eager: true, query: '?url', import: 'default' }),
+      import.meta.glob<string>('../../../assets/ascent/*.bin', {
+        eager: true,
+        query: '?url',
+        import: 'default',
+      }),
     ).map(([p, u]) => [p.split('/').pop()!.replace('.bin', ''), u]),
   ),
 };
@@ -70,6 +74,9 @@ export const SOUND: Record<string, string> = {
   tipOver: 'worldTurn',
   digIn: 'clawBite',
   reached: 'landHalo',
+  deep: 'clawBite',
+  rage: 'giantRoar',
+  batOut: 'vesselSpit',
 };
 /** Heard only by the picture. */
 const MUTE = new Set(['nailCome', 'close']);
@@ -95,7 +102,14 @@ const ROAD = 1.3;
 const NEAR: Shot = { half: 124, x: 0, y: 52, yaw: 0, pitch: -0.07, roll: 0 },
   FAR: Shot = { half: 2500, x: 1250, y: 500, yaw: 0, pitch: 0, roll: 0 };
 /** The side of the arm: he is right of the middle, because what comes at him comes from the left. */
-const SIDE_SHOT: Shot = { half: 124, x: -64, y: 52, yaw: 0, pitch: -0.05, roll: 0 };
+const SIDE_SHOT: Shot = {
+  half: 124,
+  x: -64,
+  y: 52,
+  yaw: 0,
+  pitch: -0.05,
+  roll: 0,
+};
 /** The twist, in seconds: it winds up, it throws itself round, he can play. */
 export const TWIST = { wind: 0.5, go: 1.15, round: 2.05, end: 3.3 };
 /** The way a nail points back to the hand: to the right, a little up and towards us. And how the finger lies. */
@@ -113,6 +127,10 @@ const round = (x: number): [number, number, number] => {
   const a = abs(x);
   return a < 90 ? [x, 0, 0] : a < 130 ? [x, -9, 0.3 * Math.sign(x)] : [149 * Math.sign(x), -38, 1 * Math.sign(x)];
 };
+/** So many burst out of it while the arm turns. */
+const SWARM = 14;
+/** The wound that it tore in its rage, against any other. */
+const BIG = 1.9;
 type Scene = 'tip' | 'climb' | 'twist' | 'snap' | 'top' | 'won';
 /** The end: how many seconds into it its parts begin, see Grasp.ts. */
 const END = Grasp.AT.end;
@@ -121,7 +139,9 @@ const LASTS = RESTS.length + TEMPERS - 1;
 /** So much of what he climbs he also rises past what lies behind: it is the same forearm twice. */
 const PASSES = 1 - AGAIN / SUMMIT,
   /** While the claw lives he comes ever nearer to this height on the giant, and never gets there. */
-  ALMOST = SUMMIT - 520;
+  ALMOST = SUMMIT - 520,
+  /** And about here the arm turns. */
+  TURNED = FLANK * PACE;
 export class Ascent implements World {
   time = 0;
   pointer: [number, number] | null = null;
@@ -183,7 +203,13 @@ export class Ascent implements World {
   private far = 0;
   constructor(
     readonly level: Level = 'normal',
-    from: { rest?: number; film?: boolean; seed?: number; end?: boolean; road?: Road } = {},
+    from: {
+      rest?: number;
+      film?: boolean;
+      seed?: number;
+      end?: boolean;
+      road?: Road;
+    } = {},
   ) {
     this.health = this.max;
     const h = this.hero,
@@ -276,12 +302,11 @@ export class Ascent implements World {
     if (this.scene !== 'climb') return [];
     const j = f?.joint;
     return f
-      ? [...(j ? [j] : []), ...f.flyers.map((q): [number, number, number] => [q.x, q.y, 12])].map(([x, y, r]) => [
-          x + WALL,
-          y,
-          r,
-        ])
-      : this.rules.climbers.filter(c => c.mode !== 'off' && c.mode !== 'lurk').map(c => [c.x, c.y, 12]);
+      ? [
+          ...(j ? [j] : []),
+          ...f.bats.filter(q => q.mode !== 'burst').map((q): [number, number, number] => [q.x, q.y, 12]),
+        ].map(([x, y, r]) => [x + WALL, y, r])
+      : [];
   }
   aim(p: [number, number]): [number, number] {
     const h = this.hero,
@@ -330,19 +355,24 @@ export class Ascent implements World {
       far = rest - RESTS.length,
       side = far >= 0,
       /* On the side there is no lost ground: he goes on where he last held on. */
-      y = side ? (this.flank ? this.heldOn[1] : FLANK) : RESTS[rest] + (rest ? 14 : 0);
+      y = side ? (this.flank ? this.heldOn[1] : this.landing) : RESTS[rest] + (rest ? 14 : 0);
     this.scene = 'climb';
     this.since = 0;
     if (side) {
       if (this.flank) this.flank.again(y);
-      else this.flank = new Flank(this.level, far);
+      else {
+        this.flank = new Flank(this.level, far, this.wound[1]);
+        this.flank.takes(this.freed.filter(f => f.id < BATS[far]));
+        this.freed = [];
+      }
       this.rules.nails = [];
       this.rules.waves = [];
       this.twist = PI / 2;
       this.plane = -ROUND;
       h.bounds = [WALL - 420, WALL - OFF];
       this.leapt = false;
-      if (this.rise < FLANK) this.rise = FLANK;
+      /* only when he begins here */
+      if (!this.rise) this.rise = TURNED;
       h.grip = (x, y) => (this.flank!.soft(x - WALL, y) ? 'wall' : null);
       h.floor = () => -Infinity;
     } else {
@@ -449,8 +479,10 @@ export class Ascent implements World {
       this.across = h.x;
       this.held = true;
       h.shots = [];
-      r.wounds = [];
-      r.waves = [];
+      const w = r.wounds.find(w => w.big);
+      r.wounds = w ? [w] : [];
+      this.wound = [w?.x ?? h.x, w?.y ?? h.y + 60];
+      this.landing = h.y + 26;
       this.say('giantGroan');
     }
   }
@@ -614,11 +646,12 @@ export class Ascent implements World {
     h.x = front * c - (ROUND + OFF * go) * n;
     this.plane = -ROUND + ROUND * c + front * n;
     h.side = this.twist > 0.75 ? 1 : 0;
-    h.y += (FLANK - h.y) * min(1, dt * (t > T.go ? 2.2 : 0));
+    h.y += (this.landing - h.y) * min(1, dt * (t > T.go ? 2.2 : 0));
     if (t > T.go && t < T.round && (this.raked += 90 * dt) > 7) {
       this.raked = 0;
       for (const s of [-1, 1]) this.gouge(front + s * 6, h.y + 33, 0.5 * s);
     }
+    this.swarm(dt, go);
     if (t >= T.end) {
       const shot = this.shot,
         cam = this.cam;
@@ -628,8 +661,46 @@ export class Ascent implements World {
       h.safe = 0;
     }
   }
-  /** Where on the front he hung when the arm began to twist. */
+  /** The claw is pulled out of the wound, and what lived in there comes after it: a whole swarm, and the first of them stay. Nothing of it can touch him yet. */
+  private swarm(dt: number, go: number) {
+    const h = this.hero,
+      t = this.since,
+      from = TWIST.wind + 0.15,
+      [n] = this.rules.nails;
+    if (n) n.t += dt;
+    if (n && n.t - n.warn > stuck(n) + n.lift) this.rules.nails = [];
+    const at = h.x + OFF * go;
+    for (let i = 0; i < SWARM; i++) {
+      const when = from + i * 0.06;
+      if (t < when || t - dt >= when) continue;
+      if (!i) this.say('batOut', this.wound[0], this.wound[1]);
+      const b = bat(i, i % BAT.at.length, this.wound[1]);
+      b.x = this.wound[0] - at;
+      if (i >= BATS[0]) {
+        /* to all sides, and never seen again */
+        const a = i * 2.4;
+        b.vx = 560 * cos(a);
+        b.vy = 430 * sin(a) + 160;
+      }
+      this.freed.push(b);
+    }
+    for (const b of this.freed) {
+      flutter(b, this.target, this.level, dt, [], [], false, true);
+      if (b.id >= BATS[0]) {
+        b.mode = 'burst';
+        b.vx *= 1 + 2.4 * dt;
+        b.vy *= 1 + 2.4 * dt;
+        if (b.t > 2.2) b.gone = true;
+      }
+    }
+    this.freed = this.freed.filter(b => !b.gone);
+  }
+  /** Where on the front he hung when the arm began to twist, how high he is when it stops, and the wound that made it. */
   private across = 0;
+  private landing = FLANK;
+  private wound: [number, number] = [0, FLANK + 62];
+  /** What has burst out of it while the arm turns. */
+  private freed: Bat[] = [];
   /** His hands leave marks, and a fall that nobody stops ends where he last held on. */
   private cling(dt: number) {
     const h = this.hero;
@@ -686,7 +757,10 @@ export class Ascent implements World {
       this.jolt = 5;
     }
     const k = ease((this.since - TIP.from) / (TIP.slide + 0.2 - TIP.from));
-    this.pose = { fore: REST.fore + (UP.fore - REST.fore) * k, elbow: REST.elbow + (UP.elbow - REST.elbow) * k };
+    this.pose = {
+      fore: REST.fore + (UP.fore - REST.fore) * k,
+      elbow: REST.elbow + (UP.elbow - REST.elbow) * k,
+    };
     const u = ease((this.since - TIP.slide) / (TIP.dig - TIP.slide)),
       a = (PI / 2) * (1 - u);
     /* He falls faster and faster, and the steeper it gets the less there is to hold on to. */
@@ -852,7 +926,10 @@ export class Ascent implements World {
     const k = min(1, dt * 4);
     this.cam[0] += (h.x * 0.45 - this.cam[0]) * k;
     this.cam[1] += (h.y - this.cam[1]) * min(1, dt * (h.on ? 4 : 2.4));
-    const sway: Shot = { ...NEAR, yaw: this.still ? 0 : 0.05 * sin(this.time * 0.23) - h.x * 0.0005 };
+    const sway: Shot = {
+      ...NEAR,
+      yaw: this.still ? 0 : 0.05 * sin(this.time * 0.23) - h.x * 0.0005,
+    };
     this.shot = mixShot(this.shot, sway, min(1, dt * 3));
   }
   /** Where the climb ends, in the height that he counts. */
@@ -864,7 +941,7 @@ export class Ascent implements World {
   /** How high up on the giant he is, for what lies behind him. */
   private rise = 0;
   /** His height and that one, when the claw was broken. */
-  private from: [number, number] = [0, FLANK];
+  private from: [number, number] = [0, TURNED];
   /** The side of the arm has no end as long as the claw lives: what lies behind sinks ever more slowly. After that it comes out right at the top. */
   private climbs(d: number) {
     const f = this.flank;
@@ -873,11 +950,11 @@ export class Ascent implements World {
       const [y, r] = this.from;
       this.rise = r + (SUMMIT - r) * clamp((this.cam[1] - y) / (f.goal - y), 0, 1);
     } else if (!f.snap)
-      this.rise = max(TOP - 300, this.rise + d * (d > 0 ? clamp((ALMOST - this.rise) / (ALMOST - FLANK), 0, 1) : 0.5));
+      this.rise = max(TOP - 300, this.rise + d * (d > 0 ? clamp((ALMOST - this.rise) / (ALMOST - TURNED), 0, 1) : 0.5));
   }
   private look() {
     /* The second half is the same forearm again, so what lies behind him passes by half as fast, and the end is where its hand can reach. */
-    if (!this.flank) this.rise = this.cam[1];
+    if (!this.flank) this.rise = this.cam[1] * PACE;
     else if (this.scene === 'top' || this.scene === 'won') this.climbs(0);
     const q = onArm(FOOT - this.cam[1] + this.rise * PASSES + this.far, this.pose);
     this.ax = [[-q.u[0], -q.u[1], 0], q.t, [0, 0, 1]];
@@ -890,8 +967,18 @@ export class Ascent implements World {
       this.camera.aim(s, this.shot, 16 / 9);
       return;
     }
-    this.fist = { p: this.on(0, this.summit + Grasp.HIGH, Grasp.OUT), t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
-    const at: Spot = { p: this.on(this.cam[0], this.cam[1], this.deep), t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] };
+    this.fist = {
+      p: this.on(0, this.summit + Grasp.HIGH, Grasp.OUT),
+      t: [1, 0, 0],
+      u: [0, 1, 0],
+      n: [0, 0, 1],
+    };
+    const at: Spot = {
+      p: this.on(this.cam[0], this.cam[1], this.deep),
+      t: [1, 0, 0],
+      u: [0, 1, 0],
+      n: [0, 0, 1],
+    };
     if (this.scene === 'tip' && this.road && this.since < ROAD) {
       /* It takes over the picture of the road, without a cut. */
       const k = ease(this.since / ROAD);
@@ -943,7 +1030,7 @@ export class Ascent implements World {
     }
   }
   /** One finger, its point at a place on the skin, pulled out by up. */
-  private finger(x: number, y: number, up: number, comb = false): Mesh[] {
+  private finger(x: number, y: number, up: number, comb = false, k = 1): Mesh[] {
     /* The comb comes down from above, each finger over the lane it will plough. */
     return comb
       ? scythe({
@@ -962,7 +1049,7 @@ export class Ascent implements World {
           lean: 0.55,
           open: 0,
           axes: [[-S[0], -S[1], -S[2]], X, [-Z[0], -Z[1], -Z[2]]],
-          size: SIZE * 0.9,
+          size: SIZE * 0.9 * k,
         });
   }
   frame(look: Look, _half: number): Frame {
@@ -1054,7 +1141,12 @@ export class Ascent implements World {
         up = ++i * AGAIN
       )
         if (abs(this.cam[1] - up - TOP / 2) < TOP / 2 + reach + 200)
-          meshes.push(own('sleeve', 0, up, 0, 0, 1, { tile: 190, bend: [5, swell(0), swell(1), high] }));
+          meshes.push(
+            own('sleeve', 0, up, 0, 0, 1, {
+              tile: 190,
+              bend: [5, swell(0), swell(1), high],
+            }),
+          );
     const near = (y: number) => abs(y - this.cam[1] - 50) < reach;
     for (const p of r.plates) {
       if (held || flies || (this.scene === 'tip' && this.since < TIP.slide) || !near(p.y)) continue;
@@ -1081,15 +1173,19 @@ export class Ascent implements World {
     const f = this.flank;
     if (f && !held && !flies) {
       for (const o of f.holes)
-        if (near(o.y)) meshes.push(own('pock', 0, o.y, 6, o.id * 2.1, min(1, 0.5 + o.t * 4) * 0.9, { tile: 60 }));
+        if (near(o.y))
+          meshes.push(own('pock', 0, o.y, 6, o.id * 2.1, min(1, 0.5 + o.t * 4) * (o.big ? BIG : 0.9), { tile: 60 }));
     }
     if (!wide && !held && !flies)
       for (const w of r.wounds) {
-        if (w.dry || w.t > 29.8 || !near(w.y)) continue;
+        if (w.dry || (w.t > 29.8 && !w.big) || !near(w.y)) continue;
         meshes.push(
-          own('pock', w.x, w.y, 7, w.id * 2.1, min(1, 0.5 + w.t * 4) * (1 - ease((w.t - 28) / 2)), { tile: 60 }),
+          own('pock', w.x, w.y, 7, w.id * 2.1, min(1, 0.5 + w.t * 4) * (w.big ? BIG : 1 - ease((w.t - 28) / 2)), {
+            tile: 60,
+          }),
         );
-        const p = r.pour(w);
+        /* As the arm turns away the stream tears off. */
+        const p = abs(this.twist) < 0.24 ? r.pour(w) : null;
         if (p) {
           const n = max(1, Math.ceil((p[1] - p[0]) / 42));
           for (let i = 0; i < n; i++) {
@@ -1101,7 +1197,13 @@ export class Ascent implements World {
           G.drop(w.x, p[0], 0, -POUR.speed, POUR.r + 2, w.id);
           if (l.length < 2) {
             const q = this.show(w.x, (p[0] + p[1]) / 2);
-            l.push({ at: [q.x, q.y, 60], range: 90, color: fire, k: 1.7 * flick, air: 0.1 });
+            l.push({
+              at: [q.x, q.y, 60],
+              range: 90,
+              color: fire,
+              k: 1.7 * flick,
+              air: 0.1,
+            });
           }
         }
       }
@@ -1117,13 +1219,13 @@ export class Ascent implements World {
     for (const n of r.nails) {
       if (n.t < 0) continue;
       const u = n.t - n.warn,
-        up = out(u, n.warn, stuck(n)),
-        shake = u > -NAIL.lock && u < -0.09 ? 0.9 * sin(t * 70) : 0,
-        calm = n.t > 0 && u < -NAIL.lock ? 3 * sin(t * 3 + n.i) : 0,
-        f = this.finger(n.x + shake, n.y + calm * 0.5, up + calm, n.drag >= 0),
+        up = out(n),
+        shake = u > -n.lock && u < -0.09 ? (n.last ? 1.8 : 0.9) * sin(t * 70) : 0,
+        calm = n.t > 0 && u < -n.lock && !n.wild ? 3 * sin(t * 3 + n.i) : 0,
+        f = this.finger(n.x + shake, n.y + calm * 0.5, up + calm, n.above, n.last ? RAGE.last.size : 1),
         live = u < NAIL.hurts || (n.drag >= 0 && u > COMB.after - 0.25 && n.drag < COMB.far);
       /* Only as it is drawn back does its point begin to burn. */
-      if (live) this.clear.threat(ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + NAIL.lock) / 0.3)), ...f);
+      if (live) this.clear.threat(ease(n.t / 0.5) * (0.28 + 0.5 * ease((u + n.lock) / 0.3)), ...f);
       meshes.push(...f);
       if (u < 0) shades.push([this.on(n.x, n.y), up]);
       if (n.drag > 0) G.stream(n.x, n.y + min(n.drag, 120), n.x, n.y + 6, 2.2, 0.2, n.i);
@@ -1142,21 +1244,39 @@ export class Ascent implements World {
         meshes.push(...q.meshes);
         this.gives = q.at;
         const at = this.show(...this.gives);
-        if (q.glow > 0.02) l.push({ at: [at.x, at.y, 40], range: 150, color: fire, k: 2.2 * q.glow * flick, air: 0.3 });
+        if (q.glow > 0.02)
+          l.push({
+            at: [at.x, at.y, 40],
+            range: 150,
+            color: fire,
+            k: 2.2 * q.glow * flick,
+            air: 0.3,
+          });
       }
     }
     const pieces: Piece[] = [];
     if (!wide && !held && !flies) {
-      for (const c of r.climbers) drawClimber(c, t, this.level, pieces);
-      for (const q of f?.flyers ?? []) {
-        const { swell, mouth } = drawFlyer(q, t, this.level, pieces, F, WALL);
-        if (swell) G.drop(mouth[0] + WALL, mouth[1], 20, 0, 1 + 3 * swell, q.id);
+      for (const q of f?.bats ?? this.freed) {
+        const { swell, mouth } = drawBat(
+          q,
+          t,
+          this.level,
+          pieces,
+          f ? WALL : h.x + OFF * clamp((this.since - TWIST.go) / (TWIST.round - TWIST.go), 0, 1),
+        );
+        if (swell) G.drop(mouth[0], mouth[1], 20, 0, 1 + 3 * swell, q.id);
       }
       for (const q of f?.spits ?? []) {
-        G.drop(q.x + WALL, q.y, q.vx, q.vy, FLYER.r + 0.6, q.id);
+        G.drop(q.x + WALL, q.y, q.vx, q.vy, BAT.r + 0.6, q.id);
         if (l.length < 2) {
           const at = this.show(q.x + WALL, q.y);
-          l.push({ at: [at.x, at.y, 50], range: 60, color: fire, k: 1.4 * flick, air: 0.12 });
+          l.push({
+            at: [at.x, at.y, 50],
+            range: 60,
+            color: fire,
+            k: 1.4 * flick,
+            air: 0.12,
+          });
         }
       }
     }
@@ -1188,23 +1308,53 @@ export class Ascent implements World {
         k: 2.4 * dusk,
         air: 0.0001,
       },
-      { at: [-210, 215, 85], range: 430, color: lin(T.key), k: 0.9 * dusk, air: 0.0001 },
-      { at: [240, 40, 60], range: 380, color: lin(T.fill), k: 1.5 * (0.35 + 0.65 * dusk), air: 0.02 },
+      {
+        at: [-210, 215, 85],
+        range: 430,
+        color: lin(T.key),
+        k: 0.9 * dusk,
+        air: 0.0001,
+      },
+      {
+        at: [240, 40, 60],
+        range: 380,
+        color: lin(T.fill),
+        k: 1.5 * (0.35 + 0.65 * dusk),
+        air: 0.02,
+      },
     );
     const k0 = 108 / this.shot.half;
     if (!wide) {
       const q = this.show(h.x - 40, h.y + 90);
-      l.push({ at: [q.x, q.y, 150], range: 340, color: lin('#ffdcc4'), k: 1.6 * dusk, air: 0.005 });
+      l.push({
+        at: [q.x, q.y, 150],
+        range: 340,
+        color: lin('#ffdcc4'),
+        k: 1.6 * dusk,
+        air: 0.005,
+      });
       const n = r.nails.find(n => n.t > 0 && n.t - n.warn < NAIL.hurts);
       if (n) {
         const p = this.show(n.x + 40, n.y + 20);
-        l.push({ at: [p.x, p.y, 130], range: 150, color: lin('#ffdcb8'), k: 0.3 * ease(n.t / 0.5), air: 0.01 });
+        l.push({
+          at: [p.x, p.y, 130],
+          range: 150,
+          color: lin('#ffdcb8'),
+          k: 0.3 * ease(n.t / 0.5),
+          air: 0.01,
+        });
       }
     }
     if (held) {
       const [x, y, k] = Grasp.glow(end);
       const q = this.show(x + h.x, y);
-      l.push({ at: [q.x, q.y, 40], range: 150, color: fire, k: k * flick, air: 0.25 });
+      l.push({
+        at: [q.x, q.y, 40],
+        range: 150,
+        color: fire,
+        k: k * flick,
+        air: 0.25,
+      });
     }
     for (const L of [this.limbs, F]) {
       const d = L.data;
@@ -1245,7 +1395,13 @@ export class Ascent implements World {
     l.unshift(
       ...kitLights(this.kit, h).map(([x, y, range, k, air]): Light => {
         const q = this.show(x, y);
-        return { at: [q.x, q.y, 60], range: range * max(0.5, k0), color: lin('#59e6ff'), k, air };
+        return {
+          at: [q.x, q.y, 60],
+          range: range * max(0.5, k0),
+          color: lin('#59e6ff'),
+          k,
+          air,
+        };
       }),
       {
         at: [eye.x, eye.y, 66],

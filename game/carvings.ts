@@ -3,7 +3,7 @@ import type { Sculpture } from '../engine/renderer/Carvings';
 import { SAINT } from './bosses/PelvicSaint';
 import { BROOD } from './enemies/carvings';
 import { ROAD } from './zone/carvings';
-import { CLINGERS } from './colossus/ascent/carvings';
+import { LAVABAT } from './colossus/ascent/carvings';
 const nave = (ruin: number, flesh: number): Sculpture => ({
   program: 'nave',
   piece: 0,
@@ -18,7 +18,7 @@ export const CARVINGS: Record<string, Sculpture> = {
   ...SAINT,
   ...BROOD,
   ...ROAD,
-  ...CLINGERS,
+  ...LAVABAT,
   ledge: { program: 'nave', piece: 1, box: [0, -1.2, 4.35, 1.5], range: [-2, 2], zScale: 34, lines: 420 },
   frame: { program: 'nave', piece: 2, box: [0, 0, 5.6, 3.15], range: [-2, 2], zScale: 34, lines: 540 },
   /** The giant's skin. Repeats every 8 units both ways. */

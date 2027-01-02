@@ -25,8 +25,7 @@ int who(vec2 c) {
   if (texelFetch(uH0, I, 0).a > 0.5) return 3;
   vec4 w = texelFetch(uW0, I, 0);
   if (w.a > 2.5 || uScene == 1 && big(w)) return 2;
-  vec4 s = texelFetch(uS0, I, 0);
-  if (s.a > 0.5 && !(w.z > 10.0 && w.a > 0.5 && !(s.a > 1.5 && s.z > max(88.0, w.z)))) return 2;
+  if (texelFetch(uS0, I, 0).a > 0.5 && !(w.z > 10.0 && w.a > 0.5)) return 2;
   return 0;
 }
 // How far his shots count here, 1 or 0 with a short way between. The line and the contrast follow it, so that the picture never promises a hit that isn't one.
