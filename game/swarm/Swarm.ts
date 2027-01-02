@@ -8,7 +8,7 @@ import type { Look } from '../../engine/renderer/settings';
 import type { Frame, Light, Piece, Sky } from '../../engine/renderer/Renderer';
 import { MOST_IMPS, type Stir } from '../../engine/renderer/Fabric';
 import { CROSS, doubles, leaves, sinks, storm, sways } from './Crossing';
-import { Slow, SLOW, dragged } from './slow';
+import { Slow, last, type Last } from './slow';
 import { ROUNDS } from '../player/sheet';
 import { DAWN, END, Gaze, SHOW, SLOWLY, lasts } from './Gaze';
 import { Camera, T as TAN, type V3 } from '../colossus/space';
@@ -448,7 +448,7 @@ export class Swarm implements World {
     t: number;
     push: number;
   }[] = [];
-  /** The moment in it in which time stands still. */
+  /** The blow that ends her, held: time almost stands still. */
   private slow: Slow | null = null;
   get slowed() {
     return !!this.slow?.on;
@@ -718,6 +718,7 @@ export class Swarm implements World {
     this.coming = 0;
     this.slow = null;
     this.spider = new Spider(this.level, this.x, this.z - 74, phase);
+    this.spider.holds = by => this.holds(by);
     if (this.erupts && !phase && comes > 2) {
       this.comes = CROSS.stands;
       this.spider.birth = -END.hands;
@@ -734,9 +735,34 @@ export class Swarm implements World {
     this.rnd = (this.rnd * 16807) % 2147483647;
     return this.rnd / 2147483647;
   }
+  /** The shot that ends her has met her, or something else has: then he fires a last one. True: wait with it. */
+  private holds(by: Pulse | null) {
+    if (this.still || this.slow || this.dying || this.kit.bomb !== null) return false;
+    const s = this.spider!,
+      shot = { ...last(), ...(by ?? {}), dead: false } as Last,
+      hit: [number, number] = by ? [by.x, by.y] : [s.x, s.z],
+      d = hypot(hit[0] - this.x, hit[1] - this.z) || 1,
+      v = by ? hypot(by.vx, by.vy) : 420;
+    // It hangs on a straight line from his gun to where it has met her.
+    shot.vx = ((hit[0] - this.x) / d) * v;
+    shot.vy = ((hit[1] - this.z) / d) * v;
+    shot.tail = undefined;
+    this.slow = new Slow({ x: this.x, z: this.z }, { x: s.x, z: s.z }, shot, hit, this.hero.y);
+    this.hero.dir = this.slow.side;
+    this.shots = [...this.shots.filter(q => q !== by && !q.dead), shot];
+    this.say('webStill');
+    return true;
+  }
+  /** Time goes on, and it hits. */
+  private struckDown() {
+    this.shots = this.shots.filter(s => s !== this.slow!.shot);
+    this.spider!.fall();
+    this.glow = 1;
+    this.shocks.push({ x: this.spider!.x, z: this.spider!.z, t: 0, push: 12 });
+  }
   private blow(x: number, z: number, what: string) {
     const h = this.hero;
-    if (this.ending || this.dying || !h.hit(h.x + (x - this.x), this.cheats.immune)) return false;
+    if (this.ending || this.dying || this.slowed || !h.hit(h.x + (x - this.x), this.cheats.immune)) return false;
     this.cheats.struck?.(what, this.x, this.z);
     const X = this.x - x,
       Z = this.z - z,
@@ -762,12 +788,7 @@ export class Swarm implements World {
   private look() {
     let p: V3 = [this.eye[0], 0, this.eye[1]],
       shot = { half: this.half, x: 0, y: 0, yaw: 0, pitch: this.pitch, roll: this.still ? 0 : sways(this.cross) };
-    if (this.slowed)
-      ({ p, shot } = this.slow!.shot(
-        shot,
-        { eye: this.eye, him: [this.x, this.z], her: [this.spider!.x, this.spider!.z] },
-        this.hero.y * 0.7,
-      ));
+    if (this.slowed) ({ p, shot } = this.slow!.shoot(shot, this.eye, this.hero.y * 0.7));
     this.camera.aim({ p, t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] }, shot, 16 / 9);
   }
   /** For admin mode. */
@@ -800,19 +821,11 @@ export class Swarm implements World {
     if (!go) return;
     keys = go;
     const real = dt;
-    if (!this.still && !this.slow && this.cross >= SLOW.from) {
-      this.slow = new Slow(this.hero.dir < 0 ? -1 : 1);
-      this.say('webStill');
-    }
-    if (this.slow?.on) {
-      dt = this.slow.step(dt, keys);
-      this.slow.fire(this.shots, this.x, this.z, this.spider!);
-      if (this.slow.on) keys = { aim: keys.aim };
-    } else if (!this.still && this.cross >= CROSS.tears && !this.slow) {
-      const s = this.spider!,
-        [x, z] = dragged(this.cross, dt, this.x - s.x, this.z - s.z);
-      this.x = s.x + x;
-      this.z = s.z + z;
+    if (this.slowed) {
+      if (this.dying) this.slow!.r = Infinity;
+      dt = this.slow!.step(dt, keys);
+      keys = { aim: keys.aim };
+      if (!this.slow!.on) this.struckDown();
     }
     const h = this.hero,
       H = this.horde,
@@ -825,6 +838,7 @@ export class Swarm implements World {
     this.move(dt, keys);
     this.fly(dt);
     H.slant = this.pitch;
+    if (this.slowed) this.slow!.place();
     H.step(dt, this.prey, !this.dying && !arriving && !this.ending && !this.spider);
     if (H.part > this.checkpoint && !this.spider) {
       this.checkpoint = H.part;
@@ -1729,20 +1743,22 @@ export class Swarm implements World {
     if (!this.slowed) return f;
     /* Time stands still: him from all sides, everything else as it hangs. */
     const q = this.slow!.picture,
-      at = this.see(this.x, this.z, this.hero.y + this.slow!.lift),
+      at = this.see(this.x, this.z, this.hero.y),
       beast = f.fabric!.beast,
       d = f.limbs.data;
-    f.fabric!.field.hang = q.hang;
-    if (beast && q.back > 0) {
+    const [X, Z] = this.slow!.off;
+    if (beast && X * X + Z * Z > 0.01) {
       /* Copies: her pose may be kept for the next picture. */
       const off = <T extends { model: Float32Array }>(b: T): T => {
         const model = new Float32Array(b.model);
-        model[14] -= q.back;
+        model[12] += X;
+        model[14] += Z;
         return { ...b, model };
       };
       beast.bones = beast.bones.map(off);
       beast.ghosts = beast.ghosts.map(g => ({ ...g, bones: g.bones.map(off) }));
-      beast.at[2] -= q.back;
+      beast.at[0] += X;
+      beast.at[2] += Z;
     }
     if (q.before)
       for (let i = 0; i < f.limbs.n * 12; i += 12) {

@@ -1,6 +1,6 @@
 // Every animation frame the hero has. Legs and torso are separate, so he can run, crouch or fall while aiming anywhere.
 import { REST, type Pose } from './poses';
-import { ROUND, round } from '../../game/swarm/slow';
+import { ROUND } from '../../game/swarm/slow';
 const D = Math.PI / 180,
   { sin, cos, abs, max, PI } = Math,
   P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
@@ -170,28 +170,26 @@ const AIR = [
   P({ hip: [0, 20.6], footN: [-5, 5.2, -30 * D], footF: [5.8, 6.6, -12 * D] }),
   P({ hip: [0, 20.6], footN: [-6.4, 4.2, -34 * D], footF: [6.6, 5, -16 * D] }),
 ];
-/** Torn off his feet in her storm while time stands still: one turn of the camera round him, see game/swarm/slow.ts. */
+/** The last shot has left his gun and time stands still: one turn of the camera round him, evenly, see game/swarm/slow.ts. */
 const around = Array.from({ length: ROUND }, (_, i) => {
-  const { yaw, heading, held: k } = round(i / (ROUND - 1)),
-    a = yaw - heading,
-    m = (p: number, q: number) => p + (q - p) * k;
+  const a = (i / ROUND) * 2 * Math.PI;
   return P({
-    hip: [m(-1, 0), m(18.3, 20.6)],
-    pelYaw: m(36, 24) * D,
-    pelLean: m(6, -12) * D,
-    lean: m(11, -21) * D,
-    chestYaw: m(40, 26) * D,
-    headTilt: m(-5, 10) * D,
-    footN: [m(-9.6, -8.5), m(2.75, 4.6), m(0, -66) * D],
-    footF: [m(8.6, 7.5), m(2.75, 11.5), m(0, -24) * D],
-    bendN: m(10, 14) * D,
-    bendF: m(14, 30) * D,
-    spread: m(3.6, 4.4),
-    low: m(1, 0.7),
-    aim: m(45, 16) * D,
-    kick: 1.5 * k,
-    open: k,
-    beat: k,
+    hip: [-1, 18.3],
+    pelYaw: 36 * D,
+    pelLean: 6 * D,
+    lean: 11 * D,
+    chestYaw: 40 * D,
+    headTilt: -5 * D,
+    footN: [-9.6, 2.75, 0],
+    footF: [8.6, 2.75, 0],
+    bendN: 10 * D,
+    bendF: 14 * D,
+    spread: 3.6,
+    low: 1,
+    aim: 9 * D,
+    kick: 1.9,
+    open: 1,
+    beat: 1,
     view: [
       [cos(a), 0, sin(a)],
       [0, 1, 0],

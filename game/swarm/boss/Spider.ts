@@ -411,12 +411,25 @@ export class Spider {
   }
   /** He has just died: what he still has in the air can't end a form, so it never falls and then stands there again. */
   private spared = false;
-  hurt(n: number) {
-    if (!this.solid || this.shut || this.hp <= 0) return;
+  /** Asked when it would die for good. True: the blow is on its way, and fall() is told when it lands. by: the shot, if it was one. */
+  holds: ((by: Shot | null) => boolean) | null = null;
+  private waits = false;
+  hurt(n: number, by: Shot | null = null) {
+    if (!this.solid || this.shut || this.waits || this.hp <= 0) return;
     this.hp -= n * (this.open ? TURN.open : 1);
     this.flash = max(this.flash, 0.5);
     if (this.spared) this.hp = max(0.5, this.hp);
     if (this.hp > 0) return;
+    if (this.phase === PHASES.length - 1 && this.holds?.(by)) {
+      this.waits = true;
+      this.hp = 0.001;
+      return;
+    }
+    this.fall();
+  }
+  /** This form is over. */
+  fall() {
+    this.waits = false;
     this.hp = 0;
     this.stabs = [];
     this.holes = [];
@@ -512,7 +525,7 @@ export class Spider {
     this.flash = max(0, this.flash - dt * 5);
     if (this.pool && this.act !== 'whirl' && this.act !== 'root') this.loose += dt;
     const live = !p.dead;
-    for (const s of p.shots) {
+    for (const s of this.waits ? [] : p.shots) {
       if (s.dead) continue;
       const w = (s.wide ?? 0) + 2;
       const y = this.young.find(y => hypot(s.x - y.x, s.y - y.z) < YOUNG.r + w + 1);
@@ -529,7 +542,8 @@ export class Spider {
           this.say('stone', s.x, s.y);
           continue;
         }
-        this.hurt((s.power ?? 1) * through);
+        this.hurt((s.power ?? 1) * through, s);
+        if (this.waits) break;
         this.say('hit', s.x, s.y);
       }
     }

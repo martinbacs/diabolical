@@ -1,90 +1,105 @@
 import { expect, it } from 'vitest';
 import { LAIR, Swarm } from '../game/swarm/Swarm';
-import { SLOW, dragged, pace, round } from '../game/swarm/slow';
-import { CROSS } from '../game/swarm/Crossing';
+import { SLOW, pace, turned } from '../game/swarm/slow';
+import { WEAPONS } from '../game/weapons';
 import type { Keys } from '../game/player/Hero';
 const DT = 1 / 60,
-  lair = () => {
-    const w = new Swarm('normal', 3, LAIR);
+  /** Her last form with next to no life left, she at (x, z) from him, and he fires at her or past her. */
+  nearly = (x: number, z: number, misses = false) => {
+    const w = new Swarm('normal', 3, LAIR + 2);
     w.blind = true;
+    w.cheats = { ...w.cheats, immune: true };
+    for (let t = 0; t < 20 && !(w.spider?.solid && w.spider.act !== 'come' && w.spider.act !== 'change'); t += DT)
+      w.step(DT, {}, 192);
+    const s = w.spider!;
+    s.hp = 0.01;
+    s.x = w.x + x;
+    s.z = w.z + z;
+    const a = Math.atan2(z, x) + (misses ? Math.PI : 0),
+      gun = WEAPONS.rifle;
+    w.shots.length = 0;
+    w.shots.push({
+      gun,
+      power: 1,
+      t: 0,
+      x: w.x,
+      y: w.z,
+      vx: Math.cos(a) * 500,
+      vy: Math.sin(a) * 500,
+      high: 24,
+    } as never);
     return w;
   },
-  /** Until she begins. Returns how many steps time stood still, and what was heard. */
-  come = (w: Swarm, keys: (t: number, slow: number) => Keys = () => ({})) => {
-    let slow = 0,
-      t = 0;
+  /** Until time goes on. */
+  run = (w: Swarm, keys: (t: number) => Keys = () => ({}), most = 1.2, see = () => {}) => {
+    let slow = 0;
     const heard: string[] = [];
-    for (; w.spider!.act === 'come' && t < 20; t += DT) {
-      w.step(DT, keys(t, slow), 192);
-      if (w.slowed) slow++;
+    for (let t = 0; t < most + slow * DT; t += DT) {
+      w.step(DT, keys(slow * DT), 192);
+      if (w.slowed) {
+        slow++;
+        see();
+      }
       heard.push(...w.heard.splice(0).map(e => e.kind));
     }
-    return { slow, t, heard };
-  };
+    return { slow: slow * DT, heard };
+  },
+  ROUNDABOUT = [0, 1, 2, 3, 4, 5, 6, 7].flatMap(i =>
+    [30, 110, 190].map(d => [Math.cos((i * Math.PI) / 4) * d, Math.sin((i * Math.PI) / 4) * d]),
+  );
 it('time stops and comes back, and the camera ends where it began', () => {
   expect(pace(-1)).toBe(1);
   expect(pace(0)).toBeCloseTo(1);
   expect(pace(SLOW.lasts / 2)).toBe(SLOW.rate);
   expect(pace(SLOW.lasts)).toBeCloseTo(1);
-  expect(round(0).yaw).toBe(0);
-  expect(round(1).yaw).toBeCloseTo(Math.PI * 2);
-  for (const u of [0, 1]) expect(round(u).held).toBe(0);
+  expect(turned(0)).toBe(0);
+  expect(turned(1)).toBeCloseTo(Math.PI * 2);
 });
-it('the storm takes him to her wherever he is, without a leap', () => {
-  for (const at of [
-    [0, 104],
-    [-400, 30],
-    [20, -90],
-    [3, 2],
-  ]) {
-    let [x, z] = at;
-    for (let c = CROSS.tears; c < SLOW.from; c += DT) {
-      const [a, b] = dragged(c, DT, x, z);
-      expect(Math.hypot(a - x, b - z)).toBeLessThan(28);
-      [x, z] = [a, b];
-    }
-    expect(Math.hypot(x, z - 104)).toBeLessThan(1);
+it('the blow that ends her is held from wherever it comes, once, and only then she dies', () => {
+  for (const [x, z] of ROUNDABOUT) {
+    const w = nearly(x, z),
+      health = w.health;
+    let early = false,
+      n = 0;
+    const { slow, heard } = run(w, undefined, 1.2, () => {
+      if (w.spider!.won) early = true;
+      if (n++ % 9) return;
+      const f = w.frame({} as never, 192),
+        [s] = f.sprites;
+      expect(f.sprites).toHaveLength(1);
+      expect(s.sheet!.frames[s.frame]).toBeDefined();
+      for (const v of [s.x, s.y, s.scale, ...f.fabric!.pv]) expect(Number.isFinite(v)).toBe(true);
+      expect(Math.abs(s.x), `${x} ${z}`).toBeLessThan(170);
+    });
+    expect(slow, `${x} ${z}`).toBeCloseTo(SLOW.lasts, 1);
+    expect(early).toBe(false);
+    expect(w.spider!.won).toBe(true);
+    expect(w.health).toBe(health);
+    for (const k of ['webStill', 'spiderDie']) expect(heard.filter(h => h === k).length, k).toBe(1);
   }
+}, 30000);
+it('a shot that misses stops nothing', () => {
+  const w = nearly(110, 0, true);
+  expect(run(w).slow).toBe(0);
+  expect(w.spider!.won).toBe(false);
 });
-it('her coming holds its breath once, as long as it says, and nothing of the scene is lost', () => {
-  const w = lair(),
-    { slow, t, heard } = come(w, t => ({ left: true, strike: true, aim: [-60, 30], jump: t < 2 && t % 0.5 < 0.1 }));
-  expect(slow * DT).toBeCloseTo(SLOW.lasts, 1);
-  expect(t).toBeGreaterThan(CROSS.stands + SLOW.lasts - 0.6);
-  expect(w.health).toBe(w.max);
-  for (const k of ['spiderBurst', 'webStorm', 'webStill', 'webLock'])
-    expect(heard.filter(h => h === k).length, k).toBe(1);
-  expect(heard.indexOf('webStill')).toBeLessThan(heard.indexOf('webLock'));
-});
-it('a fresh jump or dash skips it, one that was held does not', () => {
+it('a fresh jump or dash skips it, one that was held does not, and she dies either way', () => {
   for (const key of ['jump', 'dash'] as const) {
-    expect(come(lair(), (_, s) => ({ [key]: s > 90 })).slow * DT).toBeLessThan(1.7);
-    expect(come(lair(), () => ({ [key]: true })).slow * DT).toBeCloseTo(SLOW.lasts, 1);
+    const w = nearly(80, -60);
+    expect(run(w, t => ({ [key]: t > 2 })).slow).toBeLessThan(2.2);
+    expect(w.spider!.won).toBe(true);
+    expect(run(nearly(80, -60), () => ({ [key]: true })).slow).toBeCloseTo(SLOW.lasts, 1);
   }
 });
-it('there is none of it with reduced motion, nor after a death', () => {
-  const calm = lair();
+it('there is none of it with reduced motion, and none in her arrival', () => {
+  const calm = nearly(90, 40);
   calm.still = true;
-  expect(come(calm).slow).toBe(0);
-  const w = lair();
-  come(w);
-  w.health = 1;
-  for (let t = 0; t < 60 && !w.deaths; t += DT) w.step(DT, {}, 192);
-  expect(w.deaths).toBe(1);
-  for (let t = 0; t < 1.8; t += DT) w.step(DT, {}, 192);
-  expect(w.spider!.act).toBe('come');
-  expect(come(w).slow).toBe(0);
-});
-it('every picture of it can be drawn', () => {
-  const w = lair();
-  for (let t = 0, n = 0; t < 12; t += DT) {
-    w.step(DT, { aim: [40, 70], strike: true }, 192);
-    if (!w.slowed || n++ % 12) continue;
-    const f = w.frame({} as never, 192),
-      [s] = f.sprites;
-    expect(f.sprites).toHaveLength(1);
-    expect(s.sheet!.frames[s.frame]).toBeDefined();
-    for (const v of [s.x, s.y, s.scale, ...f.fabric!.pv]) expect(Number.isFinite(v)).toBe(true);
-    expect(Math.abs(s.x)).toBeLessThan(150);
+  expect(run(calm).slow).toBe(0);
+  expect(calm.spider!.won).toBe(true);
+  const w = new Swarm('normal', 3, LAIR);
+  for (let t = 0; t < 12 && w.spider?.act !== 'watch'; t += DT) {
+    w.step(DT, {}, 192);
+    expect(w.slowed).toBe(false);
   }
+  expect(w.spider!.act).toBe('watch');
 });

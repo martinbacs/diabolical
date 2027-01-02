@@ -267,7 +267,7 @@ export const EFFECTS = {
   youngLeap: { voices: 3, gap: 0.06 },
   youngBite: { voices: 2 },
   youngDie: { voices: 4, gap: 0.04, stops: ['harpTying'] },
-  spiderDie: { voices: 1, duck: 0.7, stops: ['spiderTurn', 'spiderDraw'] },
+  spiderDie: { voices: 1, duck: 0.7, stops: ['spiderTurn', 'spiderDraw', 'webStill'] },
   spiderCrack: { voices: 2, duck: 0.4 },
   spiderGone: { voices: 1, duck: 0.8, hold: 2 },
   spiderStrand: { voices: 3 },

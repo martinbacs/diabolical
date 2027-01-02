@@ -2,7 +2,6 @@
 // Two worlds pass through each other. Grey: what he has walked on, torn loose and flung up past him. Red: hers, coming up from far below, still without any order; each point has a strand of its own, and when its time has come it snaps onto it.
 uniform vec3 uFall;
 /* how far it has come, how much of it is seen, how hard it has just locked */
-uniform float uHang; /* 0..1: time stands still, and the eye goes in among them */
 out vec2 vS;
 out vec3 vC;
 vec3 grey(vec2 p, vec2 hub, float k, vec4 h) {
@@ -35,14 +34,13 @@ void main() {
     way;
   float d = length(p - hub),
     k,
-    k0,
-    way0 = 0.045 * (1.0 - 0.94 * uHang);
+    k0;
   vec3 a, b;
   float off = 0.0;
   if (old) {
     float t = uFall.x * 1.9 - d / 620.0 - 0.32 * h.w;
     k = clamp(t, 0.0, 1.0);
-    k0 = clamp(t - way0, 0.0, 1.0);
+    k0 = clamp(t - 0.045, 0.0, 1.0);
     a = grey(p, hub, k, h);
     b = grey(p, hub, k0, h);
   } else {
@@ -50,7 +48,7 @@ void main() {
     p += to;
     float t = uFall.x * 1.55 - 0.1 - 0.4 * h.w - d / 2600.0;
     k = clamp(t, 0.0, 1.0);
-    k0 = clamp(t - way0, 0.0, 1.0);
+    k0 = clamp(t - 0.045, 0.0, 1.0);
     a = red(p, hub, k, h);
     b = red(p, hub, k0, h);
   }
@@ -61,14 +59,11 @@ void main() {
   float L = min(length(g), 46.0);
   g = L > 0.01 ? normalize(g) : vec2(1.0, 0.0);
   vec4 X = uPV * vec4(a.x + mix(0.95, 1.7, h.z * h.z), a.yz, 1.0);
-  float px = clamp(length((X.xy / X.w - P.xy / P.w) * uRes) * 0.5, 1.1, mix(6.0, 15.0, uHang));
+  float px = clamp(length((X.xy / X.w - P.xy / P.w) * uRes) * 0.5, 1.1, 6.0);
   vec2 o = g * (v.x * (px + L * 0.5) - L * 0.5) + vec2(-g.y, g.x) * v.y * px;
   gl_Position = P;
   gl_Position.xy += o / uRes * 2.0 * P.w;
-  float near =
-      smoothstep(mix(30.0, 6.0, uHang), mix(130.0, 46.0, uHang), P.w) /
-      (1.0 + uHang * 0.1 * max(0.0, px - 4.0)) *
-      smoothstep(540.0, 400.0, R),
+  float near = smoothstep(30.0, 130.0, P.w) * smoothstep(540.0, 400.0, R),
     l = near * uFall.y / (1.0 + L * 0.045);
   if (old) l *= 0.75 * smoothstep(0.0, 0.06, k) * (1.0 - smoothstep(0.62, 1.0, k));
   else l *= smoothstep(0.02, 0.35, k) * mix(0.55, 1.1, k) * (off > 60.0 ? 0.0 : 1.0) * (1.0 + 1.3 * uFall.z);
