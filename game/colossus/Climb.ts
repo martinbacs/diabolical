@@ -25,6 +25,8 @@ export const HAND = 0.62;
 const FINGERTIPS = CLAWS.map(f => f * HAND),
   WIDE = CLAW * HAND;
 export { FINGERTIPS, WIDE };
+/** So far behind the line he runs on the hand is held that its fingers, which slant, cross that line at the height of his body. Nearer, and the further a finger is from the middle of the picture, the further beside its drawing it hurts. */
+export const BACK = 80 * HAND;
 /** Where the arm is open its heart pushes the blood up, slowly and always at the same pace: every so many seconds, first after `at`. The surface swells before it. up, g: how it flies. Two beat in the first wounds, in turns, so that both jumps have to be timed. */
 export const WELL = { swell: 0.9, from: -46, r: 9 },
   WELLS: { x: number; every: number; at: number; up: number; g: number }[] = [
