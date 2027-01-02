@@ -12,6 +12,7 @@ import { FAIR, type Cheats } from '../../admin/cheats';
 import { Clear } from '../../clear';
 import { LEVELS, clamp, ease, type Event, type Level, type Target } from '../../combat';
 import { BROOD } from '../../enemies/carvings';
+import { CLINGERS } from './carvings';
 import { Halt } from '../../halt';
 import { THEMES, lin } from '../../levels/themes';
 import { Hero, SHOULDER, type Keys } from '../../player/Hero';
@@ -126,7 +127,7 @@ export class Ascent implements World {
   time = 0;
   pointer: [number, number] | null = null;
   onHit: (x: number, y: number, cold?: 1 | 2 | 3 | 4) => void = () => {};
-  readonly places = [...Object.keys(BROOD), 'hide'];
+  readonly places = [...Object.keys(BROOD), ...Object.keys(CLINGERS), 'hide'];
   readonly meshes = FILES;
   readonly skies: Sky[] = ['storm'];
   readonly hero = new Hero();
@@ -510,7 +511,8 @@ export class Ascent implements World {
     if (k.aim) {
       const [x, y] = k.aim;
       if (abs(y) > 14) this.along = Math.sign(y);
-      if (x > -6) k.aim = [-6, this.along * max(60, abs(y))];
+      /* not nearer to the wall than his rifle is when it points straight along it */
+      if (x > -22) k.aim = [-22, this.along * max(60, abs(y))];
     }
     if (held) {
       k.right = k.left = false;

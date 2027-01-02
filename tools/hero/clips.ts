@@ -200,21 +200,21 @@ const around = Array.from({ length: ROUND }, (_, i) => {
 });
 /** On the wall, turned out from it. f: where he is in his climb, 0 to a whole turn. */
 const hangs = (f: number, o: Partial<Pose>): Pose => {
-  const u = sin(f),
-    c = cos(f);
+  /* n: how high the near foot is drawn up, 0 to 1; the far one is the other way round */
+  const n = (1 + sin(f)) / 2;
   return P({
-    hip: [4.4 - 0.5 * c * c, 18.4 + 0.5 * u * u],
-    pelYaw: (-146 - 7 * u) * D,
-    pelLean: 6 * D,
-    chestYaw: (-76 + 5 * u) * D,
-    lean: (6 - 2 * u) * D,
+    hip: [5.4 - 0.7 * n, 18.2 + 0.7 * n],
+    pelYaw: -128 * D,
+    pelLean: -8 * D,
+    chestYaw: (-72 - 6 * n) * D,
+    lean: (-20 + 4 * n) * D,
     headYaw: -24 * D,
-    headTilt: -4 * D,
-    handF: [5.5, 8 + 5 * u, 13],
-    footN: [-4.6 + 0.9 * max(0, c), 7.4 - 5.2 * u, 118 * D],
-    footF: [-4.6 + 0.9 * max(0, -c), 7.4 + 5.2 * u, 118 * D],
-    bendN: 146 * D,
-    bendF: 146 * D,
+    headTilt: 8 * D,
+    holdF: [-8.4, 45.5 - 7 * n, 4],
+    footN: [-5.6, 3 + 8 * n, 112 * D],
+    footF: [-5.6, 11 - 8 * n, 112 * D],
+    bendN: 84 * D,
+    bendF: 84 * D,
     reach: 5.6,
     ...o,
   });
@@ -263,26 +263,28 @@ export const CLIPS: Record<string, Clip> = {
     poses: AIMS.map(aim => P({ aim, twin: 'far', kick: 1.9, open: 1, beat: 1, lean: -9 * D })),
   },
   spin: { part: 'all', poses: Array.from({ length: 16 }, (_, i) => tuck(-i * 22.5 * D)) },
-  // Holding on with the far arm, so the near one can aim. Climbing is seen from behind: his back and the cell of light in it.
+  // Holding on with the far arm, so the near one can aim. Climbing is seen from behind: his back and the cell of light in it. His weight hangs from that one arm: in frame 12, where he rests, it is long and straight, the knee under it is drawn up and the other leg is stretched, one line from his hand to his toes.
   climb: {
     part: 'ball',
     poses: Array.from({ length: 16 }, (_, i) => {
       const f = (i / 16) * 2 * PI,
-        u = sin(f),
-        c = cos(f);
+        n = (1 + sin(f)) / 2;
       return P({
-        hip: [0.6 * u, 19.6],
-        pelYaw: (-78 + 8 * u) * D,
-        chestYaw: (-74 - 8 * u) * D,
-        lean: 3 * u * D,
-        headYaw: -58 * D,
-        headTilt: 10 * D,
+        hip: [1 - 1.8 * n, 20.6 + 0.4 * n],
+        pelYaw: (-68 - 10 * n) * D,
+        pelLean: (-7 + 9 * n) * D,
+        chestYaw: (-60 - 14 * n) * D,
+        lean: (-15 + 15 * n) * D,
+        headYaw: -44 * D,
+        headTilt: 6 * D,
         gun: false,
-        handF: [4.6, 10 + 3.2 * u, 7.5],
-        footN: [5.4, 5.2 - 3.4 * u + 1.2 * abs(c), -30 * D],
-        footF: [-5.6, 5.2 + 3.4 * u + 1.2 * abs(c), -150 * D],
-        bendN: 20 * D,
-        bendF: 160 * D,
+        holdF: [-7 + 1.2 * n, 49 - 7.5 * n, 4],
+        footN: [4.4 + 0.2 * n, 2.6 + 8.8 * n, (-76 + 14 * n) * D],
+        footF: [-3.6 - 0.4 * (1 - n), 11.4 - 8.8 * n, (-112 + 8 * n) * D],
+        bendN: 52 * D,
+        bendF: 128 * D,
+        kneeZ: 1,
+        aloft: true,
       });
     }),
   },
@@ -312,8 +314,8 @@ export const CLIPS: Record<string, Clip> = {
   },
   // And how he hangs there while he aims out into the air, which is ahead of him in these: his feet and his far hand stay on the wall behind, his back opens to us and his near shoulder swings round, so that the rifle has room.
   scaleOut: { part: 'ball', poses: Array.from({ length: 16 }, (_, i) => hangs((i / 16) * 2 * PI, { gun: false })) },
-  armOut: { part: 'arm', poses: AIMS.map(aim => hangs(0, { aim })) },
-  armOutFire: { part: 'arm', poses: AIMS.map(aim => hangs(0, { aim, kick: 1.9, open: 1, beat: 1 })) },
+  armOut: { part: 'arm', poses: AIMS.map(aim => hangs(-PI / 2, { aim })) },
+  armOutFire: { part: 'arm', poses: AIMS.map(aim => hangs(-PI / 2, { aim, kick: 1.9, open: 1, beat: 1 })) },
   hang: {
     part: 'ball',
     poses: Array.from({ length: 16 }, (_, i) => {
