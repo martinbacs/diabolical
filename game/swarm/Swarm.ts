@@ -1619,7 +1619,6 @@ export class Swarm implements World {
       if (e.kind === 'spiderTears') this.rooted = true;
       if (e.kind === 'spiderForm') {
         this.checkpoint = LAIR + s.phase;
-        this.health = this.max;
         this.hell = 1;
       }
     }
