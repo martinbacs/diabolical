@@ -6,7 +6,8 @@
 .levels-row h2 b { font-weight: normal; color: #ff7a3c; }
 .levels-line { display: flex; gap: 1.5cqw; height: 15.6cqh; }
 .front-levels .level { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
-.front-levels .level.boss { flex-grow: 2; }
+/* Alone in its act, a boss gets a picture twice as wide. */
+.levels-line:not(:has(.boss ~ .boss)) > .level.boss { flex-grow: 2; }
 /* The frame is forged iron with a thorn at each corner. Chosen, lava runs in it. */
 .level::before { content: ''; position: absolute; inset: -.9cqw; background: linear-gradient(#4b4143, #17100f 30%, #2b1d1b 70%, #120b0b); clip-path: polygon(0 0, 1.9cqw .55cqw, 30% .66cqw, 33% .5cqw, 36% .66cqw, calc(100% - 1.9cqw) .55cqw, 100% 0, calc(100% - .55cqw) 1.9cqw, calc(100% - .66cqw) 58%, calc(100% - .48cqw) 63%, calc(100% - .66cqw) 68%, calc(100% - .55cqw) calc(100% - 1.9cqw), 100% 100%, calc(100% - 1.9cqw) calc(100% - .55cqw), 71% calc(100% - .66cqw), 67% calc(100% - .46cqw), 63% calc(100% - .66cqw), 1.9cqw calc(100% - .55cqw), 0 100%, .55cqw calc(100% - 1.9cqw), .66cqw 44%, .5cqw 39%, .66cqw 34%, .55cqw 1.9cqw); }
 .level-shot { position: absolute; inset: 0; overflow: hidden; background: #0b0609; }

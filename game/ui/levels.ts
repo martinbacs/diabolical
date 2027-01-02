@@ -6,7 +6,7 @@ export interface Place {
   says: string;
   /** Places of one act share a row, and this stands over it: number, then name. */
   act: [string, string];
-  /** A boss gets a wider picture. */
+  /** A boss stands out, and gets a wider picture if it is the only one in its row. */
   boss?: boolean;
   /** Still being worked on. */
   wip?: boolean;
