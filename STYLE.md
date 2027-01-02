@@ -25,7 +25,7 @@ Different styles and layers may be mixed. What meets in play has to look as if i
 
 Picked on 1 January 2027, because the giant, the throat and the spider had outgrown him. Three materials that can be told apart: black lacquered shell with worn steel edges, dull fibrous hide, warm gunmetal. One light from the upper left that his own limbs block, so he has a dark side, and the colours of the place mirrored in the shell. Cyan only where he glows: gills, visor, heart, barrel. His own glow never lights him up as a whole, because that is what made him one pale blue.
 
-The carving (`sculpt/hero.glsl`) holds only material colours, never light. `himself()` in `passes/comp.glsl` lights him, and `sprite.frag.glsl` averages his texels to his own grid.
+The carving (`sculpt/hero.glsl`) holds only material colours, never light. `himself()` in `passes/comp.glsl` lights him, and `sprite.frag.glsl` averages his texels to his own grid. `BLACK` there says how black his armour is: what is only half lit sinks into it, while his glow, his glints and the cold seam stay, so he is found in dark places.
 
 ## Act 3, and worlds with a look of their own
 

@@ -161,6 +161,8 @@ vec3 shade(vec4 g0, vec4 g1, vec4 g2, vec2 p, float live, float k0) {
   c += uHurt * 0.35 * live * 0.5 * uFire * (1.0 - n.z);
   return c;
 }
+// How black his armour is: 0 worn steel, 1 black. His glow, his glints and the seam that finds him stay.
+const float BLACK = 0.7;
 // He, lit as the giants are: one clear light from the upper left that his own limbs block, a dark side, the light of the place from behind and mirrored in his black shell, and every fire near him.
 vec3 himself(vec4 g0, vec4 g1, vec4 g2, vec2 p) {
   vec3 n = vec3(g0.xy, sqrt(max(0.02, 1.0 - dot(g0.xy, g0.xy))));
@@ -169,7 +171,8 @@ vec3 himself(vec4 g0, vec4 g1, vec4 g2, vec2 p) {
   float gl = g1.a,
     ao = g2.y,
     em = g2.x;
-  float rough = mix(10.0, 60.0, gl * gl);
+  if (em <= 0.1) al *= mix(1.0, 0.3, BLACK * smoothstep(0.02, 0.25, lum(al)));
+  float rough = mix(10.0, 60.0, gl * gl) * (1.0 + 0.8 * BLACK);
   // the key, and what of him stands in its way
   vec3 L = normalize(vec3(-0.5, 0.72, 0.48));
   float open = 1.0;
@@ -186,7 +189,7 @@ vec3 himself(vec4 g0, vec4 g1, vec4 g2, vec2 p) {
     d = smoothstep(0.08, 0.95, nl) * mix(0.1, 1.0, open);
   d = mix(d, (floor(d * 6.0) + smoothstep(0.35, 0.65, fract(d * 6.0))) / 6.0, uCel);
   float h = pow(max(0.0, dot(n, normalize(L + V))), rough) * open;
-  vec3 c = al * vec3(0.9, 1.0, 1.1) * d * 6.4 + vec3(0.86, 0.96, 1.06) * (h * 1.5 + 0.13 * pow(max(0.0, nl), 4.0) * open) * gl * gl;
+  vec3 c = al * vec3(0.9, 1.0, 1.1) * d * 6.4 * (1.0 - 0.5 * BLACK) + vec3(0.86, 0.96, 1.06) * (h * 1.5 + 0.13 * (1.0 - 0.9 * BLACK) * pow(max(0.0, nl), 4.0) * open) * gl * gl;
   // the place, as far as his shell can mirror it
   vec3 near = uHazeIn / (0.06 + lum(uHazeIn)),
     off = uHazeOut / (0.06 + lum(uHazeOut));
@@ -194,8 +197,8 @@ vec3 himself(vec4 g0, vec4 g1, vec4 g2, vec2 p) {
   float up = 2.0 * n.z * n.y,
     fres = 0.05 + 0.95 * pow(1.0 - n.z, 3.0);
   vec3 sky = mix(vec3(0.02), mix(near, off, smoothstep(0.1, 0.9, up)), smoothstep(-0.35, 0.15, up));
-  c += sky * (0.008 + 0.36 * fres) * gl * gl * (0.15 + 0.85 * ao) * 0.3;
-  c += al * (mix(off, near, 0.5) * 0.09 + 0.04) * (0.3 + 0.7 * ao);
+  c += sky * (0.008 + 0.36 * fres) * gl * gl * (0.15 + 0.85 * ao) * 0.3 * (1.0 - 0.4 * BLACK);
+  c += al * (mix(off, near, 0.5) * 0.09 + 0.04) * (0.3 + 0.7 * ao) * (1.0 - 0.4 * BLACK);
   // the light behind him draws his far side
   vec2 w = uWin - p;
   float back = max(0.0, dot(n.xy, normalize(w + vec2(0.01)))) * pow(1.0 - n.z, 1.5);
@@ -215,13 +218,15 @@ vec3 himself(vec4 g0, vec4 g1, vec4 g2, vec2 p) {
     c += k * pow(max(0.0, dot(n, normalize(l + V))), rough) * gl * gl * ao * 0.5;
   }
   c *= 0.2 + 0.8 * ao;
+  // What is only half lit sinks into the black; what glints stays.
+  c *= mix(1.0, 0.12 + 0.88 * smoothstep(0.15, 1.0, lum(c)), BLACK * (1.0 - smoothstep(0.08, 0.28, em)));
   if (em > 0.2) c = mix(c, vec3(0.07, 0.72, 0.9) * (0.3 + 2.1 * smoothstep(0.36, 0.9, em)), smoothstep(0.2, 0.34, em));
   #ifdef UNSEEN
   // Black on black he would be lost: more of the same light, and a cold seam all the way round.
   if (em <= 0.34) c = c * 1.35 + al * 0.3 + vec3(0.06, 0.13, 0.17) * pow(1.0 - n.z, 2.0) * (0.5 + 0.5 * ao);
   #else
   // A thin cold seam on the side towards the light, so that he is found at once even where the place is as dark as he is.
-  if (em <= 0.34) c += vec3(0.1, 0.17, 0.2) * pow(1.0 - n.z, 1.5) * smoothstep(-0.1, 0.7, nl);
+  if (em <= 0.34) c += vec3(0.1, 0.17, 0.2) * (1.0 + 0.5 * BLACK) * pow(1.0 - n.z, 1.5 + 2.0 * BLACK) * smoothstep(-0.1, 0.7, nl);
   #endif
   return c * uHeroLight;
 }
