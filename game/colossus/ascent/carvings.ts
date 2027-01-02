@@ -1,5 +1,6 @@
 // What lives in the skin of the arm. Very small, so carved at few lines. The shapes: engine/shaders/sculpt/clinger.glsl.
 import type { Sculpture } from '../../../engine/renderer/Carvings';
+import { BROOD } from '../../enemies/carvings';
 const one = (piece: number, box: Sculpture['box'], lines: number): Sculpture => ({
   program: 'clinger',
   piece,
@@ -21,3 +22,5 @@ export const CLINGERS: Record<string, Sculpture> = {
   hangedupper: one(9, [0.5, 0, 0.7, 0.2], 40),
   hangedlower: one(10, [0.55, 0, 0.75, 0.35], 60),
 };
+/** Every carving act 2 draws, on its road and on the climb. Loaded before the act begins. */
+export const ARM = [...Object.keys(BROOD), ...Object.keys(CLINGERS), 'hide'];

@@ -1,5 +1,7 @@
 // The ascent: whoever hangs still is hit, whoever reads the hand gets up, and its own claw is the only way through bone.
 import { expect, test } from 'vitest';
+import { DEFAULTS } from '../engine/renderer/settings';
+import { Colossus } from '../game/colossus/Colossus';
 import { Ascent } from '../game/colossus/ascent/Ascent';
 import { NAIL, POUR, WAVE } from '../game/colossus/ascent/rules';
 import { LIFE, OFF } from '../game/colossus/ascent/Flank';
@@ -315,6 +317,16 @@ test('climbers come for him, die of two shots, and are thrown off by what throws
   r.climbers = [climber(10, 110, w.hero.y + 150, true)];
   r.waves = [{ y: w.hero.y + 200, t: 0.1, spent: true }];
   expect(go(w, 0.8)).toContain('shaken');
+});
+test('act 2 loads the picture of everything that lives on the climb', () => {
+  const w = new Ascent('normal', { rest: 1 }),
+    r = w.rules as any;
+  go(w, 1);
+  r.climbers = (['spine', 'reaper', 'hanged'] as const).map((look, i) => climber(i, 30 * i, w.hero.y + 80, true, look));
+  const drawn = (w.frame(DEFAULTS, 192).pieces ?? []).map(p => p.piece),
+    loaded = new Colossus('normal').places;
+  expect(drawn).toContain('hangedhead');
+  expect(drawn.filter(p => !loaded.includes(p))).toEqual([]);
 });
 test('each climber hits who stays where he is, and misses who steps aside once it has chosen its way', () => {
   for (const look of ['spine', 'reaper', 'hanged'] as const)

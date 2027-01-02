@@ -14,7 +14,7 @@ import { Chosen, SOUND as CHOSEN_SOUND } from './game/chosen/Chosen';
 import { FILES as CLIMB } from './game/colossus/ascent/Ascent';
 import { FILES as SHAFT } from './game/flight/draw';
 import { NEXT_ZONE, ZONES } from './game/admin/spots';
-import { BROOD } from './game/enemies/carvings';
+import { ARM } from './game/colossus/ascent/carvings';
 import { COST } from './game/player/Hero';
 import { CHECKPOINTS } from './game/zone/level';
 import { Admin } from './game/admin/Admin';
@@ -58,7 +58,7 @@ const CLOTH_SOUND: Record<string, string> = {
 type Zone = Run | Colossus | Unseen | Swarm | Ride | Chosen;
 /** Files each zone needs besides its own place's, so that they can load while the intro plays. */
 const SHAPES: Record<string, string>[] = [{}, CLIMB, UNSEEN, SPIDER, SHAFT, {}];
-const NEXT = { places: [...Object.keys(BROOD), 'hide'], meshes: CLIMB };
+const NEXT = { places: ARM, meshes: CLIMB };
 /** The sculptures each zone shows, and no others: act 1's alone are 15 MB. */
 const CARVED = [Run.PLACES, NEXT.places, ['hide'], ['hide'], ['hide'], ['hide']];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T,
