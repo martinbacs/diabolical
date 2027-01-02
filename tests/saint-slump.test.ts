@@ -57,7 +57,7 @@ for (const level of levels) {
     }
   });
 }
-it('a shot in the open heart does three times as much, and there is always something to shoot at', () => {
+it('a shot in the open heart does twice as much, and there is always something to shoot at', () => {
   const s = begin(),
     h = dummy(false),
     shoot = () => {
@@ -117,4 +117,31 @@ it('the picture stands still for a great blow, and a jump pressed meanwhile is n
   for (let i = 0; i < 6; i++) r.step(DT, {}, 192);
   expect(r.time).toBeGreaterThan(t);
   expect(r.hero.y).toBeGreaterThan(0);
+});
+
+it('no slump costs him more than its share of the form, however hard he is hit: then he rises early', () => {
+  for (const level of levels)
+    for (const phase of [0, 1, 2])
+      for (const power of [1, 7]) {
+        const s = begin(level, phase),
+          h = dummy(false),
+          full = PHASES[phase].hp;
+        play(s, h, s => s.open > 0);
+        const was = s.hp;
+        let n = 0,
+          seconds = 0;
+        for (; s.open > SLUMP.rises; seconds += DT) {
+          const [x, y] = targets(s)[0];
+          if (n++ % 6 === 0) h.shots.push({ x, y, power });
+          step(s, h, DT);
+          h.shots.length = 0;
+        }
+        const lost = (was - s.hp) / full;
+        expect(lost).toBeLessThan(SLUMP.share + (power * SLUMP.harm) / full);
+        if (power > 1) {
+          expect(lost).toBeGreaterThanOrEqual(SLUMP.share);
+          expect(seconds).toBeLessThan(1.2);
+          expect(targets(s)[0][3]).toBe(1);
+        }
+      }
 });

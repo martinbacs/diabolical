@@ -135,16 +135,20 @@ export const PHASES: { name: string; hp: number; bars: Bar[] }[] = [
     ],
   },
 ];
-/** When a whole pattern has gone by without touching the hero, he has thrown his weight at nothing: his fires go out, he slumps, and his heart lies bare. beats: for how long. harm: how much more every shot in the heart does. down: how far he sinks. */
+/** When a whole pattern has gone by without touching the hero, he has thrown his weight at nothing: his fires go out, he slumps, and his heart lies bare. beats: for how long. harm: how much more every shot in the heart does. share: how much of the form's full health he lets go before the pain drags him up again, so that no weapon and no two together burn through a form in one of them: what hits hard gets there sooner. rises: how long he needs for that. down: how far he sinks. */
 export const SLUMP = {
   beats: { normal: 4, hard: 3.5, nightmare: 3 } as Record<Level, number>,
-  harm: 3,
+  harm: 2,
+  share: 0.18,
+  rises: 0.3,
   down: 26,
   r: 27,
 };
 /** How far he has slumped, 0 to 1. */
 export const slumped = (s: Fight) =>
-  s.open <= 0 ? 0 : Math.min(ease((SLUMP.beats[s.level] * BEAT - s.open) / 0.22), ease(s.open / 0.3));
+  s.open <= 0 ? 0 : Math.min(ease((SLUMP.beats[s.level] * BEAT - s.open) / 0.22), ease(s.open / SLUMP.rises));
+/** Does his heart lie open for more than a plain shot does? */
+export const bare = (s: Fight) => s.open > 0 && s.lost < PHASES[s.phase].hp * SLUMP.share;
 /** Is the pattern being played with its twist? On Nightmare always. */
 export const twisted = (s: Fight) =>
   s.level === 'nightmare' || s.step > PHASES[s.phase].bars.length || s.hp < PHASES[s.phase].hp / 3;
@@ -239,6 +243,8 @@ export interface Fight {
   clean: boolean;
   /** seconds his heart still lies bare */
   open: number;
+  /** what he has lost in this slump */
+  lost: number;
   /** the pattern is over, and he slumps or rests */
   over: boolean;
   rest: number;
@@ -287,6 +293,7 @@ export const begin = (level: Level = 'normal', phase = 0, only: Attack | null = 
   bar: -1,
   clean: true,
   open: 0,
+  lost: 0,
   over: false,
   rest: 0,
   cues: [],
@@ -614,7 +621,7 @@ export function targets(s: Fight): [number, number, number, number][] {
   if (s.change > 0 || s.won) return out;
   const low = height(s),
     bite = s.attacks.find(a => a.kind === 'bite');
-  out.push(s.open > 0 ? [HEART[0], HEART[1] + low, SLUMP.r, SLUMP.harm] : [HEART[0], HEART[1] + low, 22, 1]);
+  out.push(bare(s) ? [HEART[0], HEART[1] + low, SLUMP.r, SLUMP.harm] : [HEART[0], HEART[1] + low, 22, 1]);
   if (bite && bite.t > bite.warn * 0.5) out.push([bite.gap, bite.t < bite.warn ? 126 : 66, 34, 1]);
   else out.push([MOUTH[0], MOUTH[1] + low, 17, 1]);
   for (const a of s.attacks) {
@@ -639,6 +646,7 @@ function play(s: Fight, h: Target, L: Rules, dt: number) {
         s.rest = L.pause * BEAT;
         if (s.clean) {
           s.open = SLUMP.beats[s.level] * BEAT;
+          s.lost = 0;
           s.rest = 0;
           s.fires = [];
           s.waves = [];
@@ -802,6 +810,10 @@ export function step(s: Fight, hero: Target, dt: number, linger = false) {
           s.hits++;
           s.events.push({ kind: 'hit', x: b.x, y: b.y, vx: b.vx, vy: b.vy, deep: more > 1 });
           if (!s.only) s.hp -= harm(h, b) * more;
+          if (bare(s)) {
+            s.lost += harm(h, b) * more;
+            if (!bare(s)) s.open = Math.min(s.open, SLUMP.rises);
+          }
           break;
         }
   if (s.hp <= 0) {
