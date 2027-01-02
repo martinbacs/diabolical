@@ -55,7 +55,7 @@ export const PARTS: Record<Way, Part[]> = {
       name: 'Move',
       rows: [
         ['W A S D', 'Run in every direction'],
-        ['Shift', 'Hold to sprint'],
+        ['Shift', 'Hold to sprint, or to speed up in the air'],
         ['Space', 'Jump'],
         ['C', 'Dash, also right through a pack'],
       ],

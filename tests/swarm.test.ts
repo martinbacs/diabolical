@@ -1165,3 +1165,36 @@ it('act 3 begins on an empty field, the eye comes up slowly and opens last, and 
   for (let i = 0; i < 120; i++) w.step(DT, {}, 192);
   expect(w.gaze.t).toBe(-1);
 });
+it('Shift held in the air carries him a little further, for breath, and less far than a jump from a sprint', () => {
+  const jump = (before: boolean, after: boolean) => {
+    const w = new Swarm('normal', 1, 0);
+    w.blind = true;
+    for (let i = 0; i < 260; i++) {
+      w.horde.foes = [];
+      w.step(1 / 60, i < 240 ? {} : { right: true, sprint: before }, 192);
+    }
+    const from = w.x,
+      had = w.hero.stamina;
+    let last = w.x,
+      was = 0,
+      jerk = 0;
+    for (let i = 0; i < 90; i++) {
+      w.horde.foes = [];
+      w.step(1 / 60, { right: true, jump: i < 14, sprint: before || (after && i > 3) }, 192);
+      if (i > 3 && w.hero.grounded) break;
+      const v = (w.x - last) * 60;
+      if (i > 3) jerk = Math.max(jerk, Math.abs(v - was));
+      was = v;
+      last = w.x;
+    }
+    return { far: w.x - from, cost: had - w.hero.stamina, jerk };
+  };
+  const plain = jump(false, false),
+    surge = jump(false, true),
+    sprint = jump(true, true);
+  expect(surge.far / plain.far).toBeGreaterThan(1.1);
+  expect(surge.far / plain.far).toBeLessThan(1.3);
+  expect(surge.far).toBeLessThan(sprint.far);
+  expect(surge.cost).toBeGreaterThan(0.3);
+  expect(surge.jerk).toBeLessThan(8);
+});
