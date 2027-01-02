@@ -12,6 +12,7 @@ import naveG from '../../engine/shaders/sculpt/nave.glsl';
 import roadG from '../../engine/shaders/sculpt/procession.glsl';
 import broodG from '../../engine/shaders/sculpt/brood.glsl';
 import hideG from '../../engine/shaders/sculpt/hide.glsl';
+import lavabatG from '../../engine/shaders/sculpt/lavabat.glsl';
 import markG from '../../branding/marbac-games/roar/sculpt/mark.glsl';
 import slopG from '../../branding/marbac-games/slop/sculpt/slop.glsl';
 import spaghettiG from '../../branding/marbac-games/spaghetti/sculpt/spaghetti.glsl';
@@ -31,6 +32,7 @@ async function run(only?: string) {
       road: roadG,
       brood: broodG,
       hide: hideG,
+      lavabat: lavabatG,
       mark: markG,
       slop: slopG,
       spaghetti: spaghettiG,

@@ -6,6 +6,7 @@ import { missed } from '../clear';
 import { LEVELS, clamp, ease, harm, touches, type Level, type Target } from '../combat';
 import type { Spawn } from '../zone/level';
 import { hatch, live, type Yard } from '../enemies/Brood';
+import { flap, isBat, thrown, type Bat } from './vermin/Flock';
 import { CLAW, CLAWS, HANGS, WOUNDS } from './shape';
 import type { Pose } from './space';
 export const START = 60,
@@ -28,18 +29,42 @@ export { FINGERTIPS, WIDE };
 /** So far behind the line he runs on the hand is held that its fingers, which slant, cross that line at the height of his body. Nearer, and the further a finger is from the middle of the picture, the further beside its drawing it hurts. */
 export const BACK = 80 * HAND;
 /** Where the arm is open its heart burns, and with every beat the fire stands up out of the wound, over the road. a, b: from where to where; at: when it goes out, in every round of `every` seconds; burn: how long it has stood by then. In the first four the beat runs away from him along the arm: each goes out just as he gets there if he runs on at once, and each burns a little longer, so that he has less and less time. Nobody has to wait there but those who hesitate, and from the second on whoever does is spat at (SPIT). */
-export const FIRES: { a: number; b: number; every: number; at: number; burn: number; spits: number[] }[] = [
+export const FIRES: {
+    a: number;
+    b: number;
+    every: number;
+    at: number;
+    burn: number;
+    spits: number[];
+    shy?: boolean;
+  }[] = [
     { a: 672, b: 746, every: 2.5, at: 0, burn: 0.8, spits: [] },
     { a: 812, b: 886, every: 2.5, at: 1.3, burn: 0.9, spits: [] },
     { a: 944, b: 1018, every: 2.5, at: 2.55, burn: 1.05, spits: [915] },
     { a: 1068, b: 1142, every: 2.5, at: 3.72, burn: 1.15, spits: [1043] },
-    { a: 2472, b: 2516, every: 2.6, at: 0.4, burn: 0.6, spits: [] },
+    {
+      a: 2472,
+      b: 2516,
+      every: 2.6,
+      at: 0.4,
+      burn: 0.6,
+      spits: [],
+      /* stays down while the hand is behind him: he can't wait for it */ shy: true,
+    },
     { a: 2882, b: 2926, every: 2.6, at: 1.5, burn: 0.6, spits: [] },
   ],
   /** high: how high it stands. swell: so long before, it climbs up to the brim and glows. */
   FIRE = { high: 62, swell: 0.9 },
   /** A fire that stands up throws a coal onto the strip before it, always the same way: fly: seconds in the air, high: how far above a straight line it goes, r: its size. */
   SPIT = { fly: 0.85, g: 620, r: 7 };
+/** Who lives in the first four fires: the next time each stands up before him, no further than `near`, it throws them out, at most `most` at once. calm: seconds after the look back in which none come. gone: here they let go of him, for what comes next comes when all is quiet. */
+export const FLIGHTS: Bat[][] = [
+    ['swift', 'lavabat', 'swift'],
+    ['swift', 'lavabat', 'swift'],
+    ['swift', 'lavabat', 'swift', 'swift'],
+    ['swift', 'lavabat', 'swift', 'swift'],
+  ],
+  FLIGHT = { near: 290, most: 6, calm: 1.2, gone: 1185 };
 /** The first blow comes in the open, when the last creature has been dead for `quiet` seconds and he has got as far as `from`; nobody gets past `to` before it. The others come among the creatures of a wave, `after` seconds into it. */
 export const SWAT = { from: 1215, to: 1395, quiet: 1.3, warn: 1.8, lock: 0.85, down: 0.55, waves: [4, 5], after: 2.2 };
 /** Half way through the fight on the raised arm it gives up on fingers and wipes him away like crumbs: the hand lies down flat on the road ahead and sweeps back over it, and nothing else happens then. No way round and none through: he has to hang over it, in the ring that has been there since he came. low: what it leaves free. */
@@ -67,15 +92,21 @@ export const ARENA = {
 /** The hand that chases comes in turns: it wakes when he is past `from` and lets go when he is past `to`. Between them there is time to stand and shoot. */
 export const RAKE = {
   turns: [
-    [2040, 2400],
+    [2040, 2590],
     /* It lets go behind the last wound, and it is quiet for a moment before the arm tips. */ [2815, 3286],
   ],
   raised: [
     [2040, 2400],
     [2815, 1e9],
   ],
-  behind: 330,
-  speed: 94,
+  /** The second is the raised arm's, in store. */
+  behind: [265, 330],
+  /** Faster than he runs: he has to spend his breath, and where. Further behind than `near` it catches up, within `close` it takes a little longer over every pull, so that the last steps are the longest. */
+  speed: 120,
+  near: 80,
+  close: 46,
+  /** On the raised arm, in store, it is slower than he runs. */
+  stored: 94,
   reach: FINGERTIPS[3] + WIDE,
   /** seconds it takes to lift off */
   off: 1.2,
@@ -104,14 +135,26 @@ const LEVEL: Spawn[] = [
   at('tick', 1800),
   at('molar', 1880),
   at('cantor', 1900, { y: 170 }),
-  at('tick', 2300),
-  at('cantor', 2390, { y: 170 }),
+  /* The hand is behind him now, and all of them come at him. */ at('tick', 2275),
+  at('swift', 2345, { y: 140 }),
+  at('swift', 2385, { y: 155 }),
+  at('tick', 2405),
+  at('cantor', 2430, { y: 170 }),
+  at('tick', 2425),
+  at('swift', 2500, { y: 140 }),
+  at('tick', 2590),
+  at('swift', 2600, { y: 150 }),
+  at('tick', 2625),
   at('lash', 2745),
   at('glutton', 2790),
   at('blister', 2790, { y: 135 }),
-  /* nobody on foot here: whoever he has to jump over makes him land in the last wound */ at('blister', 3070, {
-    y: 140,
-  }),
+  /* nobody on foot here: whoever he has to jump over makes him land in the last wound */ at('swift', 3010, { y: 140 }),
+  at('tick', 3025),
+  at('blister', 3070, { y: 140 }),
+  at('swift', 3120, { y: 150 }),
+  at('tick', 3150),
+  at('swift', 3180, { y: 140 }),
+  at('swift', 3260, { y: 150 }),
 ];
 const SPAWNS: Spawn[] = [
   ...FIRST,
@@ -233,6 +276,10 @@ export class Climb {
   claw = HOOK;
   /** Seconds the fires have run. */
   tide = 0;
+  /** The fires that have yet to throw theirs out. */
+  private flights: Bat[][];
+  /** Seconds he has been back in play after the look back. */
+  private back = 0;
   /** The wave the fight on the raised arm starts with: who dies in its second half begins there. */
   since = 0;
   /** Where the hand let go, and how long ago. */
@@ -250,6 +297,7 @@ export class Climb {
   ) {
     const x = (raised ? RAISED : CHECKPOINTS)[checkpoint];
     this.coming = (raised ? SPAWNS : LEVEL).filter(s => s.x > x + 60);
+    /* the stretch in store is as it was */ this.flights = raised ? [] : FLIGHTS.map(f => [...f]);
     if (checkpoint > 0) this.reveal = REVEAL.end;
     if (checkpoint > 1) this.slaps = 1;
     if (checkpoint > 2) {
@@ -300,6 +348,10 @@ export class Climb {
                       : TOP + 60,
         ];
   }
+  /** How high a fire stands now: blazeAt, but the shy one only glows while the hand chases him. */
+  blaze(f: (typeof FIRES)[number]) {
+    return f.shy && this.rake !== null ? -1 : blazeAt(f, this.tide);
+  }
   private held(x: number): Pose {
     if (this.turn < 0) return REST;
     if (this.turn < ARENA.turn) return mix(REST, STEEP, ease(this.turn / ARENA.turn));
@@ -329,16 +381,35 @@ export class Climb {
       };
     y.pull = 0;
     this.tide += dt;
+    if (this.reveal >= REVEAL.end) this.back += dt;
     // The fires beat all the time, whether he looks or not.
-    for (const f of FIRES) {
+    for (const [i, f] of FIRES.entries()) {
       const x = (f.a + f.b) / 2;
       if (Math.abs(x - h.x) > 420 || (this.reveal >= 0 && this.reveal < REVEAL.end)) continue;
+      if (f.shy && this.rake !== null) continue;
       const up = f.every - f.burn,
         u = turnOf(f, this.tide),
         passed = (v: number) => u >= v && u - dt < v;
       if (passed(up - FIRE.swell)) say('wellSwell', x);
       if (passed(up)) {
         say('vent', x);
+        if (
+          i < this.flights.length &&
+          this.flights[i].length &&
+          alive &&
+          this.back > FLIGHT.calm &&
+          x - h.x < FLIGHT.near &&
+          f.b > h.x
+        ) {
+          /* Those of a fire he was past too quickly come out here. */
+          const brood = this.flights
+            .slice(0, i + 1)
+            .reverse()
+            .flat()
+            .slice(0, FLIGHT.most);
+          brood.forEach((kind, n) => y.foes.push(thrown(hatch(y.next(), { kind, x: x + 9 * ((n % 3) - 1) }, h.x), n)));
+          for (let n = 0; n <= i; n++) this.flights[n] = [];
+        }
         /* never from outside the picture */ if (Math.abs(x - h.x) < 150)
           for (const to of f.spits)
             y.bolts.push({
@@ -352,7 +423,7 @@ export class Climb {
               what: 'Coal from the wound',
             });
       }
-      if (alive && h.x > f.a + 6 && h.x < f.b - 6 && h.y > -70 && h.y < FIRE.high * blazeAt(f, this.tide))
+      if (alive && h.x > f.a + 6 && h.x < f.b - 6 && h.y > -70 && h.y < FIRE.high * this.blaze(f))
         h.blow(h.x, 'Fire from the wound');
     }
     // It has been there all the time. While he finds out, nothing else happens.
@@ -516,14 +587,16 @@ export class Climb {
       this.turnNo++;
       say('giantGroan');
     } else if (this.rake === null && !this.off && alive && !this.locked && this.wave > 0 && turn && h.x > turn[0]) {
-      this.rake = h.x - RAKE.behind;
+      this.rake = h.x - RAKE.behind[+this.raised];
       this.rasp = 0;
       say('giantRoar');
     }
     if (this.rake !== null && alive && !this.done) {
       const gap = h.x - this.rake,
-        pace =
-          (RAKE.speed + (this.level === 'normal' ? 0 : 4)) * (gap < 70 ? 0.86 : 1) + clamp((gap - 190) * 0.7, 0, 190);
+        pace = this.raised
+          ? (RAKE.stored + (this.level === 'normal' ? 0 : 4)) * (gap < 70 ? 0.86 : 1) + clamp((gap - 190) * 0.7, 0, 190)
+          : (RAKE.speed + (this.level === 'normal' ? 0 : 4)) * (gap < RAKE.close ? 0.93 : 1) +
+            clamp((gap - RAKE.near) * 1.5, 0, 190);
       this.rake += pace * dt;
       this.raked += pace * dt;
       if ((this.rasp -= dt) <= 0) {
@@ -542,7 +615,12 @@ export class Climb {
       for (const f of y.foes)
         if (/sing|waddle/.test(f.mode) && Math.abs(f.x - A - (h.x - A) * 0.18) > (f.mode === 'sing' ? 145 : 185))
           f.t = 0;
-    for (const f of [...y.foes]) if (!f.gone) live(f, h, y, dt);
+    const parted = (h.x > FLIGHT.gone && h.x < CHECKPOINTS[3]) || (h.x > RAKE.turns[0][0] && this.rake === null);
+    for (const f of [...y.foes])
+      if (!f.gone) {
+        if (isBat(f.kind)) flap(f, h, y, dt, parted);
+        else live(f, h, y, dt);
+      }
     y.foes = y.foes.filter(f => !f.gone && f.x > h.x - 700);
     for (const b of y.bolts) {
       b.vy -= (b.g ?? 0) * dt;
