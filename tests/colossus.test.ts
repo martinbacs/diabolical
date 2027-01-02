@@ -2,9 +2,10 @@
 import { expect, it } from 'vitest';
 import { Colossus, type From } from '../game/colossus/Colossus';
 import { climber } from './climber';
-import { FINGERTIPS, SWAT, WIDE, floorAt, HALF, HOOK, TOP, WAVES } from '../game/colossus/Climb';
+import { BACK, FINGERTIPS, HAND, SWAT, WIDE, floorAt, HALF, HOOK, TOP, WAVES } from '../game/colossus/Climb';
 import * as Fall from '../game/colossus/Fall';
-import { HANGS, WOUNDS } from '../game/colossus/shape';
+import { slap } from '../game/colossus/giant';
+import { FINGER, HANGS, WOUNDS } from '../game/colossus/shape';
 import type { Level } from '../game/combat';
 const DT = 1 / 60;
 function run(level: Level, from: From, until: (w: Colossus) => boolean, seconds: number, god = false) {
@@ -115,6 +116,17 @@ it('every narrow wound can be jumped at a run', () => {
 it('between two fingers there is room, and time to get there', () => {
   for (let i = 1; i < 4; i++) expect(FINGERTIPS[i] - FINGERTIPS[i - 1] - 2 * WIDE).toBeGreaterThan(60);
   expect(SWAT.lock * 105).toBeGreaterThan(WIDE + 12);
+});
+it('a finger that strikes stands on the line he runs on, where it hurts, and not in front of it or behind', () => {
+  const road = { p: [0, 0, 0], t: [1, 0, 0], u: [0, 1, 0], n: [0, 0, 1] } as Parameters<typeof slap>[0],
+    m = slap(road, 78 * HAND, BACK, 0.9, false, false, HAND)[0].model as number[],
+    /* the last joint and the point of a finger in the sculpture, see `slapper` in tools/colossus/shapes.ts */
+    [a, b] = [
+      [FINGER + 62, 30],
+      [FINGER - 14, 104],
+    ].map(([y, z]) => [1, 2].map(i => m[4 + i] * y + m[8 + i] * z + m[12 + i])),
+    at = (high: number) => a[1] + ((b[1] - a[1]) * (high - a[0])) / (b[0] - a[0]);
+  for (const high of [5, 30]) expect(Math.abs(at(high)), `at ${high}`).toBeLessThan(12);
 });
 it('the first blow comes in the open, when nothing else is there, and who stands still is slapped', () => {
   const w = new Colossus('normal', { checkpoint: 1 });

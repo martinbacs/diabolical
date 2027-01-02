@@ -1941,7 +1941,7 @@ export class Colossus implements World {
     if (s) {
       const up = Up.reach(s.t, s.warn),
         low = clamp(1 - up / 420, 0, 1);
-      const hand = spread(Giant.slap(this.at(s.x), up + 78 * K, 44 * K, 0.9, false, false, K)),
+      const hand = spread(Giant.slap(this.at(s.x), up + 78 * K, Up.BACK, 0.9, false, false, K)),
         here = ease(s.t / 0.45) * (1 - ease((s.t - s.warn - Up.SWAT.down) / 0.5));
       meshes.push(...hand);
       this.clear.threat(here, hand[0]);
@@ -2002,7 +2002,7 @@ export class Colossus implements World {
           Giant.slap(
             this.at(c.off.x - Up.RAKE.reach),
             66 * K + 620 * ease(c.off.t / Up.RAKE.off),
-            44 * K,
+            Up.BACK,
             0.9,
             false,
             false,
@@ -2017,7 +2017,7 @@ export class Colossus implements World {
           Giant.slap(
             this.at(x),
             66 * K + 7 * Math.sin(n * 0.11),
-            44 * K,
+            Up.BACK,
             0.9 + 0.05 * Math.sin(n * 0.05),
             false,
             false,
