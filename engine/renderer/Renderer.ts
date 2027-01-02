@@ -26,7 +26,6 @@ import nukeF from '../shaders/passes/nuke.glsl';
 import blindF from '../shaders/passes/blind.glsl';
 import drinkF from '../shaders/passes/drink.glsl';
 import lastF from '../shaders/passes/last.glsl';
-import stareF from '../shaders/passes/stare.glsl';
 import kindleF from '../shaders/passes/kindle.glsl';
 import calmF from '../shaders/passes/calm.glsl';
 import neatF from '../shaders/passes/neat.glsl';
@@ -227,7 +226,7 @@ export interface Frame {
 }
 /** A great moment: it lights the real surfaces for a while, see game/omens.ts. at, to: on the stage; hot: what burns here; k, m: what they mean is told in each shader. */
 export interface Omen {
-  kind: 'kindle' | 'split' | 'blind' | 'drink' | 'last' | 'stare';
+  kind: 'kindle' | 'split' | 'blind' | 'drink' | 'last';
   at: [number, number];
   to?: [number, number];
   hot: number[];
@@ -393,7 +392,6 @@ export class Renderer {
       kindle: P('kindle', kindleF),
       blind: P('blind', blindF),
       drink: P('drink', drinkF),
-      stare: P('stare', stareF),
       last: P('last', lastF),
       split: P('split', splitF),
       sweep: P('sweep', sweepF),

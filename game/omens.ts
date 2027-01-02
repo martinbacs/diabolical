@@ -8,7 +8,7 @@
 // What the head and the heart do in theirs is in game/colossus/Turns.ts.
 import { swing, type Frame, type Omen as Drawn, type Orbit } from '../engine/renderer/Renderer';
 import { clamp, ease } from './combat';
-export type Kind = Exclude<Drawn['kind'], 'stare'>;
+export type Kind = Drawn['kind'];
 /** Seconds each one takes. No boss may strike before they are over; tests/omens.test.ts holds them to it. */
 export const LASTS = { kindle: 3.4, split: 2.35, blind: 2.6, drink: 3.4, last: 1 };
 /** split: when the bones give way. Until then it is dark and nearly silent. */

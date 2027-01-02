@@ -41,8 +41,6 @@ export interface Mesh {
   keen?: number;
   /** 1: part of the boss, for what happens to him between his phases. */
   boss?: number;
-  /** A great eye that looks where it wants: how far its pupil is turned to the side and up, in radians, how wide it is, and how far it has split in two, in radians. */
-  look?: [number, number, number, number];
   /** Only the half on this side of its middle is left: -1 or 1. */
   half?: number;
   /** Part of a boss that can be hurt somewhere: up to three balls in the world where he is raw flesh. Everywhere else he turns cold, by so much, 0..1. cord: how thick the flesh is corded, in the mesh's own units. */
@@ -446,7 +444,6 @@ export class Deep {
           uGlow: m.glow ?? 0,
           uKeen: m.keen ?? 0,
           uBoss: m.boss ?? 0,
-          uLook: m.look ?? OFF,
           uNeat: look.neat ?? 0,
           uVein: m.vein ? [...m.vein.lumps, m.vein.wide, m.vein.swell] : OFF,
           uVeinB: m.vein ? [m.vein.sag, m.vein.writhe, m.vein.phase, m.vein.lit] : OFF,
