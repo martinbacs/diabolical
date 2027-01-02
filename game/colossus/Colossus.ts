@@ -29,6 +29,7 @@ import { drawRing } from '../player/claw';
 import * as Up from './Climb';
 import * as Crown from './CrownFight';
 import * as Down from './Fall';
+import { blazing } from './blazing';
 import { Dead } from './dead';
 import * as Giant from './giant';
 import * as Heart from './Heart';
@@ -1924,7 +1925,14 @@ export class Colossus implements World {
       fire = lin(THEMES.giant.blood!),
       wide = this.shot.half > 600,
       reach = this.shot.half * 2.1;
-    if (!wide) for (const [a, b] of WOUNDS) this.fire(a, b, l, m, flick, reach);
+    if (!wide) {
+      for (const [a, b] of WOUNDS) this.fire(a, b, l, m, flick, reach);
+      const V = blazing(c.tide, h.x);
+      if (V) {
+        const q = this.show(V.x, V.y);
+        m.face.set([q.x, q.y, V.size * q.k, V.show, V.tilt + this.camera.lean(this.at(V.x)), V.scream]);
+      }
+    }
     if (!wide) {
       meshes.push(...this.keeper.draw(x => this.at(x), [h.x, h.y], t, this.level));
       bleed(this.yard.foes, G, t, this.level);
