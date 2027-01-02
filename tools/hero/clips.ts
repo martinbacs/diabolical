@@ -1,5 +1,6 @@
 // Every animation frame the hero has. Legs and torso are separate, so he can run, crouch or fall while aiming anywhere.
 import { REST, type Pose } from './poses';
+import { ROUND } from '../../game/swarm/slow';
 const D = Math.PI / 180,
   { sin, cos, abs, max, PI } = Math,
   P = (o: Partial<Pose>): Pose => ({ ...REST, ...o });
@@ -7,6 +8,8 @@ const D = Math.PI / 180,
 export type Part = 'legs' | 'torso' | 'all' | 'ball' | 'arm';
 export interface Clip {
   part: Part;
+  /** A file of its own, fetched only where it is needed, with texels of its own size. */
+  sheet?: 'round';
   poses: Pose[];
 }
 /** One foot through a stride. f runs 0..1; the foot is on the ground for the first 38%. */
@@ -149,6 +152,30 @@ const limp = (i: number): Pose => {
     view: look(90 * D + f, 0.5 * s, f),
   });
 };
+/** The last shot has left his gun and time stands still: one turn of the camera round him, evenly, see game/swarm/slow.ts. */
+const around = Array.from({ length: ROUND }, (_, i) => {
+  const a = (i / ROUND) * 2 * Math.PI;
+  return P({
+    hip: [-0.6, 18.6],
+    pelYaw: 30 * D,
+    pelLean: 3 * D,
+    lean: 5 * D,
+    chestYaw: 30 * D,
+    headTilt: -2 * D,
+    footN: [-8.6, 2.75, 0],
+    footF: [8.2, 2.75, 0],
+    spread: 3.4,
+    aim: 9 * D,
+    kick: 2.2,
+    open: 0.35,
+    beat: 1,
+    view: [
+      [cos(a), 0, sin(a)],
+      [0, 1, 0],
+      [-sin(a), 0, cos(a)],
+    ],
+  });
+});
 export const CLIPS: Record<string, Clip> = {
   stand: { part: 'legs', poses: [0, 0.25, 0.55, 0.25].map(d => P({ hip: [0, 20.6 - d] })) },
   run: { part: 'legs', poses: run },
@@ -490,4 +517,5 @@ export const CLIPS: Record<string, Clip> = {
       }),
     ],
   },
+  round: { part: 'all', poses: around, sheet: 'round' },
 };

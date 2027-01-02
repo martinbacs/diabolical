@@ -4,7 +4,7 @@ import src from '../../engine/shaders/sculpt/hero.glsl';
 import { solve, type Pose } from './poses';
 import type { Part } from './clips';
 /** Hero units per texel, and how many samples across each texel. */
-export const TEXEL = 0.34,
+export const TEXELS = { hero: 0.34, round: 0.28 },
   SS = 3;
 export interface Cut {
   w: number;
@@ -24,7 +24,7 @@ const gl = createGL(document.createElement('canvas')),
   prog = new Program(gl, 'hero', src),
   vao = gl.createVertexArray()!,
   T = new Target(gl, [gl.RGBA16F, gl.RGBA8, gl.RGBA8]);
-export function carve(p: Pose, part: Part, box: [number, number, number, number]): Cut {
+export function carve(p: Pose, part: Part, box: [number, number, number, number], TEXEL = TEXELS.hero): Cut {
   const w = Math.round((box[2] - box[0]) / TEXEL),
     h = Math.round((box[3] - box[1]) / TEXEL),
     W = w * SS,

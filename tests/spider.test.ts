@@ -1,5 +1,6 @@
 // The spider at the end of the level seen from above: it can be beaten by watching it, not by standing still or running round, and what hurts is only what the picture shows.
 import { expect, it } from 'vitest';
+import { SLOW } from '../game/swarm/slow';
 import { FINALE, LAIR, Swarm } from '../game/swarm/Swarm';
 import { CRAWL, DANCE, HOLE, HUNTS, RIP, SCORE, STALK, Spider, spike } from '../game/swarm/boss/Spider';
 import { FALL, Fall } from '../game/swarm/boss/fall';
@@ -141,7 +142,7 @@ it('a nuke takes the same part of it always, and its death ends the level', () =
   s.nuke();
   expect(was - s.share).toBeCloseTo(0.15);
   s.hurt(999);
-  for (let i = 0; i < 60 * (FINALE + 1); i++) w.step(DT, {}, 192);
+  for (let i = 0; i < 60 * (FINALE + SLOW.lasts + 1); i++) w.step(DT, {}, 192);
   expect(w.finished).toBe(true);
 });
 /** Runs the spider alone in a form until it does this. */
