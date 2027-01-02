@@ -1087,8 +1087,8 @@ export class Run implements World {
                 : [o[0] + ox + f.dir * 8, G + o[1] + 4, 62],
             range: f.kind === 'bearer' ? 80 : f.kind === 'matron' ? 56 : 50 + 20 * heat(f),
             color: c(f.kind === 'bearer' ? '#ffd6a0' : heat(f) > 0.3 ? '#ff7a4a' : '#ffe2c4'),
-            k: (f.kind === 'bearer' ? 2.2 : 0.7) * flick + f.pain * 2 + (f.kind === 'bearer' ? 1 : 3) * heat(f),
-            air: 0.02 + 0.1 * heat(f),
+            k: (f.kind === 'bearer' ? 2.2 : 0.7) * flick + f.pain * 2 + (f.kind === 'bearer' ? 1 : 1.8) * heat(f),
+            air: 0.02 + 0.03 * heat(f),
           });
       }
       for (const b of this.yard.bolts)
