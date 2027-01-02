@@ -29,6 +29,7 @@ import { drawRing } from '../player/claw';
 import * as Up from './Climb';
 import * as Crown from './CrownFight';
 import * as Down from './Fall';
+import { Dead } from './dead';
 import * as Giant from './giant';
 import * as Heart from './Heart';
 import * as Depths from './Depths';
@@ -191,6 +192,7 @@ export class Colossus implements World {
   private target: Target;
   private was = { ground: true, stride: 0, dash: false, winded: false };
   private keeper = new Keeper();
+  private dead = new Dead();
   private straight = new Depths.Straight();
   private held = true;
   private thrown = 0;
@@ -1522,10 +1524,15 @@ export class Colossus implements World {
         win = Giant.sunAt(cam, this.sunUp?.at);
         const beat = Math.max(0, Math.sin(t * 2.2)) ** 6;
         if (this.tall === null)
-          meshes.push(Giant.body(0.7 + 0.5 * beat), ...Giant.arm(this.climb.pose), ...Giant.OTHERS);
+          meshes.push(
+            Giant.body(0.7 + 0.5 * beat),
+            ...Giant.arm(this.climb.pose),
+            ...this.dead.others(this.scene === 'climb' && this.climb.part !== 'reveal' ? h.x / 3200 : 0),
+          );
         else meshes.push(...Stands.giant(this.tall, this.scene === 'crown' && !this.rising));
         meshes.push(...this.behind(Giant.head(this.head(), 0.6 + 0.4 * beat)));
         if (this.tall !== null) for (const q of meshes) if (q.mesh === 'skull') q.mesh = 'skull-bare';
+        if (this.scene === 'climb') this.dead.stir(meshes, t, h.x, this.at(h.x).p);
         const lit = this.scene === 'climb' ? 0.55 : 1;
         l.push(
           {
